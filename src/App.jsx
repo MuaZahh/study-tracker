@@ -151,7 +151,8 @@ const StudyTracker = () => {
       { days: 30, completed: false }
     ];
 
-    return revisions.map((rev, index) => {
+    // Create initial 4 revisions
+    const allRevisions = revisions.map((rev, index) => {
       const revisionDate = new Date(date);
       revisionDate.setDate(revisionDate.getDate() + rev.days);
       return {
@@ -161,6 +162,35 @@ const StudyTracker = () => {
         completed: rev.completed
       };
     });
+
+    // Generate maintenance revisions (30-day intervals) until Dec 31, 2028
+    const endDate = new Date(2028, 11, 31); // December 31, 2028
+    let lastRevisionDate = new Date(date);
+    lastRevisionDate.setDate(lastRevisionDate.getDate() + 30); // Start from Day 30
+
+    let revisionIndex = revisions.length; // Start after the initial 4 revisions
+
+    while (true) {
+      // Calculate next maintenance date (30 days from last)
+      const nextMaintenanceDate = new Date(lastRevisionDate);
+      nextMaintenanceDate.setDate(nextMaintenanceDate.getDate() + 30);
+
+      // Stop if we've exceeded 2028
+      if (nextMaintenanceDate > endDate) break;
+
+      // Add maintenance revision
+      allRevisions.push({
+        id: `rev-${revisionIndex}`,
+        date: nextMaintenanceDate.toISOString().split('T')[0],
+        cycle: 'Maintenance (30 days)',
+        completed: false
+      });
+
+      lastRevisionDate = nextMaintenanceDate;
+      revisionIndex++;
+    }
+
+    return allRevisions;
   };
 
   // Add study session to calendar
@@ -269,23 +299,8 @@ const StudyTracker = () => {
 
     setSubjects(updatedSubjects);
 
-    const updatedSelectedSubject = {
-      ...selectedSubject,
-      studySessions: selectedSubject.studySessions.map(session =>
-        session.id === sessionId
-          ? {
-              ...session,
-              revisions: session.revisions.map((rev, idx) =>
-                idx === revisionIndex
-                  ? { ...rev, completed: !rev.completed }
-                  : rev
-              ),
-              lastRevisionCompleted: revisionIndex
-            }
-          : session
-      )
-    };
-
+    // Update selected subject using the updated subjects
+    const updatedSelectedSubject = updatedSubjects.find(s => s.id === selectedSubject.id);
     setSelectedSubject(updatedSelectedSubject);
 
     // If completing a revision, remove it from dismissed revisions
@@ -294,46 +309,6 @@ const StudyTracker = () => {
       const newDismissedRevisions = new Set(dismissedRevisions);
       newDismissedRevisions.delete(revisionId);
       setDismissedRevisions(newDismissedRevisions);
-    }
-
-    // Check if we're completing the last revision and need to add maintenance
-    if (isCompleting && currentSession && revisionIndex === currentSession.revisions.length - 1) {
-      // Add a new maintenance revision 30 days from this revision's date
-      const lastRevisionDate = new Date(currentSession.revisions[revisionIndex].date);
-      const maintenanceDate = new Date(lastRevisionDate);
-      maintenanceDate.setDate(maintenanceDate.getDate() + 30);
-
-      const newRevision = {
-        id: `rev-${currentSession.revisions.length}`,
-        date: maintenanceDate.toISOString().split('T')[0],
-        cycle: 'Maintenance (30 days)',
-        completed: false
-      };
-
-      // Update again with the new maintenance revision
-      const finalUpdatedSubjects = subjects.map(subject => {
-        if (subject.id === selectedSubject.id) {
-          return {
-            ...subject,
-            studySessions: subject.studySessions.map(session => {
-              if (session.id === sessionId) {
-                return {
-                  ...session,
-                  revisions: [...session.revisions, newRevision]
-                };
-              }
-              return session;
-            })
-          };
-        }
-        return subject;
-      });
-
-      setSubjects(finalUpdatedSubjects);
-
-      // Update selected subject with new maintenance revision
-      const finalSelectedSubject = finalUpdatedSubjects.find(s => s.id === selectedSubject.id);
-      setSelectedSubject(finalSelectedSubject);
     }
   };
 
