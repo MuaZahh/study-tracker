@@ -47,6 +47,7 @@ const StudyTracker = () => {
   const [showDayEditModal, setShowDayEditModal] = useState(false);
   const [selectedDayData, setSelectedDayData] = useState(null);
   const [showBackupRestore, setShowBackupRestore] = useState(false);
+  const [selectedHardChapters, setSelectedHardChapters] = useState({});
 
   // Load data from Firebase on component mount
   useEffect(() => {
@@ -713,7 +714,74 @@ const StudyTracker = () => {
       coordinateGetter: sortableKeyboardCoordinates,
     })
   );
-   
+
+  // Hard chapters selection handlers
+  const handleHardChapterToggle = (chapterId, chapterName, isSelected) => {
+    setSelectedHardChapters(prev => ({
+      ...prev,
+      [chapterId]: {
+        selected: isSelected,
+        chapterName: chapterName,
+        questionNumbers: prev[chapterId]?.questionNumbers || ''
+      }
+    }));
+  };
+
+  const handleQuestionNumbersChange = (chapterId, value) => {
+    setSelectedHardChapters(prev => ({
+      ...prev,
+      [chapterId]: {
+        ...prev[chapterId],
+        questionNumbers: value
+      }
+    }));
+  };
+
+  const buildHardChaptersArray = () => {
+    return Object.entries(selectedHardChapters)
+      .filter(([_, data]) => data.selected)
+      .map(([chapterId, data]) => ({
+        chapterId: parseInt(chapterId),
+        chapterName: data.chapterName,
+        questionNumbers: data.questionNumbers
+          .split(',')
+          .map(q => q.trim())
+          .filter(q => q.length > 0)
+      }));
+  };
+
+  // Get all past paper questions related to a specific chapter
+  const getQuestionsForChapter = (chapterName) => {
+    if (!selectedSubject?.pastPapers) return [];
+
+    const questions = [];
+
+    selectedSubject.pastPapers.forEach(paper => {
+      if (Array.isArray(paper.hardChapters)) {
+        // New structured format
+        const match = paper.hardChapters.find(
+          hc => hc.chapterName === chapterName
+        );
+        if (match && match.questionNumbers?.length > 0) {
+          questions.push({
+            paperRef: `${paper.session} ${paper.year} P${paper.paperNumber}`,
+            questions: match.questionNumbers
+          });
+        }
+      } else if (typeof paper.hardChapters === 'string' && paper.hardChapters) {
+        // Old string format - check if chapter name is mentioned
+        if (paper.hardChapters.toLowerCase().includes(chapterName.toLowerCase())) {
+          questions.push({
+            paperRef: `${paper.session} ${paper.year} P${paper.paperNumber}`,
+            questions: []
+          });
+        }
+      }
+    });
+
+    return questions;
+  };
+
   const addPastPaper = async () => {
     if (selectedSubject && newPaper.score !== '') {
       // Create backup before adding past paper
@@ -740,7 +808,7 @@ const StudyTracker = () => {
         year: parseInt(newPaper.year),
         paperNumber: newPaper.paperNumber,
         score: newPaper.score,
-        hardChapters: newPaper.hardChapters
+        hardChapters: buildHardChaptersArray()
       };
 
       setSubjects(subjects.map(subject =>
@@ -758,9 +826,9 @@ const StudyTracker = () => {
         session: 'MJ',
         year: new Date().getFullYear(),
         paperNumber: 1,
-        score: '',
-        hardChapters: ''
+        score: ''
       });
+      setSelectedHardChapters({});
       setShowAddPaper(false);
     }
   };
@@ -1120,9 +1188,23 @@ const StudyTracker = () => {
                         <Trash2 size={16} />
                       </button>
                     </div>
-                    {paper.hardChapters && (
-                      <div className="text-sm text-gray-600">
-                        <span className="font-medium">Hard chapters:</span> {paper.hardChapters}
+                    {paper.hardChapters && (Array.isArray(paper.hardChapters) ? paper.hardChapters.length > 0 : paper.hardChapters) && (
+                      <div className="text-sm text-gray-600 mt-2">
+                        <span className="font-medium">Difficult chapters:</span>
+                        {Array.isArray(paper.hardChapters) ? (
+                          <ul className="mt-1 ml-4 list-disc">
+                            {paper.hardChapters.map((hc, idx) => (
+                              <li key={idx}>
+                                {hc.chapterName}
+                                {hc.questionNumbers?.length > 0 && (
+                                  <span className="text-gray-500"> (Q: {hc.questionNumbers.join(', ')})</span>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <span> {paper.hardChapters}</span>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1167,38 +1249,51 @@ const StudyTracker = () => {
                 )}
 
                 <div className="space-y-3">
-                  {getRevisionsForToday().map(revision => (
-                    <div key={`${revision.sessionId}-${revision.revisionIndex}`} 
-                         className={`p-3 rounded-lg border ${
-                           revision.completed 
-                             ? 'bg-green-50 border-green-200' 
-                             : 'bg-gray-50 border-gray-300'
-                         }`}>
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h4 className="font-medium text-gray-800">{revision.chapterName}</h4>
-                          <p className="text-sm text-gray-600 mt-1">
-                            Original study date: {new Date(revision.studyDate).toLocaleDateString()}
-                          </p>
-                          <p className={`text-sm font-medium mt-1 ${
-                            revision.completed ? 'text-green-700' : 'text-gray-700'
-                          }`}>
-                            {revision.cycle} revision
-                          </p>
+                  {getRevisionsForToday().map(revision => {
+                    const relatedQuestions = getQuestionsForChapter(revision.chapterName);
+                    return (
+                      <div key={`${revision.sessionId}-${revision.revisionIndex}`}
+                           className={`p-3 rounded-lg border ${
+                             revision.completed
+                               ? 'bg-green-50 border-green-200'
+                               : 'bg-gray-50 border-gray-300'
+                           }`}>
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <h4 className="font-medium text-gray-800">{revision.chapterName}</h4>
+                            <p className="text-sm text-gray-600 mt-1">
+                              Original study date: {new Date(revision.studyDate).toLocaleDateString()}
+                            </p>
+                            <p className={`text-sm font-medium mt-1 ${
+                              revision.completed ? 'text-green-700' : 'text-gray-700'
+                            }`}>
+                              {revision.cycle} revision
+                            </p>
+                            {relatedQuestions.length > 0 && (
+                              <div className="mt-2 p-2 bg-yellow-50 border border-yellow-200 rounded text-sm">
+                                <p className="font-medium text-yellow-800 mb-1">Questions to review:</p>
+                                {relatedQuestions.map((item, idx) => (
+                                  <p key={idx} className="text-yellow-700">
+                                    {item.paperRef}: {item.questions.length > 0 ? item.questions.join(', ') : '(marked difficult)'}
+                                  </p>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <button
+                            onClick={() => toggleRevisionComplete(revision.sessionId, revision.revisionIndex)}
+                            className={`transition-colors p-1 rounded ${
+                              revision.completed
+                                ? 'text-green-600 hover:text-green-700'
+                                : 'text-gray-400 hover:text-gray-600'
+                            }`}
+                          >
+                            {revision.completed ? <CheckCircle size={24} /> : <Circle size={24} />}
+                          </button>
                         </div>
-                        <button
-                          onClick={() => toggleRevisionComplete(revision.sessionId, revision.revisionIndex)}
-                          className={`transition-colors p-1 rounded ${
-                            revision.completed 
-                              ? 'text-green-600 hover:text-green-700' 
-                              : 'text-gray-400 hover:text-gray-600'
-                          }`}
-                        >
-                          {revision.completed ? <CheckCircle size={24} /> : <Circle size={24} />}
-                        </button>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                   
                   {getRevisionsForToday().length === 0 && !shouldShowOverdueWarning() && (
                     <div className="text-center py-4 text-gray-500">
@@ -1495,14 +1590,37 @@ const StudyTracker = () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Hard Chapters (optional)</label>
-                  <input
-                    type="text"
-                    value={newPaper.hardChapters}
-                    onChange={(e) => setNewPaper({...newPaper, hardChapters: e.target.value})}
-                    className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="e.g., Chapter 1, Chapter 3"
-                  />
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Difficult Chapters (optional)</label>
+                  {selectedSubject.chapters.length > 0 ? (
+                    <div className="space-y-3 max-h-48 overflow-y-auto border border-gray-200 rounded-lg p-3">
+                      {selectedSubject.chapters.map(chapter => (
+                        <div key={chapter.id} className="border-b border-gray-100 pb-3 last:border-b-0 last:pb-0">
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={selectedHardChapters[chapter.id]?.selected || false}
+                              onChange={(e) => handleHardChapterToggle(chapter.id, chapter.name, e.target.checked)}
+                              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            />
+                            <span className="font-medium text-gray-800">{chapter.name}</span>
+                          </label>
+                          {selectedHardChapters[chapter.id]?.selected && (
+                            <div className="mt-2 ml-6">
+                              <input
+                                type="text"
+                                placeholder="Question numbers (e.g., Q3, Q5a, Q7)"
+                                value={selectedHardChapters[chapter.id]?.questionNumbers || ''}
+                                onChange={(e) => handleQuestionNumbersChange(chapter.id, e.target.value)}
+                                className="w-full text-sm border border-gray-300 rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-gray-500 text-sm italic">Add chapters first to mark difficult ones</p>
+                  )}
                 </div>
               </div>
 
@@ -1520,9 +1638,9 @@ const StudyTracker = () => {
                       session: 'MJ',
                       year: new Date().getFullYear(),
                       paperNumber: 1,
-                      score: '',
-                      hardChapters: ''
+                      score: ''
                     });
+                    setSelectedHardChapters({});
                   }}
                   className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-400 transition-colors"
                 >
@@ -1575,14 +1693,15 @@ const StudyTracker = () => {
                       const dateStr = selectedDayData.date;
                       const todayStr = new Date().toISOString().split('T')[0];
                       const isOverdue = dateStr < todayStr && !revision.completed;
-                      
+                      const relatedQuestions = getQuestionsForChapter(revision.chapterName);
+
                       return (
-                        <div 
+                        <div
                           key={`${revision.sessionId}-${revision.revisionIndex}`}
                           className={`p-3 border rounded-lg ${
-                            revision.completed 
-                              ? 'bg-green-50 border-green-200' 
-                              : isOverdue 
+                            revision.completed
+                              ? 'bg-green-50 border-green-200'
+                              : isOverdue
                                 ? 'bg-red-50 border-red-200'
                                 : 'bg-yellow-50 border-yellow-200'
                           }`}
@@ -1594,12 +1713,22 @@ const StudyTracker = () => {
                               {isOverdue && !revision.completed && (
                                 <p className="text-sm text-red-600 font-medium mt-1">Overdue</p>
                               )}
+                              {relatedQuestions.length > 0 && (
+                                <div className="mt-2 text-sm">
+                                  <p className="font-medium text-gray-700">Questions to review:</p>
+                                  {relatedQuestions.map((item, idx) => (
+                                    <p key={idx} className="text-gray-600">
+                                      {item.paperRef}: {item.questions.length > 0 ? item.questions.join(', ') : '(marked difficult)'}
+                                    </p>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                             <button
                               onClick={() => {
                                 toggleRevisionComplete(revision.sessionId, revision.revisionIndex);
                                 // Update the modal data to reflect the change
-                                const updatedRevisions = selectedDayData.revisions.map(rev => 
+                                const updatedRevisions = selectedDayData.revisions.map(rev =>
                                   rev.sessionId === revision.sessionId && rev.revisionIndex === revision.revisionIndex
                                     ? { ...rev, completed: !rev.completed }
                                     : rev
@@ -1610,8 +1739,8 @@ const StudyTracker = () => {
                                 });
                               }}
                               className={`transition-colors p-1 rounded ${
-                                revision.completed 
-                                  ? 'text-green-600 hover:text-green-700' 
+                                revision.completed
+                                  ? 'text-green-600 hover:text-green-700'
                                   : 'text-gray-400 hover:text-gray-600'
                               }`}
                             >
