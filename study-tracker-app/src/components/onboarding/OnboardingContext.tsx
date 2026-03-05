@@ -1,0 +1,67 @@
+import React, { createContext, useContext, useState } from 'react';
+
+// Type definitions for our onboarding data
+export interface SelectedTier {
+    boardId: string;
+    tierId: string;
+}
+
+export interface SelectedSubject {
+    boardId: string;
+    tierId: string;
+    subjectId: string; // From the JSON
+}
+
+export interface SignUpCredentials {
+    email: string;
+    password: string;
+    fullName: string;
+}
+
+interface OnboardingData {
+    credentials: SignUpCredentials | null;
+    selectedTiers: SelectedTier[];
+    selectedSubjects: SelectedSubject[];
+    timezoneOffset: string;
+}
+
+interface OnboardingContextType {
+    data: OnboardingData;
+    updateData: (partial: Partial<OnboardingData>) => void;
+    reset: () => void;
+}
+
+const defaultData: OnboardingData = {
+    credentials: null,
+    selectedTiers: [],
+    selectedSubjects: [],
+    timezoneOffset: '',
+};
+
+const OnboardingContext = createContext<OnboardingContextType>({
+    data: defaultData,
+    updateData: () => { },
+    reset: () => { },
+});
+
+export function OnboardingProvider({ children }: { children: React.ReactNode }) {
+    const [data, setData] = useState<OnboardingData>(defaultData);
+
+    const updateData = (partial: Partial<OnboardingData>) => {
+        setData((prev) => ({ ...prev, ...partial }));
+    };
+
+    const reset = () => {
+        setData(defaultData);
+    };
+
+    return (
+        <OnboardingContext.Provider value={{ data, updateData, reset }}>
+            {children}
+        </OnboardingContext.Provider>
+    );
+}
+
+export function useOnboarding() {
+    return useContext(OnboardingContext);
+}

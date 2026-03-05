@@ -1,0 +1,1349 @@
+[
+    {
+        "id": "cambridge",
+        "name": "Cambridge Assessment International Education",
+        "shortName": "Cambridge International",
+        "tiers": [
+            {
+                "id": "igcse",
+                "name": "IGCSE",
+                "subjects": [
+                    {
+                        "id": "math_0580",
+                        "name": "Mathematics (0580)",
+                        "chapters": [
+                            "Number",
+                            "Algebra and graphs",
+                            "Coordinate geometry",
+                            "Geometry",
+                            "Mensuration",
+                            "Trigonometry",
+                            "Transformations and vectors",
+                            "Probability",
+                            "Statistics"
+                        ]
+                    },
+                    {
+                        "id": "add_math_0606",
+                        "name": "Additional Mathematics (0606)",
+                        "chapters": [
+                            "Functions",
+                            "Quadratic functions",
+                            "Equations, inequalities and graphs",
+                            "Indices and surds",
+                            "Factors of polynomials",
+                            "Simultaneous equations",
+                            "Logarithmic and exponential functions",
+                            "Straight line graphs",
+                            "Circular measure",
+                            "Trigonometry",
+                            "Permutations and combinations",
+                            "Series",
+                            "Vectors in two dimensions",
+                            "Differentiation and integration"
+                        ]
+                    },
+                    {
+                        "id": "int_math_0607",
+                        "name": "International Mathematics (0607)",
+                        "chapters": [
+                            "Number",
+                            "Algebra",
+                            "Functions",
+                            "Coordinate geometry",
+                            "Geometry",
+                            "Transformations and vectors",
+                            "Mensuration",
+                            "Trigonometry",
+                            "Sets",
+                            "Probability",
+                            "Statistics"
+                        ]
+                    },
+                    {
+                        "id": "physics_0625",
+                        "name": "Physics (0625)",
+                        "chapters": [
+                            "Physical quantities and measurement techniques",
+                            "Motion",
+                            "Mass and weight",
+                            "Density",
+                            "Forces",
+                            "Momentum",
+                            "Energy, work and power",
+                            "Pressure",
+                            "Kinetic particle model of matter",
+                            "Thermal properties and temperature",
+                            "Transfer of thermal energy",
+                            "General properties of waves",
+                            "Light",
+                            "Electromagnetic spectrum",
+                            "Sound",
+                            "Simple phenomena of magnetism",
+                            "Electrical quantities",
+                            "Electric circuits",
+                            "Electrical safety",
+                            "Electromagnetic effects",
+                            "The nuclear model of the atom",
+                            "Radioactivity",
+                            "The Earth and the Solar System",
+                            "Stars and the Universe"
+                        ]
+                    },
+                    {
+                        "id": "chemistry_0620",
+                        "name": "Chemistry (0620)",
+                        "chapters": [
+                            "States of matter",
+                            "Atoms, elements and compounds",
+                            "Stoichiometry",
+                            "Electrochemistry",
+                            "Chemical energetics",
+                            "Chemical reactions",
+                            "Acids, bases and salts",
+                            "The Periodic Table",
+                            "Metals",
+                            "Chemistry of the environment",
+                            "Organic chemistry",
+                            "Experimental techniques and chemical analysis"
+                        ]
+                    },
+                    {
+                        "id": "biology_0610",
+                        "name": "Biology (0610)",
+                        "chapters": [
+                            "Characteristics and classification of living organisms",
+                            "Organisation of the organism",
+                            "Movement into and out of cells",
+                            "Biological molecules",
+                            "Enzymes",
+                            "Plant nutrition",
+                            "Human nutrition",
+                            "Transport in plants",
+                            "Transport in animals",
+                            "Diseases and immunity",
+                            "Gas exchange in humans",
+                            "Respiration",
+                            "Excretion in humans",
+                            "Coordination and response",
+                            "Drugs",
+                            "Reproduction",
+                            "Inheritance",
+                            "Variation and selection",
+                            "Organisms and their environment",
+                            "Human influences on ecosystems",
+                            "Biotechnology and genetic modification"
+                        ]
+                    },
+                    {
+                        "id": "english_lang_0500",
+                        "name": "First Language English (0500)",
+                        "chapters": [
+                            "Reading for ideas and understanding",
+                            "Reading for writers' effects",
+                            "Summary and note-making",
+                            "Directed writing",
+                            "Composition and narrative writing",
+                            "Descriptive writing",
+                            "Argumentative and discursive writing",
+                            "Speaking and listening"
+                        ]
+                    },
+                    {
+                        "id": "english_lit_0475",
+                        "name": "Literature in English (0475)",
+                        "chapters": [
+                            "Poetry",
+                            "Prose",
+                            "Drama",
+                            "Unseen poetry and prose"
+                        ]
+                    },
+                    {
+                        "id": "esl_0510",
+                        "name": "English as a Second Language (0510)",
+                        "chapters": [
+                            "Reading and writing",
+                            "Listening",
+                            "Speaking"
+                        ]
+                    },
+                    {
+                        "id": "computer_science_0478",
+                        "name": "Computer Science (0478)",
+                        "chapters": [
+                            "Data representation",
+                            "Data transmission",
+                            "Hardware",
+                            "Software",
+                            "The internet and its uses",
+                            "Automated and emerging technologies",
+                            "Algorithm design and problem-solving",
+                            "Programming",
+                            "Databases",
+                            "Boolean logic"
+                        ]
+                    },
+                    {
+                        "id": "economics_0455",
+                        "name": "Economics (0455)",
+                        "chapters": [
+                            "The basic economic problem",
+                            "The allocation of resources",
+                            "Microeconomic decision makers",
+                            "Government and the macroeconomy",
+                            "Economic development",
+                            "International trade and globalisation"
+                        ]
+                    },
+                    {
+                        "id": "business_0450",
+                        "name": "Business Studies (0450)",
+                        "chapters": [
+                            "Understanding business activity",
+                            "People in business",
+                            "Marketing",
+                            "Operations management",
+                            "Financial information and decisions",
+                            "External influences on business activity"
+                        ]
+                    },
+                    {
+                        "id": "accounting_0452",
+                        "name": "Accounting (0452)",
+                        "chapters": [
+                            "Fundamentals of accounting",
+                            "Sources and recording of data",
+                            "Verification of accounting records",
+                            "Accounting procedures",
+                            "Preparation of financial statements",
+                            "Analysis and interpretation",
+                            "Accounting principles and policies"
+                        ]
+                    },
+                    {
+                        "id": "history_0470",
+                        "name": "History (0470)",
+                        "chapters": [
+                            "The 19th century: the development of modern nation states",
+                            "The 20th century: international relations since 1919",
+                            "Depth Study: Germany 1918\u20131945",
+                            "Depth Study: Russia 1905\u20131941",
+                            "Depth Study: The United States 1919\u20131941",
+                            "Depth Study: China 1945\u2013c.1976",
+                            "Depth Study: Southern Africa 1940\u20131994",
+                            "Depth Study: Israelis and Palestinians since 1945"
+                        ]
+                    },
+                    {
+                        "id": "geography_0460",
+                        "name": "Geography (0460)",
+                        "chapters": [
+                            "Population and settlement",
+                            "The natural environment",
+                            "Economic development",
+                            "Geographical skills"
+                        ]
+                    },
+                    {
+                        "id": "sociology_0495",
+                        "name": "Sociology (0495)",
+                        "chapters": [
+                            "Theory and methods",
+                            "Identity: self and society",
+                            "Social stratification and inequality",
+                            "Family",
+                            "Education",
+                            "Crime and deviance"
+                        ]
+                    },
+                    {
+                        "id": "psychology_0497",
+                        "name": "Psychology (0497)",
+                        "chapters": [
+                            "Approaches and research methodology",
+                            "Biological approach",
+                            "Cognitive approach",
+                            "Learning approach",
+                            "Social approach",
+                            "Memory",
+                            "Perception",
+                            "Language development",
+                            "Sleep and dreaming"
+                        ]
+                    },
+                    {
+                        "id": "ict_0417",
+                        "name": "Information and Communication Technology (0417)",
+                        "chapters": [
+                            "Types and components of computer systems",
+                            "Input and output devices",
+                            "Storage devices and media",
+                            "Networks and the effects of using them",
+                            "The effects of using IT",
+                            "ICT applications",
+                            "The systems life cycle",
+                            "Safety and security"
+                        ]
+                    },
+                    {
+                        "id": "french_0520",
+                        "name": "French (0520)",
+                        "chapters": [
+                            "Everyday activities",
+                            "Personal and social life",
+                            "The world around us",
+                            "The world of work",
+                            "The international world"
+                        ]
+                    },
+                    {
+                        "id": "spanish_0530",
+                        "name": "Spanish (0530)",
+                        "chapters": [
+                            "Everyday activities",
+                            "Personal and social life",
+                            "The world around us",
+                            "The world of work",
+                            "The international world"
+                        ]
+                    },
+                    {
+                        "id": "env_management_0680",
+                        "name": "Environmental Management (0680)",
+                        "chapters": [
+                            "Rocks and minerals and their exploitation",
+                            "Water and its management",
+                            "Atmosphere and human activities",
+                            "Biosphere, ecosystems and human activities",
+                            "Agriculture and the management of food production",
+                            "Energy and the environment",
+                            "Human population",
+                            "Sustainable development"
+                        ]
+                    },
+                    {
+                        "id": "global_perspectives_0457",
+                        "name": "Global Perspectives (0457)",
+                        "chapters": [
+                            "Demographic change",
+                            "Education for all",
+                            "Employment",
+                            "Fuel and energy",
+                            "Globalisation",
+                            "Law and criminality",
+                            "Migration",
+                            "Poverty and inequality",
+                            "Sport and recreation",
+                            "Tradition, culture and identity",
+                            "Transport and infrastructure",
+                            "Water, food and agriculture"
+                        ]
+                    },
+                    {
+                        "id": "art_design_0400",
+                        "name": "Art and Design (0400)",
+                        "chapters": [
+                            "Painting and related media",
+                            "Printmaking and graphic design",
+                            "Three-dimensional design",
+                            "Textiles and fashion",
+                            "Photography and digital media"
+                        ]
+                    },
+                    {
+                        "id": "music_0410",
+                        "name": "Music (0410)",
+                        "chapters": [
+                            "Listening",
+                            "Performing",
+                            "Composing"
+                        ]
+                    },
+                    {
+                        "id": "pe_0413",
+                        "name": "Physical Education (0413)",
+                        "chapters": [
+                            "Anatomy and physiology",
+                            "Health, fitness and training",
+                            "Skill acquisition and psychology",
+                            "Social, cultural and ethical influences"
+                        ]
+                    },
+                    {
+                        "id": "travel_tourism_0471",
+                        "name": "Travel and Tourism (0471)",
+                        "chapters": [
+                            "The travel and tourism industry",
+                            "Features and attractions of destinations",
+                            "Customer care and working procedures",
+                            "Destination marketing",
+                            "Tourism as a development strategy"
+                        ]
+                    },
+                    {
+                        "id": "food_nutrition_0648",
+                        "name": "Food and Nutrition (0648)",
+                        "chapters": [
+                            "Nutrition",
+                            "Diet and health",
+                            "Food commodities",
+                            "Food preparation and cooking",
+                            "Meal planning",
+                            "Food safety and hygiene"
+                        ]
+                    },
+                    {
+                        "id": "design_tech_0445",
+                        "name": "Design and Technology (0445)",
+                        "chapters": [
+                            "Product design",
+                            "Design communication",
+                            "Material categories and properties",
+                            "Manufacturing processes",
+                            "Digital design and manufacture"
+                        ]
+                    },
+                    {
+                        "id": "marine_science_0697",
+                        "name": "Marine Science (0697)",
+                        "chapters": [
+                            "The ocean environment",
+                            "Marine organisms",
+                            "Marine ecology",
+                            "Physical and chemical oceanography",
+                            "Human impacts on the ocean",
+                            "Uses of the ocean"
+                        ]
+                    },
+                    {
+                        "id": "religious_studies_0490",
+                        "name": "Religious Studies (0490)",
+                        "chapters": [
+                            "Christianity",
+                            "Islam",
+                            "Hinduism",
+                            "Buddhism",
+                            "Judaism",
+                            "Sikhism"
+                        ]
+                    }
+                ]
+            },
+            {
+                "id": "olevel",
+                "name": "O Level",
+                "subjects": [
+                    {
+                        "id": "accounting_7707",
+                        "name": "Accounting (7707)",
+                        "syllabusYear": "2026",
+                        "chapters": [
+                            "1 - The fundamentals of accounting",
+                            "2 - Sources and recording of data",
+                            "3 - Verification of accounting records",
+                            "4 - Accounting procedures",
+                            "5 - Preparation of financial statements",
+                            "6 - Analysis and interpretation",
+                            "7 - Accounting principles and policies"
+                        ]
+                    },
+                    {
+                        "id": "agriculture_5038",
+                        "name": "Agriculture (5038)",
+                        "syllabusYear": "2024-2025",
+                        "chapters": [
+                            "1 - General agriculture",
+                            "2 - Soil",
+                            "3 - Principles of plant growth",
+                            "4 - Crop production",
+                            "5 - Crop protection",
+                            "6 - Livestock anatomy and physiology",
+                            "7 - Livestock production and health",
+                            "8 - Pasture management",
+                            "9 - Livestock and crop breeding",
+                            "10 - Farm structures and tools"
+                        ]
+                    },
+                    {
+                        "id": "art_design_6090",
+                        "name": "Art & Design (6090)",
+                        "syllabusYear": "2026",
+                        "chapters": [
+                            "1 - Painting and related media",
+                            "2 - Graphic communication",
+                            "3 - Three-dimensional design",
+                            "4 - Textiles and fashion",
+                            "5 - Photography"
+                        ]
+                    },
+                    {
+                        "id": "bangladesh_studies_7094",
+                        "name": "Bangladesh Studies (7094)",
+                        "syllabusYear": "2025-2027",
+                        "chapters": [
+                            "1 - The struggle for control of the Indian subcontinent, 1204-1784",
+                            "2 - The years of growing opposition, 1784-1911",
+                            "3 - In search of independence, 1911-71",
+                            "4 - Post-independence Bangladesh, 1971-2001",
+                            "5 - Landscape",
+                            "6 - Weather and climate",
+                            "7 - Natural resources",
+                            "8 - Economic development",
+                            "9 - Agriculture and its importance to Bangladesh",
+                            "10 - Manufacturing industry",
+                            "11 - The service sector",
+                            "12 - Population structure, growth and impact on quality of life",
+                            "13 - Migration and urban growth",
+                            "14 - Health and education",
+                            "15 - Sustainable Development Goals"
+                        ]
+                    },
+                    {
+                        "id": "biblical_studies_2035",
+                        "name": "Biblical Studies (2035)",
+                        "syllabusYear": "2024-2026",
+                        "chapters": [
+                            "1 - God as creator",
+                            "2 - God as covenant-giver",
+                            "3 - God as liberator",
+                            "4 - God as king",
+                            "5 - God as prophecy-giver",
+                            "6 - Jesus as saviour",
+                            "7 - The Holy Spirit as guide",
+                            "8 - The political and religious background to the life and times of Jesus",
+                            "9 - Key events in the life of Jesus until the transfiguration",
+                            "10 - Key events in the last week of Jesus' life, including his resurrection and ascension",
+                            "11 - Conflict and opposition to Jesus",
+                            "12 - The miracles of Jesus",
+                            "13 - The parables of Jesus",
+                            "14 - The teachings and sayings of Jesus"
+                        ]
+                    },
+                    {
+                        "id": "biology_5090",
+                        "name": "Biology (5090)",
+                        "syllabusYear": "2026-2028",
+                        "chapters": [
+                            "1 - Cells",
+                            "2 - Classification",
+                            "3 - Movement into and out of cells",
+                            "4 - Biological molecules",
+                            "5 - Enzymes",
+                            "6 - Plant nutrition",
+                            "7 - Transport in flowering plants",
+                            "8 - Human nutrition",
+                            "9 - Human gas exchange",
+                            "10 - Respiration",
+                            "11 - Transport in humans",
+                            "12 - Disease and immunity",
+                            "13 - Excretion",
+                            "14 - Coordination and control",
+                            "15 - Coordination and response in plants",
+                            "16 - Development of organisms and continuity of life",
+                            "17 - Inheritance",
+                            "18 - Biotechnology and genetic modification",
+                            "19 - Relationships of organisms with one another and with the environment"
+                        ]
+                    },
+                    {
+                        "id": "business_7081",
+                        "name": "Business (7081)",
+                        "syllabusYear": "2027-2029",
+                        "chapters": [
+                            "1 - Understanding business activity",
+                            "2 - People in business",
+                            "3 - Marketing",
+                            "4 - Operations management",
+                            "5 - Financial information and decisions",
+                            "6 - External influences on business activity"
+                        ]
+                    },
+                    {
+                        "id": "business_studies_7115",
+                        "name": "Business Studies (7115)",
+                        "syllabusYear": "2026",
+                        "chapters": [
+                            "1 - Understanding business activity",
+                            "2 - People in business",
+                            "3 - Marketing",
+                            "4 - Operations management",
+                            "5 - Financial information and decisions",
+                            "6 - External influences on business activity"
+                        ]
+                    },
+                    {
+                        "id": "chemistry_5070",
+                        "name": "Chemistry (5070)",
+                        "syllabusYear": "2026-2028",
+                        "chapters": [
+                            "1 - States of matter",
+                            "2 - Atoms, elements and compounds",
+                            "3 - Stoichiometry",
+                            "4 - Electrochemistry",
+                            "5 - Chemical energetics",
+                            "6 - Chemical reactions",
+                            "7 - Acids, bases and salts",
+                            "8 - The Periodic Table",
+                            "9 - Metals",
+                            "10 - Chemistry of the environment",
+                            "11 - Organic chemistry",
+                            "12 - Experimental techniques and chemical analysis"
+                        ]
+                    },
+                    {
+                        "id": "commerce_7100",
+                        "name": "Commerce (7100)",
+                        "syllabusYear": "2026-2028",
+                        "chapters": [
+                            "1 - Commerce and production",
+                            "2 - Commercial operations",
+                            "3 - Globalisation of trade",
+                            "4 - Logistics in commerce",
+                            "5 - Aids to trade that support commerce",
+                            "6 - Sustainability and ethics"
+                        ]
+                    },
+                    {
+                        "id": "computer_science_2210",
+                        "name": "Computer Science (2210)",
+                        "syllabusYear": "2026-2028",
+                        "chapters": [
+                            "1 - Data representation",
+                            "2 - Data transmission",
+                            "3 - Hardware",
+                            "4 - Software",
+                            "5 - The internet and its uses",
+                            "6 - Automated and emerging technologies",
+                            "7 - Algorithm design and problem-solving",
+                            "8 - Programming",
+                            "9 - Databases",
+                            "10 - Boolean logic"
+                        ]
+                    },
+                    {
+                        "id": "economics_2281",
+                        "name": "Economics (2281)",
+                        "syllabusYear": "2026",
+                        "chapters": [
+                            "1 - The basic economic problem",
+                            "2 - The allocation of resources",
+                            "3 - Microeconomic decision makers",
+                            "4 - Government and the macroeconomy",
+                            "5 - Economic development",
+                            "6 - International trade and globalisation"
+                        ]
+                    },
+                    {
+                        "id": "environmental_management_5014",
+                        "name": "Environmental Management (5014)",
+                        "syllabusYear": "2025-2026",
+                        "chapters": [
+                            "1 - Rocks and minerals and their exploitation",
+                            "2 - Energy and the environment",
+                            "3 - Agriculture and the environment",
+                            "4 - Water and its management",
+                            "5 - Oceans and fisheries",
+                            "6 - Managing natural hazards",
+                            "7 - The atmosphere and human activities",
+                            "8 - Human population",
+                            "9 - Natural ecosystems and human activities"
+                        ]
+                    },
+                    {
+                        "id": "fashion_textiles_6130",
+                        "name": "Fashion & Textiles (6130)",
+                        "syllabusYear": "2026-2028",
+                        "chapters": [
+                            "1 - Textile materials",
+                            "2 - Fashion and design",
+                            "3 - Manufacture of garments and textile fashion accessories",
+                            "4 - Patterns",
+                            "5 - Processes used to make garments and textile fashion accessories",
+                            "6 - Dyeing and surface decoration techniques",
+                            "7 - Labelling of textile products",
+                            "8 - Environmental issues"
+                        ]
+                    },
+                    {
+                        "id": "food_nutrition_6065",
+                        "name": "Food & Nutrition (6065)",
+                        "syllabusYear": "2026-2028",
+                        "chapters": [
+                            "1 - Nutritional terms",
+                            "2 - Nutritive value of food",
+                            "3 - Digestion and absorption",
+                            "4 - Meal planning and dietary guidelines",
+                            "5 - Composition and value of the main foods in the diet",
+                            "6 - Cooking of food",
+                            "7 - Convenience foods",
+                            "8 - Basic proportions and methods of making",
+                            "9 - Raising agents",
+                            "10 - Food spoilage and hygiene",
+                            "11 - Food preservation",
+                            "12 - Kitchen planning",
+                            "13 - Kitchen equipment",
+                            "14 - Kitchen safety and first aid"
+                        ]
+                    },
+                    {
+                        "id": "geography_2217",
+                        "name": "Geography (2217)",
+                        "syllabusYear": "2026",
+                        "chapters": [
+                            "1 - Population and settlement",
+                            "2 - The natural environment",
+                            "3 - Economic development"
+                        ]
+                    },
+                    {
+                        "id": "hinduism_2055",
+                        "name": "Hinduism (2055)",
+                        "syllabusYear": "2025",
+                        "chapters": [
+                            "1 - Gods",
+                            "2 - Avatars",
+                            "3 - Festivals",
+                            "4 - Aspects of knowledge, action and devotion",
+                            "5 - Hindu life and ceremonies",
+                            "6 - Reforms and reformers of the 18th to 20th centuries"
+                        ]
+                    },
+                    {
+                        "id": "history_2147",
+                        "name": "History (2147)",
+                        "syllabusYear": "2024-2026",
+                        "chapters": [
+                            "1 - Were the revolutions of 1848 important?",
+                            "2 - How was Italy unified?",
+                            "3 - How was Germany unified?",
+                            "4 - Why was there a civil war in the United States and what were its results?",
+                            "5 - Why, and with what effects, did nations gain and expand their overseas empires in the nineteenth century?",
+                            "6 - What caused the First World War?",
+                            "7 - Was the Treaty of Versailles fair?",
+                            "8 - To what extent was the League of Nations a success?",
+                            "9 - How far was Hitler's foreign policy to blame for the outbreak of war in Europe in 1939?",
+                            "10 - Who was to blame for the Cold War?",
+                            "11 - How effectively did the United States contain the spread of communism?",
+                            "12 - How secure was the USSR's control over Eastern Europe, 1948-c.1989?",
+                            "13 - The First World War, 1914-18",
+                            "14 - Germany, 1918-45",
+                            "15 - Russia, 1905-41",
+                            "16 - The United States, 1919-41",
+                            "17 - The Second World War in Europe and the Asia-Pacific, 1939-c.1945"
+                        ]
+                    },
+                    {
+                        "id": "islamic_studies_2068",
+                        "name": "Islamic Studies (2068)",
+                        "syllabusYear": "2025-2027",
+                        "chapters": [
+                            "1 - Religions, traditions and practices before the prophethood of Muhammad (pbuh)",
+                            "2 - Prophet Muhammad (pbuh)",
+                            "3 - Texts from the Holy Qur'an and Hadith",
+                            "4 - The Four Pious Caliphs",
+                            "5 - The Qur'an, Hadith and Muslim beliefs and practices",
+                            "6 - Festivals, rituals and social interactions in the lives of Muslims"
+                        ]
+                    },
+                    {
+                        "id": "islamiyat_2058",
+                        "name": "Islamiyat (2058)",
+                        "syllabusYear": "2026-2027",
+                        "chapters": [
+                            "1 - Major themes of the Qur'an",
+                            "2 - The history and importance of the Qur'an",
+                            "3 - The life and importance of the Prophet Muhammad (pbuh)",
+                            "4 - The first Islamic community",
+                            "5 - Major teachings in the Hadiths of the Prophet",
+                            "6 - The history and importance of the Hadiths",
+                            "7 - The period of rule of the Rightly Guided Caliphs and their importance as leaders",
+                            "8 - The Articles of Faith and the Pillars of Islam"
+                        ]
+                    },
+                    {
+                        "id": "mathematics_additional_4037",
+                        "name": "Mathematics - Additional (4037)",
+                        "syllabusYear": "2025-2027",
+                        "chapters": [
+                            "1 - Functions",
+                            "2 - Quadratic functions",
+                            "3 - Factors of polynomials",
+                            "4 - Equations, inequalities and graphs",
+                            "5 - Simultaneous equations",
+                            "6 - Logarithmic and exponential functions",
+                            "7 - Straight-line graphs",
+                            "8 - Coordinate geometry of the circle",
+                            "9 - Circular measure",
+                            "10 - Trigonometry",
+                            "11 - Permutations and combinations",
+                            "12 - Series",
+                            "13 - Vectors in two dimensions",
+                            "14 - Calculus"
+                        ]
+                    },
+                    {
+                        "id": "mathematics_syllabus_d_4024",
+                        "name": "Mathematics Syllabus D (4024)",
+                        "syllabusYear": "2025-2027",
+                        "chapters": [
+                            "1 - Number",
+                            "2 - Algebra and graphs",
+                            "3 - Coordinate geometry",
+                            "4 - Geometry",
+                            "5 - Mensuration",
+                            "6 - Trigonometry",
+                            "7 - Transformations and vectors",
+                            "8 - Probability",
+                            "9 - Statistics"
+                        ]
+                    },
+                    {
+                        "id": "pakistan_studies_2059",
+                        "name": "Pakistan Studies (2059)",
+                        "syllabusYear": "2026",
+                        "chapters": [
+                            "1 - Cultural and historical background to the Pakistan Movement",
+                            "2 - The emergence of Pakistan 1906-47",
+                            "3 - Nationhood 1947-99",
+                            "4 - The land of Pakistan",
+                            "5 - Natural resources - an issue of sustainability",
+                            "6 - Power",
+                            "7 - Agricultural development",
+                            "8 - Industrial development",
+                            "9 - Trade",
+                            "10 - Transport and telecommunications",
+                            "11 - Population and employment"
+                        ]
+                    },
+                    {
+                        "id": "physics_5054",
+                        "name": "Physics (5054)",
+                        "syllabusYear": "2026-2028",
+                        "chapters": [
+                            "1 - Motion, forces and energy",
+                            "2 - Thermal physics",
+                            "3 - Waves",
+                            "4 - Electricity and magnetism",
+                            "5 - Nuclear physics",
+                            "6 - Space physics"
+                        ]
+                    },
+                    {
+                        "id": "science_combined_5129",
+                        "name": "Science - Combined (5129)",
+                        "syllabusYear": "2026-2028",
+                        "chapters": [
+                            "1 - Cells",
+                            "2 - Enzymes",
+                            "3 - Plant nutrition and transport",
+                            "4 - Human nutrition",
+                            "5 - Human gas exchange",
+                            "6 - Respiration",
+                            "7 - Transport in humans",
+                            "8 - Drugs and their effects",
+                            "9 - Coordination and control",
+                            "10 - Development of organisms and continuity of life",
+                            "11 - Biotechnology and genetic modification",
+                            "12 - Relationships of organisms with one another and with the environment",
+                            "13 - States of matter",
+                            "14 - Atoms, elements and compounds",
+                            "15 - Stoichiometry",
+                            "16 - Chemical energetics",
+                            "17 - Chemical reactions",
+                            "18 - Acids, bases and salts",
+                            "19 - The Periodic Table",
+                            "20 - Metals",
+                            "21 - Chemistry of the environment",
+                            "22 - Organic chemistry",
+                            "23 - Motion, forces and energy",
+                            "24 - Thermal physics",
+                            "25 - Waves",
+                            "26 - Electricity",
+                            "27 - Nuclear physics"
+                        ]
+                    },
+                    {
+                        "id": "sociology_2251",
+                        "name": "Sociology (2251)",
+                        "syllabusYear": "2025-2027",
+                        "chapters": [
+                            "1 - Research methods",
+                            "2 - Identity: self and society",
+                            "3 - Social stratification and inequality",
+                            "4 - Family",
+                            "5 - Education",
+                            "6 - Crime, deviance and social control"
+                        ]
+                    },
+                    {
+                        "id": "travel_tourism_7096",
+                        "name": "Travel & Tourism (7096)",
+                        "syllabusYear": "2024-2025",
+                        "chapters": [
+                            "1 - Introduction to the main travel and tourism definitions and concepts",
+                            "2 - Global tourism",
+                            "3 - Travel and tourism organisations",
+                            "4 - Customer service",
+                            "5 - Destination marketing"
+                        ]
+                    },
+                    {
+                        "id": "urdu_first_language_3247",
+                        "name": "Urdu - First Language (3247)",
+                        "syllabusYear": "2025-2026",
+                        "chapters": [
+                            "1 - Health and fitness",
+                            "2 - The world of youth",
+                            "3 - Education and training",
+                            "4 - The world we live in"
+                        ]
+                    }
+                ]
+            },
+            {
+                "id": "a_level",
+                "name": "A Level",
+                "subjects": [
+                    {
+                        "id": "math_9709",
+                        "name": "Mathematics (9709)",
+                        "chapters": [
+                            "Pure Mathematics 1: Quadratics",
+                            "Pure Mathematics 1: Functions",
+                            "Pure Mathematics 1: Coordinate geometry",
+                            "Pure Mathematics 1: Circular measure",
+                            "Pure Mathematics 1: Trigonometry",
+                            "Pure Mathematics 1: Series",
+                            "Pure Mathematics 1: Differentiation",
+                            "Pure Mathematics 1: Integration",
+                            "Pure Mathematics 2 & 3: Algebra",
+                            "Pure Mathematics 2 & 3: Logarithmic and exponential functions",
+                            "Pure Mathematics 2 & 3: Trigonometry",
+                            "Pure Mathematics 2 & 3: Differentiation",
+                            "Pure Mathematics 2 & 3: Integration",
+                            "Pure Mathematics 2 & 3: Numerical solution of equations",
+                            "Pure Mathematics 3: Vectors",
+                            "Pure Mathematics 3: Differential equations",
+                            "Pure Mathematics 3: Complex numbers",
+                            "Mechanics: Forces and equilibrium",
+                            "Mechanics: Kinematics of motion in a straight line",
+                            "Mechanics: Momentum",
+                            "Mechanics: Newton's laws of motion",
+                            "Mechanics: Energy, work and power",
+                            "Probability & Statistics 1: Representation of data",
+                            "Probability & Statistics 1: Permutations and combinations",
+                            "Probability & Statistics 1: Probability",
+                            "Probability & Statistics 1: Discrete random variables",
+                            "Probability & Statistics 1: The normal distribution",
+                            "Probability & Statistics 2: The Poisson distribution",
+                            "Probability & Statistics 2: Linear combinations of random variables",
+                            "Probability & Statistics 2: Continuous random variables",
+                            "Probability & Statistics 2: Sampling and estimation",
+                            "Probability & Statistics 2: Hypothesis testing"
+                        ]
+                    },
+                    {
+                        "id": "further_math_9231",
+                        "name": "Further Mathematics (9231)",
+                        "chapters": [
+                            "Further Pure Mathematics 1: Roots of polynomial equations",
+                            "Further Pure Mathematics 1: Rational functions and graphs",
+                            "Further Pure Mathematics 1: Summation of series",
+                            "Further Pure Mathematics 1: Matrices",
+                            "Further Pure Mathematics 1: Polar coordinates",
+                            "Further Pure Mathematics 1: Vectors",
+                            "Further Pure Mathematics 1: Proof by induction",
+                            "Further Pure Mathematics 2: Hyperbolic functions",
+                            "Further Pure Mathematics 2: Matrices",
+                            "Further Pure Mathematics 2: Differentiation",
+                            "Further Pure Mathematics 2: Integration",
+                            "Further Pure Mathematics 2: Complex numbers",
+                            "Further Pure Mathematics 2: Differential equations",
+                            "Further Mechanics: Motion of a projectile",
+                            "Further Mechanics: Equilibrium of a rigid body",
+                            "Further Mechanics: Circular motion",
+                            "Further Mechanics: Hooke's law",
+                            "Further Mechanics: Linear motion under a variable force",
+                            "Further Probability & Statistics: Continuous random variables",
+                            "Further Probability & Statistics: Inference using normal and t-distributions",
+                            "Further Probability & Statistics: Chi-squared tests",
+                            "Further Probability & Statistics: Non-parametric tests",
+                            "Further Probability & Statistics: Probability generating functions"
+                        ]
+                    },
+                    {
+                        "id": "physics_9702",
+                        "name": "Physics (9702)",
+                        "chapters": [
+                            "Physical quantities and units",
+                            "Kinematics",
+                            "Dynamics",
+                            "Forces, density and pressure",
+                            "Work, energy and power",
+                            "Deformation of solids",
+                            "Waves",
+                            "Superposition",
+                            "Electricity",
+                            "D.C. circuits",
+                            "Particle physics",
+                            "Motion in a circle",
+                            "Gravitational fields",
+                            "Temperature",
+                            "Ideal gases",
+                            "Thermodynamics",
+                            "Oscillations",
+                            "Electric fields",
+                            "Capacitance",
+                            "Magnetic fields",
+                            "Alternating currents",
+                            "Quantum physics",
+                            "Nuclear physics",
+                            "Medical physics",
+                            "Astronomy and cosmology"
+                        ]
+                    },
+                    {
+                        "id": "chemistry_9701",
+                        "name": "Chemistry (9701)",
+                        "chapters": [
+                            "Atomic structure",
+                            "Atoms, molecules and stoichiometry",
+                            "Chemical bonding",
+                            "States of matter",
+                            "Chemical energetics",
+                            "Electrochemistry",
+                            "Equilibria",
+                            "Reaction kinetics",
+                            "The Periodic Table: chemical periodicity",
+                            "Group 2",
+                            "Group 17",
+                            "Nitrogen and sulfur",
+                            "An introduction to organic chemistry",
+                            "Hydrocarbons",
+                            "Halogen compounds",
+                            "Hydroxy compounds",
+                            "Carbonyl compounds",
+                            "Carboxylic acids and derivatives",
+                            "Nitrogen compounds",
+                            "Polymerisation",
+                            "Organic synthesis",
+                            "Analytical techniques"
+                        ]
+                    },
+                    {
+                        "id": "biology_9700",
+                        "name": "Biology (9700)",
+                        "chapters": [
+                            "Cell structure",
+                            "Biological molecules",
+                            "Enzymes",
+                            "Cell membranes and transport",
+                            "The mitotic cell cycle",
+                            "Nucleic acids and protein synthesis",
+                            "Transport in plants",
+                            "Transport in mammals",
+                            "Gas exchange",
+                            "Infectious diseases",
+                            "Immunity",
+                            "Energy and respiration",
+                            "Photosynthesis",
+                            "Homeostasis",
+                            "Control and coordination",
+                            "Inherited change",
+                            "Selection and evolution",
+                            "Biodiversity, classification and conservation",
+                            "Genetic technology"
+                        ]
+                    },
+                    {
+                        "id": "english_lang_9093",
+                        "name": "English Language (9093)",
+                        "chapters": [
+                            "Reading for meaning",
+                            "Directed writing",
+                            "Text analysis",
+                            "Language topics: English as a global language",
+                            "Language topics: Language and the self",
+                            "Writing for a range of purposes and audiences"
+                        ]
+                    },
+                    {
+                        "id": "english_lit_9695",
+                        "name": "Literature in English (9695)",
+                        "chapters": [
+                            "Poetry",
+                            "Prose",
+                            "Drama",
+                            "Shakespeare and other pre-20th century texts",
+                            "Modern writing"
+                        ]
+                    },
+                    {
+                        "id": "computer_science_9618",
+                        "name": "Computer Science (9618)",
+                        "chapters": [
+                            "Information representation",
+                            "Communication",
+                            "Hardware",
+                            "Processor fundamentals",
+                            "System software",
+                            "Security, privacy and data integrity",
+                            "Ethics and ownership",
+                            "Databases",
+                            "Algorithm design and problem-solving",
+                            "Data types and structures",
+                            "Programming",
+                            "Software development",
+                            "Data representation",
+                            "Communication and internet technologies",
+                            "Hardware and virtual machines",
+                            "System software",
+                            "Security",
+                            "Artificial intelligence",
+                            "Computational thinking and problem-solving",
+                            "Further programming"
+                        ]
+                    },
+                    {
+                        "id": "economics_9708",
+                        "name": "Economics (9708)",
+                        "chapters": [
+                            "Basic economic ideas and resource allocation",
+                            "The price system and the micro economy",
+                            "Government microeconomic intervention",
+                            "The macro economy",
+                            "Government macroeconomic intervention",
+                            "The price system and the micro economy (A2)",
+                            "Government microeconomic intervention (A2)",
+                            "The macro economy (A2)",
+                            "Government macroeconomic intervention (A2)",
+                            "The macro economy in a global context",
+                            "Government macroeconomic policy in a global context"
+                        ]
+                    },
+                    {
+                        "id": "business_9609",
+                        "name": "Business (9609)",
+                        "chapters": [
+                            "Business and its environment",
+                            "People in organisations",
+                            "Marketing",
+                            "Operations and project management",
+                            "Finance and accounting",
+                            "Strategic management",
+                            "Decision-making and strategy",
+                            "Managing strategic change",
+                            "Global business and multinationals",
+                            "Business and its environment (A2)"
+                        ]
+                    },
+                    {
+                        "id": "accounting_9706",
+                        "name": "Accounting (9706)",
+                        "chapters": [
+                            "Financial accounting: the role of accounting",
+                            "Financial accounting: double-entry bookkeeping",
+                            "Financial accounting: verification and correction",
+                            "Financial accounting: preparation of financial statements",
+                            "Financial accounting: analysis and interpretation",
+                            "Cost and management accounting: costing methods",
+                            "Cost and management accounting: budgets and budgetary control",
+                            "Cost and management accounting: investment appraisal",
+                            "Financial accounting (A2): company accounts",
+                            "Financial accounting (A2): published financial statements",
+                            "Cost and management accounting (A2): decision making",
+                            "Cost and management accounting (A2): standard costing and variance analysis"
+                        ]
+                    },
+                    {
+                        "id": "history_9489",
+                        "name": "History (9489)",
+                        "chapters": [
+                            "Modern European history 1789\u20131917",
+                            "The history of the USA 1820\u20131941",
+                            "International history 1870\u20131945",
+                            "African and Middle Eastern history c.1800\u20132000",
+                            "South and Southeast Asian history c.1750\u20132000",
+                            "Modern European history 1917\u20132000",
+                            "African history c.1945\u20132000",
+                            "International history 1945\u20132000",
+                            "American history 1941\u20132000",
+                            "Southeast Asian history c.1945\u20132000"
+                        ]
+                    },
+                    {
+                        "id": "geography_9696",
+                        "name": "Geography (9696)",
+                        "chapters": [
+                            "Hydrology and fluvial geomorphology",
+                            "Atmosphere and weather",
+                            "Rocks and weathering",
+                            "Population",
+                            "Migration",
+                            "Settlement dynamics",
+                            "Tropical environments",
+                            "Coastal environments",
+                            "Hazardous environments",
+                            "Hot arid and semi-arid environments",
+                            "Production, location and change",
+                            "Environmental management",
+                            "Global interdependence",
+                            "Economic transition"
+                        ]
+                    },
+                    {
+                        "id": "psychology_9990",
+                        "name": "Psychology (9990)",
+                        "chapters": [
+                            "Research methods",
+                            "The biological approach",
+                            "The cognitive approach",
+                            "The learning approach",
+                            "The social approach",
+                            "Psychology and abnormality",
+                            "Psychology and consumer behaviour",
+                            "Psychology and health",
+                            "Psychology and organisations"
+                        ]
+                    },
+                    {
+                        "id": "sociology_9699",
+                        "name": "Sociology (9699)",
+                        "chapters": [
+                            "The sociological perspective",
+                            "Socialisation and the creation of social identity",
+                            "Methods of research",
+                            "The family",
+                            "Education",
+                            "Global development",
+                            "Media",
+                            "Religion",
+                            "Crime, deviance and social control"
+                        ]
+                    },
+                    {
+                        "id": "law_9084",
+                        "name": "Law (9084)",
+                        "chapters": [
+                            "The legal system",
+                            "Criminal law",
+                            "The law of tort",
+                            "The law of contract",
+                            "Human rights law"
+                        ]
+                    },
+                    {
+                        "id": "thinking_skills_9694",
+                        "name": "Thinking Skills (9694)",
+                        "chapters": [
+                            "Critical thinking",
+                            "Problem solving"
+                        ]
+                    },
+                    {
+                        "id": "it_9626",
+                        "name": "Information Technology (9626)",
+                        "chapters": [
+                            "Data, information and knowledge",
+                            "Hardware and software",
+                            "Monitoring, control and robotics",
+                            "Networking",
+                            "Expert systems and other applications",
+                            "Spreadsheets and modelling",
+                            "Database and file concepts",
+                            "Graphics and multimedia",
+                            "Communication"
+                        ]
+                    },
+                    {
+                        "id": "marine_science_9693",
+                        "name": "Marine Science (9693)",
+                        "chapters": [
+                            "Planet Earth and the ocean environment",
+                            "Marine organisms and biodiversity",
+                            "Marine ecology",
+                            "Physical and chemical oceanography",
+                            "Human impacts on marine environments",
+                            "Management of marine resources"
+                        ]
+                    },
+                    {
+                        "id": "french_9716",
+                        "name": "French (9716)",
+                        "chapters": [
+                            "Human relationships",
+                            "Lifestyles: health and fitness",
+                            "Environment",
+                            "Law and order",
+                            "War and peace",
+                            "Scientific and medical advances",
+                            "Literature and the arts",
+                            "Technology",
+                            "Employment"
+                        ]
+                    },
+                    {
+                        "id": "spanish_9719",
+                        "name": "Spanish (9719)",
+                        "chapters": [
+                            "Human relationships",
+                            "Lifestyles: health and fitness",
+                            "Environment",
+                            "Law and order",
+                            "War and peace",
+                            "Scientific and medical advances",
+                            "Literature and the arts",
+                            "Technology",
+                            "Employment"
+                        ]
+                    },
+                    {
+                        "id": "pe_9396",
+                        "name": "Physical Education (9396)",
+                        "chapters": [
+                            "Applied anatomy and physiology",
+                            "Acquiring, developing and performing movement skills",
+                            "Contemporary issues in physical education and sport",
+                            "Exercise and sport physiology",
+                            "The psychology of sport performance",
+                            "The impact of technology on sport"
+                        ]
+                    },
+                    {
+                        "id": "travel_tourism_9395",
+                        "name": "Travel and Tourism (9395)",
+                        "chapters": [
+                            "The travel and tourism industry",
+                            "Managing the customer experience",
+                            "Destination management",
+                            "Responsible tourism",
+                            "Event and conference management"
+                        ]
+                    },
+                    {
+                        "id": "global_perspectives_9239",
+                        "name": "Global Perspectives and Research (9239)",
+                        "chapters": [
+                            "Critical thinking and reasoning",
+                            "Research methods",
+                            "Global issues",
+                            "Perspectives and their evaluation"
+                        ]
+                    },
+                    {
+                        "id": "art_design_9479",
+                        "name": "Art and Design (9479)",
+                        "chapters": [
+                            "Painting, drawing and mixed media",
+                            "Printmaking and graphic communication",
+                            "Three-dimensional studies",
+                            "Textiles and fashion",
+                            "Photography, moving image and digital media"
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]
