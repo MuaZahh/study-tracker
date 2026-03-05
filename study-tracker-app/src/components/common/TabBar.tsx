@@ -1,16 +1,23 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { View, TouchableOpacity, StyleSheet, Text } from 'react-native';
-import { Home, Settings, Plus } from 'lucide-react-native';
+import { Home, BookOpen, Timer, Settings } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from './ThemeContext';
-import { Typography, ThemeColors } from '@/src/constants/theme';
+import { FontFamily, ThemeColors } from '@/src/constants/theme';
 import { useFAB } from './FABContext';
 import { getFocusedRouteNameFromRoute, CommonActions } from '@react-navigation/native';
 import { triggerGoHome } from '@/src/lib/homeNavigation';
 import { perf } from '@/src/lib/perf';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 
-const FAB_SIZE = 60;
+const SETTINGS_BTN_SIZE = 62;
+const ICON_SIZE = 20;
+
+const TABS = [
+  { icon: Home, label: 'Home', tabIndex: 0 },
+  { icon: BookOpen, label: 'Subjects', tabIndex: 1 },
+  { icon: Timer, label: 'Timer', tabIndex: null }, // Not wired yet
+] as const;
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
@@ -27,12 +34,14 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   const styles = useMemo(() => createStyles(colors, bottomOffset), [colors, bottomOffset]);
 
   const homeRoute = state.routes[0];
-  const settingsRoute = state.routes[1];
+  const subjectsRoute = state.routes[1];
+  const settingsRoute = state.routes[2];
   const focusedHomeScreen = getFocusedRouteNameFromRoute(homeRoute) ?? 'index';
+  const focusedSubjectsScreen = getFocusedRouteNameFromRoute(subjectsRoute) ?? 'index';
   const focusedSettingsScreen = getFocusedRouteNameFromRoute(settingsRoute) ?? 'index';
 
-  const isOnHomeRoot = state.index === 0 && focusedHomeScreen === 'index';
-  const isOnSettingsRoot = state.index === 1 && focusedSettingsScreen === 'index';
+  // Determine which visual tab is active: 0=Home, 1=Subjects, settings has no visual tab
+  const activeVisualTab = state.index === 0 ? 0 : state.index === 1 ? 1 : -1;
 
   const resetStackToRoot = (tabIndex: number) => {
     const route = state.routes[tabIndex];
@@ -47,9 +56,8 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
 
   const switchTab = (tabIndex: number) => {
     const route = state.routes[tabIndex];
-    const fromTab = state.index === 0 ? 'home' : 'settings';
-    const toTab = tabIndex === 0 ? 'home' : 'settings';
-    perf.start(`nav:${fromTab}→${toTab}`);
+    const tabNames = ['(home)', '(subjects)', 'settings'];
+    perf.start(`nav:${tabNames[state.index]}→${tabNames[tabIndex]}`);
 
     if (tabIndex === 0) {
       if (state.index === 0 && focusedHomeScreen !== 'index') {
@@ -59,8 +67,13 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
       }
       navigation.navigate(route.name);
     } else if (tabIndex === 1) {
-      if (focusedSettingsScreen !== 'index') {
+      if (focusedSubjectsScreen !== 'index') {
         resetStackToRoot(1);
+      }
+      navigation.navigate(route.name);
+    } else if (tabIndex === 2) {
+      if (focusedSettingsScreen !== 'index') {
+        resetStackToRoot(2);
       }
       navigation.navigate(route.name);
     } else {
@@ -68,53 +81,53 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
     }
   };
 
+  const handleTabPress = (visualIndex: number) => {
+    const tab = TABS[visualIndex];
+    if (tab.tabIndex !== null) {
+      switchTab(tab.tabIndex);
+    }
+    // Timer tab (tabIndex === null) is a no-op for now
+  };
+
+  const handleSettingsPress = () => {
+    switchTab(2);
+  };
+
   return (
     <View style={styles.wrapper} pointerEvents="box-none">
       {/* Navigation Pill */}
       <View style={styles.pill}>
-        <TouchableOpacity style={styles.tab} onPress={() => switchTab(0)}>
-          <Home
-            size={24}
-            color={isOnHomeRoot ? colors.focusBlue : colors.secondaryText}
-            fill={isOnHomeRoot ? `${colors.focusBlue}20` : 'none'}
-          />
-          <Text
-            style={[
-              styles.label,
-              { color: isOnHomeRoot ? colors.focusBlue : colors.secondaryText },
-            ]}
-          >
-            Home
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.tab} onPress={() => switchTab(1)}>
-          <Settings
-            size={24}
-            color={isOnSettingsRoot ? colors.focusBlue : colors.secondaryText}
-            fill={isOnSettingsRoot ? `${colors.focusBlue}20` : 'none'}
-          />
-          <Text
-            style={[
-              styles.label,
-              { color: isOnSettingsRoot ? colors.focusBlue : colors.secondaryText },
-            ]}
-          >
-            Settings
-          </Text>
-        </TouchableOpacity>
+        {TABS.map((tab, i) => {
+          const isActive = i === activeVisualTab;
+          const Icon = tab.icon;
+          return (
+            <TouchableOpacity
+              key={tab.label}
+              style={[styles.tab, isActive && styles.tabActive]}
+              onPress={() => handleTabPress(i)}
+              activeOpacity={0.7}
+            >
+              <Icon
+                size={ICON_SIZE}
+                color={isActive ? '#FFFFFF' : colors.gray}
+                strokeWidth={2}
+              />
+              <Text style={[styles.label, isActive ? styles.labelActive : styles.labelInactive]}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
-      {/* Floating Action Button */}
-      {showFab && (
-        <TouchableOpacity
-          style={[styles.fab, { backgroundColor: colors.focusBlue }]}
-          onPress={onFABPress}
-          activeOpacity={0.8}
-        >
-          <Plus size={28} color="#FFFFFF" strokeWidth={2.5} />
-        </TouchableOpacity>
-      )}
+      {/* Settings Button */}
+      <TouchableOpacity
+        style={styles.settingsBtn}
+        onPress={handleSettingsPress}
+        activeOpacity={0.8}
+      >
+        <Settings size={26} color="#000000" strokeWidth={2} />
+      </TouchableOpacity>
     </View>
   );
 }
@@ -124,8 +137,8 @@ const createStyles = (colors: ThemeColors, bottomOffset: number) =>
     wrapper: {
       position: 'absolute',
       bottom: bottomOffset,
-      left: 20,
-      right: 20,
+      left: 16,
+      right: 16,
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
@@ -135,39 +148,53 @@ const createStyles = (colors: ThemeColors, bottomOffset: number) =>
     pill: {
       flex: 1,
       flexDirection: 'row',
-      justifyContent: 'space-around',
+      justifyContent: 'space-evenly',
       alignItems: 'center',
-      backgroundColor: colors.tabBarBackground,
+      backgroundColor: colors.card,
       borderRadius: 40,
-      paddingHorizontal: 24,
-      paddingVertical: 12,
+      paddingHorizontal: 8,
+      paddingVertical: 10,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.1,
-      shadowRadius: 12,
-      elevation: 5,
+      shadowOpacity: 0.5,
+      shadowRadius: 24,
+      elevation: 8,
       marginRight: 12,
     },
     tab: {
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: 4,
-      paddingHorizontal: 16,
+      flexDirection: 'column',
+      gap: 2,
+      paddingVertical: 5,
+      paddingHorizontal: 14,
+      borderRadius: 20,
+    },
+    tabActive: {
+      backgroundColor: 'rgba(255, 255, 255, 0.08)',
     },
     label: {
-      ...Typography.tabLabel,
-      marginTop: 4,
+      fontSize: 10,
     },
-    fab: {
-      width: FAB_SIZE,
-      height: FAB_SIZE,
-      borderRadius: FAB_SIZE / 2,
+    labelActive: {
+      fontFamily: FontFamily.semiBold,
+      color: '#FFFFFF',
+    },
+    labelInactive: {
+      fontFamily: FontFamily.medium,
+      color: colors.gray,
+    },
+    settingsBtn: {
+      width: SETTINGS_BTN_SIZE,
+      height: SETTINGS_BTN_SIZE,
+      borderRadius: SETTINGS_BTN_SIZE / 2,
+      backgroundColor: '#FFFFFF',
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: colors.focusBlue,
+      shadowColor: '#FFFFFF',
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.3,
-      shadowRadius: 10,
-      elevation: 5,
+      shadowOpacity: 0.1,
+      shadowRadius: 24,
+      elevation: 8,
     },
   });
