@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gradient Analyzer</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0C0C0E; color: #fff; font-family: 'Segoe UI', system-ui, sans-serif; padding: 32px; }
+
+h1 { font-size: 24px; font-weight: 600; margin-bottom: 8px; }
+p.sub { color: #8A8A92; font-size: 14px; margin-bottom: 32px; max-width: 700px; line-height: 1.6; }
+
+.drop-zone {
+  border: 2px dashed #333; border-radius: 16px; padding: 48px;
+  text-align: center; cursor: pointer; transition: border-color 200ms; margin-bottom: 32px;
+}
+.drop-zone:hover, .drop-zone.drag-over { border-color: #666; }
+.drop-zone p { color: #8A8A92; font-size: 14px; }
+.drop-zone input { display: none; }
+
+/* Mode tabs */
+.mode-tabs { display: flex; gap: 8px; margin-bottom: 24px; }
+.mode-tab {
+  padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
+  cursor: pointer; border: none; background: #1C1C20; color: #8A8A92; transition: 120ms;
+}
+.mode-tab.active { background: #fff; color: #000; }
+
+/* Picker mode */
+.picker-area { display: none; margin-bottom: 32px; }
+.picker-area p.hint { color: #8A8A92; font-size: 13px; margin-bottom: 12px; line-height: 1.5; }
+.picker-row { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+.picker-canvas-wrap { position: relative; display: inline-block; }
+.picker-canvas-wrap canvas { border-radius: 12px; cursor: crosshair; }
+.loupe {
+  position: fixed; width: 140px; height: 140px; border-radius: 50%; border: 3px solid #fff;
+  pointer-events: none; display: none; z-index: 100; overflow: hidden;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.6);
+}
+.loupe canvas { width: 140px; height: 140px; image-rendering: pixelated; }
+.loupe-color {
+  position: absolute; bottom: -28px; left: 50%; transform: translateX(-50%);
+  font-size: 11px; font-weight: 600; font-family: monospace; background: #000; color: #fff;
+  padding: 2px 8px; border-radius: 4px; white-space: nowrap;
+}
+.picked-colors { min-width: 240px; }
+.picked-colors h3 { font-size: 14px; margin-bottom: 12px; color: #B0B0B8; }
+.picked-list { display: flex; flex-direction: column; gap: 8px; }
+.picked-item {
+  display: flex; align-items: center; gap: 12px; background: #1C1C20;
+  border-radius: 8px; padding: 8px 12px; cursor: default;
+}
+.picked-swatch { width: 32px; height: 32px; border-radius: 6px; flex-shrink: 0; }
+.picked-hex { font-size: 13px; font-weight: 600; font-family: monospace; }
+.picked-meta { font-size: 11px; color: #8A8A92; }
+.picked-remove {
+  margin-left: auto; background: none; border: none; color: #55555C;
+  cursor: pointer; font-size: 16px; padding: 0 4px;
+}
+.picked-remove:hover { color: #F87171; }
+.picked-actions { display: flex; gap: 8px; margin-top: 12px; }
+.picked-actions button {
+  background: #26262B; color: #fff; border: none; border-radius: 6px;
+  padding: 8px 14px; font-size: 12px; cursor: pointer; font-weight: 500;
+}
+.picked-actions button.primary { background: #fff; color: #000; }
+
+/* Cluster mode controls */
+.controls {
+  display: none; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 24px;
+}
+.controls label { color: #8A8A92; font-size: 13px; }
+.controls input[type="range"] { width: 120px; }
+.controls span { color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; }
+
+/* Exclude colors */
+.exclude-section { margin-bottom: 16px; }
+.exclude-section summary { color: #8A8A92; font-size: 13px; cursor: pointer; margin-bottom: 8px; }
+.exclude-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.exclude-chip {
+  display: flex; align-items: center; gap: 6px; background: #1C1C20; border-radius: 6px;
+  padding: 4px 10px; font-size: 12px; cursor: pointer; border: 2px solid transparent; transition: 120ms;
+}
+.exclude-chip.active { border-color: #F87171; opacity: 0.5; text-decoration: line-through; }
+.exclude-dot { width: 12px; height: 12px; border-radius: 3px; }
+
+button.analyze {
+  background: #fff; color: #000; border: none; border-radius: 8px;
+  padding: 10px 20px; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+button.analyze:hover { opacity: 0.9; }
+
+/* Region select */
+.region-select { display: none; margin-bottom: 24px; }
+.region-select p { color: #8A8A92; font-size: 13px; margin-bottom: 8px; }
+.region-canvas-wrap { position: relative; display: inline-block; }
+.region-canvas-wrap canvas { border-radius: 12px; cursor: crosshair; }
+.region-overlay {
+  position: absolute; border: 2px solid #34D399; background: rgba(52,211,153,0.1);
+  pointer-events: none; border-radius: 4px; display: none;
+}
+
+/* Results */
+.results { display: none; }
+.results h2 { font-size: 18px; margin-bottom: 16px; }
+
+.color-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px; margin-bottom: 32px;
+}
+.color-card { background: #1C1C20; border-radius: 12px; overflow: hidden; }
+.color-swatch { height: 64px; display: flex; align-items: center; justify-content: center; }
+.color-swatch span { font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 4px; }
+.color-info { padding: 12px; display: flex; justify-content: space-between; align-items: center; }
+.color-hex { font-size: 14px; font-weight: 600; font-family: monospace; }
+.color-pct { font-size: 12px; color: #8A8A92; }
+.color-temp { font-size: 11px; color: #8A8A92; margin-top: 2px; }
+
+.gradient-output { background: #1C1C20; border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+.gradient-output h3 { font-size: 14px; margin-bottom: 12px; color: #B0B0B8; }
+.gradient-output pre {
+  font-size: 12px; color: #34D399; white-space: pre-wrap; word-break: break-all;
+  line-height: 1.6; font-family: 'SF Mono', 'Fira Code', monospace;
+}
+.gradient-output button {
+  margin-top: 12px; background: #26262B; color: #fff; border: none;
+  border-radius: 6px; padding: 8px 16px; font-size: 12px; cursor: pointer;
+}
+
+.gradient-preview { height: 200px; border-radius: 12px; margin-bottom: 32px; position: relative; }
+.gradient-preview::after {
+  content: 'Live Preview'; position: absolute; bottom: 12px; right: 16px;
+  font-size: 11px; color: rgba(255,255,255,0.4);
+}
+</style>
+</head>
+<body>
+
+<h1>Gradient Analyzer</h1>
+<p class="sub">Two modes: <strong>Point Picker</strong> — click directly on background pixels to sample exact colors (best for avoiding UI elements). <strong>Cluster Analysis</strong> — automatically find dominant colors in a region with smart filtering.</p>
+
+<div class="drop-zone" id="dropZone">
+  <p>Drop an image here or click to select</p>
+  <input type="file" accept="image/*" id="fileInput">
+</div>
+
+<div class="mode-tabs" id="modeTabs" style="display:none;">
+  <button class="mode-tab active" data-mode="picker">Point Picker</button>
+  <button class="mode-tab" data-mode="cluster">Cluster Analysis</button>
+</div>
+
+<!-- PICKER MODE -->
+<div class="picker-area" id="pickerArea">
+  <p class="hint">Click on background areas to sample colors. Hold and move to see magnified pixels. Right-click to sample a 5x5 average around the point. Pick 4-8 colors from different background zones.</p>
+  <div class="picker-row">
+    <div class="picker-canvas-wrap" id="pickerWrap">
+      <canvas id="pickerCanvas"></canvas>
+    </div>
+    <div class="picked-colors">
+      <h3>Sampled Colors (<span id="pickCount">0</span>)</h3>
+      <div class="picked-list" id="pickedList"></div>
+      <div class="picked-actions" id="pickedActions" style="display:none;">
+        <button onclick="clearPicks()">Clear All</button>
+        <button class="primary" onclick="generateFromPicks()">Generate Gradient</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CLUSTER MODE -->
+<div class="region-select" id="regionSelect">
+  <p>Draw a rectangle to select background region, avoiding cards and UI elements.</p>
+  <div class="region-canvas-wrap" id="regionWrap">
+    <canvas id="regionCanvas"></canvas>
+  </div>
+</div>
+
+<div class="controls" id="controls">
+  <label>Min brightness:
+    <input type="range" id="minBright" min="0" max="80" value="8">
+    <span id="minBrightVal">8</span>
+  </label>
+  <label>Max brightness:
+    <input type="range" id="maxBright" min="10" max="100" value="45">
+    <span id="maxBrightVal">45</span>
+  </label>
+  <label>Clusters:
+    <input type="range" id="numClusters" min="4" max="16" value="8">
+    <span id="numClustersVal">8</span>
+  </label>
+
+  <details class="exclude-section">
+    <summary>Exclude known UI colors</summary>
+    <div class="exclude-row" id="excludeRow">
+      <div class="exclude-chip" data-hex="#1C1C20" onclick="this.classList.toggle('active')"><div class="exclude-dot" style="background:#1C1C20"></div>#1C1C20 card</div>
+      <div class="exclude-chip" data-hex="#26262B" onclick="this.classList.toggle('active')"><div class="exclude-dot" style="background:#26262B"></div>#26262B card-2</div>
+      <div class="exclude-chip" data-hex="#111114" onclick="this.classList.toggle('active')"><div class="exclude-dot" style="background:#111114"></div>#111114 tab bar</div>
+      <div class="exclude-chip" data-hex="#2C2C30" onclick="this.classList.toggle('active')"><div class="exclude-dot" style="background:#2C2C30"></div>#2C2C30 border</div>
+      <div class="exclude-chip" data-hex="#333338" onclick="this.classList.toggle('active')"><div class="exclude-dot" style="background:#333338"></div>#333338 input</div>
+    </div>
+  </details>
+
+  <button class="analyze" id="analyzeBtn">Analyze Full Image</button>
+  <button class="analyze" id="analyzeRegionBtn" style="display:none;background:#34D399;">Analyze Selection</button>
+</div>
+
+<!-- RESULTS -->
+<div class="results" id="results">
+  <h2>Dominant Colors</h2>
+  <div class="color-grid" id="colorGrid"></div>
+
+  <div class="gradient-output" id="gradientOutput">
+    <h3>Generated CSS Gradient</h3>
+    <pre id="gradientCode"></pre>
+    <button onclick="copyGradient()">Copy CSS</button>
+  </div>
+
+  <h2 style="margin-bottom:12px;">Live Preview</h2>
+  <div class="gradient-preview" id="gradientPreview"></div>
+</div>
+
+<!-- Loupe -->
+<div class="loupe" id="loupe">
+  <canvas id="loupeCanvas" width="140" height="140"></canvas>
+  <div class="loupe-color" id="loupeColor">#000000</div>
+</div>
+
+<canvas id="hiddenCanvas" style="display:none;"></canvas>
+
+<script>
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const hiddenCanvas = document.getElementById('hiddenCanvas');
+const ctx = hiddenCanvas.getContext('2d');
+let loadedImage = null;
+let selectedRegion = null;
+let currentMode = 'picker';
+let pickedColors = [];
+
+// ============ DROP ZONE ============
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+function handleFile(file) {
+  const img = new Image();
+  img.onload = () => {
+    loadedImage = img;
+    hiddenCanvas.width = img.width;
+    hiddenCanvas.height = img.height;
+    ctx.drawImage(img, 0, 0);
+    dropZone.innerHTML = `<p style="color:#34D399;">Loaded: ${img.width} x ${img.height} — ${file.name}</p>`;
+    document.getElementById('modeTabs').style.display = 'flex';
+    setupPickerCanvas(img);
+    setupRegionSelect(img);
+    switchMode('picker');
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+// ============ MODE SWITCHING ============
+document.querySelectorAll('.mode-tab').forEach(tab => {
+  tab.addEventListener('click', () => switchMode(tab.dataset.mode));
+});
+
+function switchMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+  document.getElementById('pickerArea').style.display = mode === 'picker' ? 'block' : 'none';
+  document.getElementById('regionSelect').style.display = mode === 'cluster' ? 'block' : 'none';
+  document.getElementById('controls').style.display = mode === 'cluster' ? 'flex' : 'none';
+}
+
+// ============ POINT PICKER MODE ============
+let pickerScale = 1;
+
+function setupPickerCanvas(img) {
+  const canvas = document.getElementById('pickerCanvas');
+  const pctx = canvas.getContext('2d');
+  const maxW = Math.min(500, window.innerWidth - 320);
+  pickerScale = maxW / img.width;
+  canvas.width = img.width * pickerScale;
+  canvas.height = img.height * pickerScale;
+  pctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  document.getElementById('pickerArea').style.display = 'block';
+
+  const loupe = document.getElementById('loupe');
+  const loupeCanvas = document.getElementById('loupeCanvas');
+  const lctx = loupeCanvas.getContext('2d');
+  const loupeColor = document.getElementById('loupeColor');
+
+  canvas.addEventListener('mousemove', e => {
+    const rect = canvas.getBoundingClientRect();
+    const cx = e.clientX - rect.left;
+    const cy = e.clientY - rect.top;
+    const imgX = Math.round(cx / pickerScale);
+    const imgY = Math.round(cy / pickerScale);
+
+    // Show loupe
+    loupe.style.display = 'block';
+    loupe.style.left = (e.clientX + 20) + 'px';
+    loupe.style.top = (e.clientY - 80) + 'px';
+
+    // Draw magnified area (10x zoom, 14x14 pixel window)
+    const zoom = 10;
+    const half = 7;
+    lctx.imageSmoothingEnabled = false;
+    lctx.clearRect(0, 0, 140, 140);
+    lctx.drawImage(hiddenCanvas, imgX - half, imgY - half, half * 2, half * 2, 0, 0, 140, 140);
+
+    // Draw crosshair
+    lctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    lctx.lineWidth = 1;
+    lctx.strokeRect(60, 60, zoom, zoom);
+
+    // Show color
+    const pixel = ctx.getImageData(imgX, imgY, 1, 1).data;
+    const hex = rgbToHex(pixel[0], pixel[1], pixel[2]);
+    loupeColor.textContent = hex;
+    loupe.style.borderColor = hex;
+  });
+
+  canvas.addEventListener('mouseleave', () => { loupe.style.display = 'none'; });
+
+  // Left click: single pixel sample
+  canvas.addEventListener('click', e => {
+    const rect = canvas.getBoundingClientRect();
+    const imgX = Math.round((e.clientX - rect.left) / pickerScale);
+    const imgY = Math.round((e.clientY - rect.top) / pickerScale);
+    const pixel = ctx.getImageData(imgX, imgY, 1, 1).data;
+    addPickedColor(pixel[0], pixel[1], pixel[2], imgX, imgY, '1px');
+  });
+
+  // Right click: 5x5 average sample
+  canvas.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const imgX = Math.round((e.clientX - rect.left) / pickerScale);
+    const imgY = Math.round((e.clientY - rect.top) / pickerScale);
+    const data = ctx.getImageData(imgX - 2, imgY - 2, 5, 5).data;
+    let r = 0, g = 0, b = 0, count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      r += data[i]; g += data[i+1]; b += data[i+2]; count++;
+    }
+    addPickedColor(Math.round(r/count), Math.round(g/count), Math.round(b/count), imgX, imgY, '5x5 avg');
+  });
+}
+
+function addPickedColor(r, g, b, imgX, imgY, sampleType) {
+  const hex = rgbToHex(r, g, b);
+  const hsl = rgbToHsl(r, g, b);
+  const temp = getColorTemp(hsl.h, hsl.s);
+  const posX = ((imgX / hiddenCanvas.width) * 100).toFixed(0);
+  const posY = ((imgY / hiddenCanvas.height) * 100).toFixed(0);
+
+  pickedColors.push({ hex, r, g, b, hsl, temp, posX, posY, sampleType });
+  renderPickedColors();
+
+  // Flash indicator on canvas
+  const canvas = document.getElementById('pickerCanvas');
+  const pctx = canvas.getContext('2d');
+  pctx.beginPath();
+  pctx.arc(imgX * pickerScale, imgY * pickerScale, 6, 0, Math.PI * 2);
+  pctx.fillStyle = '#34D399';
+  pctx.fill();
+  pctx.strokeStyle = '#fff';
+  pctx.lineWidth = 2;
+  pctx.stroke();
+}
+
+function renderPickedColors() {
+  const list = document.getElementById('pickedList');
+  document.getElementById('pickCount').textContent = pickedColors.length;
+  list.innerHTML = '';
+
+  pickedColors.forEach((c, i) => {
+    list.innerHTML += `
+      <div class="picked-item">
+        <div class="picked-swatch" style="background:${c.hex}"></div>
+        <div>
+          <div class="picked-hex">${c.hex}</div>
+          <div class="picked-meta">${c.temp} · ${c.sampleType} · pos ${c.posX}%,${c.posY}%</div>
+        </div>
+        <button class="picked-remove" onclick="removePick(${i})">x</button>
+      </div>
+    `;
+  });
+
+  document.getElementById('pickedActions').style.display = pickedColors.length > 0 ? 'flex' : 'none';
+}
+
+function removePick(i) {
+  pickedColors.splice(i, 1);
+  renderPickedColors();
+}
+
+function clearPicks() {
+  pickedColors = [];
+  renderPickedColors();
+  // Redraw canvas
+  if (loadedImage) {
+    const canvas = document.getElementById('pickerCanvas');
+    const pctx = canvas.getContext('2d');
+    pctx.drawImage(loadedImage, 0, 0, canvas.width, canvas.height);
+  }
+}
+
+function generateFromPicks() {
+  if (pickedColors.length < 2) { alert('Pick at least 2 colors'); return; }
+
+  const gradientLines = pickedColors.map(c => {
+    const fade = 55 + Math.round(Math.random() * 20);
+    return `  radial-gradient(ellipse at ${c.posX}% ${c.posY}%, ${c.hex} 0%, transparent ${fade}%)`;
+  });
+
+  const css = `background:\n${gradientLines.join(',\n')},\n  #0C0C0E;`;
+
+  document.getElementById('gradientCode').textContent = css;
+  document.getElementById('gradientPreview').style.cssText = css;
+  document.getElementById('results').style.display = 'block';
+
+  // Also show the picked colors in the grid
+  const grid = document.getElementById('colorGrid');
+  grid.innerHTML = '';
+  pickedColors.forEach(c => {
+    const textColor = c.hsl.l > 30 ? '#000' : '#fff';
+    grid.innerHTML += `
+      <div class="color-card">
+        <div class="color-swatch" style="background:${c.hex}">
+          <span style="color:${textColor};background:${textColor === '#000' ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)'}">${c.hex}</span>
+        </div>
+        <div class="color-info">
+          <div>
+            <div class="color-hex">${c.hex}</div>
+            <div class="color-temp">${c.temp} · H${c.hsl.h} S${c.hsl.s}% L${c.hsl.l}% · at ${c.posX}%,${c.posY}%</div>
+          </div>
+        </div>
+      </div>
+    `;
+  });
+
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ============ CLUSTER MODE ============
+['minBright', 'maxBright', 'numClusters'].forEach(id => {
+  document.getElementById(id).addEventListener('input', e => {
+    document.getElementById(id + 'Val').textContent = e.target.value;
+  });
+});
+
+function setupRegionSelect(img) {
+  const regionCanvas = document.getElementById('regionCanvas');
+  const rctx = regionCanvas.getContext('2d');
+  const maxW = Math.min(500, window.innerWidth - 64);
+  const scale = maxW / img.width;
+  regionCanvas.width = img.width * scale;
+  regionCanvas.height = img.height * scale;
+  rctx.drawImage(img, 0, 0, regionCanvas.width, regionCanvas.height);
+
+  let startX, startY, dragging = false;
+  const wrap = document.getElementById('regionWrap');
+  let overlay = wrap.querySelector('.region-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.className = 'region-overlay';
+    wrap.appendChild(overlay);
+  }
+
+  regionCanvas.addEventListener('mousedown', e => {
+    const rect = regionCanvas.getBoundingClientRect();
+    startX = e.clientX - rect.left;
+    startY = e.clientY - rect.top;
+    dragging = true;
+    overlay.style.display = 'block';
+  });
+
+  regionCanvas.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const rect = regionCanvas.getBoundingClientRect();
+    const curX = e.clientX - rect.left;
+    const curY = e.clientY - rect.top;
+    overlay.style.left = Math.min(startX, curX) + 'px';
+    overlay.style.top = Math.min(startY, curY) + 'px';
+    overlay.style.width = Math.abs(curX - startX) + 'px';
+    overlay.style.height = Math.abs(curY - startY) + 'px';
+  });
+
+  regionCanvas.addEventListener('mouseup', e => {
+    if (!dragging) return;
+    dragging = false;
+    const rect = regionCanvas.getBoundingClientRect();
+    const curX = e.clientX - rect.left;
+    const curY = e.clientY - rect.top;
+    const x = Math.min(startX, curX) / scale;
+    const y = Math.min(startY, curY) / scale;
+    const w = Math.abs(curX - startX) / scale;
+    const h = Math.abs(curY - startY) / scale;
+    if (w > 10 && h > 10) {
+      selectedRegion = { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+      document.getElementById('analyzeRegionBtn').style.display = 'inline-block';
+    }
+  });
+}
+
+document.getElementById('analyzeBtn').addEventListener('click', () => { selectedRegion = null; analyze(); });
+document.getElementById('analyzeRegionBtn').addEventListener('click', () => analyze());
+
+function analyze() {
+  const minB = parseInt(document.getElementById('minBright').value);
+  const maxB = parseInt(document.getElementById('maxBright').value);
+  const k = parseInt(document.getElementById('numClusters').value);
+
+  // Gather excluded colors
+  const excludeColors = [];
+  document.querySelectorAll('.exclude-chip.active').forEach(chip => {
+    const hex = chip.dataset.hex;
+    const rgb = hexToRgb(hex);
+    if (rgb) excludeColors.push(rgb);
+  });
+
+  const region = selectedRegion || { x: 0, y: 0, w: hiddenCanvas.width, h: hiddenCanvas.height };
+  const imageData = ctx.getImageData(region.x, region.y, region.w, region.h);
+  const pixels = imageData.data;
+
+  const samples = [];
+  const step = 2;
+  for (let i = 0; i < pixels.length; i += 4 * step) {
+    const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
+    const brightness = (r * 0.299 + g * 0.587 + b * 0.114) / 255 * 100;
+    if (brightness < minB || brightness > maxB) continue;
+
+    // Check if too close to an excluded color (within distance 15)
+    let excluded = false;
+    for (const ex of excludeColors) {
+      const dist = Math.sqrt((r - ex[0])**2 + (g - ex[1])**2 + (b - ex[2])**2);
+      if (dist < 15) { excluded = true; break; }
+    }
+    if (!excluded) samples.push([r, g, b]);
+  }
+
+  if (samples.length < 50) {
+    alert(`Only ${samples.length} qualifying pixels. Try widening brightness range or reducing exclusions.`);
+    return;
+  }
+
+  const clusters = kMeans(samples, k, 20);
+  clusters.sort((a, b) => b.count - a.count);
+  renderClusterResults(clusters);
+}
+
+function kMeans(data, k, maxIter) {
+  const centroids = [data[Math.floor(Math.random() * data.length)].slice()];
+  for (let c = 1; c < k; c++) {
+    const dists = data.map(p => {
+      const minD = centroids.reduce((min, cent) => Math.min(min, eucDist(p, cent)), Infinity);
+      return minD * minD;
+    });
+    const total = dists.reduce((a, b) => a + b, 0);
+    let r = Math.random() * total;
+    for (let i = 0; i < dists.length; i++) {
+      r -= dists[i];
+      if (r <= 0) { centroids.push(data[i].slice()); break; }
+    }
+  }
+
+  let assignments = new Array(data.length).fill(0);
+  for (let iter = 0; iter < maxIter; iter++) {
+    let changed = false;
+    for (let i = 0; i < data.length; i++) {
+      let minD = Infinity, minC = 0;
+      for (let c = 0; c < k; c++) {
+        const d = eucDist(data[i], centroids[c]);
+        if (d < minD) { minD = d; minC = c; }
+      }
+      if (assignments[i] !== minC) { assignments[i] = minC; changed = true; }
+    }
+    if (!changed) break;
+    const sums = Array.from({length: k}, () => [0, 0, 0]);
+    const counts = new Array(k).fill(0);
+    for (let i = 0; i < data.length; i++) {
+      const c = assignments[i];
+      sums[c][0] += data[i][0]; sums[c][1] += data[i][1]; sums[c][2] += data[i][2]; counts[c]++;
+    }
+    for (let c = 0; c < k; c++) {
+      if (counts[c] > 0) centroids[c] = [sums[c][0]/counts[c], sums[c][1]/counts[c], sums[c][2]/counts[c]];
+    }
+  }
+
+  const counts = new Array(k).fill(0);
+  for (let i = 0; i < assignments.length; i++) counts[assignments[i]]++;
+  return centroids.map((c, i) => ({
+    rgb: c.map(Math.round),
+    hex: rgbToHex(Math.round(c[0]), Math.round(c[1]), Math.round(c[2])),
+    count: counts[i],
+    pct: (counts[i] / data.length * 100).toFixed(1)
+  }));
+}
+
+function renderClusterResults(clusters) {
+  const grid = document.getElementById('colorGrid');
+  grid.innerHTML = '';
+  clusters.forEach(c => {
+    const hsl = rgbToHsl(c.rgb[0], c.rgb[1], c.rgb[2]);
+    const temp = getColorTemp(hsl.h, hsl.s);
+    const textColor = hsl.l > 30 ? '#000' : '#fff';
+    grid.innerHTML += `
+      <div class="color-card">
+        <div class="color-swatch" style="background:${c.hex}">
+          <span style="color:${textColor};background:${textColor === '#000' ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)'}">${c.hex}</span>
+        </div>
+        <div class="color-info">
+          <div>
+            <div class="color-hex">${c.hex}</div>
+            <div class="color-temp">${temp} · H${hsl.h} S${hsl.s}% L${hsl.l}%</div>
+          </div>
+          <div class="color-pct">${c.pct}%</div>
+        </div>
+      </div>
+    `;
+  });
+
+  const gradColors = clusters.filter(c => rgbToHsl(c.rgb[0], c.rgb[1], c.rgb[2]).l > 5).slice(0, 6);
+  const positions = [
+    {x:'0%',y:'0%'},{x:'100%',y:'0%'},{x:'50%',y:'5%'},
+    {x:'15%',y:'30%'},{x:'85%',y:'25%'},{x:'40%',y:'15%'}
+  ];
+  const lines = gradColors.map((c, i) => {
+    const pos = positions[i] || positions[0];
+    return `  radial-gradient(ellipse at ${pos.x} ${pos.y}, ${c.hex} 0%, transparent ${65 + Math.round(Math.random()*15)}%)`;
+  });
+  const css = `background:\n${lines.join(',\n')},\n  #0C0C0E;`;
+  document.getElementById('gradientCode').textContent = css;
+  document.getElementById('gradientPreview').style.cssText = css;
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ============ UTILS ============
+function eucDist(a, b) { return Math.sqrt((a[0]-b[0])**2 + (a[1]-b[1])**2 + (a[2]-b[2])**2); }
+
+function rgbToHex(r, g, b) {
+  return '#' + [r, g, b].map(c => c.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+function hexToRgb(hex) {
+  const m = hex.match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+  return m ? [parseInt(m[1],16), parseInt(m[2],16), parseInt(m[3],16)] : null;
+}
+
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h, s, l = (max + min) / 2;
+  if (max === min) { h = s = 0; }
+  else {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+      case g: h = ((b - r) / d + 2) / 6; break;
+      case b: h = ((r - g) / d + 4) / 6; break;
+    }
+  }
+  return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
+function getColorTemp(h, s) {
+  if (s < 8) return 'neutral gray';
+  if (h < 30) return 'warm red';
+  if (h < 60) return 'warm amber';
+  if (h < 90) return 'warm yellow';
+  if (h < 150) return 'cool green';
+  if (h < 210) return 'cool teal';
+  if (h < 260) return 'cool blue';
+  if (h < 300) return 'cool purple';
+  if (h < 340) return 'warm magenta';
+  return 'warm rose';
+}
+
+function copyGradient() {
+  navigator.clipboard.writeText(document.getElementById('gradientCode').textContent);
+  event.target.textContent = 'Copied!';
+  setTimeout(() => event.target.textContent = 'Copy CSS', 1500);
+}
+</script>
+
+</body>
+</html>

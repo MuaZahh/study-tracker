@@ -1,0 +1,133 @@
+import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Subject } from '@/src/types/database';
+import { supabase } from '@/src/lib/supabase';
+import * as db from '@/src/services/supabaseService';
+import { perf } from '@/src/lib/perf';
+
+const STORAGE_KEY = 'subjects_cache';
+
+interface SubjectsContextType {
+  subjects: Subject[];
+  loading: boolean;
+  addSubject: (name: string, iconName: string) => Promise<void>;
+  deleteSubject: (id: string) => Promise<void>;
+  refreshSubjects: () => Promise<void>;
+}
+
+const SubjectsContext = createContext<SubjectsContextType>({
+  subjects: [],
+  loading: true,
+  addSubject: async () => { },
+  deleteSubject: async () => { },
+  refreshSubjects: async () => { },
+});
+
+export const useSubjects = () => useContext(SubjectsContext);
+
+function persistSubjects(data: Subject[]) {
+  AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => { });
+}
+
+export function SubjectsProvider({ children }: { children: ReactNode }) {
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Restore from AsyncStorage on mount (instant, no network)
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!session) { setLoading(false); return; }
+      perf.start('subjects:asyncStorage');
+      AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
+        perf.end('subjects:asyncStorage');
+        if (raw) {
+          try {
+            const cached = JSON.parse(raw) as Subject[];
+            setSubjects(cached);
+            setLoading(false);
+          } catch { }
+        }
+      });
+    });
+  }, []);
+
+  const refreshSubjects = useCallback(async () => {
+    perf.start('subjects:network');
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setSubjects([]);
+        persistSubjects([]);
+        setLoading(false);
+        perf.end('subjects:network');
+        return;
+      }
+      const data = await db.fetchSubjects();
+      setSubjects((prev) => {
+        const isSame =
+          prev.length === data.length &&
+          prev.every((s, i) => s.id === data[i].id && s.name === data[i].name && s.sort_order === data[i].sort_order);
+        if (isSame) return prev;
+        persistSubjects(data);
+        return data;
+      });
+    } catch (error) {
+      console.error('Failed to fetch subjects:', error);
+    } finally {
+      perf.end('subjects:network');
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
+      if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && s) {
+        refreshSubjects();
+      } else if (event === 'SIGNED_OUT') {
+        setSubjects([]);
+        persistSubjects([]);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [refreshSubjects]);
+
+  const addSubject = useCallback(async (name: string, iconName: string) => {
+    try {
+      const newSubject = await db.createSubject(name, iconName);
+      setSubjects((prev) => {
+        const next = [...prev, newSubject];
+        persistSubjects(next);
+        return next;
+      });
+    } catch (error) {
+      console.error('Failed to create subject:', error);
+      throw error;
+    }
+  }, []);
+
+  const deleteSubject = useCallback(async (id: string) => {
+    try {
+      await db.deleteSubject(id);
+      setSubjects((prev) => {
+        const next = prev.filter((s) => s.id !== id);
+        persistSubjects(next);
+        return next;
+      });
+    } catch (error) {
+      console.error('Failed to delete subject:', error);
+      throw error;
+    }
+  }, []);
+
+  const value = useMemo(
+    () => ({ subjects, loading, addSubject, deleteSubject, refreshSubjects }),
+    [subjects, loading, addSubject, deleteSubject, refreshSubjects]
+  );
+
+  return (
+    <SubjectsContext.Provider value={value}>
+      {children}
+    </SubjectsContext.Provider>
+  );
+}

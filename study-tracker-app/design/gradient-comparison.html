@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gradient Comparison — Study Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --black: #0C0C0E;
+  --card: #1C1C20;
+  --card-2: #26262B;
+  --white: #FFFFFF;
+  --gray: #8A8A92;
+  --gray-light: #B0B0B8;
+  --gray-dark: #55555C;
+  --accent: #7C5CFC;
+  --green: #34D399;
+  --red: #F87171;
+  --orange: #FB923C;
+  --accent-dim: #2A2240;
+  --green-dim: #1A2C24;
+  --orange-dim: #2C2218;
+  --font: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: var(--font);
+  background: #08080A;
+  color: var(--white);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  padding: 48px 40px;
+}
+
+h1 {
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-bottom: 8px;
+}
+.subtitle {
+  font-size: 15px;
+  color: var(--gray);
+  max-width: 700px;
+  margin-bottom: 48px;
+  line-height: 1.6;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+  margin-bottom: 48px;
+}
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 32px;
+  margin-bottom: 48px;
+}
+
+.option {
+  background: var(--card);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 2px 16px #0A0A0C;
+}
+.option-header {
+  padding: 20px 24px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.option-name {
+  font-size: 20px;
+  font-weight: 700;
+}
+.option-badge {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+.option-desc {
+  padding: 0 24px 16px;
+  font-size: 13px;
+  color: var(--gray);
+  line-height: 1.5;
+}
+
+/* Phone mockup */
+.phone {
+  width: 220px;
+  height: 440px;
+  margin: 0 auto 20px;
+  border-radius: 28px;
+  overflow: hidden;
+  position: relative;
+  box-shadow: 0 4px 32px #00000060;
+}
+.phone-bg {
+  position: absolute;
+  inset: 0;
+}
+
+/* Mini UI elements inside phone */
+.phone-ui {
+  position: relative;
+  z-index: 1;
+  padding: 40px 16px 16px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.phone-status {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--white);
+  opacity: 0.5;
+  text-align: center;
+  margin-bottom: 20px;
+}
+.phone-greeting {
+  font-size: 9px;
+  color: var(--gray);
+  margin-bottom: 4px;
+}
+.phone-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+.phone-card {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 8px;
+  box-shadow: 0 2px 8px #0A0A0C40;
+}
+.phone-card-title {
+  font-size: 10px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.phone-card-stat {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.phone-card-sub {
+  font-size: 8px;
+  color: var(--gray);
+  margin-top: 2px;
+}
+.phone-mini-card {
+  background: var(--card);
+  border-radius: 10px;
+  padding: 10px;
+  box-shadow: 0 2px 8px #0A0A0C40;
+}
+.phone-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.phone-row > * { flex: 1; }
+.phone-bar {
+  height: 4px;
+  background: var(--card-2);
+  border-radius: 2px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+.phone-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+}
+.phone-tab-bar {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-around;
+  padding: 8px 0 4px;
+  background: #111114;
+  border-radius: 14px 14px 0 0;
+}
+.phone-tab {
+  text-align: center;
+  font-size: 7px;
+  color: var(--gray-dark);
+}
+.phone-tab.active { color: var(--white); }
+.phone-tab-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  margin: 0 auto 2px;
+}
+
+/* Color dots showing which colors are in the gradient */
+.color-dots {
+  display: flex;
+  gap: 6px;
+  padding: 0 24px 20px;
+  flex-wrap: wrap;
+}
+.color-dot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--gray-dark);
+}
+.color-dot-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid #FFFFFF10;
+}
+</style>
+</head>
+<body>
+
+<h1>Background Gradients</h1>
+<p class="subtitle">5 options — all very subtle. Colors are barely perceptible tints, widely spread, fading softly into the dark base. You should feel warmth without consciously seeing any individual color.</p>
+
+<div class="grid">
+
+<!-- OPTION A: Aurora -->
+<div class="option">
+  <div class="option-header">
+    <div class="option-name">A. Aurora</div>
+    <div class="option-badge">3 colors</div>
+  </div>
+  <div class="option-desc">Cool purple top-left, hint of teal far right, faint amber at top. Each widely spaced and barely there.</div>
+  <div style="display:flex;justify-content:center;padding:0 24px;">
+    <div class="phone">
+      <div class="phone-bg" style="background:
+        radial-gradient(ellipse at 0% 0%, #1C142E 0%, transparent 65%),
+        radial-gradient(ellipse at 100% 15%, #141B23 0%, transparent 60%),
+        radial-gradient(ellipse at 45% 0%, #1E1914 0%, transparent 55%),
+        var(--black);"></div>
+      <div class="phone-ui">
+        <div class="phone-status">9:41</div>
+        <div class="phone-greeting">Good evening</div>
+        <div class="phone-title">Today's Revisions</div>
+        <div class="phone-card">
+          <div class="phone-card-title">Physics</div>
+          <div class="phone-card-stat" style="color:var(--green);">3</div>
+          <div class="phone-card-sub">chapters due today</div>
+          <div class="phone-bar"><div class="phone-bar-fill" style="width:60%;background:var(--green);"></div></div>
+        </div>
+        <div class="phone-row">
+          <div class="phone-mini-card">
+            <div style="font-size:8px;color:var(--gray);">Streak</div>
+            <div style="font-size:14px;font-weight:800;color:var(--orange);">15</div>
+          </div>
+          <div class="phone-mini-card">
+            <div style="font-size:8px;color:var(--gray);">Hours</div>
+            <div style="font-size:14px;font-weight:800;">4.2</div>
+          </div>
+        </div>
+        <div class="phone-tab-bar">
+          <div class="phone-tab active"><div class="phone-tab-dot"></div>Home</div>
+          <div class="phone-tab"><div class="phone-tab-dot"></div>Subjects</div>
+          <div class="phone-tab"><div class="phone-tab-dot"></div>Timer</div>
+          <div class="phone-tab"><div class="phone-tab-dot"></div>Settings</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="color-dots">
+    <div class="color-dot"><div class="color-dot-swatch" style="background:#1C142E;"></div>Purple</div>
+    <div class="color-dot"><div class="color-dot-swatch" style="background:#141B23;"></div>Teal</div>
+    <div class="color-dot"><div class="color-dot-swatch" style="background:#1E1914;"></div>Amber</div>
+  </div>
+</div>
+
+<!-- OPTION B: Dusk -->
+<div class="option">
+  <div class="option-header">
+    <div class="option-name">B. Dusk</div>
+    <div class="option-badge">Warm</div>
+  </div>
+  <div class="option-desc">Soft rose top-left, warm amber far right, faint purple low center. Warm-leaning — cozy study feel.</div>
+  <div style="display:flex;justify-content:center;padding:0 24px;">
+    <div class="phone">
+      <div class="phone-bg" style="background:
+        radial-gradient(ellipse at 0% 0%, #1C1218 0%, transparent 65%),
+        radial-gradient(ellipse at 100% 5%, #1E1A10 0%, transparent 60%),
+        radial-gradient(ellipse at 45% 40%, #141020 0%, transparent 65%),
+        var(--black);"></div>
+      <div class="phone-ui">
+        <div class="phone-status">9:41</div>
+        <div class="phone-greeting">Good evening</div>
+        <div class="phone-title">Today's Revisions</div>
+        <div class="phone-card">
+          <div class="phone-card-title">Physics</div>
+          <div class="phone-card-stat" style="color:var(--green);">3</div>
+          <div class="phone-card-sub">chapters due today</div>
+          <div class="phone-bar"><div class="phone-bar-fill" style="width:60%;background:var(--green);"></div></div>
+        </div>
+        <div class="phone-row">
+          <div class="phone-mini-card">
+            <div style="font-size:8px;color:var(--gray);">Streak</div>
+            <div style="font-size:14px;font-weight:800;color:var(--orange);">15</div>
+          </div>
+          <div class="phone-mini-card">
+            <div style="font-size:8px;color:var(--gray);">Hours</div>
+            <div style="font-size:14px;font-weight:800;">4.2</div>
+          </div>
+        </div>
+        <div class="phone-tab-bar">
+          <div class="phone-tab active"><div class="phone-tab-dot"></div>Home</div>
+          <div class="phone-tab"><div class="phone-tab-dot"></div>Subjects</div>
+          <div class="phone-tab"><div class="phone-tab-dot"></div>Timer</div>
+          <div class="phone-tab"><div class="phone-tab-dot"></div>Settings</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="color-dots">
+    <div class="color-dot"><div class="color-dot-swatch" style="background:#1C1218;"></div>Rose</div>
+    <div class="color-dot"><div class="color-dot-swatch" style="background:#1E1A10;"></div>Amber</div>
+    <div class="color-dot"><div class="color-dot-swatch" style="background:#141020;"></div>Purple</div>
+  </div>
+</div>
+
+<!-- OPTION C: Cosmos -->
+<div class="option">
+  <div class="option-header">
+    <div class="option-name">C. Cosmos</div>
+    <div class="option-badge">Multi-tint</div>
+  </div>
+  <div class="option-desc">Three very different color temperatures — cool purple, warm gold, and teal — all barely visible but creating ambient depth.</div>
+  <div style="display:flex;justify-content:center;padding:0 24px;">
+    <div class="phone">
+      <div class="phone-bg" style="background:
+        radial-gradient(ellipse at 0% 0%, #1A1228 0%, transparent 60%),
+        radial-gradient(ellipse at 100% 5%, #1A180E 0%, transparent 55%),
+        radial-gradient(ellipse at 25% 45%, #0E161C 0%, transparent 65%),
+        var(--black);"></div>
+      <div class="phone-ui">
+        <div class="phone-status">9:41</div>
+        <div class="phone-greeting">Good evening</div>
+        <div class="phone-title">Today's Revisions</div>
+        <div class="phone-card">
+          <div class="phone-card-title">Physics</div>
+          <div class="phone-card-stat" style="color:var(--green);">3</div>
+          <div class="phone-card-sub">chapters due today</div>
+          <div class="phone-bar"><div class="phone-bar-fill" style="width:60%;background:var(--green);"></div></div>
+        </div>
+        <div class="phone-row">
+          <div class="phone-mini-card">
+            <div style="font-size:8px;color:var(--gray);">Streak</div>
+            <div style="font-size:14px;font-weight:800;color:var(--orange);">15</div>
+          </div>
+          <div class="phone-mini-card">
+            <div style="font-size:8px;color:var(--gray);">Hours</div>
+            <div style="font-size:14px;font-weight:800;">4.2</div>
+          </div>
+        </div>
+        <div class="phone-tab-bar">
+          <div class="phone-tab active"><div class="phone-tab-dot"></div>Home</div>
+          <div class="phone-tab"><div class="phone-tab-dot"></div>Subjects</div>
+          <div class="phone-tab"><div class="phone-tab-dot"></div>Timer</div>
+          <div class="phone-tab"><div class="phone-tab-dot"></div>Settings</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="color-dots">
+    <div class="color-dot"><div class="color-dot-swatch" style="background:#1A1228;"></div>Purple</div>
+    <div class="color-dot"><div class="color-dot-swatch" style="background:#1A180E;"></div>Gold</div>
+    <div class="color-dot"><div class="color-dot-swatch" style="background:#0E161C;"></div>Teal</div>
+  </div>
+</div>
+
+</div>
+
+<div class="grid-2">
+
+<!-- OPTION D: Amethyst -->
+<div class="option">
+  <div class="option-header">
+    <div class="option-name">D. Amethyst</div>
+    <div class="option-badge">Purple-led</div>
+  </div>
+  <div class="option-desc">Purple family only — a faint violet top-left and deeper indigo at center. Monochromatic, ties directly into the accent.</div>
+  <div style="display:flex;justify-content:center;padding:0 24px;">
+    <div class="phone">
+      <div class="phone-bg" style="background:
+        radial-gradient(ellipse at 0% 0%, #1E1230 0%, transparent 65%),
+        radial-gradient(ellipse at 55% 35%, #121020 0%, transparent 65%),
+        var(--black);"></div>
+      <div class="phone-ui">
+        <div class="phone-status">9:41</div>
+        <div class="phone-greeting">Good evening</div>
+        <div class="phone-title">Today's Revisions</div>
+        <div class="phone-card">
+          <div class="phone-card-title">Physics</div>
+          <div class="phone-card-stat" style="color:var(--green);">3</div>
+          <div class="phone-card-sub">chapters due today</div>
+          <div class="phone-bar"><div class="phone-bar-fill" style="width:60%;background:var(--green);"></div></div>
+        </div>
+        <div class="phone-row">
+          <div class="phone-mini-card">
+            <div style="font-size:8px;color:var(--gray);">Streak</div>
+            <div style="font-size:14px;font-weight:800;color:var(--orange);">15</div>
+          </div>
+          <div class="phone-mini-card">
+            <div style="font-size:8px;color:var(--gray);">Hours</div>
+            <div style="font-size:14px;font-weight:800;">4.2</div>
+          </div>
+        </div>
+        <div class="phone-tab-bar">
+          <div class="phone-tab active"><div class="phone-tab-dot"></div>Home</div>
+          <div class="phone-tab"><div class="phone-tab-dot"></div>Subjects</div>
+          <div class="phone-tab"><div class="phone-tab-dot"></div>Timer</div>
+          <div class="phone-tab"><div class="phone-tab-dot"></div>Settings</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="color-dots">
+    <div class="color-dot"><div class="color-dot-swatch" style="background:#1E1230;"></div>Violet</div>
+    <div class="color-dot"><div class="color-dot-swatch" style="background:#121020;"></div>Indigo</div>
+  </div>
+</div>
+
+<!-- OPTION E: Obsidian -->
+<div class="option">
+  <div class="option-header">
+    <div class="option-name">E. Obsidian</div>
+    <div class="option-badge">Minimal</div>
+  </div>
+  <div class="option-desc">The most restrained — just 2 barely-there hints. A whisper of purple and a touch of warmth. Almost flat black, but not quite.</div>
+  <div style="display:flex;justify-content:center;padding:0 24px;">
+    <div class="phone">
+      <div class="phone-bg" style="background:
+        radial-gradient(ellipse at 0% 0%, #161020 0%, transparent 65%),
+        radial-gradient(ellipse at 100% 10%, #181410 0%, transparent 60%),
+        var(--black);"></div>
+      <div class="phone-ui">
+        <div class="phone-status">9:41</div>
+        <div class="phone-greeting">Good evening</div>
+        <div class="phone-title">Today's Revisions</div>
+        <div class="phone-card">
+          <div class="phone-card-title">Physics</div>
+          <div class="phone-card-stat" style="color:var(--green);">3</div>
+          <div class="phone-card-sub">chapters due today</div>
+          <div class="phone-bar"><div class="phone-bar-fill" style="width:60%;background:var(--green);"></div></div>
+        </div>
+        <div class="phone-row">
+          <div class="phone-mini-card">
+            <div style="font-size:8px;color:var(--gray);">Streak</div>
+            <div style="font-size:14px;font-weight:800;color:var(--orange);">15</div>
+          </div>
+          <div class="phone-mini-card">
+            <div style="font-size:8px;color:var(--gray);">Hours</div>
+            <div style="font-size:14px;font-weight:800;">4.2</div>
+          </div>
+        </div>
+        <div class="phone-tab-bar">
+          <div class="phone-tab active"><div class="phone-tab-dot"></div>Home</div>
+          <div class="phone-tab"><div class="phone-tab-dot"></div>Subjects</div>
+          <div class="phone-tab"><div class="phone-tab-dot"></div>Timer</div>
+          <div class="phone-tab"><div class="phone-tab-dot"></div>Settings</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="color-dots">
+    <div class="color-dot"><div class="color-dot-swatch" style="background:#161020;"></div>Purple</div>
+    <div class="color-dot"><div class="color-dot-swatch" style="background:#181410;"></div>Warm</div>
+  </div>
+</div>
+
+</div>
+
+<!-- Side by side full-width comparison -->
+<h2 style="font-size:24px;font-weight:700;margin-bottom:8px;">Full-width comparison</h2>
+<p style="font-size:13px;color:var(--gray);margin-bottom:24px;">Same gradients at full width with cards on top — see how they feel as actual app backgrounds.</p>
+
+<div style="display:flex;flex-direction:column;gap:24px;margin-bottom:48px;">
+  <div style="position:relative;height:200px;border-radius:16px;overflow:hidden;">
+    <div style="position:absolute;inset:0;background:
+      radial-gradient(ellipse at 0% 0%, #1C142E 0%, transparent 65%),
+      radial-gradient(ellipse at 100% 15%, #141B23 0%, transparent 60%),
+      radial-gradient(ellipse at 45% 0%, #1E1914 0%, transparent 55%),
+      var(--black);"></div>
+    <div style="position:relative;z-index:1;padding:20px 24px;">
+      <div style="font-size:14px;font-weight:700;">A. Aurora</div>
+      <div style="font-size:11px;color:var(--gray);margin-top:4px;">Purple + Teal + Amber — 3 colors, widely spaced</div>
+      <div style="margin-top:16px;display:flex;gap:12px;">
+        <div style="background:var(--card);border-radius:12px;padding:12px 20px;box-shadow:0 2px 12px #0A0A0C40;"><div style="font-size:10px;color:var(--gray);">Card on gradient</div></div>
+        <div style="background:var(--card);border-radius:12px;padding:12px 20px;box-shadow:0 2px 12px #0A0A0C40;"><div style="font-size:10px;color:var(--gray);">Another card</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div style="position:relative;height:200px;border-radius:16px;overflow:hidden;">
+    <div style="position:absolute;inset:0;background:
+      radial-gradient(ellipse at 0% 0%, #1C1218 0%, transparent 65%),
+      radial-gradient(ellipse at 100% 5%, #1E1A10 0%, transparent 60%),
+      radial-gradient(ellipse at 45% 40%, #141020 0%, transparent 65%),
+      var(--black);"></div>
+    <div style="position:relative;z-index:1;padding:20px 24px;">
+      <div style="font-size:14px;font-weight:700;">B. Dusk</div>
+      <div style="font-size:11px;color:var(--gray);margin-top:4px;">Rose + Amber + Purple — warm-leaning</div>
+      <div style="margin-top:16px;display:flex;gap:12px;">
+        <div style="background:var(--card);border-radius:12px;padding:12px 20px;box-shadow:0 2px 12px #0A0A0C40;"><div style="font-size:10px;color:var(--gray);">Card on gradient</div></div>
+        <div style="background:var(--card);border-radius:12px;padding:12px 20px;box-shadow:0 2px 12px #0A0A0C40;"><div style="font-size:10px;color:var(--gray);">Another card</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div style="position:relative;height:200px;border-radius:16px;overflow:hidden;">
+    <div style="position:absolute;inset:0;background:
+      radial-gradient(ellipse at 0% 0%, #1A1228 0%, transparent 60%),
+      radial-gradient(ellipse at 100% 5%, #1A180E 0%, transparent 55%),
+      radial-gradient(ellipse at 25% 45%, #0E161C 0%, transparent 65%),
+      var(--black);"></div>
+    <div style="position:relative;z-index:1;padding:20px 24px;">
+      <div style="font-size:14px;font-weight:700;">C. Cosmos</div>
+      <div style="font-size:11px;color:var(--gray);margin-top:4px;">Purple + Gold + Teal — multi-temperature</div>
+      <div style="margin-top:16px;display:flex;gap:12px;">
+        <div style="background:var(--card);border-radius:12px;padding:12px 20px;box-shadow:0 2px 12px #0A0A0C40;"><div style="font-size:10px;color:var(--gray);">Card on gradient</div></div>
+        <div style="background:var(--card);border-radius:12px;padding:12px 20px;box-shadow:0 2px 12px #0A0A0C40;"><div style="font-size:10px;color:var(--gray);">Another card</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div style="position:relative;height:200px;border-radius:16px;overflow:hidden;">
+    <div style="position:absolute;inset:0;background:
+      radial-gradient(ellipse at 0% 0%, #1E1230 0%, transparent 65%),
+      radial-gradient(ellipse at 55% 35%, #121020 0%, transparent 65%),
+      var(--black);"></div>
+    <div style="position:relative;z-index:1;padding:20px 24px;">
+      <div style="font-size:14px;font-weight:700;">D. Amethyst</div>
+      <div style="font-size:11px;color:var(--gray);margin-top:4px;">Violet + Indigo — monochromatic purple</div>
+      <div style="margin-top:16px;display:flex;gap:12px;">
+        <div style="background:var(--card);border-radius:12px;padding:12px 20px;box-shadow:0 2px 12px #0A0A0C40;"><div style="font-size:10px;color:var(--gray);">Card on gradient</div></div>
+        <div style="background:var(--card);border-radius:12px;padding:12px 20px;box-shadow:0 2px 12px #0A0A0C40;"><div style="font-size:10px;color:var(--gray);">Another card</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div style="position:relative;height:200px;border-radius:16px;overflow:hidden;">
+    <div style="position:absolute;inset:0;background:
+      radial-gradient(ellipse at 0% 0%, #161020 0%, transparent 65%),
+      radial-gradient(ellipse at 100% 10%, #181410 0%, transparent 60%),
+      var(--black);"></div>
+    <div style="position:relative;z-index:1;padding:20px 24px;">
+      <div style="font-size:14px;font-weight:700;">E. Obsidian</div>
+      <div style="font-size:11px;color:var(--gray);margin-top:4px;">Purple + Warm — barely there, almost flat</div>
+      <div style="margin-top:16px;display:flex;gap:12px;">
+        <div style="background:var(--card);border-radius:12px;padding:12px 20px;box-shadow:0 2px 12px #0A0A0C40;"><div style="font-size:10px;color:var(--gray);">Card on gradient</div></div>
+        <div style="background:var(--card);border-radius:12px;padding:12px 20px;box-shadow:0 2px 12px #0A0A0C40;"><div style="font-size:10px;color:var(--gray);">Another card</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div style="text-align:center;padding:24px 0;color:var(--gray-dark);font-size:13px;">Study Tracker — Gradient Comparison · 2026</div>
+
+</body>
+</html>

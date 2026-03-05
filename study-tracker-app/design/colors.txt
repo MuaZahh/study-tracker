@@ -1,0 +1,19 @@
+Primary & Action
+Focus Blue: #2F7CF6 (Used for buttons, active tabs, interactive text, and checks)
+
+Backgrounds & Surfaces
+Off-White Background (Main Screen): #F5F5F0 (A warm, light grayish-cream)
+
+Pure White (Cards, Modals, Inputs): #FFFFFF
+
+Dimmed Overlay: Black (#000000) with roughly 40% opacity.
+
+Text & Icons
+Primary Text / Dark Icons: #222222 (A very dark gray, almost black)
+
+Secondary Text / Inactive Icons / Placeholders: #999999 (A medium gray)
+
+Status Colors
+Success Green: #28CD41 (Used for completed status and checkmarks)
+
+Destructive Red: #FF3B30 (Used for delete actions and icons)

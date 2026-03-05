@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study Tracker — Design System v3</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   DESIGN TOKENS v3 — Simplified Cal AI-inspired
+   ============================================================ */
+:root {
+  /* --- Core 5 Colors (blue-tinted darks) --- */
+  --black: #0E1117;
+  --card: #11151C;
+  --card-2: #161A24;
+  --white: #FFFFFF;
+  --gray: #8B8FA0;
+  --gray-light: #B0B4C4;
+  --gray-dark: #4A4F63;
+  --track: #2A3040;
+  --accent: #FFFFFF;
+
+  /* --- Semantic 3 --- */
+  --green: #34D399;
+  --red: #F87171;
+  --orange: #FB923C;
+
+  /* --- Derived (blue-tinted dims) --- */
+  --accent-dim: #161A24;
+  --green-dim: #142822;
+  --red-dim: #281418;
+  --orange-dim: #28201A;
+
+  /* --- Shadows --- */
+  --shadow-card: 0 2px 16px #080A10;
+  --shadow-glow: 0 4px 24px #FFFFFF12;
+  --shadow-white: 0 2px 20px #FFFFFF08;
+
+  /* --- Typography --- */
+  --font: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* --- Spacing (8px base) --- */
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px;  --sp-4: 16px;
+  --sp-5: 20px; --sp-6: 24px; --sp-8: 32px;  --sp-10: 40px;
+  --sp-12: 48px; --sp-16: 64px;
+
+  /* --- Radius --- */
+  --r-sm: 8px;  --r-md: 12px;  --r-lg: 16px;
+  --r-xl: 20px; --r-2xl: 24px; --r-full: 9999px;
+}
+
+/* ============================================================
+   RESET & BASE
+   ============================================================ */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font);
+  background: var(--black);
+  color: var(--white);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ============================================================
+   BACKGROUND GRADIENT — Corner glow bleeds
+   ============================================================ */
+.bg-glow {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    linear-gradient(to bottom, transparent 25%, #0E1117 55%),
+    radial-gradient(ellipse at 2% 2%, #1E1828 0%, transparent 65%),
+    radial-gradient(ellipse at 4% 22%, #1C2030 0%, transparent 60%),
+    radial-gradient(ellipse at 50% 10%, #222638 0%, transparent 70%),
+    radial-gradient(ellipse at 85% 1%, #2E2028 0%, transparent 65%),
+    radial-gradient(ellipse at 87% 15%, #2A2030 0%, transparent 60%),
+    radial-gradient(ellipse at 67% 36%, #242038 0%, transparent 65%),
+    #0E1117;
+}
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+.layout { display: flex; min-height: 100vh; position: relative; z-index: 1; }
+.sidebar {
+  width: 220px; position: fixed; top: 0; left: 0; bottom: 0;
+  background: #0C0E16; padding: var(--sp-6) 0; overflow-y: auto; z-index: 50;
+}
+.sidebar-logo { padding: 0 var(--sp-5); margin-bottom: var(--sp-8); }
+.sidebar-logo h2 { font-size: 16px; font-weight: 700; }
+.sidebar-logo span { font-size: 11px; color: var(--gray); }
+.sidebar-nav { list-style: none; }
+.sidebar-nav a {
+  display: flex; align-items: center; gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-5); color: var(--gray);
+  text-decoration: none; font-size: 13px; font-weight: 500;
+  transition: 120ms ease;
+}
+.sidebar-nav a:hover { color: var(--white); }
+.sidebar-nav a.active { color: var(--white); background: #FFFFFF08; }
+.sidebar-nav .nav-divider { height: 1px; background: #FFFFFF08; margin: var(--sp-3) var(--sp-5); }
+.content { margin-left: 220px; flex: 1; min-width: 0; padding: var(--sp-12) var(--sp-10); }
+
+/* ============================================================
+   SECTION STYLES
+   ============================================================ */
+.section { margin-bottom: var(--sp-16); }
+.section-badge { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-bottom: var(--sp-3); }
+.section-title { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: var(--sp-2); }
+.section-desc { font-size: 15px; color: var(--gray); line-height: 1.6; max-width: 640px; margin-bottom: var(--sp-8); }
+.subsection { margin-bottom: var(--sp-10); }
+.subsection-title { font-size: 18px; font-weight: 600; margin-bottom: var(--sp-2); }
+.subsection-desc { font-size: 13px; color: var(--gray); line-height: 1.6; margin-bottom: var(--sp-5); }
+.label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gray-dark); margin-bottom: var(--sp-3); }
+.rationale { background: var(--card); border-left: 3px solid var(--accent); border-radius: 0 var(--r-sm) var(--r-sm) 0; padding: var(--sp-4) var(--sp-5); margin-top: var(--sp-5); font-size: 13px; color: var(--gray); line-height: 1.6; }
+.rationale strong { color: var(--accent); }
+
+/* Grid helpers */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-5); }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--sp-5); }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-5); }
+.grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sp-4); }
+.flex { display: flex; gap: var(--sp-3); align-items: center; flex-wrap: wrap; }
+
+/* ============================================================
+   CARDS — No borders, elevation only
+   ============================================================ */
+.card {
+  background: var(--card);
+  border-radius: var(--r-xl);
+  padding: var(--sp-6);
+  box-shadow: var(--shadow-card);
+}
+.card-2 {
+  background: var(--card-2);
+  border-radius: var(--r-lg);
+  padding: var(--sp-5);
+}
+
+/* Swatches */
+.swatch { border-radius: var(--r-lg); overflow: hidden; background: var(--card); box-shadow: var(--shadow-card); }
+.swatch-color { height: 72px; }
+.swatch-info { padding: var(--sp-3) var(--sp-4); }
+.swatch-name { font-size: 13px; font-weight: 600; }
+.swatch-hex { font-size: 11px; color: var(--gray-dark); margin-top: 2px; }
+.swatch-use { font-size: 11px; color: var(--gray-dark); margin-top: var(--sp-1); font-style: italic; }
+
+/* ============================================================
+   BUTTONS
+   ============================================================ */
+.btn { font-family: var(--font); font-weight: 600; border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); transition: 120ms ease; white-space: nowrap; line-height: 1; }
+.btn-primary { background: var(--accent); color: var(--black); border-radius: var(--r-md); padding: 12px 20px; font-size: 13px; box-shadow: 0 4px 20px #FFFFFF12; }
+.btn-primary:hover { filter: brightness(1.15); }
+.btn-secondary { background: var(--card-2); color: var(--white); border-radius: var(--r-md); padding: 12px 20px; font-size: 13px; }
+.btn-ghost { background: transparent; color: var(--gray-light); border-radius: var(--r-md); padding: 10px 16px; font-size: 13px; }
+.btn-ghost:hover { background: #FFFFFF08; }
+.btn-danger { background: var(--red); color: var(--white); border-radius: var(--r-md); padding: 12px 20px; font-size: 13px; }
+.btn-sm { padding: 8px 14px; font-size: 11px; border-radius: var(--r-sm); }
+.btn-lg { padding: 16px 28px; font-size: 16px; border-radius: var(--r-lg); }
+.btn-icon { width: 40px; height: 40px; padding: 0; border-radius: var(--r-full); background: var(--card-2); color: var(--white); }
+.btn-fab { width: 56px; height: 56px; padding: 0; border-radius: var(--r-full); background: var(--white); color: var(--black); font-size: 24px; box-shadow: 0 4px 24px #FFFFFF18; }
+.btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* ============================================================
+   INPUTS
+   ============================================================ */
+.input { font-family: var(--font); font-size: 13px; color: var(--white); background: var(--card-2); border: none; border-radius: var(--r-md); padding: 12px 16px; width: 100%; outline: none; transition: 120ms ease; }
+.input::placeholder { color: var(--gray-dark); }
+.input:focus { box-shadow: 0 0 0 2px var(--accent); }
+.input-label { font-size: 13px; font-weight: 500; color: var(--gray); margin-bottom: 6px; display: block; }
+
+/* Toggle */
+.toggle { width: 44px; height: 24px; border-radius: 12px; background: var(--card-2); position: relative; cursor: pointer; transition: 120ms ease; }
+.toggle.on { background: var(--accent); }
+.toggle-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--white); position: absolute; top: 3px; left: 3px; transition: 120ms ease; }
+.toggle.on .toggle-thumb { left: 23px; }
+
+/* ============================================================
+   BADGES
+   ============================================================ */
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--r-full); font-size: 11px; font-weight: 600; }
+.badge-due { background: var(--red-dim); color: var(--red); }
+.badge-upcoming { background: var(--orange-dim); color: var(--orange); }
+.badge-done { background: var(--green-dim); color: var(--green); }
+.badge-neutral { background: var(--card-2); color: var(--gray); }
+
+/* ============================================================
+   PROGRESS
+   ============================================================ */
+.prog-track { height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; }
+.prog-fill { height: 100%; border-radius: 3px; }
+
+/* ============================================================
+   TOASTS
+   ============================================================ */
+.toast { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); font-size: 13px; font-weight: 500; max-width: 360px; }
+.toast-icon { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+.toast-success { background: var(--green-dim); color: var(--green); }
+.toast-success .toast-icon { background: #1E3C2C; }
+.toast-error { background: var(--red-dim); color: var(--red); }
+.toast-error .toast-icon { background: #3C1E1E; }
+.toast-warning { background: var(--orange-dim); color: var(--orange); }
+.toast-warning .toast-icon { background: #3C2C1A; }
+
+/* ============================================================
+   TAB BAR
+   ============================================================ */
+.tab-bar {
+  display: flex; align-items: center; justify-content: space-around;
+  background: #0C0E16; border-radius: var(--r-2xl) var(--r-2xl) 0 0;
+  padding: 8px 0 16px; position: relative;
+  box-shadow: 0 -2px 20px #0A0A0C;
+}
+.tab-item { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; padding: 4px 16px; }
+.tab-icon { color: var(--gray-dark); transition: 120ms ease; line-height: 0; }
+.tab-label { font-size: 10px; font-weight: 500; color: var(--gray-dark); transition: 120ms ease; }
+.tab-item.active .tab-icon { color: var(--white); }
+.tab-item.active .tab-label { color: var(--white); }
+.tab-fab { position: absolute; top: -28px; right: 20px; }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+<div class="layout">
+
+<!-- SIDEBAR (design system nav) -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <h2>Study Tracker</h2>
+    <span>Design System v3</span>
+  </div>
+  <ul class="sidebar-nav">
+    <li><a href="#colors" class="active">Colors</a></li>
+    <li><a href="#gradient">Gradient</a></li>
+    <li><a href="#typography">Typography</a></li>
+    <li><a href="#elevation">Elevation & Shadows</a></li>
+    <li><div class="nav-divider"></div></li>
+    <li><a href="#buttons">Buttons</a></li>
+    <li><a href="#inputs">Inputs</a></li>
+    <li><a href="#badges">Badges & Status</a></li>
+    <li><a href="#progress">Progress</a></li>
+    <li><a href="#toasts">Toasts</a></li>
+    <li><a href="#tabbar">Tab Bar</a></li>
+    <li><a href="#revisions">Revision Cards</a></li>
+  </ul>
+</aside>
+
+<!-- CONTENT -->
+<main class="content">
+
+<!-- HERO -->
+<div class="section">
+  <div class="section-badge">DESIGN SYSTEM v3</div>
+  <h1 style="font-size:48px;font-weight:800;letter-spacing:-0.03em;line-height:1.1;margin-bottom:var(--sp-4);">Study Tracker</h1>
+  <p class="section-desc">Stripped-back design system inspired by Cal AI. 5 core colors, 3 semantic. No card borders — elevation only. Warm gradient glow from corners. Designed for dark environments and long study sessions.</p>
+  <div class="flex" style="gap:var(--sp-3);">
+    <span class="badge" style="background:var(--accent-dim);color:var(--accent);">5 Core Colors</span>
+    <span class="badge" style="background:var(--green-dim);color:var(--green);">3 Semantic</span>
+    <span class="badge badge-neutral">Outfit</span>
+    <span class="badge badge-neutral">No Borders</span>
+  </div>
+</div>
+
+<!-- COLORS -->
+<div class="section" id="colors">
+  <div class="section-badge">FOUNDATIONS</div>
+  <h2 class="section-title">Color System</h2>
+  <p class="section-desc">5 core colors + 3 semantic. That's it. No subject palette, no muted variants grid. Color is used sparingly — only where it communicates meaning.</p>
+
+  <div class="subsection">
+    <div class="subsection-title">Core 5</div>
+    <div class="subsection-desc">The entire UI is built from these five. Dark base, card surface, white text, gray secondary, and one accent for interactive elements.</div>
+    <div class="grid-5">
+      <div class="swatch"><div class="swatch-color" style="background:var(--black);"></div><div class="swatch-info"><div class="swatch-name">Black</div><div class="swatch-hex">#0E1117</div><div class="swatch-use">Screen background</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="background:var(--card);"></div><div class="swatch-info"><div class="swatch-name">Card</div><div class="swatch-hex">#131720</div><div class="swatch-use">Cards, surfaces</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="background:var(--white);"></div><div class="swatch-info"><div class="swatch-name">White</div><div class="swatch-hex">#FFFFFF</div><div class="swatch-use">Headings, primary text</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="background:var(--gray);"></div><div class="swatch-info"><div class="swatch-name">Gray</div><div class="swatch-hex">#8A8A92</div><div class="swatch-use">Secondary text, labels</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="background:var(--accent);"></div><div class="swatch-info"><div class="swatch-name">Accent</div><div class="swatch-hex">#FFFFFF</div><div class="swatch-use">Buttons, active states</div></div></div>
+    </div>
+    <div class="rationale"><strong>Why only 5?</strong> Cal AI uses roughly this many. More colors = more decisions = less consistency. The accent is white — maximum contrast on dark, zero color distraction. Everything else is just dark surfaces + gray text.</div>
+  </div>
+
+  <div class="subsection">
+    <div class="subsection-title">Semantic 3</div>
+    <div class="subsection-desc">Green for done/success. Red for overdue/error. Orange for streaks, warnings, and upcoming items. No blue-info or yellow-warning — keep it simple.</div>
+    <div class="grid-3" style="max-width:480px;">
+      <div class="swatch"><div class="swatch-color" style="height:60px;background:var(--green);"></div><div class="swatch-info"><div class="swatch-name">Green</div><div class="swatch-hex">#34D399</div><div class="swatch-use">Done, success</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="height:60px;background:var(--red);"></div><div class="swatch-info"><div class="swatch-name">Red</div><div class="swatch-hex">#F87171</div><div class="swatch-use">Overdue, error</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="height:60px;background:var(--orange);"></div><div class="swatch-info"><div class="swatch-name">Orange</div><div class="swatch-hex">#FB923C</div><div class="swatch-use">Streaks, upcoming</div></div></div>
+    </div>
+    <div class="rationale"><strong>Why no blue/yellow/teal?</strong> Every extra color is a decision. Green/red are universal. Orange handles everything in between — streaks feel warm, warnings feel urgent. Three is enough.</div>
+  </div>
+
+  <div class="subsection">
+    <div class="subsection-title">Dim Variants</div>
+    <div class="subsection-desc">Each semantic color has one dim background variant for badges and toasts. Solid, no transparency.</div>
+    <div class="grid-4" style="max-width:560px;">
+      <div class="swatch"><div class="swatch-color" style="height:48px;background:var(--accent-dim);"></div><div class="swatch-info"><div class="swatch-name">Accent Dim</div><div class="swatch-hex">#1A1A1E</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="height:48px;background:var(--green-dim);"></div><div class="swatch-info"><div class="swatch-name">Green Dim</div><div class="swatch-hex">#1A2C24</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="height:48px;background:var(--red-dim);"></div><div class="swatch-info"><div class="swatch-name">Red Dim</div><div class="swatch-hex">#2C1A1A</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="height:48px;background:var(--orange-dim);"></div><div class="swatch-info"><div class="swatch-name">Orange Dim</div><div class="swatch-hex">#2C2218</div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- GRADIENT -->
+<div class="section" id="gradient">
+  <div class="section-badge">FOUNDATIONS</div>
+  <h2 class="section-title">Background Gradient</h2>
+  <p class="section-desc">Point Picker — colors placed at their actual sampled positions from Cal AI screenshot. Purple top-left, blue center-top, rose top-right, purple-rose mid-right. 6 colors.</p>
+  <div class="card" style="height:300px;position:relative;overflow:hidden;padding:0;">
+    <div style="position:absolute;inset:0;background:linear-gradient(to bottom, transparent 25%, #0E1117 55%), radial-gradient(ellipse at 2% 2%, #1E1828 0%, transparent 65%), radial-gradient(ellipse at 4% 22%, #1C2030 0%, transparent 60%), radial-gradient(ellipse at 50% 10%, #222638 0%, transparent 70%), radial-gradient(ellipse at 85% 1%, #2E2028 0%, transparent 65%), radial-gradient(ellipse at 87% 15%, #2A2030 0%, transparent 60%), radial-gradient(ellipse at 67% 36%, #242038 0%, transparent 65%), #0E1117;"></div>
+    <div style="position:absolute;bottom:var(--sp-5);left:var(--sp-5);z-index:1;">
+      <div style="font-size:13px;color:var(--gray);"><span style="color:var(--white);">#1E1828</span> purple · <span style="color:var(--white);">#1C2030</span> navy · <span style="color:var(--white);">#222638</span> steel · <span style="color:var(--white);">#2E2028</span> rose · <span style="color:var(--white);">#2A2030</span> mauve · <span style="color:var(--white);">#242038</span> violet</div>
+    </div>
+  </div>
+  <div class="rationale"><strong>Cal AI approach:</strong> Not tight corner spots — wide atmospheric washes that overlap and blend. The top half has warm and cool tones mixing together. The bottom fades to pure black. You see color but can't pinpoint where one ends and another begins.</div>
+</div>
+
+<!-- TYPOGRAPHY -->
+<div class="section" id="typography">
+  <div class="section-badge">FOUNDATIONS</div>
+  <h2 class="section-title">Typography</h2>
+  <p class="section-desc">Outfit. Big numbers for stats, clean hierarchy for everything else.</p>
+  <div class="card">
+    <div style="display:flex;flex-direction:column;gap:var(--sp-6);">
+      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Display · 48px · 800</div><div style="font-size:48px;font-weight:800;letter-spacing:-0.03em;line-height:1.05;">2,500</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Hero stats — hours studied, big scores</div></div>
+      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">H1 · 28px · 700</div><div style="font-size:28px;font-weight:700;letter-spacing:-0.02em;line-height:1.15;">Your Subjects</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Screen titles</div></div>
+      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">H2 · 22px · 600</div><div style="font-size:22px;font-weight:600;line-height:1.25;">Physics (9702)</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Section headings</div></div>
+      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">H3 · 18px · 600</div><div style="font-size:18px;font-weight:600;line-height:1.3;">Revisions Due</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Card headers</div></div>
+      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Body · 15px · 400</div><div style="font-size:15px;font-weight:400;color:var(--gray-light);">Next revision due in 3 days</div></div>
+      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Small · 13px · 400</div><div style="font-size:13px;font-weight:400;color:var(--gray);">Completed Mar 1 · Day 3 revision</div></div>
+      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Caption · 11px · 500</div><div style="font-size:11px;font-weight:500;color:var(--gray-dark);">4 of 12 chapters</div></div>
+      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Overline · 10px · 600 · Uppercase · +0.08em</div><div style="font-size:10px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--gray-dark);">THIS WEEK · DUE TODAY</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ELEVATION & SHADOWS -->
+<div class="section" id="elevation">
+  <div class="section-badge">FOUNDATIONS</div>
+  <h2 class="section-title">Elevation &amp; Shadows</h2>
+  <p class="section-desc">No borders. Depth comes from surface lightness. Cards float on the base through contrast alone. Shadows are subtle and dark — except on CTAs which get a colored glow.</p>
+
+  <div class="subsection">
+    <div class="subsection-title">Surface Elevation</div>
+    <div class="flex" style="gap:var(--sp-6);">
+      <div style="text-align:center;"><div style="width:100px;height:72px;background:var(--black);border-radius:var(--r-lg);margin-bottom:8px;box-shadow:inset 0 0 0 1px #FFFFFF06;"></div><div style="font-size:11px;color:var(--gray-dark);">Base</div><div style="font-size:11px;color:var(--gray-dark);">#0E1117</div></div>
+      <div style="text-align:center;"><div style="width:100px;height:72px;background:var(--card);border-radius:var(--r-lg);margin-bottom:8px;box-shadow:var(--shadow-card);"></div><div style="font-size:11px;color:var(--gray-dark);">Card</div><div style="font-size:11px;color:var(--gray-dark);">#131720</div></div>
+      <div style="text-align:center;"><div style="width:100px;height:72px;background:var(--card-2);border-radius:var(--r-lg);margin-bottom:8px;box-shadow:var(--shadow-card);"></div><div style="font-size:11px;color:var(--gray-dark);">Card-2</div><div style="font-size:11px;color:var(--gray-dark);">#1A1E2A</div></div>
+      <div style="text-align:center;"><div style="width:100px;height:72px;background:var(--accent);border-radius:var(--r-lg);margin-bottom:8px;box-shadow:var(--shadow-glow);"></div><div style="font-size:11px;color:var(--gray-dark);">CTA Glow</div><div style="font-size:11px;color:var(--gray-dark);">accent + glow</div></div>
+    </div>
+    <div class="rationale"><strong>Why no borders?</strong> Cal AI doesn't use them. The jump from base (#0E1117) to card (#131720) creates enough contrast — both carry the same blue undertone so they feel cohesive. Shadows are dark and subtle — you feel them more than see them.</div>
+  </div>
+
+  <div class="subsection">
+    <div class="subsection-title">Shadow Tokens</div>
+    <div class="flex" style="gap:var(--sp-5);">
+      <div class="card" style="padding:var(--sp-4);text-align:center;min-width:140px;"><div style="font-size:13px;font-weight:500;">Card Shadow</div><div style="font-size:11px;color:var(--gray-dark);margin-top:4px;">0 2px 16px #0A0A0C</div></div>
+      <div class="card" style="padding:var(--sp-4);text-align:center;min-width:140px;box-shadow:var(--shadow-glow);"><div style="font-size:13px;font-weight:500;">Accent Glow</div><div style="font-size:11px;color:var(--gray-dark);margin-top:4px;">0 4px 24px #1A1530</div></div>
+      <div class="card" style="padding:var(--sp-4);text-align:center;min-width:140px;box-shadow:var(--shadow-white);"><div style="font-size:13px;font-weight:500;">White Glow</div><div style="font-size:11px;color:var(--gray-dark);margin-top:4px;">0 2px 20px #FFFFFF08</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- BUTTONS -->
+<div class="section" id="buttons">
+  <div class="section-badge">COMPONENTS</div>
+  <h2 class="section-title">Buttons</h2>
+  <div class="card">
+    <div class="label">Variants</div>
+    <div class="flex" style="gap:var(--sp-4);margin-bottom:var(--sp-6);">
+      <button class="btn btn-primary">Primary</button>
+      <button class="btn btn-secondary">Secondary</button>
+      <button class="btn btn-ghost">Ghost</button>
+      <button class="btn btn-danger">Delete</button>
+      <button class="btn btn-primary" disabled>Disabled</button>
+    </div>
+    <div class="label">Sizes</div>
+    <div class="flex" style="gap:var(--sp-4);margin-bottom:var(--sp-6);">
+      <button class="btn btn-primary btn-sm">Small</button>
+      <button class="btn btn-primary">Default</button>
+      <button class="btn btn-primary btn-lg">Large</button>
+    </div>
+    <div class="label">Special</div>
+    <div class="flex" style="gap:var(--sp-4);">
+      <button class="btn btn-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
+      <button class="btn btn-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      <button class="btn btn-fab">+</button>
+    </div>
+    <div class="rationale"><strong>Why solid accent, not gradient?</strong> Keeping it clean. The accent color is strong enough on its own. The glow shadow does the heavy lifting for making it pop. FAB is white — high contrast, impossible to miss.</div>
+  </div>
+</div>
+
+<!-- INPUTS -->
+<div class="section" id="inputs">
+  <div class="section-badge">COMPONENTS</div>
+  <h2 class="section-title">Inputs</h2>
+  <div class="grid-2">
+    <div class="card">
+      <div class="label">Text Input</div>
+      <div style="margin-bottom:var(--sp-5);"><label class="input-label">Subject Name</label><input class="input" type="text" value="Mathematics" style="font-family:var(--font);"></div>
+      <div><label class="input-label">Syllabus Code</label><input class="input" type="text" placeholder="e.g. 9709" style="font-family:var(--font);"></div>
+    </div>
+    <div class="card">
+      <div class="label">Toggle</div>
+      <div class="flex" style="gap:var(--sp-6);margin-bottom:var(--sp-6);">
+        <div class="flex" style="gap:var(--sp-2);"><div class="toggle"><div class="toggle-thumb"></div></div><span style="font-size:13px;color:var(--gray);">Off</span></div>
+        <div class="flex" style="gap:var(--sp-2);"><div class="toggle on"><div class="toggle-thumb"></div></div><span style="font-size:13px;color:var(--gray);">On</span></div>
+      </div>
+      <div class="rationale"><strong>No borders on inputs either.</strong> Background color difference (card-2 inside card) creates the field boundary. Focus state uses a 2px accent ring — clear without being loud.</div>
+    </div>
+  </div>
+</div>
+
+<!-- BADGES -->
+<div class="section" id="badges">
+  <div class="section-badge">COMPONENTS</div>
+  <h2 class="section-title">Badges &amp; Status</h2>
+  <div class="card">
+    <div class="flex" style="gap:var(--sp-3);margin-bottom:var(--sp-5);">
+      <span class="badge badge-due">Overdue</span>
+      <span class="badge badge-due">3 due today</span>
+      <span class="badge badge-upcoming">Upcoming</span>
+      <span class="badge badge-done">Completed</span>
+      <span class="badge badge-neutral">IGCSE</span>
+      <span class="badge badge-neutral">A Level</span>
+    </div>
+    <div class="flex" style="gap:var(--sp-3);">
+      <span style="display:inline-flex;align-items:center;gap:8px;padding:6px 14px;background:var(--orange-dim);border-radius:var(--r-full);font-size:13px;font-weight:700;color:var(--orange);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg> 15 day streak</span>
+    </div>
+  </div>
+</div>
+
+<!-- PROGRESS -->
+<div class="section" id="progress">
+  <div class="section-badge">COMPONENTS</div>
+  <h2 class="section-title">Progress</h2>
+  <div class="grid-2">
+    <div class="card">
+      <div class="label">Circular</div>
+      <div class="flex" style="gap:var(--sp-8);margin-bottom:var(--sp-4);">
+        <div style="text-align:center;">
+          <svg width="80" height="80" viewBox="0 0 80 80"><circle cx="40" cy="40" r="34" fill="none" stroke="var(--track)" stroke-width="5"/><circle cx="40" cy="40" r="34" fill="none" stroke="var(--green)" stroke-width="5" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="85.4" transform="rotate(-90 40 40)"/><text x="40" y="44" text-anchor="middle" fill="var(--white)" font-family="Outfit" font-size="16" font-weight="700">60%</text></svg>
+          <div style="font-size:11px;color:var(--gray);margin-top:4px;">Physics</div>
+        </div>
+        <div style="text-align:center;">
+          <svg width="80" height="80" viewBox="0 0 80 80"><circle cx="40" cy="40" r="34" fill="none" stroke="var(--track)" stroke-width="5"/><circle cx="40" cy="40" r="34" fill="none" stroke="var(--white)" stroke-width="5" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="0" transform="rotate(-90 40 40)"/><path d="M28 41l8 7 16-16" fill="none" stroke="var(--green)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div style="font-size:11px;color:var(--gray);margin-top:4px;">Done</div>
+        </div>
+      </div>
+      <div class="rationale"><strong>White or green stroke only.</strong> No multi-color gradient rings — keep it clean like Cal AI. White for in-progress, green for complete.</div>
+    </div>
+    <div class="card">
+      <div class="label">Linear</div>
+      <div style="display:flex;flex-direction:column;gap:var(--sp-4);">
+        <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span>Mechanics</span><span style="color:var(--gray);">3/5</span></div><div class="prog-track"><div class="prog-fill" style="width:60%;background:var(--green);"></div></div></div>
+        <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span>Waves</span><span style="color:var(--gray);">5/5</span></div><div class="prog-track"><div class="prog-fill" style="width:100%;background:var(--green);"></div></div></div>
+        <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span>Electricity</span><span style="color:var(--red);">1/8</span></div><div class="prog-track"><div class="prog-fill" style="width:12%;background:var(--red);"></div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOASTS -->
+<div class="section" id="toasts">
+  <div class="section-badge">COMPONENTS</div>
+  <h2 class="section-title">Toasts</h2>
+  <div class="card">
+    <div style="display:flex;flex-direction:column;gap:var(--sp-3);">
+      <div class="toast toast-success"><div class="toast-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></div>Revision marked complete</div>
+      <div class="toast toast-error"><div class="toast-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></div>Failed to save changes</div>
+      <div class="toast toast-warning"><div class="toast-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 21h20L12 3z"/><path d="M12 10v4"/><path d="M12 18v.01"/></svg></div>3 revisions overdue</div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGINATION DOTS -->
+<div class="section" id="pagination">
+  <div class="section-badge">COMPONENTS</div>
+  <h2 class="section-title">Pagination Dots</h2>
+  <p class="section-desc">Horizontal page indicators for swipeable sections. All dots are circles — active is white, inactive is gray. The active dot stretches into a pill only while swiping.</p>
+  <div class="card">
+    <div style="display:flex;flex-direction:column;gap:var(--sp-6);">
+      <!-- Stationary states -->
+      <div>
+        <div style="font-size:11px;color:var(--gray);margin-bottom:var(--sp-3);">Stationary — Page 1</div>
+        <div style="display:flex;justify-content:center;align-items:center;gap:6px;">
+          <div style="width:6px;height:6px;border-radius:50%;background:var(--white);"></div>
+          <div style="width:6px;height:6px;border-radius:50%;border:1.5px solid var(--gray-dark);box-sizing:border-box;"></div>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:var(--gray);margin-bottom:var(--sp-3);">Stationary — Page 2</div>
+        <div style="display:flex;justify-content:center;align-items:center;gap:6px;">
+          <div style="width:6px;height:6px;border-radius:50%;border:1.5px solid var(--gray-dark);box-sizing:border-box;"></div>
+          <div style="width:6px;height:6px;border-radius:50%;background:var(--white);"></div>
+        </div>
+      </div>
+      <!-- Swiping state -->
+      <div>
+        <div style="font-size:11px;color:var(--gray);margin-bottom:var(--sp-3);">Swiping — transitioning 1 → 2</div>
+        <div style="display:flex;justify-content:center;align-items:center;gap:6px;">
+          <div style="width:14px;height:6px;border-radius:3px;background:var(--white);opacity:0.6;"></div>
+          <div style="width:10px;height:6px;border-radius:3px;background:var(--white);opacity:0.8;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="rationale"><strong>Pattern:</strong> At rest, all dots are equal-size circles (6×6) — active is white, inactive is gray-dark. During a swipe, the transitioning dots stretch into pills to show motion. Animates with spring timing.</div>
+</div>
+
+<!-- WEEKLY ANALYTICS -->
+<div class="section" id="weekly-analytics">
+  <div class="section-badge">COMPONENTS</div>
+  <h2 class="section-title">Weekly Analytics</h2>
+  <p class="section-desc">Second pagination page on the home screen. Shows weekly revision progress, study time, and streak in a grid layout. Replaces the revisions list when swiped.</p>
+
+  <div class="card" style="max-width:320px;">
+    <!-- Top box — Revisions completed (full width) -->
+    <div style="background:var(--card);border-radius:14px;padding:16px;margin-bottom:8px;box-shadow:0 2px 12px rgba(0,0,0,0.3);">
+      <div style="display:flex;align-items:center;gap:16px;">
+        <!-- Circle ring (bigger, green completed + red remaining) -->
+        <svg width="72" height="72" viewBox="0 0 72 72">
+          <circle cx="36" cy="36" r="29" fill="none" stroke="var(--track)" stroke-width="5"/>
+          <circle cx="36" cy="36" r="29" fill="none" stroke="var(--green)" stroke-width="5" stroke-linecap="round" stroke-dasharray="182.2" stroke-dashoffset="72.9" transform="rotate(-90 36 36)"/>
+          <g transform="translate(24,24)" fill="none" stroke="var(--white)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></g>
+        </svg>
+        <div>
+          <div style="font-size:13px;font-weight:600;">Revisions</div>
+          <div style="font-size:11px;color:var(--gray);margin-top:2px;">12 of 20 completed</div>
+          <div style="font-size:9px;color:var(--gray);margin-top:2px;">this week</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom row — two half-width boxes -->
+    <div style="display:flex;gap:8px;">
+      <!-- Study time -->
+      <div style="flex:1;background:var(--card);border-radius:14px;padding:16px;box-shadow:0 2px 12px rgba(0,0,0,0.3);">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--gray)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <div style="font-size:10px;color:var(--gray);font-weight:500;">Study Time</div>
+        </div>
+        <div style="font-size:20px;font-weight:700;">4h 32m</div>
+        <div style="font-size:9px;color:var(--gray);margin-top:2px;">this week</div>
+      </div>
+
+      <!-- Days Active -->
+      <div style="flex:1;background:var(--card);border-radius:14px;padding:16px;box-shadow:0 2px 12px rgba(0,0,0,0.3);">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+          <div style="font-size:10px;color:var(--gray);font-weight:500;">Days Active</div>
+        </div>
+        <div style="font-size:20px;font-weight:700;">5<span style="font-size:12px;font-weight:500;color:var(--gray);">/7</span></div>
+        <div style="font-size:9px;color:var(--gray);margin-top:2px;">this week</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rationale"><strong>Layout:</strong> Full-width revisions card on top with progress ring, two equal half-width cards below for study time and days active. Streak lives in the header bar (flame icon + count), always visible. All use var(--card) background.</div>
+</div>
+
+<!-- TAB BAR -->
+<div class="section" id="tabbar">
+  <div class="section-badge">COMPONENTS</div>
+  <h2 class="section-title">Tab Bar</h2>
+  <p class="section-desc">4 tabs + floating action button. Active tab is white, inactive is gray. FAB is white circle — unmissable. Inspired by Cal AI's bottom nav.</p>
+
+  <div class="subsection">
+    <div class="subsection-title">Default (Home active)</div>
+    <div style="max-width:400px;background:var(--black);border-radius:var(--r-2xl);overflow:hidden;box-shadow:var(--shadow-card);">
+      <div style="padding:var(--sp-10) var(--sp-5) var(--sp-5);text-align:center;color:var(--gray-dark);font-size:13px;">— Screen content —</div>
+      <div class="tab-bar">
+        <div class="tab-item active"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v9a1 1 0 001 1h4v-5h4v5h4a1 1 0 001-1v-9"/></svg></div><div class="tab-label">Home</div></div>
+        <div class="tab-item"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg></div><div class="tab-label">Subjects</div></div>
+        <div class="tab-item"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div><div class="tab-label">Timer</div></div>
+        <div class="tab-item"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="3" y1="7" x2="21" y2="7"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="17" x2="21" y2="17"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="12" r="2.5"/><circle cx="9" cy="17" r="2.5"/></svg></div><div class="tab-label">Settings</div></div>
+        <div class="tab-fab"><button class="btn btn-fab" style="font-size:22px;">+</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="subsection" style="margin-top:var(--sp-8);">
+    <div class="subsection-title">Subjects active</div>
+    <div style="max-width:400px;background:var(--black);border-radius:var(--r-2xl);overflow:hidden;box-shadow:var(--shadow-card);">
+      <div style="padding:var(--sp-10) var(--sp-5) var(--sp-5);text-align:center;color:var(--gray-dark);font-size:13px;">— Screen content —</div>
+      <div class="tab-bar">
+        <div class="tab-item"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v9a1 1 0 001 1h4v-5h4v5h4a1 1 0 001-1v-9"/></svg></div><div class="tab-label">Home</div></div>
+        <div class="tab-item active"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg></div><div class="tab-label">Subjects</div></div>
+        <div class="tab-item"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div><div class="tab-label">Timer</div></div>
+        <div class="tab-item"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="3" y1="7" x2="21" y2="7"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="17" x2="21" y2="17"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="12" r="2.5"/><circle cx="9" cy="17" r="2.5"/></svg></div><div class="tab-label">Settings</div></div>
+        <div class="tab-fab"><button class="btn btn-fab" style="font-size:22px;">+</button></div>
+      </div>
+    </div>
+    <div class="rationale"><strong>Why 4 tabs?</strong> Home (today's overview + revisions), Subjects (browse/manage), Timer (dedicated screen), Settings. The + FAB is the quick action — log a revision, add a chapter, start timer. Always accessible.</div>
+  </div>
+</div>
+
+<!-- HOME SCREEN MOCKUP -->
+<div class="section" id="revisions">
+  <div class="section-badge">SCREENS</div>
+  <h2 class="section-title">Home Screen</h2>
+  <p class="section-desc">Phone mockup showing the home screen with today's revisions, progress ring, and floating tab bar.</p>
+
+  <div style="display:flex;gap:var(--sp-8);align-items:flex-start;">
+    <!-- Phone mockup -->
+    <div style="width:280px;height:580px;background:var(--black);border-radius:32px;position:relative;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.06);flex-shrink:0;">
+      <!-- Gradient background -->
+      <div style="position:absolute;inset:0;background:linear-gradient(to bottom, transparent 35%, #0E1117 70%),radial-gradient(ellipse at 2% 2%, #1E1828 0%, transparent 65%),radial-gradient(ellipse at 4% 22%, #1C2030 0%, transparent 60%),radial-gradient(ellipse at 50% 10%, #222638 0%, transparent 70%),radial-gradient(ellipse at 85% 1%, #2E2028 0%, transparent 65%),radial-gradient(ellipse at 87% 15%, #2A2030 0%, transparent 60%),radial-gradient(ellipse at 67% 36%, #242038 0%, transparent 65%),#0E1117;"></div>
+
+      <!-- Content area (scrollable zone) -->
+      <div style="position:absolute;inset:0;padding:40px 16px 70px;overflow-y:auto;z-index:1;">
+        <!-- Header — App name + streak pill -->
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <div style="font-size:13px;font-weight:700;color:var(--white);">Recall</div>
+          <div style="display:flex;align-items:center;gap:3px;background:var(--black);border-radius:10px;padding:4px 8px;">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1 4-2 6-2 10a4 4 0 008 0c0-4-3-6-2-10"/></svg>
+            <div style="font-size:9px;font-weight:700;color:var(--orange);">5</div>
+          </div>
+        </div>
+
+        <!-- Calendar strip (Cal AI style — dashed borders, bigger) -->
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:2px;">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="font-size:7px;font-weight:500;color:var(--gray);">Fri</div>
+            <div style="width:30px;height:30px;border-radius:50%;border:1.5px dashed var(--gray-dark);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--gray);">27</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="font-size:7px;font-weight:500;color:var(--gray);">Sat</div>
+            <div style="width:30px;height:30px;border-radius:50%;border:1.5px dashed var(--gray-dark);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--gray);">28</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="font-size:7px;font-weight:500;color:var(--gray);">Sun</div>
+            <div style="width:30px;height:30px;border-radius:50%;border:1.5px dashed var(--gray-dark);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--gray);">01</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="font-size:7px;font-weight:500;color:var(--gray);">Mon</div>
+            <div style="width:30px;height:30px;border-radius:50%;border:1.5px dashed var(--gray-dark);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--gray);">02</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="font-size:7px;font-weight:500;color:var(--gray);">Tue</div>
+            <div style="width:30px;height:30px;border-radius:50%;border:1.5px dashed var(--gray-dark);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--gray);">03</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="font-size:7px;font-weight:600;color:var(--white);">Wed</div>
+            <div style="width:30px;height:30px;border-radius:50%;background:var(--white);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--black);">04</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="font-size:7px;font-weight:500;color:var(--gray);">Thu</div>
+            <div style="width:30px;height:30px;border-radius:50%;border:1.5px dashed var(--gray-dark);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--gray);">05</div>
+          </div>
+        </div>
+
+        <!-- Swipeable content area (fixed height, flex column) -->
+        <div>
+          <!-- Header -->
+          <div style="margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;">
+              <div style="font-size:18px;font-weight:600;">Today's Revisions</div>
+              <div style="font-size:9px;color:var(--gray);font-weight:500;">1 of 4</div>
+            </div>
+            <!-- Progress bar — 4 segments -->
+            <div style="display:flex;gap:3px;">
+              <div style="flex:1;height:4px;border-radius:2px;background:var(--green);"></div>
+              <div style="flex:1;height:4px;border-radius:2px;background:var(--track);"></div>
+              <div style="flex:1;height:4px;border-radius:2px;background:var(--track);"></div>
+              <div style="flex:1;height:4px;border-radius:2px;background:var(--track);"></div>
+            </div>
+          </div>
+
+          <!-- Revision card (grows to fill) -->
+          <div style="background:var(--card);border-radius:14px;padding:4px 0;box-shadow:0 2px 12px rgba(0,0,0,0.3);">
+            <!-- Physics - Mechanics (unchecked) -->
+            <div style="padding:9px 12px;display:flex;align-items:center;gap:10px;">
+              <div style="width:26px;height:26px;border-radius:7px;background:#1E2636;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:10px;font-weight:600;">Mechanics</div>
+                <div style="font-size:7px;color:var(--gray);margin-top:1px;">Physics · Ch. 3</div>
+              </div>
+              <div style="width:16px;height:16px;border-radius:4px;border:1.5px solid var(--gray-dark);flex-shrink:0;"></div>
+            </div>
+
+            <!-- Divider -->
+            <div style="height:1px;background:rgba(255,255,255,0.04);margin:0 12px;"></div>
+
+            <!-- Chemistry - Organic (unchecked) -->
+            <div style="padding:9px 12px;display:flex;align-items:center;gap:10px;">
+              <div style="width:26px;height:26px;border-radius:7px;background:#1E2627;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v4H9z"/><path d="M7 7h10l2 13H5L7 7z"/></svg>
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:10px;font-weight:600;">Organic Chemistry</div>
+                <div style="font-size:7px;color:var(--gray);margin-top:1px;">Chemistry · Ch. 1</div>
+              </div>
+              <div style="width:16px;height:16px;border-radius:4px;border:1.5px solid var(--gray-dark);flex-shrink:0;"></div>
+            </div>
+
+            <!-- Divider -->
+            <div style="height:1px;background:rgba(255,255,255,0.04);margin:0 12px;"></div>
+
+            <!-- Physics - Waves (checked) -->
+            <div style="padding:9px 12px;display:flex;align-items:center;gap:10px;opacity:0.45;">
+              <div style="width:26px;height:26px;border-radius:7px;background:#1E2636;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:10px;font-weight:600;color:var(--gray);text-decoration:line-through;">Waves</div>
+                <div style="font-size:7px;color:var(--gray-dark);margin-top:1px;">Physics · Ch. 5</div>
+              </div>
+              <div style="width:16px;height:16px;border-radius:4px;background:#1A3A2A;border:1.5px solid #2D6B4A;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+              </div>
+            </div>
+
+            <!-- Divider -->
+            <div style="height:1px;background:rgba(255,255,255,0.04);margin:0 12px;"></div>
+
+            <!-- Maths - Differentiation (unchecked) -->
+            <div style="padding:9px 12px;display:flex;align-items:center;gap:10px;">
+              <div style="width:26px;height:26px;border-radius:7px;background:#262230;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C084FC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4z"/><path d="M14 4h6v6h-6z"/><path d="M4 14h6v6H4z"/><path d="M17 14v6"/><path d="M14 17h6"/></svg>
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:10px;font-weight:600;">Differentiation</div>
+                <div style="font-size:7px;color:var(--gray);margin-top:1px;">Maths · Ch. 2</div>
+              </div>
+              <div style="width:16px;height:16px;border-radius:4px;border:1.5px solid var(--gray-dark);flex-shrink:0;"></div>
+            </div>
+          </div>
+
+          <!-- Pagination dots (2 pages) -->
+          <div style="display:flex;justify-content:center;align-items:center;gap:5px;padding-top:12px;">
+            <div style="width:5px;height:5px;border-radius:50%;background:var(--white);"></div>
+            <div style="width:5px;height:5px;border-radius:50%;border:1.5px solid var(--gray-dark);box-sizing:border-box;"></div>
+          </div>
+        </div>
+
+        <!-- Insight -->
+        <div style="font-size:18px;font-weight:600;margin-top:16px;margin-bottom:10px;">Insights</div>
+        <div style="background:var(--card);border-radius:12px;padding:11px 12px;box-shadow:0 2px 12px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;">
+          <div style="width:26px;height:26px;border-radius:7px;background:#1E2636;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:9px;font-weight:600;">Physics needs attention</div>
+            <div style="font-size:7px;color:var(--gray);margin-top:1px;">3 chapters overdue · last studied 4 days ago</div>
+          </div>
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--gray-dark)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </div>
+      </div>
+
+      <!-- Tab bar — floating pill + FAB -->
+      <div style="position:absolute;bottom:10px;left:12px;right:12px;z-index:999;display:flex;align-items:center;background:transparent;">
+        <!-- Left: Navigation Pill -->
+        <div style="flex:1;display:flex;align-items:center;justify-content:space-around;background:var(--card);border-radius:40px;padding:10px 24px;margin-right:10px;box-shadow:0 4px 20px rgba(0,0,0,0.4);">
+          <!-- Home (active — filled solid + highlight) -->
+          <div style="display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(255,255,255,0.08);border-radius:16px;padding:4px 12px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--white)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v9a1 1 0 001 1h4v-5h4v5h4a1 1 0 001-1v-9"/></svg>
+            <div style="font-size:6px;font-weight:600;color:var(--white);">Home</div>
+          </div>
+          <!-- Subjects (inactive — outline) -->
+          <div style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 12px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gray)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>
+            <div style="font-size:6px;font-weight:500;color:var(--gray);">Subjects</div>
+          </div>
+          <!-- Timer (inactive — outline) -->
+          <div style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 12px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gray)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            <div style="font-size:6px;font-weight:500;color:var(--gray);">Timer</div>
+          </div>
+        </div>
+        <!-- Right: + FAB -->
+        <div style="width:50px;height:50px;border-radius:50%;background:var(--white);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 4px 20px rgba(0,0,0,0.4);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--black)" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Annotations -->
+    <div style="display:flex;flex-direction:column;gap:var(--sp-5);padding-top:var(--sp-4);">
+      <div class="rationale"><strong>Gradient:</strong> Point Picker — fades to #0E1117 at 55%. Smoother transition into the blue-dark base.</div>
+      <div class="rationale"><strong>Cards:</strong> var(--card) #11151C — blue-tinted dark. Shadow: 0 2px 12px rgba(0,0,0,0.3). Cards feel like an extension of the background, not separate.</div>
+      <div class="rationale"><strong>Checkbox unchecked:</strong> 1.5px border, var(--gray-dark). <strong>Checked:</strong> #1A3A2A fill + #2D6B4A border + green checkmark.</div>
+      <div class="rationale"><strong>Tab bar:</strong> Taller pill with 18px icons, active icon is filled white, inactive is gray-dark stroke. + FAB replaces cog.</div>
+      <div class="rationale"><strong>Subject icons:</strong> Physics #60A5FA (blue), Chemistry #5EEAD4 (teal), Maths #C084FC (purple). Icon bg is tinted dark version.</div>
+      <div class="rationale"><strong>Calendar:</strong> Cal AI style — 30px circles with dashed borders, today filled white. Bigger and more noticeable.</div>
+    </div>
+  </div>
+</div>
+
+<!-- WEEKLY ANALYTICS MOCKUP -->
+<div class="section" id="weekly-analytics-mockup">
+  <div class="section-badge">SCREENS</div>
+  <h2 class="section-title">Home Screen — Weekly Analytics (Page 2)</h2>
+  <p class="section-desc">Phone mockup showing the weekly analytics view when swiped from the revisions page. Replaces the entire revisions content area.</p>
+
+  <div style="display:flex;gap:var(--sp-8);align-items:flex-start;">
+    <!-- Phone mockup -->
+    <div style="width:280px;height:580px;background:var(--black);border-radius:32px;position:relative;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.06);flex-shrink:0;">
+      <!-- Gradient background -->
+      <div style="position:absolute;inset:0;background:linear-gradient(to bottom, transparent 25%, #0E1117 55%),radial-gradient(ellipse at 2% 2%, #1E1828 0%, transparent 65%),radial-gradient(ellipse at 4% 22%, #1C2030 0%, transparent 60%),radial-gradient(ellipse at 50% 10%, #222638 0%, transparent 70%),radial-gradient(ellipse at 85% 1%, #2E2028 0%, transparent 65%),radial-gradient(ellipse at 87% 15%, #2A2030 0%, transparent 60%),radial-gradient(ellipse at 67% 36%, #242038 0%, transparent 65%),#0E1117;"></div>
+
+      <!-- Content area -->
+      <div style="position:absolute;inset:0;padding:40px 16px 70px;overflow-y:auto;z-index:1;">
+        <!-- Header — App name + streak pill -->
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <div style="font-size:13px;font-weight:700;color:var(--white);">Recall</div>
+          <div style="display:flex;align-items:center;gap:3px;background:var(--black);border-radius:10px;padding:4px 8px;">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1 4-2 6-2 10a4 4 0 008 0c0-4-3-6-2-10"/></svg>
+            <div style="font-size:9px;font-weight:700;color:var(--orange);">5</div>
+          </div>
+        </div>
+
+        <!-- Calendar strip (Cal AI style) -->
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:2px;">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="font-size:7px;font-weight:500;color:var(--gray);">Fri</div>
+            <div style="width:30px;height:30px;border-radius:50%;border:1.5px dashed var(--gray-dark);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--gray);">27</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="font-size:7px;font-weight:500;color:var(--gray);">Sat</div>
+            <div style="width:30px;height:30px;border-radius:50%;border:1.5px dashed var(--gray-dark);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--gray);">28</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="font-size:7px;font-weight:500;color:var(--gray);">Sun</div>
+            <div style="width:30px;height:30px;border-radius:50%;border:1.5px dashed var(--gray-dark);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--gray);">01</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="font-size:7px;font-weight:500;color:var(--gray);">Mon</div>
+            <div style="width:30px;height:30px;border-radius:50%;border:1.5px dashed var(--gray-dark);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--gray);">02</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="font-size:7px;font-weight:500;color:var(--gray);">Tue</div>
+            <div style="width:30px;height:30px;border-radius:50%;border:1.5px dashed var(--gray-dark);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--gray);">03</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="font-size:7px;font-weight:600;color:var(--white);">Wed</div>
+            <div style="width:30px;height:30px;border-radius:50%;background:var(--white);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--black);">04</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <div style="font-size:7px;font-weight:500;color:var(--gray);">Thu</div>
+            <div style="width:30px;height:30px;border-radius:50%;border:1.5px dashed var(--gray-dark);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--gray);">05</div>
+          </div>
+        </div>
+
+        <!-- Swipeable content area (fixed height, flex column — matches page 1) -->
+        <div>
+          <!-- Weekly Analytics header -->
+          <div style="font-size:18px;font-weight:600;margin-bottom:14px;">Weekly Analytics</div>
+
+          <!-- Top box — Revisions (full width) -->
+          <div style="background:var(--card);border-radius:12px;padding:14px;margin-bottom:6px;box-shadow:0 2px 12px rgba(0,0,0,0.3);">
+            <div style="display:flex;align-items:center;gap:14px;">
+              <svg width="60" height="60" viewBox="0 0 60 60">
+                <circle cx="30" cy="30" r="24" fill="none" stroke="var(--track)" stroke-width="4"/>
+                <circle cx="30" cy="30" r="24" fill="none" stroke="var(--green)" stroke-width="4" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="60.3" transform="rotate(-90 30 30)"/>
+                <g transform="translate(20,20)" fill="none" stroke="var(--white)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 2h5a3.5 3.5 0 013.5 3.5v12a2.5 2.5 0 00-2.5-2.5H1.5z"/><path d="M18.5 2h-5A3.5 3.5 0 0010 5.5v12a2.5 2.5 0 012.5-2.5h6z"/></g>
+              </svg>
+              <div>
+                <div style="font-size:12px;font-weight:600;">Revisions</div>
+                <div style="font-size:9px;color:var(--gray);margin-top:2px;">12 of 20 completed</div>
+                <div style="font-size:7px;color:var(--gray);margin-top:2px;">this week</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom row — two half-width boxes -->
+          <div style="display:flex;gap:6px;">
+            <!-- Study time -->
+            <div style="flex:1;background:var(--card);border-radius:12px;padding:14px;box-shadow:0 2px 12px rgba(0,0,0,0.3);">
+              <div style="display:flex;align-items:center;gap:4px;margin-bottom:8px;">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--gray)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                <div style="font-size:8px;color:var(--gray);font-weight:500;">Study Time</div>
+              </div>
+              <div style="font-size:18px;font-weight:700;">4h 32m</div>
+              <div style="font-size:7px;color:var(--gray);margin-top:3px;">this week</div>
+            </div>
+            <!-- Days Active -->
+            <div style="flex:1;background:var(--card);border-radius:12px;padding:14px;box-shadow:0 2px 12px rgba(0,0,0,0.3);">
+              <div style="display:flex;align-items:center;gap:4px;margin-bottom:8px;">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+                <div style="font-size:8px;color:var(--gray);font-weight:500;">Days Active</div>
+              </div>
+              <div style="font-size:18px;font-weight:700;">5<span style="font-size:10px;font-weight:500;color:var(--gray);">/7</span></div>
+              <div style="font-size:7px;color:var(--gray);margin-top:3px;">this week</div>
+            </div>
+          </div>
+
+          <!-- Pagination dots (2 pages, page 2 active) -->
+          <div style="display:flex;justify-content:center;align-items:center;gap:5px;padding-top:12px;">
+            <div style="width:5px;height:5px;border-radius:50%;border:1.5px solid var(--gray-dark);box-sizing:border-box;"></div>
+            <div style="width:5px;height:5px;border-radius:50%;background:var(--white);"></div>
+          </div>
+        </div>
+
+        <!-- Insight -->
+        <div style="font-size:18px;font-weight:600;margin-top:16px;margin-bottom:10px;">Insights</div>
+        <div style="background:var(--card);border-radius:12px;padding:11px 12px;box-shadow:0 2px 12px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;">
+          <div style="width:26px;height:26px;border-radius:7px;background:#1E2636;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:9px;font-weight:600;">Physics needs attention</div>
+            <div style="font-size:7px;color:var(--gray);margin-top:1px;">3 chapters overdue · last studied 4 days ago</div>
+          </div>
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--gray-dark)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </div>
+      </div>
+
+      <!-- Tab bar — floating pill + FAB -->
+      <div style="position:absolute;bottom:10px;left:12px;right:12px;z-index:999;display:flex;align-items:center;background:transparent;">
+        <!-- Left: Navigation Pill -->
+        <div style="flex:1;display:flex;align-items:center;justify-content:space-around;background:var(--card);border-radius:40px;padding:10px 24px;margin-right:10px;box-shadow:0 4px 20px rgba(0,0,0,0.4);">
+          <!-- Home (active — filled solid + highlight) -->
+          <div style="display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(255,255,255,0.08);border-radius:16px;padding:4px 12px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--white)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v9a1 1 0 001 1h4v-5h4v5h4a1 1 0 001-1v-9"/></svg>
+            <div style="font-size:6px;font-weight:600;color:var(--white);">Home</div>
+          </div>
+          <!-- Subjects (inactive — outline) -->
+          <div style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 12px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gray)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>
+            <div style="font-size:6px;font-weight:500;color:var(--gray);">Subjects</div>
+          </div>
+          <!-- Timer (inactive — outline) -->
+          <div style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 12px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gray)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            <div style="font-size:6px;font-weight:500;color:var(--gray);">Timer</div>
+          </div>
+        </div>
+        <!-- Right: + FAB -->
+        <div style="width:50px;height:50px;border-radius:50%;background:var(--white);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 4px 20px rgba(0,0,0,0.4);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--black)" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Annotations -->
+    <div style="display:flex;flex-direction:column;gap:var(--sp-5);padding-top:var(--sp-4);">
+      <div class="rationale"><strong>Page 2:</strong> Swipe right from Today's Revisions to see weekly stats. Calendar stays fixed, content below swaps.</div>
+      <div class="rationale"><strong>Progress ring:</strong> Green = completed, track = var(--track). Neutral unfilled portion.</div>
+      <div class="rationale"><strong>Pagination:</strong> Second dot is white (active), first is hollow ring.</div>
+    </div>
+  </div>
+</div>
+
+<!-- SUBJECTS TAB MOCKUP -->
+<div class="section" id="subjects-tab">
+  <div class="section-badge">SCREENS</div>
+  <h2 class="section-title">Subjects Tab</h2>
+  <p class="section-desc">Phone mockup showing the subjects list. Single-column rows with icon, name, subject code, chapter count, hours logged, and progress ring.</p>
+
+  <div style="display:flex;gap:var(--sp-8);align-items:flex-start;">
+    <!-- Phone mockup -->
+    <div style="width:280px;height:580px;background:var(--black);border-radius:32px;position:relative;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.06);flex-shrink:0;">
+      <!-- Gradient background -->
+      <div style="position:absolute;inset:0;background:linear-gradient(to bottom, transparent 25%, #0E1117 55%),radial-gradient(ellipse at 2% 2%, #1E1828 0%, transparent 65%),radial-gradient(ellipse at 4% 22%, #1C2030 0%, transparent 60%),radial-gradient(ellipse at 50% 10%, #222638 0%, transparent 70%),radial-gradient(ellipse at 85% 1%, #2E2028 0%, transparent 65%),radial-gradient(ellipse at 87% 15%, #2A2030 0%, transparent 60%),radial-gradient(ellipse at 67% 36%, #242038 0%, transparent 65%),#0E1117;"></div>
+
+      <!-- Content area -->
+      <div style="position:absolute;inset:0;padding:40px 16px 70px;overflow-y:auto;z-index:1;">
+        <!-- Header -->
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+          <div style="font-size:18px;font-weight:600;">Subjects</div>
+          <div style="width:26px;height:26px;border-radius:8px;background:var(--card);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.3);">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--white)" stroke-width="2" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          </div>
+        </div>
+
+        <!-- Subject list (row layout) -->
+        <div style="display:flex;flex-direction:column;gap:8px;">
+
+          <!-- Physics -->
+          <div style="background:var(--card);border-radius:14px;padding:12px;box-shadow:0 2px 12px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;">
+            <!-- Icon -->
+            <div style="width:34px;height:34px;border-radius:10px;background:#1E2636;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
+            </div>
+            <!-- Text -->
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:baseline;gap:6px;">
+                <div style="font-size:11px;font-weight:600;color:var(--white);">Physics</div>
+                <div style="font-size:8px;font-weight:400;color:var(--gray);">9702</div>
+              </div>
+              <div style="font-size:7px;color:var(--gray);margin-top:2px;">8 chapters · 12h logged</div>
+            </div>
+            <!-- Progress ring + label -->
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              <div style="text-align:right;">
+                <div style="font-size:9px;font-weight:700;color:var(--white);">5/8</div>
+                <div style="font-size:6px;font-weight:400;color:var(--gray);">chapters</div>
+              </div>
+              <svg width="42" height="42" viewBox="0 0 42 42">
+                <circle cx="21" cy="21" r="16" fill="none" stroke="var(--track)" stroke-width="3"/>
+                <circle cx="21" cy="21" r="16" fill="none" stroke="#60A5FA" stroke-width="3" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="40.2" transform="rotate(-90 21 21)"/>
+                <!-- Book icon -->
+                <g transform="translate(13,13)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg></g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Chemistry -->
+          <div style="background:var(--card);border-radius:14px;padding:12px;box-shadow:0 2px 12px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;">
+            <div style="width:34px;height:34px;border-radius:10px;background:#1E2627;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v4H9z"/><path d="M7 7h10l2 13H5L7 7z"/></svg>
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:baseline;gap:6px;">
+                <div style="font-size:11px;font-weight:600;color:var(--white);">Chemistry</div>
+                <div style="font-size:8px;font-weight:400;color:var(--gray);">9701</div>
+              </div>
+              <div style="font-size:7px;color:var(--gray);margin-top:2px;">5 chapters · 8h logged</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              <div style="text-align:right;">
+                <div style="font-size:9px;font-weight:700;color:var(--white);">2/5</div>
+                <div style="font-size:6px;font-weight:400;color:var(--gray);">chapters</div>
+              </div>
+              <svg width="42" height="42" viewBox="0 0 42 42">
+                <circle cx="21" cy="21" r="16" fill="none" stroke="var(--track)" stroke-width="3"/>
+                <circle cx="21" cy="21" r="16" fill="none" stroke="#5EEAD4" stroke-width="3" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="60.3" transform="rotate(-90 21 21)"/>
+                <g transform="translate(13,13)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg></g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Maths -->
+          <div style="background:var(--card);border-radius:14px;padding:12px;box-shadow:0 2px 12px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;">
+            <div style="width:34px;height:34px;border-radius:10px;background:#262230;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C084FC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4z"/><path d="M14 4h6v6h-6z"/><path d="M4 14h6v6H4z"/><path d="M17 14v6"/><path d="M14 17h6"/></svg>
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:baseline;gap:6px;">
+                <div style="font-size:11px;font-weight:600;color:var(--white);">Maths</div>
+                <div style="font-size:8px;font-weight:400;color:var(--gray);">9709</div>
+              </div>
+              <div style="font-size:7px;color:var(--gray);margin-top:2px;">6 chapters · 15h logged</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              <div style="text-align:right;">
+                <div style="font-size:9px;font-weight:700;color:var(--white);">5/6</div>
+                <div style="font-size:6px;font-weight:400;color:var(--gray);">chapters</div>
+              </div>
+              <svg width="42" height="42" viewBox="0 0 42 42">
+                <circle cx="21" cy="21" r="16" fill="none" stroke="var(--track)" stroke-width="3"/>
+                <circle cx="21" cy="21" r="16" fill="none" stroke="#C084FC" stroke-width="3" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="25.1" transform="rotate(-90 21 21)"/>
+                <g transform="translate(13,13)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C084FC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg></g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Biology -->
+          <div style="background:var(--card);border-radius:14px;padding:12px;box-shadow:0 2px 12px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;">
+            <div style="width:34px;height:34px;border-radius:10px;background:#1E2822;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 00-7 17"/><path d="M12 2v10"/><path d="M12 12l7 5"/><path d="M7 19a10 10 0 0010 0"/></svg>
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:baseline;gap:6px;">
+                <div style="font-size:11px;font-weight:600;color:var(--white);">Biology</div>
+                <div style="font-size:8px;font-weight:400;color:var(--gray);">9700</div>
+              </div>
+              <div style="font-size:7px;color:var(--gray);margin-top:2px;">7 chapters · 6h logged</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              <div style="text-align:right;">
+                <div style="font-size:9px;font-weight:700;color:var(--white);">2/7</div>
+                <div style="font-size:6px;font-weight:400;color:var(--gray);">chapters</div>
+              </div>
+              <svg width="42" height="42" viewBox="0 0 42 42">
+                <circle cx="21" cy="21" r="16" fill="none" stroke="var(--track)" stroke-width="3"/>
+                <circle cx="21" cy="21" r="16" fill="none" stroke="#34D399" stroke-width="3" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="70.4" transform="rotate(-90 21 21)"/>
+                <g transform="translate(13,13)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg></g>
+              </svg>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Tab bar — floating pill + FAB -->
+      <div style="position:absolute;bottom:10px;left:12px;right:12px;z-index:999;display:flex;align-items:center;background:transparent;">
+        <!-- Left: Navigation Pill -->
+        <div style="flex:1;display:flex;align-items:center;justify-content:space-around;background:var(--card);border-radius:40px;padding:10px 24px;margin-right:10px;box-shadow:0 4px 20px rgba(0,0,0,0.4);">
+          <!-- Home (inactive — outline) -->
+          <div style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 12px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gray)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v9a1 1 0 001 1h4v-5h4v5h4a1 1 0 001-1v-9"/></svg>
+            <div style="font-size:6px;font-weight:500;color:var(--gray);">Home</div>
+          </div>
+          <!-- Subjects (active — filled solid + highlight) -->
+          <div style="display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(255,255,255,0.08);border-radius:16px;padding:4px 12px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--white)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>
+            <div style="font-size:6px;font-weight:600;color:var(--white);">Subjects</div>
+          </div>
+          <!-- Timer (inactive — outline) -->
+          <div style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 12px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gray)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            <div style="font-size:6px;font-weight:500;color:var(--gray);">Timer</div>
+          </div>
+        </div>
+        <!-- Right: + FAB -->
+        <div style="width:50px;height:50px;border-radius:50%;background:var(--white);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 4px 20px rgba(0,0,0,0.4);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--black)" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Annotations -->
+    <div style="display:flex;flex-direction:column;gap:var(--sp-5);padding-top:var(--sp-4);">
+      <div class="rationale"><strong>Layout:</strong> Single-column list. Each row: icon (left) → name + code + stats (center) → progress ring (right).</div>
+      <div class="rationale"><strong>Subject code:</strong> Shown in lighter gray text next to the subject name. Only appears for onboarded subjects with a code.</div>
+      <div class="rationale"><strong>Stats:</strong> Chapter count + hours logged shown below the name in caption style.</div>
+      <div class="rationale"><strong>Progress ring:</strong> 32px ring on the right, subject accent color, percentage inside.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Footer -->
+<div style="text-align:center;padding:var(--sp-12) 0;color:var(--gray-dark);font-size:13px;">Recall Design System v3 · 2026</div>
+
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/agentation@latest/dist/toolbar.js"></script>
+</body>
+</html>
