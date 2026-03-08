@@ -1,9 +1,8 @@
-import { supabase } from '@/src/lib/supabase';
+import { supabase, getRedirectUrl } from '@/src/lib/supabase';
 import { Subject, Chapter, PastPaper, PastPaperNote, Profile, StudySession, Revision, TimerSession } from '@/src/types/database';
 import { ThemeMode } from '@/src/constants/theme';
 import { formatLocalDate } from '@/src/lib/dates';
 import * as WebBrowser from 'expo-web-browser';
-import { makeRedirectUri } from 'expo-auth-session';
 
 // ── Auth ────────────────────────────────────────────────────────────────────
 
@@ -18,7 +17,7 @@ export async function signUp(email: string, password: string, fullName: string) 
 }
 
 export async function signInWithGoogle(): Promise<{ name: string; email: string } | null> {
-  const redirectTo = makeRedirectUri({ scheme: 'studytrackerapp', path: 'auth/callback' });
+  const redirectTo = getRedirectUrl('auth/callback');
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
@@ -39,11 +38,11 @@ export async function signInWithGoogle(): Promise<{ name: string; email: string 
 
   if (!access_token || !refresh_token) throw new Error('No tokens in redirect URL');
 
-  const { error: sessionError } = await supabase.auth.setSession({ access_token, refresh_token });
+  const { data: sessionData, error: sessionError } = await supabase.auth.setSession({ access_token, refresh_token });
   if (sessionError) throw sessionError;
 
-  // Return the user's name and email from Google metadata
-  const { data: { user } } = await supabase.auth.getUser();
+  // Use the user returned by setSession — no extra network call needed
+  const user = sessionData.user;
   const name = user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? '';
   const email = user?.email ?? '';
   return { name, email };
