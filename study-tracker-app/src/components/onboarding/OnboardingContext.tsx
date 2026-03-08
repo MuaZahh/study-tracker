@@ -23,6 +23,7 @@ interface OnboardingData {
     selectedTiers: SelectedTier[];
     selectedSubjects: SelectedSubject[];
     timezoneOffset: string;
+    isGoogleAuth: boolean;
 }
 
 interface OnboardingContextType {
@@ -36,6 +37,7 @@ const defaultData: OnboardingData = {
     selectedTiers: [],
     selectedSubjects: [],
     timezoneOffset: '',
+    isGoogleAuth: false,
 };
 
 const OnboardingContext = createContext<OnboardingContextType>({
