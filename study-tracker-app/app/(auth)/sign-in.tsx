@@ -49,7 +49,10 @@ export default function SignInScreen() {
     SplashScreen.hideAsync().catch(() => {});
   }, []);
 
-  useFocusEffect(useCallback(() => { setLoading(false); }, []));
+  useFocusEffect(useCallback(() => {
+    setLoading(false);
+    setGoogleLoading(false);
+  }, []));
 
   const handleGoogleSignIn = async () => {
     if (googleLoading) return;
