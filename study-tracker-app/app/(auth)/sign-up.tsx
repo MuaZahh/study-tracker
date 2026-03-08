@@ -90,16 +90,18 @@ export default function SignUpScreen() {
     setGoogleLoading(true);
     try {
       const result = await db.signInWithGoogle();
-      if (!result) return; // user cancelled
+      if (!result) {
+        setGoogleLoading(false); // user cancelled
+        return;
+      }
       reset();
       updateData({ isGoogleAuth: true });
       navigatingRef.current = true;
       router.push('/(auth)/onboarding/step2-subjects');
       setTimeout(() => { navigatingRef.current = false; }, 1000);
     } catch (err: any) {
-      alert('Google Sign-In Failed', err.message ?? 'Something went wrong.');
-    } finally {
       setGoogleLoading(false);
+      alert('Google Sign-In Failed', err.message ?? 'Something went wrong.');
     }
   };
 
