@@ -96,8 +96,9 @@ export default function SignUpScreen() {
       }
       reset();
       updateData({ isGoogleAuth: true });
+      setGoogleLoading(false);
       navigatingRef.current = true;
-      router.push('/(auth)/onboarding/step2-subjects');
+      router.push('/(auth)/onboarding/step1-boards');
       setTimeout(() => { navigatingRef.current = false; }, 1000);
     } catch (err: any) {
       setGoogleLoading(false);
