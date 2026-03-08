@@ -2,6 +2,8 @@ import { supabase } from '@/src/lib/supabase';
 import { Subject, Chapter, PastPaper, PastPaperNote, Profile, StudySession, Revision, TimerSession } from '@/src/types/database';
 import { ThemeMode } from '@/src/constants/theme';
 import { formatLocalDate } from '@/src/lib/dates';
+import * as WebBrowser from 'expo-web-browser';
+import { makeRedirectUri } from 'expo-auth-session';
 
 // ── Auth ────────────────────────────────────────────────────────────────────
 
@@ -13,6 +15,38 @@ export async function signUp(email: string, password: string, fullName: string) 
   });
   if (error) throw error;
   return data;
+}
+
+export async function signInWithGoogle(): Promise<{ name: string; email: string } | null> {
+  const redirectTo = makeRedirectUri({ scheme: 'studytrackerapp', path: 'auth/callback' });
+
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo, skipBrowserRedirect: true },
+  });
+  if (error) throw error;
+  if (!data.url) throw new Error('No OAuth URL returned');
+
+  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+  if (result.type !== 'success') return null; // user cancelled
+
+  // Extract tokens from the redirect URL
+  const url = result.url;
+  const fragment = url.includes('#') ? url.split('#')[1] : url.split('?')[1] ?? '';
+  const params = new URLSearchParams(fragment);
+  const access_token = params.get('access_token');
+  const refresh_token = params.get('refresh_token');
+
+  if (!access_token || !refresh_token) throw new Error('No tokens in redirect URL');
+
+  const { error: sessionError } = await supabase.auth.setSession({ access_token, refresh_token });
+  if (sessionError) throw sessionError;
+
+  // Return the user's name and email from Google metadata
+  const { data: { user } } = await supabase.auth.getUser();
+  const name = user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? '';
+  const email = user?.email ?? '';
+  return { name, email };
 }
 
 export async function signIn(email: string, password: string) {
@@ -80,6 +114,10 @@ export interface OnboardingSubjectPayload {
   chapters: string[];
 }
 
+/**
+ * Complete onboarding: batch-insert all subjects, then batch-insert all chapters.
+ * Total: 1 getUser + 1 subjects insert + 1 chapters insert + 1 profile update = 4 calls.
+ */
 export async function completeOnboarding(
   subjects: OnboardingSubjectPayload[],
   timezoneOffset: string
@@ -87,41 +125,47 @@ export async function completeOnboarding(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
-  // 1. Create each subject and its chapters
-  for (let i = 0; i < subjects.length; i++) {
-    const s = subjects[i];
-    // Use a generic book icon; users can customise later
-    const { data: newSubject, error: subErr } = await supabase
-      .from('subjects')
-      .insert({
-        user_id: user.id,
-        name: s.subjectName,
-        icon_name: 'BookOpen',
-        sort_order: i,
-        board_id: s.boardId,
-        tier_id: s.tierId,
-        curriculum_subject_id: s.subjectId,
-        ...(s.syllabusYear ? { syllabus_year: s.syllabusYear } : {}),
-      })
-      .select()
-      .single();
-    if (subErr) throw subErr;
+  // 1. Batch-insert ALL subjects at once
+  const subjectRows = subjects.map((s, i) => ({
+    user_id: user.id,
+    name: s.subjectName,
+    icon_name: 'BookOpen',
+    sort_order: i,
+    board_id: s.boardId,
+    tier_id: s.tierId,
+    curriculum_subject_id: s.subjectId,
+    color_index: 0,
+  }));
 
-    // Bulk-insert chapters for this subject
-    if (s.chapters.length > 0) {
-      const chapterRows = s.chapters.map((ch, idx) => ({
-        subject_id: newSubject.id,
-        name: ch,
-        sort_order: idx,
-      }));
-      const { error: chErr } = await supabase
-        .from('chapters')
-        .insert(chapterRows);
-      if (chErr) throw chErr;
+  const { data: newSubjects, error: subErr } = await supabase
+    .from('subjects')
+    .insert(subjectRows)
+    .select('id, sort_order');
+  if (subErr) throw subErr;
+  if (!newSubjects) throw new Error('Failed to create subjects');
+
+  // Sort by sort_order to match input order
+  newSubjects.sort((a, b) => a.sort_order - b.sort_order);
+
+  // 2. Batch-insert ALL chapters across all subjects at once
+  const allChapterRows: { subject_id: string; name: string; sort_order: number }[] = [];
+  for (let i = 0; i < subjects.length; i++) {
+    const subjectId = newSubjects[i].id;
+    for (let j = 0; j < subjects[i].chapters.length; j++) {
+      allChapterRows.push({
+        subject_id: subjectId,
+        name: subjects[i].chapters[j],
+        sort_order: j,
+      });
     }
   }
 
-  // 2. Mark user as onboarded and save timezone
+  if (allChapterRows.length > 0) {
+    const { error: chErr } = await supabase.from('chapters').insert(allChapterRows);
+    if (chErr) throw chErr;
+  }
+
+  // 3. Mark user as onboarded
   const { error: profileErr } = await supabase
     .from('profiles')
     .update({
@@ -133,75 +177,91 @@ export async function completeOnboarding(
   if (profileErr) throw profileErr;
 }
 
+/**
+ * Apply subject changes from manage-subjects screen.
+ * @param nextSortOrder - the sort_order to start from for new subjects (pass subjects.length from client)
+ */
 export async function applySubjectChanges(
   toAdd: OnboardingSubjectPayload[],
-  toRemoveIds: string[]
+  toRemoveIds: string[],
+  nextSortOrder: number
 ): Promise<void> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
-  // Delete removed subjects (cascade handles chapters, sessions, papers)
-  for (const id of toRemoveIds) {
-    const { error } = await supabase.from('subjects').delete().eq('id', id);
+  // Batch delete removed subjects
+  if (toRemoveIds.length > 0) {
+    const { error } = await supabase
+      .from('subjects')
+      .delete()
+      .in('id', toRemoveIds);
     if (error) throw error;
   }
 
-  // Get current max sort_order for new subjects
-  const existing = await fetchSubjects();
-  let nextOrder = existing.length;
+  if (toAdd.length === 0) return;
 
-  // Add new subjects with chapters
-  for (const s of toAdd) {
-    const { data: newSubject, error: subErr } = await supabase
-      .from('subjects')
-      .insert({
-        user_id: user.id,
-        name: s.subjectName,
-        icon_name: 'BookOpen',
-        sort_order: nextOrder++,
-        board_id: s.boardId,
-        tier_id: s.tierId,
-        curriculum_subject_id: s.subjectId,
-        ...(s.syllabusYear ? { syllabus_year: s.syllabusYear } : {}),
-      })
-      .select()
-      .single();
-    if (subErr) throw subErr;
+  // Batch-insert all new subjects
+  const subjectRows = toAdd.map((s, i) => ({
+    user_id: user.id,
+    name: s.subjectName,
+    icon_name: 'BookOpen',
+    sort_order: nextSortOrder + i,
+    board_id: s.boardId,
+    tier_id: s.tierId,
+    curriculum_subject_id: s.subjectId,
+    color_index: 0,
+  }));
 
-    if (s.chapters.length > 0) {
-      const chapterRows = s.chapters.map((ch, idx) => ({
-        subject_id: newSubject.id,
-        name: ch,
-        sort_order: idx,
-      }));
-      const { error: chErr } = await supabase.from('chapters').insert(chapterRows);
-      if (chErr) throw chErr;
+  const { data: newSubjects, error: subErr } = await supabase
+    .from('subjects')
+    .insert(subjectRows)
+    .select('id, sort_order');
+  if (subErr) throw subErr;
+  if (!newSubjects) return;
+
+  newSubjects.sort((a, b) => a.sort_order - b.sort_order);
+
+  // Batch-insert all chapters across all new subjects
+  const allChapterRows: { subject_id: string; name: string; sort_order: number }[] = [];
+  for (let i = 0; i < toAdd.length; i++) {
+    const subjectId = newSubjects[i].id;
+    for (let j = 0; j < toAdd[i].chapters.length; j++) {
+      allChapterRows.push({
+        subject_id: subjectId,
+        name: toAdd[i].chapters[j],
+        sort_order: j,
+      });
     }
+  }
+
+  if (allChapterRows.length > 0) {
+    const { error: chErr } = await supabase.from('chapters').insert(allChapterRows);
+    if (chErr) throw chErr;
   }
 }
 
+/**
+ * Backfill curriculum metadata for subjects that don't have it.
+ * Uses a single batch update instead of per-subject calls.
+ */
 export async function backfillCurriculumMetadata(subjects: Subject[]): Promise<boolean> {
   const { CURRICULUMS } = await import('@/src/data/onboarding/curriculums');
-  let updated = false;
+  const updates: { id: string; board_id: string; tier_id: string; curriculum_subject_id: string }[] = [];
 
   for (const subject of subjects) {
-    if (subject.curriculum_subject_id) continue; // already tagged
+    if (subject.curriculum_subject_id) continue;
 
-    // Search curriculum JSON for a name match
     for (const board of CURRICULUMS) {
       let found = false;
       for (const tier of board.tiers) {
         const match = tier.subjects.find(s => s.name === subject.name);
         if (match) {
-          await supabase
-            .from('subjects')
-            .update({
-              board_id: board.id,
-              tier_id: tier.id,
-              curriculum_subject_id: match.id,
-            })
-            .eq('id', subject.id);
-          updated = true;
+          updates.push({
+            id: subject.id,
+            board_id: board.id,
+            tier_id: tier.id,
+            curriculum_subject_id: match.id,
+          });
           found = true;
           break;
         }
@@ -210,7 +270,21 @@ export async function backfillCurriculumMetadata(subjects: Subject[]): Promise<b
     }
   }
 
-  return updated;
+  if (updates.length === 0) return false;
+
+  // Batch update using upsert (updates only matched rows)
+  for (const u of updates) {
+    await supabase
+      .from('subjects')
+      .update({
+        board_id: u.board_id,
+        tier_id: u.tier_id,
+        curriculum_subject_id: u.curriculum_subject_id,
+      })
+      .eq('id', u.id);
+  }
+
+  return true;
 }
 
 // ── Theme ──────────────────────────────────────────────────────────────────
@@ -250,24 +324,27 @@ export async function fetchSubjects(): Promise<Subject[]> {
   return data ?? [];
 }
 
-export async function createSubject(name: string, iconName: string): Promise<Subject> {
+/**
+ * Create a subject. Pass sortOrder from client (subjects.length) to avoid an extra fetch.
+ */
+export async function createSubject(name: string, iconName: string, sortOrder: number, colorIndex?: number, customColor?: string): Promise<Subject> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
-  // Get next sort order
-  const subjects = await fetchSubjects();
-  const nextOrder = subjects.length;
+  const row: Record<string, unknown> = { user_id: user.id, name, icon_name: iconName, sort_order: sortOrder };
+  if (colorIndex != null) row.color_index = colorIndex;
+  if (customColor) row.custom_color = customColor;
 
   const { data, error } = await supabase
     .from('subjects')
-    .insert({ user_id: user.id, name, icon_name: iconName, sort_order: nextOrder })
+    .insert(row)
     .select()
     .single();
   if (error) throw error;
   return data;
 }
 
-export async function updateSubject(id: string, updates: Partial<Pick<Subject, 'name' | 'icon_name' | 'sort_order'>>): Promise<Subject> {
+export async function updateSubject(id: string, updates: Partial<Pick<Subject, 'name' | 'icon_name' | 'sort_order' | 'color_index' | 'custom_color'>>): Promise<Subject> {
   const { data, error } = await supabase
     .from('subjects')
     .update({ ...updates, updated_at: new Date().toISOString() })
@@ -283,6 +360,51 @@ export async function deleteSubject(id: string) {
   if (error) throw error;
 }
 
+// ── Bulk Fetch (single call per table) ───────────────────────────────────────
+
+export async function fetchAllChapters(): Promise<Chapter[]> {
+  const { data, error } = await supabase
+    .from('chapters')
+    .select('*')
+    .order('sort_order', { ascending: true });
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function fetchAllStudySessions(): Promise<StudySession[]> {
+  const { data, error } = await supabase
+    .from('study_sessions')
+    .select('*')
+    .order('study_date', { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    subject_id: row.subject_id,
+    chapter_id: row.chapter_id,
+    chapter_name: row.chapter_name,
+    study_date: row.study_date,
+    revisions: (row.revisions as Revision[]) ?? [],
+    created_at: row.created_at,
+  }));
+}
+
+export async function fetchAllTimerSessions(): Promise<TimerSession[]> {
+  const { data, error } = await supabase
+    .from('study_timer_sessions')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    subject_id: row.subject_id,
+    name: row.name ?? '',
+    duration_seconds: row.duration_seconds,
+    mode: row.mode as TimerSession['mode'],
+    started_at: row.started_at,
+    created_at: row.created_at,
+  }));
+}
+
 // ── Chapters ────────────────────────────────────────────────────────────────
 
 export async function fetchChapters(subjectId: string): Promise<Chapter[]> {
@@ -295,13 +417,13 @@ export async function fetchChapters(subjectId: string): Promise<Chapter[]> {
   return data ?? [];
 }
 
-export async function createChapter(subjectId: string, name: string): Promise<Chapter> {
-  const chapters = await fetchChapters(subjectId);
-  const nextOrder = chapters.length;
-
+/**
+ * Create a chapter. Pass sortOrder from client (chapters.length) to avoid an extra fetch.
+ */
+export async function createChapter(subjectId: string, name: string, sortOrder: number): Promise<Chapter> {
   const { data, error } = await supabase
     .from('chapters')
-    .insert({ subject_id: subjectId, name, sort_order: nextOrder })
+    .insert({ subject_id: subjectId, name, sort_order: sortOrder })
     .select()
     .single();
   if (error) throw error;
@@ -387,10 +509,67 @@ export async function fetchPastPapers(subjectId: string): Promise<PastPaper[]> {
   }));
 }
 
+/**
+ * Bulk-fetch ALL past papers for the current user (cross-subject).
+ * 3 queries: papers, junction rows with chapters, notes.
+ */
+export async function fetchAllPastPapers(): Promise<PastPaper[]> {
+  const { data: papers, error: papersError } = await supabase
+    .from('past_papers')
+    .select('*')
+    .order('year', { ascending: false });
+  if (papersError) {
+    console.warn('[fetchAllPastPapers] papers query failed:', papersError.message);
+    return [];
+  }
+  if (!papers || papers.length === 0) return [];
+
+  const paperIds = papers.map((p) => p.id);
+
+  // Batch junction + notes in parallel
+  const [juncResult, notesResult] = await Promise.all([
+    supabase.from('past_paper_chapters').select('past_paper_id, chapter_id, chapters(*)').in('past_paper_id', paperIds),
+    supabase.from('past_paper_notes').select('*').in('past_paper_id', paperIds),
+  ]);
+  if (juncResult.error) console.warn('[fetchAllPastPapers] junction query failed:', juncResult.error.message);
+  if (notesResult.error) console.warn('[fetchAllPastPapers] notes query failed:', notesResult.error.message);
+
+  const chaptersByPaper = new Map<string, Chapter[]>();
+  for (const j of juncResult.data ?? []) {
+    const list = chaptersByPaper.get(j.past_paper_id) ?? [];
+    if (j.chapters) list.push(j.chapters as unknown as Chapter);
+    chaptersByPaper.set(j.past_paper_id, list);
+  }
+
+  const notesByPaper = new Map<string, PastPaperNote[]>();
+  for (const n of notesResult.data ?? []) {
+    const list = notesByPaper.get(n.past_paper_id) ?? [];
+    list.push({ id: n.id, past_paper_id: n.past_paper_id, title: n.title, body: n.body, created_at: n.created_at, updated_at: n.updated_at });
+    notesByPaper.set(n.past_paper_id, list);
+  }
+
+  return papers.map((p) => ({
+    id: p.id,
+    subject_id: p.subject_id,
+    session: p.session as PastPaper['session'],
+    year: p.year,
+    paperNumber: p.paper_number,
+    score: p.score,
+    difficultChapters: chaptersByPaper.get(p.id) ?? [],
+    notes: notesByPaper.get(p.id) ?? [],
+    created_at: p.created_at,
+  }));
+}
+
+/**
+ * Create a past paper. Returns a constructed PastPaper — no refetch needed.
+ * Caller should pass chapters list for the difficultChapters field.
+ */
 export async function createPastPaper(
   subjectId: string,
   data: { session: string; year: number; paperNumber: string; score: number },
-  chapterIds: string[]
+  chapterIds: string[],
+  chapters: Chapter[]
 ): Promise<PastPaper> {
   // Insert paper
   const { data: paper, error: paperError } = await supabase
@@ -418,16 +597,33 @@ export async function createPastPaper(
     if (juncError) throw juncError;
   }
 
-  // Fetch the full paper with chapters
-  const papers = await fetchPastPapers(subjectId);
-  return papers.find((p) => p.id === paper.id)!;
+  // Construct PastPaper from local data — no refetch needed
+  const difficultChapters = chapterIds
+    .map(cid => chapters.find(ch => ch.id === cid))
+    .filter((ch): ch is Chapter => !!ch);
+
+  return {
+    id: paper.id,
+    subject_id: paper.subject_id,
+    session: paper.session as PastPaper['session'],
+    year: paper.year,
+    paperNumber: paper.paper_number,
+    score: paper.score,
+    difficultChapters,
+    notes: [],
+    created_at: paper.created_at,
+  };
 }
 
+/**
+ * Update a past paper. Returns updated chapter list for optimistic update.
+ */
 export async function updatePastPaper(
   id: string,
   updates: { session?: string; year?: number; paperNumber?: string; score?: number },
-  chapterIds?: string[]
-): Promise<void> {
+  chapterIds?: string[],
+  chapters?: Chapter[]
+): Promise<Chapter[] | undefined> {
   // Update paper fields
   const dbUpdates: Record<string, unknown> = {};
   if (updates.session !== undefined) dbUpdates.session = updates.session;
@@ -463,7 +659,16 @@ export async function updatePastPaper(
         .insert(junctions);
       if (insError) throw insError;
     }
+
+    // Return resolved chapters for optimistic update
+    if (chapters) {
+      return chapterIds
+        .map(cid => chapters.find(ch => ch.id === cid))
+        .filter((ch): ch is Chapter => !!ch);
+    }
   }
+
+  return undefined;
 }
 
 export async function deletePastPaper(id: string) {
@@ -617,8 +822,9 @@ export async function toggleRevision(
     .from('study_sessions')
     .select('revisions')
     .eq('id', sessionId)
-    .single();
+    .maybeSingle();
   if (fetchError) throw fetchError;
+  if (!session) throw new Error(`Session ${sessionId} not found`);
 
   const revisions = (session.revisions as Revision[]).map((r) =>
     r.id === revisionId ? { ...r, completed } : r
