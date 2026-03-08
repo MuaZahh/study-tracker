@@ -201,7 +201,7 @@ export default function SignInScreen() {
       <View style={styles.bottomLink}>
         <Text style={styles.switchText}>
           Don't have an account?{' '}
-          <Text style={styles.switchLink} onPress={() => router.replace('/(auth)/sign-up')}>
+          <Text style={styles.switchLink} onPress={() => router.replace('/(auth)/auth-choice')}>
             Sign Up
           </Text>
         </Text>

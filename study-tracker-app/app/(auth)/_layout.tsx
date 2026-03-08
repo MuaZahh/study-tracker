@@ -8,6 +8,7 @@ export default function AuthLayout() {
     <OnboardingProvider>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.offWhite } }}>
         <Stack.Screen name="sign-in" />
+        <Stack.Screen name="auth-choice" />
         <Stack.Screen name="sign-up" />
         <Stack.Screen name="forgot-password" />
         <Stack.Screen name="reset-password" />
