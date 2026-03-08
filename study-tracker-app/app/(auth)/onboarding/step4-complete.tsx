@@ -2,9 +2,10 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Rocket } from 'lucide-react-native';
+import {Rocket} from 'phosphor-react-native';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useAuth } from '@/src/components/common/AuthContext';
+import { useAlert } from '@/src/components/common/AlertContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { completeOnboarding } from '@/src/services/supabaseService';
 import { supabase } from '@/src/lib/supabase';
@@ -17,46 +18,61 @@ type Status = 'saving' | 'done' | 'error';
 export default function Step4CompleteScreen() {
     const router = useRouter();
     const { data } = useOnboarding();
-    const { signUp, signIn, setOnboarded } = useAuth();
+    const { signUp, setOnboarded } = useAuth();
+    const { alert } = useAlert();
     const { colors } = useTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
 
     const [status, setStatus] = useState<Status>('saving');
     const [errorMsg, setErrorMsg] = useState('');
 
+    // Compute summary stats from onboarding data
+    const summaryStats = useMemo(() => {
+        let totalChapters = 0;
+        data.selectedSubjects.forEach(sel => {
+            const subjectDef = getSubject(sel.boardId, sel.tierId, sel.subjectId);
+            totalChapters += subjectDef?.chapters?.length ?? 0;
+        });
+
+        const tz = data.timezoneOffset;
+        const tzLabel = tz
+            ? `GMT${tz.startsWith('-') ? tz : `+${tz.replace(/^\+/, '')}`}`
+            : null;
+
+        return {
+            subjectCount: data.selectedSubjects.length,
+            chapterCount: totalChapters,
+            timezone: tzLabel,
+        };
+    }, [data]);
+
     useEffect(() => {
-        createAccountAndSave();
+        saveOnboardingData();
     }, []);
 
-    const createAccountAndSave = async () => {
+    const saveOnboardingData = async () => {
         try {
             setStatus('saving');
 
-            // 1. Create the account (or sign in if it already exists from a previous attempt)
-            if (!data.credentials) throw new Error('Missing sign-up credentials.');
-            try {
-                await signUp(
-                    data.credentials.email,
-                    data.credentials.password,
-                    data.credentials.fullName
-                );
-            } catch (signUpErr: any) {
-                if (signUpErr?.message?.toLowerCase().includes('already registered')) {
-                    try {
-                        await signIn(data.credentials.email, data.credentials.password);
-                    } catch {
-                        throw new Error(
-                            'An account with this email already exists but the password does not match. Please go back and sign in instead.'
-                        );
+            if (!data.isGoogleAuth) {
+                // Email sign-up: create account now
+                const creds = data.credentials;
+                if (!creds) throw new Error('Missing sign-up credentials. Please go back and try again.');
+                try {
+                    await signUp(creds.email, creds.password, creds.fullName);
+                } catch (err: any) {
+                    const msg = err?.message ?? '';
+                    if (msg.toLowerCase().includes('already registered')) {
+                        throw new Error('An account with this email already exists. Please go back and sign in instead.');
                     }
-                } else {
-                    throw signUpErr;
+                    throw err;
                 }
             }
+            // Google path: already authenticated — no signUp() needed
 
-            // 2. Wait for the profile row (created by DB trigger) to exist
+            // Wait for the profile row (created by DB trigger after sign-up) to exist
             const { data: { user } } = await supabase.auth.getUser();
-            if (!user) throw new Error('Not authenticated after sign-up.');
+            if (!user) throw new Error('Not authenticated. Please go back and try again.');
             let profileFound = false;
             for (let i = 0; i < 10; i++) {
                 const { data: profile } = await supabase
@@ -69,7 +85,7 @@ export default function Step4CompleteScreen() {
             }
             if (!profileFound) throw new Error('Profile setup timed out. Please try again.');
 
-            // 3. Now save onboarding data (user is authenticated)
+            // Save onboarding data (user is already authenticated from sign-up screen)
             const subjectPayloads = data.selectedSubjects.map(sel => {
                 const subjectDef = getSubject(sel.boardId, sel.tierId, sel.subjectId);
                 return {
@@ -84,7 +100,8 @@ export default function Step4CompleteScreen() {
 
             await completeOnboarding(subjectPayloads, data.timezoneOffset);
 
-            setOnboarded(true);
+            // Don't call setOnboarded here — that triggers the auth redirect immediately.
+            // Wait for the user to tap "Let's crush it!" before navigating.
             setStatus('done');
         } catch (err: any) {
             console.error('Onboarding save error:', err);
@@ -94,17 +111,17 @@ export default function Step4CompleteScreen() {
     };
 
     const handleGoHome = () => {
-        router.replace('/(tabs)' as any);
+        setOnboarded(true);
     };
 
     return (
         <SafeAreaView style={styles.container}>
-            <StepProgressBar currentStep={4} />
+            <StepProgressBar currentStep={3} />
 
             <View style={styles.content}>
                 {status === 'saving' && (
                     <>
-                        <ActivityIndicator size="large" color={colors.focusBlue} />
+                        <ActivityIndicator size="large" color={colors.accent} />
                         <Text style={styles.loadingText}>Setting up your study tracker...</Text>
                     </>
                 )}
@@ -118,6 +135,32 @@ export default function Step4CompleteScreen() {
                         <Text style={styles.heroSubtitle}>
                             Your subjects and chapters are ready to go. Time to start crushing those exams.
                         </Text>
+
+                        {/* Summary pills */}
+                        <View style={styles.summaryRow}>
+                            {summaryStats.subjectCount > 0 && (
+                                <View style={styles.summaryPill}>
+                                    <View style={styles.summaryDot} />
+                                    <Text style={styles.summaryText}>
+                                        {summaryStats.subjectCount} subject{summaryStats.subjectCount !== 1 ? 's' : ''}
+                                    </Text>
+                                </View>
+                            )}
+                            {summaryStats.chapterCount > 0 && (
+                                <View style={styles.summaryPill}>
+                                    <View style={styles.summaryDot} />
+                                    <Text style={styles.summaryText}>
+                                        {summaryStats.chapterCount} chapter{summaryStats.chapterCount !== 1 ? 's' : ''}
+                                    </Text>
+                                </View>
+                            )}
+                            {summaryStats.timezone && (
+                                <View style={styles.summaryPill}>
+                                    <View style={styles.summaryDot} />
+                                    <Text style={styles.summaryText}>{summaryStats.timezone}</Text>
+                                </View>
+                            )}
+                        </View>
                     </>
                 )}
 
@@ -127,7 +170,7 @@ export default function Step4CompleteScreen() {
                         <Text style={styles.errorText}>{errorMsg}</Text>
                         <TouchableOpacity
                             style={[styles.button, { backgroundColor: colors.destructiveRed }]}
-                            onPress={createAccountAndSave}
+                            onPress={saveOnboardingData}
                             activeOpacity={0.8}
                         >
                             <Text style={styles.buttonText}>Try Again</Text>
@@ -143,7 +186,7 @@ export default function Step4CompleteScreen() {
                         onPress={handleGoHome}
                         activeOpacity={0.8}
                     >
-                        <Text style={styles.buttonText}>Let's crush it! 🚀</Text>
+                        <Text style={styles.buttonText}>Let's crush it!</Text>
                     </TouchableOpacity>
                 </View>
             )}
@@ -184,6 +227,32 @@ const createStyles = (colors: ThemeColors) =>
             textAlign: 'center',
             lineHeight: 24,
         },
+        summaryRow: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: Spacing.sm,
+            marginTop: Spacing.lg,
+        },
+        summaryPill: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: colors.card,
+            borderRadius: 999,
+            paddingVertical: 6,
+            paddingHorizontal: 14,
+            gap: 6,
+        },
+        summaryDot: {
+            width: 6,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: colors.successGreen,
+        },
+        summaryText: {
+            ...Typography.bodySmall,
+            color: colors.secondaryText,
+        },
         loadingText: {
             ...Typography.body,
             color: colors.secondaryText,
@@ -207,7 +276,7 @@ const createStyles = (colors: ThemeColors) =>
             backgroundColor: colors.offWhite,
         },
         button: {
-            backgroundColor: colors.focusBlue,
+            backgroundColor: colors.accent,
             borderRadius: BorderRadius.md,
             height: 56,
             flexDirection: 'row',
@@ -217,6 +286,6 @@ const createStyles = (colors: ThemeColors) =>
         },
         buttonText: {
             ...Typography.button,
-            color: '#FFF',
+            color: colors.accentText,
         },
     });
