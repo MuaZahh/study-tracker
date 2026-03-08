@@ -1,11 +1,9 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import {Rocket} from 'phosphor-react-native';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useAuth } from '@/src/components/common/AuthContext';
-import { useAlert } from '@/src/components/common/AlertContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { completeOnboarding } from '@/src/services/supabaseService';
 import { supabase } from '@/src/lib/supabase';
@@ -16,10 +14,8 @@ import StepProgressBar from '@/src/components/onboarding/StepProgressBar';
 type Status = 'saving' | 'done' | 'error';
 
 export default function Step4CompleteScreen() {
-    const router = useRouter();
     const { data } = useOnboarding();
-    const { signUp, setOnboarded } = useAuth();
-    const { alert } = useAlert();
+    const { signUp, signIn, setOnboarded } = useAuth();
     const { colors } = useTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -63,9 +59,12 @@ export default function Step4CompleteScreen() {
                 } catch (err: any) {
                     const msg = err?.message ?? '';
                     if (msg.toLowerCase().includes('already registered')) {
-                        throw new Error('An account with this email already exists. Please go back and sign in instead.');
+                        // Account was already created (e.g. first attempt succeeded but
+                        // completeOnboarding failed). Re-authenticate to continue onboarding.
+                        await signIn(creds.email, creds.password);
+                    } else {
+                        throw err;
                     }
-                    throw err;
                 }
             }
             // Google path: already authenticated — no signUp() needed
