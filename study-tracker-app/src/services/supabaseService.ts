@@ -536,14 +536,25 @@ export async function updateFlashcard(
 
 export async function updateFlashcardsBulk(
   updates: { id: string; confidence: number; times_studied: number; last_studied_at: string }[],
-): Promise<void> {
+): Promise<{ succeeded: number; failed: number }> {
+  let succeeded = 0;
+  let failed = 0;
   for (const u of updates) {
     const { error } = await supabase
       .from('flashcards')
       .update({ confidence: u.confidence, times_studied: u.times_studied, last_studied_at: u.last_studied_at })
       .eq('id', u.id);
-    if (error) console.warn('[updateFlashcardsBulk] update failed for', u.id, error.message);
+    if (error) {
+      console.warn('[updateFlashcardsBulk] update failed for', u.id, error.message);
+      failed++;
+    } else {
+      succeeded++;
+    }
   }
+  if (succeeded === 0 && failed > 0) {
+    throw new Error(`All ${failed} flashcard updates failed`);
+  }
+  return { succeeded, failed };
 }
 
 export async function deleteFlashcard(id: string): Promise<void> {

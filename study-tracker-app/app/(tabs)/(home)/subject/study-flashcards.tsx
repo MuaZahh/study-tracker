@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, Cards, X, Check } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { useAlert } from '@/src/components/common/AlertContext';
 import { Flashcard } from '@/src/types/database';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
@@ -56,11 +57,13 @@ export default function StudyFlashcardsScreen() {
   }>();
   const router = useRouter();
   const { colors } = useTheme();
-  const styles = createStyles(colors);
+  const { alert } = useAlert();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   // ── State ──────────────────────────────────────────────────────────────
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deck, setDeck] = useState<Flashcard[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -87,6 +90,9 @@ export default function StudyFlashcardsScreen() {
         const shuffled = buildDeck(cards);
         deckRef.current = shuffled;
         setDeck(shuffled);
+      } catch (err) {
+        console.warn('[study-flashcards] fetch failed:', err);
+        if (!cancelled) setLoadError(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -99,7 +105,9 @@ export default function StudyFlashcardsScreen() {
   useEffect(() => {
     return () => {
       if (!savedRef.current && gradesRef.current.length > 0) {
-        db.updateFlashcardsBulk(gradesRef.current);
+        db.updateFlashcardsBulk(gradesRef.current).catch((err) =>
+          console.error('[study-flashcards] cleanup save failed:', err)
+        );
       }
     };
   }, []);
@@ -128,25 +136,17 @@ export default function StudyFlashcardsScreen() {
 
       setTransitioning(true);
 
+      const existingGrade = gradesRef.current.find(g => g.id === card.id);
+      const newTimesStudied = existingGrade ? existingGrade.times_studied + 1 : card.times_studied + 1;
       const grade: Grade = {
         id: card.id,
         confidence: correct ? 2 : 1,
-        times_studied: card.times_studied + 1,
+        times_studied: newTimesStudied,
         last_studied_at: new Date().toISOString(),
       };
 
-      // Deduplicate: keep latest grade per card id
-      const existing = gradesRef.current;
-      const idx = existing.findIndex((g) => g.id === grade.id);
-      if (idx >= 0) {
-        gradesRef.current = [
-          ...existing.slice(0, idx),
-          grade,
-          ...existing.slice(idx + 1),
-        ];
-      } else {
-        gradesRef.current = [...existing, grade];
-      }
+      // Replace existing or add new
+      gradesRef.current = [...gradesRef.current.filter(g => g.id !== card.id), grade];
 
       const nextIndex = currentIndex + 1;
 
@@ -175,11 +175,12 @@ export default function StudyFlashcardsScreen() {
     try {
       await db.updateFlashcardsBulk(gradesRef.current);
       savedRef.current = true;
-    } finally {
-      setSaving(false);
       router.back();
+    } catch (err: any) {
+      setSaving(false);
+      alert('Save Failed', 'Your study progress could not be saved. Please try again.');
     }
-  }, [router]);
+  }, [router, alert]);
 
   // ── Summary stats ─────────────────────────────────────────────────────
 
@@ -198,6 +199,20 @@ export default function StudyFlashcardsScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <ActivityIndicator size="large" color={colors.accent} />
+      </SafeAreaView>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyTitle}>Could not load flashcards</Text>
+          <Text style={styles.emptySubtitle}>Check your connection and try again</Text>
+          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+            <Text style={styles.backBtnText}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
       </SafeAreaView>
     );
   }
@@ -475,9 +490,30 @@ const createStyles = (colors: ThemeColors) =>
       gap: Spacing.md,
       padding: Spacing.xl,
     },
+    emptyTitle: {
+      ...Typography.h3,
+      color: colors.primaryText,
+      textAlign: 'center',
+    },
+    emptySubtitle: {
+      ...Typography.body,
+      color: colors.secondaryText,
+      textAlign: 'center',
+    },
     emptyText: {
       ...Typography.body,
       color: colors.secondaryText,
+    },
+    backBtn: {
+      backgroundColor: colors.accent,
+      paddingHorizontal: Spacing.md,
+      paddingVertical: Spacing.sm,
+      borderRadius: BorderRadius.lg,
+      marginTop: Spacing.sm,
+    },
+    backBtnText: {
+      ...Typography.bodyLead,
+      color: colors.accentText,
     },
     backButton: {
       flexDirection: 'row',

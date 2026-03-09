@@ -55,14 +55,16 @@ export function ImportFlashcardsModal({
       let content: string;
       try {
         content = await FileSystem.readAsStringAsync(asset.uri);
-      } catch {
+      } catch (err) {
+        console.warn('[ImportFlashcards] file read failed:', err);
         setState({ kind: 'error', message: 'Could not read file' });
         return;
       }
 
       const result = parseFlashcardCsv(content);
       setState({ kind: 'preview', result });
-    } catch {
+    } catch (err) {
+      console.warn('[ImportFlashcards] picker/parse failed:', err);
       setState({ kind: 'error', message: 'Could not read file' });
     }
   }, [onClose]);
@@ -89,8 +91,9 @@ export function ImportFlashcardsModal({
       await createFlashcardsBulk(rows);
       onImportComplete();
       onClose();
-    } catch {
-      setState({ kind: 'error', message: 'Import failed. Please try again.' });
+    } catch (err) {
+      console.warn('[ImportFlashcards] bulk insert failed:', err);
+      setState({ kind: 'error', message: 'Import failed. Some cards may have been imported — check before retrying.' });
     }
   };
 

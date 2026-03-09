@@ -18,6 +18,7 @@ import { ImportFlashcardsModal } from '@/src/components/subject/ImportFlashcards
 import { useFAB } from '@/src/components/common/FABContext';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { useAlert } from '@/src/components/common/AlertContext';
 import { Chapter, PastPaper, PastPaperNote, StudySession, Flashcard } from '@/src/types/database';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { cacheGet, cacheSet, cacheHas, cacheUpdate } from '@/src/lib/dataCache';
@@ -71,6 +72,7 @@ export default function SubjectDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const { alert } = useAlert();
   const { isAdFree } = useSubscription();
   const [activeTab, setActiveTab] = useState<Tab>('chapters');
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -149,7 +151,9 @@ export default function SubjectDetailScreen() {
   // ── Flashcard count for Study Flashcards button ─────────────────────────
   const refreshFlashcardCount = useCallback(() => {
     if (!id) return;
-    db.countFlashcardsBySubject(id).then(setFlashcardCount).catch(() => {});
+    db.countFlashcardsBySubject(id).then(setFlashcardCount).catch((err) =>
+      console.warn('[subject] flashcard count failed:', err)
+    );
   }, [id]);
 
   useEffect(() => {
@@ -340,47 +344,49 @@ export default function SubjectDetailScreen() {
       const cards = await db.fetchFlashcards(chapter.id);
       setFlashcards(cards);
     } catch (err: any) {
-      console.warn('[subject] fetchFlashcards failed:', err.message);
-      setFlashcards([]);
+      alert('Error', 'Could not load flashcards. Please try again.');
+      setSelectedChapterForFlashcards(null);
     } finally {
       setLoadingFlashcards(false);
     }
-  }, []);
+  }, [alert]);
 
   const handleAddFlashcard = useCallback(async (front: string, back: string) => {
-    if (!selectedChapterForFlashcards || !subject) return;
+    if (!selectedChapterForFlashcards || !id) return;
     try {
       if (editingFlashcard) {
         const updated = await db.updateFlashcard(editingFlashcard.id, { front, back });
         setFlashcards(prev => prev.map(f => f.id === updated.id ? updated : f));
       } else {
-        const created = await db.createFlashcard(selectedChapterForFlashcards.id, subject.id, front, back);
+        const created = await db.createFlashcard(selectedChapterForFlashcards.id, id, front, back);
         setFlashcards(prev => [...prev, created]);
       }
-    } catch (err: any) {
-      console.warn('[subject] save flashcard failed:', err.message ?? 'Failed to save flashcard.');
-    }
-    setShowAddFlashcard(false);
-    setEditingFlashcard(null);
-    refreshFlashcardCount();
-  }, [selectedChapterForFlashcards, subject, editingFlashcard, refreshFlashcardCount]);
-
-  const handleDeleteFlashcard = useCallback(async (fcId: string) => {
-    try {
-      await db.deleteFlashcard(fcId);
-      setFlashcards(prev => prev.filter(f => f.id !== fcId));
+      setShowAddFlashcard(false);
+      setEditingFlashcard(null);
       refreshFlashcardCount();
     } catch (err: any) {
-      console.warn('[subject] delete flashcard failed:', err.message ?? 'Failed to delete flashcard.');
+      alert('Error', err.message ?? 'Failed to save flashcard.');
     }
-  }, [refreshFlashcardCount]);
+  }, [selectedChapterForFlashcards, id, editingFlashcard, refreshFlashcardCount, alert]);
+
+  const handleDeleteFlashcard = useCallback(async (flashcardId: string) => {
+    try {
+      await db.deleteFlashcard(flashcardId);
+      setFlashcards(prev => prev.filter(f => f.id !== flashcardId));
+      refreshFlashcardCount();
+    } catch (err: any) {
+      alert('Error', err.message ?? 'Failed to delete flashcard.');
+    }
+  }, [refreshFlashcardCount, alert]);
 
   const handleFlashcardImportComplete = useCallback(async () => {
     if (!selectedChapterForFlashcards) return;
     try {
       const cards = await db.fetchFlashcards(selectedChapterForFlashcards.id);
       setFlashcards(cards);
-    } catch {}
+    } catch (err) {
+      console.warn('[subject] flashcard refresh after import failed:', err);
+    }
     refreshFlashcardCount();
   }, [selectedChapterForFlashcards, refreshFlashcardCount]);
 
