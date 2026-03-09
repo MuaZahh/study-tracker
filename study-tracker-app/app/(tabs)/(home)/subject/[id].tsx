@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, Pressable } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, useSegments } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {CaretLeft, BookOpen, FileText, Lightbulb, X, ArrowLeft, Cards} from 'phosphor-react-native';
@@ -70,6 +70,7 @@ function updateHomeDueCount(subjectId: string, delta: number) {
 export default function SubjectDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const segments = useSegments();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { alert } = useAlert();
@@ -162,9 +163,12 @@ export default function SubjectDetailScreen() {
   const loadChapters = useCallback(async () => {
     if (!id) return;
     perf.start('load:chapters');
+    // Fetch flashcard count in parallel so the Study button renders with chapters
+    const countPromise = db.countFlashcardsBySubject(id).then(setFlashcardCount).catch(() => {});
     const cached = cacheGet<Chapter[]>(`chapters:${id}`);
     if (cached) {
       setChapters(cached.data);
+      await countPromise; // wait for count before showing
       setLoadingChapters(false);
       if (!cached.isStale) { perf.end('load:chapters'); perf.end('subject:mount→ready'); return; }
     }
@@ -175,6 +179,7 @@ export default function SubjectDetailScreen() {
     } catch (error) {
       console.error('Failed to fetch chapters:', error);
     } finally {
+      await countPromise; // ensure count is ready before unblocking
       setLoadingChapters(false);
       perf.end('load:chapters');
       perf.end('subject:mount→ready');
@@ -713,7 +718,10 @@ export default function SubjectDetailScreen() {
                 <TouchableOpacity
                   style={styles.studyFlashcardsBtn}
                   activeOpacity={0.7}
-                  onPress={() => router.navigate({ pathname: '/(tabs)/(home)/study-flashcards', params: { subjectId: subject.id } } as any)}
+                  onPress={() => {
+                    const tabGroup = (segments as string[]).includes('(subjects)') ? '(subjects)' : '(home)';
+                    router.navigate({ pathname: `/(tabs)/${tabGroup}/study-flashcards`, params: { subjectId: subject.id } } as any);
+                  }}
                 >
                   <Cards size={18} color={colors.accentText} />
                   <Text style={styles.studyFlashcardsBtnText}>Study Flashcards ({flashcardCount})</Text>

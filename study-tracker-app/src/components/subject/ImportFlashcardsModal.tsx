@@ -8,7 +8,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
 import { parseFlashcardCsv, ParseResult } from '@/src/lib/flashcardCsvImport';
@@ -55,9 +55,12 @@ export function ImportFlashcardsModal({
       }
 
       const asset = pickerResult.assets[0];
+      const uri = decodeURIComponent(asset.uri);
       let content: string;
       try {
-        content = await FileSystem.readAsStringAsync(asset.uri);
+        content = await FileSystem.readAsStringAsync(uri, {
+          encoding: FileSystem.EncodingType.UTF8,
+        });
       } catch (err) {
         console.warn('[ImportFlashcards] file read failed:', err);
         setState({ kind: 'error', message: 'Could not read file' });

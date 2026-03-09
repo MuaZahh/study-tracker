@@ -7,7 +7,7 @@ import {
   ActivityIndicator,
   Animated,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, useSegments } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Cards, X, Check } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
@@ -56,6 +56,7 @@ export default function StudyFlashcardsScreen() {
     chapterId?: string;
   }>();
   const router = useRouter();
+  const segments = useSegments();
   const { colors } = useTheme();
   const { alert } = useAlert();
   const insets = useSafeAreaInsets();
@@ -67,9 +68,10 @@ export default function StudyFlashcardsScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace({ pathname: '/(tabs)/(home)/subject/[id]', params: { id: subjectId! } } as any);
+      const tabGroup = (segments as string[]).includes('(subjects)') ? '(subjects)' : '(home)';
+      router.replace({ pathname: `/(tabs)/${tabGroup}/subject/[id]`, params: { id: subjectId! } } as any);
     }
-  }, [router, subjectId]);
+  }, [router, subjectId, segments]);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);

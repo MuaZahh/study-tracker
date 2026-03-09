@@ -15,6 +15,7 @@ export default function HomeLayout() {
     >
       <Stack.Screen name="index" />
       <Stack.Screen name="subject/[id]" />
+      <Stack.Screen name="study-flashcards" />
     </Stack>
   );
 }
