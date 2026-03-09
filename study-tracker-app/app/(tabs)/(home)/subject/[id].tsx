@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, Pre
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {CaretLeft, BookOpen, FileText, Lightbulb, X, ArrowLeft} from 'phosphor-react-native';
+import {CaretLeft, BookOpen, FileText, Lightbulb, X, ArrowLeft, Cards} from 'phosphor-react-native';
 import { ChapterList } from '@/src/components/subject/ChapterList';
 import { AddChapterModal } from '@/src/components/subject/AddChapterModal';
 import { PastPapersTab } from '@/src/components/subject/PastPapersTab';
@@ -144,6 +144,17 @@ export default function SubjectDetailScreen() {
   const [showAddFlashcard, setShowAddFlashcard] = useState(false);
   const [editingFlashcard, setEditingFlashcard] = useState<Flashcard | null>(null);
   const [showImportFlashcards, setShowImportFlashcards] = useState(false);
+  const [flashcardCount, setFlashcardCount] = useState(0);
+
+  // ── Flashcard count for Study Flashcards button ─────────────────────────
+  const refreshFlashcardCount = useCallback(() => {
+    if (!id) return;
+    db.countFlashcardsBySubject(id).then(setFlashcardCount).catch(() => {});
+  }, [id]);
+
+  useEffect(() => {
+    refreshFlashcardCount();
+  }, [refreshFlashcardCount]);
 
   // ── Fetch data ─────────────────────────────────────────────────────────
   const loadChapters = useCallback(async () => {
@@ -351,16 +362,18 @@ export default function SubjectDetailScreen() {
     }
     setShowAddFlashcard(false);
     setEditingFlashcard(null);
-  }, [selectedChapterForFlashcards, subject, editingFlashcard]);
+    refreshFlashcardCount();
+  }, [selectedChapterForFlashcards, subject, editingFlashcard, refreshFlashcardCount]);
 
   const handleDeleteFlashcard = useCallback(async (fcId: string) => {
     try {
       await db.deleteFlashcard(fcId);
       setFlashcards(prev => prev.filter(f => f.id !== fcId));
+      refreshFlashcardCount();
     } catch (err: any) {
       console.warn('[subject] delete flashcard failed:', err.message ?? 'Failed to delete flashcard.');
     }
-  }, []);
+  }, [refreshFlashcardCount]);
 
   const handleFlashcardImportComplete = useCallback(async () => {
     if (!selectedChapterForFlashcards) return;
@@ -368,12 +381,14 @@ export default function SubjectDetailScreen() {
       const cards = await db.fetchFlashcards(selectedChapterForFlashcards.id);
       setFlashcards(cards);
     } catch {}
-  }, [selectedChapterForFlashcards]);
+    refreshFlashcardCount();
+  }, [selectedChapterForFlashcards, refreshFlashcardCount]);
 
   const handleBackFromFlashcards = useCallback(() => {
     setSelectedChapterForFlashcards(null);
     setFlashcards([]);
-  }, []);
+    refreshFlashcardCount();
+  }, [refreshFlashcardCount]);
 
   // ── Chapter tap handlers (logged vs not-logged) ────────────────────────
 
@@ -687,15 +702,27 @@ export default function SubjectDetailScreen() {
               <ActivityIndicator size="large" color={colors.accent} />
             </View>
           ) : (
-            <ChapterList
-              chapters={chapters}
-              studySessions={studySessions}
-              onToggle={handleToggleChapter}
-              onPress={handleChapterPress}
-              onLog={handleChapterLog}
-              onEdit={handleEditChapter}
-              onDelete={handleDeleteChapter}
-            />
+            <>
+              {flashcardCount > 0 && (
+                <TouchableOpacity
+                  style={styles.studyFlashcardsBtn}
+                  activeOpacity={0.7}
+                  onPress={() => router.push(`/(tabs)/(home)/subject/study-flashcards?subjectId=${subject.id}`)}
+                >
+                  <Cards size={18} color={colors.accentText} />
+                  <Text style={styles.studyFlashcardsBtnText}>Study Flashcards ({flashcardCount})</Text>
+                </TouchableOpacity>
+              )}
+              <ChapterList
+                chapters={chapters}
+                studySessions={studySessions}
+                onToggle={handleToggleChapter}
+                onPress={handleChapterPress}
+                onLog={handleChapterLog}
+                onEdit={handleEditChapter}
+                onDelete={handleDeleteChapter}
+              />
+            </>
           )
         )}
         {activeTab === 'pastPapers' && (
@@ -1014,5 +1041,22 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.h3,
       color: colors.primaryText,
       flex: 1,
+    },
+    studyFlashcardsBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: Spacing.xs,
+      backgroundColor: colors.accent,
+      borderRadius: BorderRadius.full,
+      paddingVertical: Spacing.sm,
+      paddingHorizontal: Spacing.lg,
+      marginHorizontal: Spacing.md,
+      marginBottom: Spacing.sm,
+    },
+    studyFlashcardsBtnText: {
+      ...Typography.bodySmall,
+      fontFamily: FontFamily.semiBold,
+      color: colors.accentText,
     },
   });
