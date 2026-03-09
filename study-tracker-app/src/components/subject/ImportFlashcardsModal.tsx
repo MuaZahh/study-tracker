@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Modal,
   View,
@@ -38,11 +38,14 @@ export function ImportFlashcardsModal({
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [state, setState] = useState<ModalState>({ kind: 'picking' });
+  const pickingRef = useRef(false);
 
   const pickAndParse = useCallback(async () => {
+    if (pickingRef.current) return;
+    pickingRef.current = true;
     try {
       const pickerResult = await DocumentPicker.getDocumentAsync({
-        type: ['text/csv', 'text/plain', 'text/tab-separated-values'],
+        type: ['text/*', 'application/csv', 'application/vnd.ms-excel'],
         copyToCacheDirectory: true,
       });
 
@@ -66,6 +69,8 @@ export function ImportFlashcardsModal({
     } catch (err) {
       console.warn('[ImportFlashcards] picker/parse failed:', err);
       setState({ kind: 'error', message: 'Could not read file' });
+    } finally {
+      pickingRef.current = false;
     }
   }, [onClose]);
 

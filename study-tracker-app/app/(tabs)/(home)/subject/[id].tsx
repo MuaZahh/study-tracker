@@ -156,9 +156,7 @@ export default function SubjectDetailScreen() {
     );
   }, [id]);
 
-  useEffect(() => {
-    refreshFlashcardCount();
-  }, [refreshFlashcardCount]);
+  // flashcardCount is now loaded alongside chapters in the useFocusEffect below
 
   // ── Fetch data ─────────────────────────────────────────────────────────
   const loadChapters = useCallback(async () => {
@@ -232,14 +230,16 @@ export default function SubjectDetailScreen() {
         loadChapters();
         loadPastPapers();
         loadStudySessions();
+        refreshFlashcardCount();
         hasMounted.current = true;
       } else {
         // Subsequent focuses: only refetch what was invalidated
         if (!cacheHas(`chapters:${id}`)) loadChapters();
         if (!cacheHas(`pastPapers:${id}`)) loadPastPapers();
         if (!cacheHas(`sessions:${id}`)) loadStudySessions();
+        refreshFlashcardCount();
       }
-    }, [id, loadChapters, loadPastPapers, loadStudySessions])
+    }, [id, loadChapters, loadPastPapers, loadStudySessions, refreshFlashcardCount])
   );
 
   const handleTabPress = useCallback((tab: Tab) => {
@@ -398,9 +398,9 @@ export default function SubjectDetailScreen() {
 
   // ── Chapter tap handlers (logged vs not-logged) ────────────────────────
 
-  const handleChapterPress = useCallback((chapter: Chapter) => {
-    handleChapterFlashcards(chapter);
-  }, [handleChapterFlashcards]);
+  const handleChapterPress = useCallback((_chapter: Chapter) => {
+    // No-op — use the dedicated flashcard/log buttons on each row
+  }, []);
 
   const handleChapterLog = useCallback((chapter: Chapter) => {
     setLogChapter(chapter);
@@ -713,7 +713,7 @@ export default function SubjectDetailScreen() {
                 <TouchableOpacity
                   style={styles.studyFlashcardsBtn}
                   activeOpacity={0.7}
-                  onPress={() => router.push(`/(tabs)/(home)/subject/study-flashcards?subjectId=${subject.id}`)}
+                  onPress={() => router.navigate({ pathname: '/(tabs)/(home)/study-flashcards', params: { subjectId: subject.id } } as any)}
                 >
                   <Cards size={18} color={colors.accentText} />
                   <Text style={styles.studyFlashcardsBtnText}>Study Flashcards ({flashcardCount})</Text>
@@ -725,6 +725,7 @@ export default function SubjectDetailScreen() {
                 onToggle={handleToggleChapter}
                 onPress={handleChapterPress}
                 onLog={handleChapterLog}
+                onFlashcards={handleChapterFlashcards}
                 onEdit={handleEditChapter}
                 onDelete={handleDeleteChapter}
               />
@@ -1052,15 +1053,16 @@ const createStyles = (colors: ThemeColors) =>
     studyFlashcardsBtn: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
       gap: Spacing.xs,
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.full,
-      paddingVertical: 8,
-      paddingHorizontal: Spacing.md,
-      marginHorizontal: Spacing.md,
-      marginTop: Spacing.sm,
+      paddingVertical: 10,
+      paddingHorizontal: Spacing.lg,
+      marginHorizontal: Spacing.lg,
+      marginTop: Spacing.md,
       marginBottom: Spacing.sm,
-      alignSelf: 'flex-start',
+      alignSelf: 'center',
     },
     studyFlashcardsBtnText: {
       ...Typography.bodySmall,
