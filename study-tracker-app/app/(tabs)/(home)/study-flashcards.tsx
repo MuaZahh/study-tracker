@@ -43,7 +43,7 @@ function buildDeck(cards: Flashcard[]): Flashcard[] {
   const expanded: Flashcard[] = [];
   for (const c of cards) {
     expanded.push(c);
-    if (c.confidence === 1) expanded.push(c); // duplicate weak cards
+    if (c.confidence <= 1) expanded.push(c); // duplicate unseen + weak cards
   }
   return fisherYatesShuffle(expanded);
 }
@@ -83,6 +83,7 @@ export default function StudyFlashcardsScreen() {
   const deckRef = useRef<Flashcard[]>([]);
   const gradesRef = useRef<Grade[]>([]);
   const savedRef = useRef(false);
+  const studiedCountRef = useRef(0);
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const backAnim = useRef(new Animated.Value(0)).current;
 
@@ -144,6 +145,7 @@ export default function StudyFlashcardsScreen() {
       if (!card) return;
 
       setTransitioning(true);
+      studiedCountRef.current++;
 
       const existingGrade = gradesRef.current.find(g => g.id === card.id);
       const newTimesStudied = existingGrade ? existingGrade.times_studied + 1 : card.times_studied + 1;
@@ -182,8 +184,11 @@ export default function StudyFlashcardsScreen() {
   const handleDone = useCallback(async () => {
     setSaving(true);
     try {
-      await db.updateFlashcardsBulk(gradesRef.current);
+      const result = await db.updateFlashcardsBulk(gradesRef.current);
       savedRef.current = true;
+      if (result.failed > 0) {
+        alert('Partial Save', `${result.succeeded} cards saved, ${result.failed} failed. Your progress is mostly saved.`);
+      }
     } catch (err: any) {
       setSaving(false);
       alert('Save Failed', 'Your study progress could not be saved. Please try again.');
@@ -196,10 +201,10 @@ export default function StudyFlashcardsScreen() {
   // ── Summary stats ─────────────────────────────────────────────────────
 
   const summaryStats = useCallback(() => {
-    const grades = gradesRef.current;
-    const total = grades.length;
-    const correct = grades.filter((g) => g.confidence === 2).length;
-    const weak = grades.filter((g) => g.confidence === 1).length;
+    const total = studiedCountRef.current;
+    const uniqueGrades = gradesRef.current;
+    const correct = uniqueGrades.filter((g) => g.confidence === 2).length;
+    const weak = uniqueGrades.filter((g) => g.confidence === 1).length;
     const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
     return { total, correct, weak, pct };
   }, []);
@@ -286,6 +291,10 @@ export default function StudyFlashcardsScreen() {
             ) : (
               <Text style={styles.doneButtonText}>Done</Text>
             )}
+          </TouchableOpacity>
+
+          <TouchableOpacity onPress={goBack} style={{ marginTop: Spacing.sm }}>
+            <Text style={styles.discardText}>Discard and go back</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -607,5 +616,10 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
     doneButtonText: {
       ...Typography.bodyLead,
       color: colors.accentText,
+    },
+    discardText: {
+      ...Typography.captionSmall,
+      color: colors.gray,
+      textDecorationLine: 'underline' as const,
     },
   });

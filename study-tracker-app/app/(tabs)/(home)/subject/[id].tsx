@@ -893,10 +893,10 @@ export default function SubjectDetailScreen() {
         />
       )}
 
-      {showImportFlashcards && (
+      {showImportFlashcards && selectedChapterForFlashcards && (
         <ImportFlashcardsModal
           visible={showImportFlashcards}
-          chapterId={selectedChapterForFlashcards?.id ?? ''}
+          chapterId={selectedChapterForFlashcards.id}
           subjectId={subject?.id ?? ''}
           onImportComplete={handleFlashcardImportComplete}
           onClose={() => setShowImportFlashcards(false)}
