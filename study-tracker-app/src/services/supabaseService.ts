@@ -1,5 +1,5 @@
-import { supabase, getRedirectUrl } from '@/src/lib/supabase';
-import { Subject, Chapter, PastPaper, PastPaperNote, Profile, StudySession, Revision, TimerSession } from '@/src/types/database';
+import { supabase } from '@/src/lib/supabase';
+import { Subject, Chapter, Flashcard, PastPaper, PastPaperNote, Profile, StudySession, Revision, TimerSession } from '@/src/types/database';
 import { ThemeMode } from '@/src/constants/theme';
 import { formatLocalDate } from '@/src/lib/dates';
 import * as WebBrowser from 'expo-web-browser';
@@ -16,8 +16,14 @@ export async function signUp(email: string, password: string, fullName: string) 
   return data;
 }
 
-export async function signInWithGoogle(): Promise<{ name: string; email: string } | null> {
-  const redirectTo = getRedirectUrl('auth/callback');
+export interface GoogleSignInResult {
+  name: string;
+  email: string;
+  isExistingUser: boolean;
+}
+
+export async function signInWithGoogle(): Promise<GoogleSignInResult | null> {
+  const redirectTo = 'studytrackerapp://auth/callback';
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
@@ -27,25 +33,45 @@ export async function signInWithGoogle(): Promise<{ name: string; email: string 
   if (!data.url) throw new Error('No OAuth URL returned');
 
   const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-  if (result.type !== 'success') return null; // user cancelled
+  if (result.type !== 'success') return null;
 
-  // Extract tokens from the redirect URL
-  const url = result.url;
-  const fragment = url.includes('#') ? url.split('#')[1] : url.split('?')[1] ?? '';
-  const params = new URLSearchParams(fragment);
-  const access_token = params.get('access_token');
-  const refresh_token = params.get('refresh_token');
+  const callbackUrl = result.url;
 
+  const fragment = callbackUrl.includes('#') ? callbackUrl.split('#')[1] : '';
+  const fragmentParams = new URLSearchParams(fragment);
+  const access_token = fragmentParams.get('access_token');
+  const refresh_token = fragmentParams.get('refresh_token');
   if (!access_token || !refresh_token) throw new Error('No tokens in redirect URL');
 
-  const { data: sessionData, error: sessionError } = await supabase.auth.setSession({ access_token, refresh_token });
-  if (sessionError) throw sessionError;
+  // Establish the session immediately — works for both sign-up and sign-in
+  const { data: sd, error: se } = await supabase.auth.setSession({ access_token, refresh_token });
+  if (se) throw se;
 
-  // Use the user returned by setSession — no extra network call needed
-  const user = sessionData.user;
+  const user = sd.user;
   const name = user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? '';
   const email = user?.email ?? '';
-  return { name, email };
+
+  // Check if this user has already completed onboarding
+  let isExistingUser = false;
+  try {
+    const { data: profile, error } = await supabase
+      .from('profiles')
+      .select('onboarded')
+      .eq('id', user?.id ?? '')
+      .single();
+    if (error) {
+      // PGRST116 = row not found (new user) — expected, not an error
+      if (error.code !== 'PGRST116') {
+        console.warn('[signInWithGoogle] profile check failed:', error.message);
+      }
+    } else {
+      isExistingUser = profile?.onboarded === true;
+    }
+  } catch (err) {
+    console.warn('[signInWithGoogle] profile check threw:', err);
+  }
+
+  return { name, email, isExistingUser };
 }
 
 export async function signIn(email: string, password: string) {
@@ -273,7 +299,7 @@ export async function backfillCurriculumMetadata(subjects: Subject[]): Promise<b
 
   // Batch update using upsert (updates only matched rows)
   for (const u of updates) {
-    await supabase
+    const { error } = await supabase
       .from('subjects')
       .update({
         board_id: u.board_id,
@@ -281,6 +307,7 @@ export async function backfillCurriculumMetadata(subjects: Subject[]): Promise<b
         curriculum_subject_id: u.curriculum_subject_id,
       })
       .eq('id', u.id);
+    if (error) console.warn('[backfillCurriculumMetadata] update failed for', u.id, error.message);
   }
 
   return true;
@@ -443,6 +470,94 @@ export async function updateChapter(id: string, updates: Partial<Pick<Chapter, '
 export async function deleteChapter(id: string) {
   const { error } = await supabase.from('chapters').delete().eq('id', id);
   if (error) throw error;
+}
+
+// ── Flashcards ──────────────────────────────────────────────────────────
+
+export async function fetchFlashcards(chapterId: string): Promise<Flashcard[]> {
+  const { data, error } = await supabase
+    .from('flashcards')
+    .select('*')
+    .eq('chapter_id', chapterId)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function fetchFlashcardsBySubject(subjectId: string): Promise<Flashcard[]> {
+  const { data, error } = await supabase
+    .from('flashcards')
+    .select('*')
+    .eq('subject_id', subjectId)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function createFlashcard(
+  chapterId: string,
+  subjectId: string,
+  front: string,
+  back: string,
+): Promise<Flashcard> {
+  const { data, error } = await supabase
+    .from('flashcards')
+    .insert({ chapter_id: chapterId, subject_id: subjectId, front, back })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function createFlashcardsBulk(
+  cards: { chapter_id: string; subject_id: string; front: string; back: string }[],
+): Promise<void> {
+  if (cards.length === 0) return;
+  for (let i = 0; i < cards.length; i += 100) {
+    const batch = cards.slice(i, i + 100);
+    const { error } = await supabase.from('flashcards').insert(batch);
+    if (error) throw error;
+  }
+}
+
+export async function updateFlashcard(
+  id: string,
+  updates: Partial<Pick<Flashcard, 'front' | 'back' | 'confidence' | 'times_studied' | 'last_studied_at'>>,
+): Promise<Flashcard> {
+  const { data, error } = await supabase
+    .from('flashcards')
+    .update(updates)
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateFlashcardsBulk(
+  updates: { id: string; confidence: number; times_studied: number; last_studied_at: string }[],
+): Promise<void> {
+  for (const u of updates) {
+    const { error } = await supabase
+      .from('flashcards')
+      .update({ confidence: u.confidence, times_studied: u.times_studied, last_studied_at: u.last_studied_at })
+      .eq('id', u.id);
+    if (error) console.warn('[updateFlashcardsBulk] update failed for', u.id, error.message);
+  }
+}
+
+export async function deleteFlashcard(id: string): Promise<void> {
+  const { error } = await supabase.from('flashcards').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function countFlashcardsBySubject(subjectId: string): Promise<number> {
+  const { count, error } = await supabase
+    .from('flashcards')
+    .select('*', { count: 'exact', head: true })
+    .eq('subject_id', subjectId);
+  if (error) throw error;
+  return count ?? 0;
 }
 
 // ── Past Papers ─────────────────────────────────────────────────────────────
