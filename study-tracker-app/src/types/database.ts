@@ -3,6 +3,8 @@ export interface Subject {
   user_id?: string;
   name: string;
   icon_name: string;
+  color_index?: number | null;
+  custom_color?: string | null;
   sort_order: number;
   board_id?: string | null;
   tier_id?: string | null;
@@ -77,6 +79,19 @@ export interface TimerSession {
   duration_seconds: number;
   mode: 'stopwatch' | 'countdown';
   started_at: string;
+  created_at: string;
+}
+
+export interface Flashcard {
+  id: string;
+  chapter_id: string;
+  subject_id: string;
+  user_id: string;
+  front: string;
+  back: string;
+  confidence: 0 | 1 | 2;  // 0=unseen, 1=weak, 2=strong
+  times_studied: number;
+  last_studied_at: string | null;
   created_at: string;
 }
 
