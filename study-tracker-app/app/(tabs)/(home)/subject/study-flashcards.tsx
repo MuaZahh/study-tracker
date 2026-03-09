@@ -8,7 +8,7 @@ import {
   Animated,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Cards, X, Check } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
@@ -58,7 +58,8 @@ export default function StudyFlashcardsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { alert } = useAlert();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
+  const styles = useMemo(() => createStyles(colors, insets.bottom), [colors, insets.bottom]);
 
   // ── State ──────────────────────────────────────────────────────────────
 
@@ -364,12 +365,11 @@ export default function StudyFlashcardsScreen() {
 
 // ── Styles ──────────────────────────────────────────────────────────────────
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (colors: ThemeColors, bottomInset: number) =>
   StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: colors.offWhite,
-      justifyContent: 'center',
     },
 
     // ── Header ──
@@ -460,7 +460,7 @@ const createStyles = (colors: ThemeColors) =>
     gradeRow: {
       flexDirection: 'row',
       paddingHorizontal: Spacing.md,
-      paddingBottom: Spacing.lg,
+      paddingBottom: bottomInset + 16,
       gap: Spacing.smd,
     },
     gradeButton: {

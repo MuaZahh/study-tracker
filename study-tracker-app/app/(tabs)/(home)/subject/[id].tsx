@@ -1040,7 +1040,8 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.sm,
+      paddingTop: Spacing.md,
+      paddingBottom: Spacing.sm,
       gap: Spacing.sm,
     },
     flashcardsHeaderTitle: {
@@ -1051,14 +1052,15 @@ const createStyles = (colors: ThemeColors) =>
     studyFlashcardsBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
       gap: Spacing.xs,
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.full,
-      paddingVertical: Spacing.sm,
-      paddingHorizontal: Spacing.lg,
+      paddingVertical: 8,
+      paddingHorizontal: Spacing.md,
       marginHorizontal: Spacing.md,
+      marginTop: Spacing.sm,
       marginBottom: Spacing.sm,
+      alignSelf: 'flex-start',
     },
     studyFlashcardsBtnText: {
       ...Typography.bodySmall,
