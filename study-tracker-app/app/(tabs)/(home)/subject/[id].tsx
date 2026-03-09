@@ -1,41 +1,40 @@
-import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, Pressable } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, BookOpen, FileText, Calendar, Lightbulb, Clock } from 'lucide-react-native';
+import {CaretLeft, BookOpen, FileText, Lightbulb, X, ArrowLeft} from 'phosphor-react-native';
 import { ChapterList } from '@/src/components/subject/ChapterList';
 import { AddChapterModal } from '@/src/components/subject/AddChapterModal';
 import { PastPapersTab } from '@/src/components/subject/PastPapersTab';
 import { AddPastPaperModal } from '@/src/components/subject/AddPastPaperModal';
 import { PastPaperNoteModal } from '@/src/components/subject/PastPaperNoteModal';
 import { PastPaperNotesListModal } from '@/src/components/subject/PastPaperNotesListModal';
-import { EventsTab } from '@/src/components/subject/EventsTab';
 import { AddStudySessionModal } from '@/src/components/subject/AddStudySessionModal';
-import { ManageSessionsModal } from '@/src/components/subject/ManageSessionsModal';
 import { InsightsTab } from '@/src/components/subject/InsightsTab';
-import { TimerTab, TimerTabHandle } from '@/src/components/subject/TimerTab';
+import { FlashcardList } from '@/src/components/subject/FlashcardList';
+import { AddFlashcardModal } from '@/src/components/subject/AddFlashcardModal';
+import { ImportFlashcardsModal } from '@/src/components/subject/ImportFlashcardsModal';
 import { useFAB } from '@/src/components/common/FABContext';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Chapter, PastPaper, PastPaperNote, StudySession, TimerSession } from '@/src/types/database';
-import { Typography, Spacing, Shadows, ThemeColors } from '@/src/constants/theme';
-import { cacheGet, cacheSet, cacheInvalidate, cacheUpdate } from '@/src/lib/dataCache';
+import { Chapter, PastPaper, PastPaperNote, StudySession, Flashcard } from '@/src/types/database';
+import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { cacheGet, cacheSet, cacheHas, cacheUpdate } from '@/src/lib/dataCache';
 import * as db from '@/src/services/supabaseService';
 import { setGoHomeCallback } from '@/src/lib/homeNavigation';
 import { perf } from '@/src/lib/perf';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { maybeShowAd } from '@/src/services/adService';
 import { todayLocal } from '@/src/lib/dates';
+import { useThrottledPress } from '@/src/lib/useThrottledPress';
 
-type Tab = 'chapters' | 'pastPapers' | 'events' | 'insights' | 'timer';
+type Tab = 'chapters' | 'pastPapers' | 'insights';
 
 const TABS: { key: Tab; label: string; icon: any }[] = [
   { key: 'chapters', label: 'Chapters', icon: BookOpen },
   { key: 'pastPapers', label: 'Papers', icon: FileText },
-  { key: 'events', label: 'Events', icon: Calendar },
   { key: 'insights', label: 'Insights', icon: Lightbulb },
-  { key: 'timer', label: 'Timer', icon: Clock },
 ];
 
 interface HomeData {
@@ -44,14 +43,13 @@ interface HomeData {
   dueTodayTotal: number;
 }
 
-// Optimistically update the home screen's cached progress for this subject
 function updateHomeProgress(subjectId: string, delta: number) {
   cacheUpdate<HomeData>('homeData', (prev) => {
     const progressMap = new Map(prev.progressMap);
-    const current = progressMap.get(subjectId);
-    if (current) {
-      progressMap.set(subjectId, { ...current, completed: current.completed + delta });
-    }
+    const current = progressMap.get(subjectId) ?? { completed: 0, total: 0 };
+    const updated = { ...current, completed: current.completed + delta };
+    progressMap.set(subjectId, updated);
+    console.log(`[PROGRESS] updateHomeProgress(${subjectId}, ${delta}): ${current.completed}/${current.total} → ${updated.completed}/${updated.total}`);
     return { ...prev, progressMap: [...progressMap] };
   });
 }
@@ -77,24 +75,23 @@ export default function SubjectDetailScreen() {
   const [activeTab, setActiveTab] = useState<Tab>('chapters');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  // End nav timing from home screen + start mount timer
   useEffect(() => {
     perf.end('nav:home→subject');
     perf.start('subject:mount→ready');
   }, []);
 
-  // Shared back-navigation handler (shows ad then goes back)
+  const goingBackRef = React.useRef(false);
   const handleGoBack = useCallback(async () => {
+    if (goingBackRef.current) return;
+    goingBackRef.current = true;
     await maybeShowAd(isAdFree);
     perf.start('nav:subject→home');
     router.back();
+    setTimeout(() => { goingBackRef.current = false; }, 1000);
   }, [router, isAdFree]);
 
-  // Register native back for TabBar's "go home" action
   useEffect(() => {
-    setGoHomeCallback(() => {
-      handleGoBack();
-    });
+    setGoHomeCallback(() => { handleGoBack(); });
     return () => setGoHomeCallback(null);
   }, [handleGoBack]);
 
@@ -102,21 +99,20 @@ export default function SubjectDetailScreen() {
   const subject = subjects.find((s) => s.id === id);
   const { setFABAction } = useFAB();
 
-  // ── Initialize from cache synchronously (skip spinner if data exists) ───
+  // ── Initialize from cache ─────────────────────────────────────────────
   const cachedChapters = useMemo(() => cacheGet<Chapter[]>(`chapters:${id}`), [id]);
   const cachedPapers = useMemo(() => cacheGet<PastPaper[]>(`pastPapers:${id}`), [id]);
   const cachedSessions = useMemo(() => cacheGet<StudySession[]>(`sessions:${id}`), [id]);
 
-  // ── Loading state ────────────────────────────────────────────────────────
   const [loadingChapters, setLoadingChapters] = useState(!cachedChapters);
   const [loadingPapers, setLoadingPapers] = useState(!cachedPapers);
 
-  // ── Chapter state ────────────────────────────────────────────────────────
+  // ── Chapter state ──────────────────────────────────────────────────────
   const [chapters, setChapters] = useState<Chapter[]>(cachedChapters?.data ?? []);
   const [chapterModalVisible, setChapterModalVisible] = useState(false);
   const [editingChapter, setEditingChapter] = useState<Chapter | null>(null);
 
-  // ── Past Paper state ─────────────────────────────────────────────────────
+  // ── Past Paper state ───────────────────────────────────────────────────
   const [pastPapers, setPastPapers] = useState<PastPaper[]>(cachedPapers?.data ?? []);
   const [paperModalVisible, setPaperModalVisible] = useState(false);
   const [editingPaper, setEditingPaper] = useState<PastPaper | null>(null);
@@ -126,7 +122,6 @@ export default function SubjectDetailScreen() {
   const [viewNote, setViewNote] = useState<PastPaperNote | null>(null);
   const [noteReadOnly, setNoteReadOnly] = useState(true);
 
-  // Keep notesListPaper in sync with pastPapers (e.g. after note delete)
   useEffect(() => {
     if (notesListPaper) {
       const updated = pastPapers.find((p) => p.id === notesListPaper.id);
@@ -134,19 +129,23 @@ export default function SubjectDetailScreen() {
     }
   }, [pastPapers]);
 
-  // ── Study Session state ─────────────────────────────────────────────────
+  // ── Study Session state ────────────────────────────────────────────────
   const [studySessions, setStudySessions] = useState<StudySession[]>(cachedSessions?.data ?? []);
-  const [loadingEvents, setLoadingEvents] = useState(!cachedSessions);
   const [sessionModalVisible, setSessionModalVisible] = useState(false);
-  const [manageModalVisible, setManageModalVisible] = useState(false);
+  const [logChapter, setLogChapter] = useState<Chapter | null>(null);
 
-  // ── Timer Session state ────────────────────────────────────────────────
-  const cachedTimerSessions = useMemo(() => cacheGet<TimerSession[]>(`timerSessions:${id}`), [id]);
-  const [timerSessions, setTimerSessions] = useState<TimerSession[]>(cachedTimerSessions?.data ?? []);
-  const [loadingTimer, setLoadingTimer] = useState(!cachedTimerSessions);
-  const timerSetupRef = useRef<TimerTabHandle>(null);
+  // ── Chapter detail popup state ─────────────────────────────────────────
+  const [selectedChapter, setSelectedChapter] = useState<Chapter | null>(null);
 
-  // ── Fetch data with cache ─────────────────────────────────────────────
+  // ── Flashcard state ───────────────────────────────────────────────────
+  const [selectedChapterForFlashcards, setSelectedChapterForFlashcards] = useState<Chapter | null>(null);
+  const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
+  const [loadingFlashcards, setLoadingFlashcards] = useState(false);
+  const [showAddFlashcard, setShowAddFlashcard] = useState(false);
+  const [editingFlashcard, setEditingFlashcard] = useState<Flashcard | null>(null);
+  const [showImportFlashcards, setShowImportFlashcards] = useState(false);
+
+  // ── Fetch data ─────────────────────────────────────────────────────────
   const loadChapters = useCallback(async () => {
     if (!id) return;
     perf.start('load:chapters');
@@ -196,7 +195,6 @@ export default function SubjectDetailScreen() {
     const cached = cacheGet<StudySession[]>(`sessions:${id}`);
     if (cached) {
       setStudySessions(cached.data);
-      setLoadingEvents(false);
       if (!cached.isStale) { perf.end('load:sessions'); return; }
     }
     try {
@@ -206,171 +204,242 @@ export default function SubjectDetailScreen() {
     } catch (error) {
       console.error('Failed to fetch study sessions:', error);
     } finally {
-      setLoadingEvents(false);
       perf.end('load:sessions');
     }
   }, [id]);
 
-  const loadTimerSessions = useCallback(async () => {
-    if (!id) return;
-    perf.start('load:timerSessions');
-    const cached = cacheGet<TimerSession[]>(`timerSessions:${id}`);
-    if (cached) {
-      setTimerSessions(cached.data);
-      setLoadingTimer(false);
-      if (!cached.isStale) { perf.end('load:timerSessions'); return; }
-    }
-    try {
-      const data = await db.fetchTimerSessions(id);
-      cacheSet(`timerSessions:${id}`, data);
-      setTimerSessions(data);
-    } catch (error) {
-      console.error('Failed to fetch timer sessions:', error);
-    } finally {
-      setLoadingTimer(false);
-      perf.end('load:timerSessions');
-    }
-  }, [id]);
-
-
-  // Load chapters immediately, then background-load everything else
+  // Smart focus-refetch: only reload data whose cache was invalidated
+  const hasMounted = React.useRef(false);
   useFocusEffect(
     useCallback(() => {
-      loadChapters();
-      loadPastPapers();
-      loadStudySessions();
-      loadTimerSessions();
-    }, [loadChapters, loadPastPapers, loadStudySessions, loadTimerSessions])
+      if (!hasMounted.current) {
+        // First mount: chapters are cached from boot, lazy-load papers + sessions
+        loadChapters();
+        loadPastPapers();
+        loadStudySessions();
+        hasMounted.current = true;
+      } else {
+        // Subsequent focuses: only refetch what was invalidated
+        if (!cacheHas(`chapters:${id}`)) loadChapters();
+        if (!cacheHas(`pastPapers:${id}`)) loadPastPapers();
+        if (!cacheHas(`sessions:${id}`)) loadStudySessions();
+      }
+    }, [id, loadChapters, loadPastPapers, loadStudySessions])
   );
 
   const handleTabPress = useCallback((tab: Tab) => {
-    console.log(`[perf] tab:switch → ${tab}`);
     setActiveTab(tab);
   }, []);
 
-  // ── Chapter handlers ─────────────────────────────────────────────────────
+  // ── Chapter handlers ───────────────────────────────────────────────────
 
-  const handleToggleChapter = useCallback(async (chapterId: string) => {
+  const handleToggleChapter = useThrottledPress(useCallback(async (chapterId: string) => {
     const chapter = chapters.find((ch) => ch.id === chapterId);
     if (!chapter) return;
     const wasCompleted = chapter.topicals_completed;
-    // Optimistic update — local state + cache
-    setChapters((prev) =>
-      prev.map((ch) =>
-        ch.id === chapterId ? { ...ch, topicals_completed: !wasCompleted } : ch
-      )
+    console.log(`[TOGGLE] chapter "${chapter.name}" (${chapterId}): wasCompleted=${wasCompleted} → ${!wasCompleted}`);
+    const updatedChapters = chapters.map((ch) =>
+      ch.id === chapterId ? { ...ch, topicals_completed: !wasCompleted } : ch
     );
-    cacheInvalidate(`chapters:${id}`);
+    setChapters(updatedChapters);
+    // Update chapters cache in-place so other screens read fresh data
+    cacheSet(`chapters:${id}`, updatedChapters);
+    console.log(`[TOGGLE] chapters cache updated, calling updateHomeProgress(${id}, ${wasCompleted ? -1 : 1})`);
     updateHomeProgress(id!, wasCompleted ? -1 : 1);
     try {
       await db.updateChapter(chapterId, { topicals_completed: !wasCompleted });
     } catch (error) {
       console.error('Failed to toggle chapter:', error);
-      // Revert on failure
-      setChapters((prev) =>
-        prev.map((ch) =>
-          ch.id === chapterId ? { ...ch, topicals_completed: wasCompleted } : ch
-        )
+      const revertedChapters = chapters.map((ch) =>
+        ch.id === chapterId ? { ...ch, topicals_completed: wasCompleted } : ch
       );
+      setChapters(revertedChapters);
+      cacheSet(`chapters:${id}`, revertedChapters);
       updateHomeProgress(id!, wasCompleted ? 1 : -1);
     }
-  }, [chapters, id]);
+  }, [chapters, id]));
 
-  const handleAddChapter = useCallback(async (name: string) => {
+  const handleAddChapter = useThrottledPress(useCallback(async (name: string) => {
     if (!id) return;
     try {
       if (editingChapter) {
         await db.updateChapter(editingChapter.id, { name });
-        setChapters((prev) =>
-          prev.map((ch) => (ch.id === editingChapter.id ? { ...ch, name } : ch))
-        );
+        const updatedChapters = chapters.map((ch) => (ch.id === editingChapter.id ? { ...ch, name } : ch));
+        setChapters(updatedChapters);
+        cacheSet(`chapters:${id}`, updatedChapters);
       } else {
-        const newChapter = await db.createChapter(id, name);
-        setChapters((prev) => [...prev, newChapter]);
+        const newChapter = await db.createChapter(id, name, chapters.length);
+        const updatedChapters = [...chapters, newChapter];
+        setChapters(updatedChapters);
+        cacheSet(`chapters:${id}`, updatedChapters);
+        console.log(`[ADD_CH] Added chapter "${name}" to subject ${id}, total chapters now: ${updatedChapters.length}`);
         cacheUpdate<HomeData>('homeData', (prev) => {
           const progressMap = new Map(prev.progressMap);
-          const current = progressMap.get(id!);
-          if (current) {
-            progressMap.set(id!, { ...current, total: current.total + 1 });
-          }
+          const current = progressMap.get(id!) ?? { completed: 0, total: 0 };
+          const updated = { ...current, total: current.total + 1 };
+          progressMap.set(id!, updated);
+          console.log(`[ADD_CH] homeData progressMap for ${id}: ${current.completed}/${current.total} → ${updated.completed}/${updated.total}`);
           return { ...prev, progressMap: [...progressMap] };
         });
       }
-      cacheInvalidate(`chapters:${id}`);
     } catch (error) {
       console.error('Failed to save chapter:', error);
     }
     setEditingChapter(null);
     setChapterModalVisible(false);
-  }, [id, editingChapter]);
+  }, [id, editingChapter, chapters]));
 
   const handleEditChapter = useCallback((chapter: Chapter) => {
     setEditingChapter(chapter);
     setChapterModalVisible(true);
   }, []);
 
-  const handleDeleteChapter = useCallback(async (chapterId: string) => {
+  const handleDeleteChapter = useThrottledPress(useCallback(async (chapterId: string) => {
     const chapter = chapters.find((ch) => ch.id === chapterId);
     try {
       await db.deleteChapter(chapterId);
-      setChapters((prev) => prev.filter((ch) => ch.id !== chapterId));
-      cacheInvalidate(`chapters:${id}`);
+      const updatedChapters = chapters.filter((ch) => ch.id !== chapterId);
+      setChapters(updatedChapters);
+      // Remove sessions for the deleted chapter from local state + cache
+      const updatedSessions = studySessions.filter((s) => s.chapter_id !== chapterId);
+      setStudySessions(updatedSessions);
+      cacheSet(`sessions:${id}`, updatedSessions);
+      cacheSet(`chapters:${id}`, updatedChapters);
       cacheUpdate<HomeData>('homeData', (prev) => {
         const progressMap = new Map(prev.progressMap);
-        const current = progressMap.get(id!);
-        if (current) {
-          progressMap.set(id!, {
-            completed: current.completed - (chapter?.topicals_completed ? 1 : 0),
-            total: current.total - 1,
-          });
-        }
+        const current = progressMap.get(id!) ?? { completed: 0, total: 0 };
+        progressMap.set(id!, {
+          completed: Math.max(0, current.completed - (chapter?.topicals_completed ? 1 : 0)),
+          total: Math.max(0, current.total - 1),
+        });
         return { ...prev, progressMap: [...progressMap] };
       });
+      // Notify home screen to rebuild revision items immediately
+      cacheSet('homeDirty', true, { notify: true });
     } catch (error) {
       console.error('Failed to delete chapter:', error);
     }
-  }, [chapters, id]);
+  }, [chapters, studySessions, id]));
 
-  // ── Past Paper handlers ──────────────────────────────────────────────────
+  // ── Flashcard handlers ──────────────────────────────────────────────────
+  const handleChapterFlashcards = useCallback(async (chapter: Chapter) => {
+    setSelectedChapterForFlashcards(chapter);
+    setLoadingFlashcards(true);
+    try {
+      const cards = await db.fetchFlashcards(chapter.id);
+      setFlashcards(cards);
+    } catch (err: any) {
+      console.warn('[subject] fetchFlashcards failed:', err.message);
+      setFlashcards([]);
+    } finally {
+      setLoadingFlashcards(false);
+    }
+  }, []);
 
-  const handleAddPastPaper = useCallback(async (
+  const handleAddFlashcard = useCallback(async (front: string, back: string) => {
+    if (!selectedChapterForFlashcards || !subject) return;
+    try {
+      if (editingFlashcard) {
+        const updated = await db.updateFlashcard(editingFlashcard.id, { front, back });
+        setFlashcards(prev => prev.map(f => f.id === updated.id ? updated : f));
+      } else {
+        const created = await db.createFlashcard(selectedChapterForFlashcards.id, subject.id, front, back);
+        setFlashcards(prev => [...prev, created]);
+      }
+    } catch (err: any) {
+      console.warn('[subject] save flashcard failed:', err.message ?? 'Failed to save flashcard.');
+    }
+    setShowAddFlashcard(false);
+    setEditingFlashcard(null);
+  }, [selectedChapterForFlashcards, subject, editingFlashcard]);
+
+  const handleDeleteFlashcard = useCallback(async (fcId: string) => {
+    try {
+      await db.deleteFlashcard(fcId);
+      setFlashcards(prev => prev.filter(f => f.id !== fcId));
+    } catch (err: any) {
+      console.warn('[subject] delete flashcard failed:', err.message ?? 'Failed to delete flashcard.');
+    }
+  }, []);
+
+  const handleFlashcardImportComplete = useCallback(async () => {
+    if (!selectedChapterForFlashcards) return;
+    try {
+      const cards = await db.fetchFlashcards(selectedChapterForFlashcards.id);
+      setFlashcards(cards);
+    } catch {}
+  }, [selectedChapterForFlashcards]);
+
+  const handleBackFromFlashcards = useCallback(() => {
+    setSelectedChapterForFlashcards(null);
+    setFlashcards([]);
+  }, []);
+
+  // ── Chapter tap handlers (logged vs not-logged) ────────────────────────
+
+  const handleChapterPress = useCallback((chapter: Chapter) => {
+    handleChapterFlashcards(chapter);
+  }, [handleChapterFlashcards]);
+
+  const handleChapterLog = useCallback((chapter: Chapter) => {
+    setLogChapter(chapter);
+    setSessionModalVisible(true);
+  }, []);
+
+  // ── Past Paper handlers ────────────────────────────────────────────────
+
+  const handleAddPastPaper = useThrottledPress(useCallback(async (
     data: { session: PastPaper['session']; year: number; paperNumber: string; score: number },
     chapterIds: string[]
   ) => {
     if (!id) return;
     try {
       if (editingPaper) {
-        await db.updatePastPaper(editingPaper.id, data, chapterIds);
-        cacheInvalidate(`pastPapers:${id}`);
-        await loadPastPapers();
+        const updatedChapters = await db.updatePastPaper(editingPaper.id, data, chapterIds, chapters);
+        const updatedPapers = pastPapers.map((p) =>
+          p.id === editingPaper.id
+            ? {
+                ...p,
+                session: (data.session as PastPaper['session']) ?? p.session,
+                year: data.year ?? p.year,
+                paperNumber: data.paperNumber ?? p.paperNumber,
+                score: data.score ?? p.score,
+                difficultChapters: updatedChapters ?? p.difficultChapters,
+              }
+            : p
+        );
+        setPastPapers(updatedPapers);
+        cacheSet(`pastPapers:${id}`, updatedPapers);
       } else {
-        const newPaper = await db.createPastPaper(id, data, chapterIds);
-        setPastPapers((prev) => [newPaper, ...prev]);
-        cacheInvalidate(`pastPapers:${id}`);
+        const newPaper = await db.createPastPaper(id, data, chapterIds, chapters);
+        const updatedPapers = [newPaper, ...pastPapers];
+        setPastPapers(updatedPapers);
+        cacheSet(`pastPapers:${id}`, updatedPapers);
       }
     } catch (error) {
       console.error('Failed to save past paper:', error);
     }
     setEditingPaper(null);
     setPaperModalVisible(false);
-  }, [id, editingPaper, loadPastPapers]);
+  }, [id, editingPaper, pastPapers, chapters]));
 
   const handleEditPastPaper = useCallback((paper: PastPaper) => {
     setEditingPaper(paper);
     setPaperModalVisible(true);
   }, []);
 
-  const handleDeletePastPaper = useCallback(async (paperId: string) => {
+  const handleDeletePastPaper = useThrottledPress(useCallback(async (paperId: string) => {
     try {
       await db.deletePastPaper(paperId);
-      setPastPapers((prev) => prev.filter((p) => p.id !== paperId));
-      cacheInvalidate(`pastPapers:${id}`);
+      const updatedPapers = pastPapers.filter((p) => p.id !== paperId);
+      setPastPapers(updatedPapers);
+      cacheSet(`pastPapers:${id}`, updatedPapers);
     } catch (error) {
       console.error('Failed to delete past paper:', error);
     }
-  }, [id]);
+  }, [id, pastPapers]));
 
-  // ── Past Paper Note handlers ────────────────────────────────────────────
+  // ── Past Paper Note handlers ───────────────────────────────────────────
 
   const handleOpenNote = useCallback((paper: PastPaper) => {
     setAddNotePaper(paper);
@@ -381,7 +450,6 @@ export default function SubjectDetailScreen() {
   }, []);
 
   const handleSelectNote = useCallback((note: PastPaperNote) => {
-    // Find the paper that owns this note so we can pass it to the view modal
     const paper = pastPapers.find((p) => p.id === note.past_paper_id);
     setNotesListPaper(null);
     setViewNote(note);
@@ -389,138 +457,110 @@ export default function SubjectDetailScreen() {
     setNoteReadOnly(true);
   }, [pastPapers]);
 
-  const handleEditNoteFromView = useCallback((note: PastPaperNote) => {
+  const handleEditNoteFromView = useCallback((_note: PastPaperNote) => {
     setNoteReadOnly(false);
   }, []);
 
-  const handleSaveNote = useCallback(async (paperId: string, title: string, body: string, noteId?: string) => {
+  const handleSaveNote = useThrottledPress(useCallback(async (paperId: string, title: string, body: string, noteId?: string) => {
     try {
+      let updatedPapers: PastPaper[];
       if (noteId) {
         await db.updatePastPaperNote(noteId, title, body);
         const updatedAt = new Date().toISOString();
-        setPastPapers((prev) =>
-          prev.map((p) =>
-            p.id === paperId
-              ? { ...p, notes: p.notes.map((n) => n.id === noteId ? { ...n, title, body, updated_at: updatedAt } : n) }
-              : p
-          )
+        updatedPapers = pastPapers.map((p) =>
+          p.id === paperId
+            ? { ...p, notes: p.notes.map((n) => n.id === noteId ? { ...n, title, body, updated_at: updatedAt } : n) }
+            : p
         );
       } else {
         const newNote = await db.createPastPaperNote(paperId, title, body);
-        setPastPapers((prev) =>
-          prev.map((p) => (p.id === paperId ? { ...p, notes: [...p.notes, newNote] } : p))
+        updatedPapers = pastPapers.map((p) =>
+          p.id === paperId ? { ...p, notes: [...p.notes, newNote] } : p
         );
       }
-      cacheInvalidate(`pastPapers:${id}`);
+      setPastPapers(updatedPapers);
+      cacheSet(`pastPapers:${id}`, updatedPapers);
       setAddNotePaper(null);
       setViewNotePaper(null);
       setViewNote(null);
     } catch (error) {
       console.error('Failed to save note:', error);
     }
-  }, [id]);
+  }, [id, pastPapers]));
 
-  const handleDeleteNote = useCallback(async (paperId: string, noteId: string) => {
+  const handleDeleteNote = useThrottledPress(useCallback(async (paperId: string, noteId: string) => {
     try {
       await db.deletePastPaperNote(noteId);
-      setPastPapers((prev) =>
-        prev.map((p) =>
-          p.id === paperId ? { ...p, notes: p.notes.filter((n) => n.id !== noteId) } : p
-        )
+      const updatedPapers = pastPapers.map((p) =>
+        p.id === paperId ? { ...p, notes: p.notes.filter((n) => n.id !== noteId) } : p
       );
-      cacheInvalidate(`pastPapers:${id}`);
+      setPastPapers(updatedPapers);
+      cacheSet(`pastPapers:${id}`, updatedPapers);
       setViewNotePaper(null);
       setViewNote(null);
     } catch (error) {
       console.error('Failed to delete note:', error);
     }
-  }, [id]);
+  }, [id, pastPapers]));
 
-  // ── Study Session handlers ──────────────────────────────────────────────
+  // ── Study Session handlers ─────────────────────────────────────────────
 
-  const handleAddStudySession = useCallback(async (chapterId: string, chapterName: string, studyDate: string) => {
+  const handleAddStudySession = useThrottledPress(useCallback(async (chapterId: string, chapterName: string, studyDate: string) => {
     if (!id) return;
     try {
       const newSession = await db.createStudySession(id, chapterId, chapterName, studyDate);
-      setStudySessions((prev) => [newSession, ...prev]);
-      cacheInvalidate(`sessions:${id}`);
+      const updatedSessions = [newSession, ...studySessions];
+      setStudySessions(updatedSessions);
+      // Update sessions cache in-place so home screen doesn't need a full reboot
+      cacheSet(`sessions:${id}`, updatedSessions);
       const today = todayLocal();
       const newDue = newSession.revisions.filter((r) => !r.completed && r.date === today).length;
       if (newDue > 0) updateHomeDueCount(id, newDue);
+      // Notify home screen to rebuild revision items immediately
+      cacheSet('homeDirty', true, { notify: true });
     } catch (error) {
       console.error('Failed to create study session:', error);
     }
     setSessionModalVisible(false);
-  }, [id]);
+    setLogChapter(null);
+  }, [id, studySessions]));
 
-  const handleToggleRevision = useCallback(async (sessionId: string, revisionId: string, completed: boolean) => {
+  const handleToggleRevision = useThrottledPress(useCallback(async (sessionId: string, revisionId: string, completed: boolean) => {
     const session = studySessions.find((s) => s.id === sessionId);
     const revision = session?.revisions.find((r) => r.id === revisionId);
     const today = todayLocal();
     const isDueToday = revision?.date === today;
 
-    setStudySessions((prev) =>
-      prev.map((s) =>
-        s.id === sessionId
-          ? { ...s, revisions: s.revisions.map((r) => (r.id === revisionId ? { ...r, completed } : r)) }
-          : s
-      )
+    const updatedSessions = studySessions.map((s) =>
+      s.id === sessionId
+        ? { ...s, revisions: s.revisions.map((r) => (r.id === revisionId ? { ...r, completed } : r)) }
+        : s
     );
-    cacheInvalidate(`sessions:${id}`);
-    if (isDueToday) updateHomeDueCount(id!, completed ? -1 : 1);
+    setStudySessions(updatedSessions);
+    // Update sessions cache in-place so home screen reads fresh data without a reboot
+    cacheSet(`sessions:${id}`, updatedSessions);
+    if (isDueToday) {
+      updateHomeDueCount(id!, completed ? -1 : 1);
+    }
 
     try {
       await db.toggleRevision(sessionId, revisionId, completed);
     } catch (error) {
       console.error('Failed to toggle revision:', error);
-      setStudySessions((prev) =>
-        prev.map((s) =>
-          s.id === sessionId
-            ? { ...s, revisions: s.revisions.map((r) => (r.id === revisionId ? { ...r, completed: !completed } : r)) }
-            : s
-        )
+      const revertedSessions = studySessions.map((s) =>
+        s.id === sessionId
+          ? { ...s, revisions: s.revisions.map((r) => (r.id === revisionId ? { ...r, completed: !completed } : r)) }
+          : s
       );
-      if (isDueToday) updateHomeDueCount(id!, completed ? 1 : -1);
+      setStudySessions(revertedSessions);
+      cacheSet(`sessions:${id}`, revertedSessions);
+      if (isDueToday) {
+        updateHomeDueCount(id!, completed ? 1 : -1);
+      }
     }
-  }, [studySessions, id]);
+  }, [studySessions, id]));
 
-  const handleDeleteStudySession = useCallback(async (sessionId: string) => {
-    const session = studySessions.find((s) => s.id === sessionId);
-    const today = todayLocal();
-    const lostDue = session?.revisions.filter((r) => !r.completed && r.date === today).length ?? 0;
-    try {
-      await db.deleteStudySession(sessionId);
-      setStudySessions((prev) => prev.filter((s) => s.id !== sessionId));
-      cacheInvalidate(`sessions:${id}`);
-      if (lostDue > 0) updateHomeDueCount(id!, -lostDue);
-    } catch (error) {
-      console.error('Failed to delete study session:', error);
-    }
-  }, [studySessions, id]);
-
-  // ── Timer handlers ─────────────────────────────────────────────────────
-  const handleSaveTimerSession = useCallback(async (name: string, durationSeconds: number, mode: TimerSession['mode'], startedAt: string) => {
-    if (!id) return;
-    try {
-      const newSession = await db.createTimerSession(id, name, durationSeconds, mode, startedAt);
-      setTimerSessions((prev) => [newSession, ...prev]);
-      cacheInvalidate(`timerSessions:${id}`);
-    } catch (error) {
-      console.error('Failed to save timer session:', error);
-    }
-  }, [id]);
-
-  const handleDeleteTimerSession = useCallback(async (sessionId: string) => {
-    try {
-      await db.deleteTimerSession(sessionId);
-      setTimerSessions((prev) => prev.filter((s) => s.id !== sessionId));
-      cacheInvalidate(`timerSessions:${id}`);
-    } catch (error) {
-      console.error('Failed to delete timer session:', error);
-    }
-  }, [id]);
-
-  // ── FAB action per tab ──────────────────────────────────────────────────
+  // ── FAB action per tab ─────────────────────────────────────────────────
   const updateFAB = useCallback(() => {
     if (activeTab === 'chapters') {
       setFABAction(() => {
@@ -532,26 +572,40 @@ export default function SubjectDetailScreen() {
         setEditingPaper(null);
         setPaperModalVisible(true);
       });
-    } else if (activeTab === 'events') {
-      setFABAction(() => {
-        setSessionModalVisible(true);
-      });
-    } else if (activeTab === 'timer') {
-      setFABAction(() => {
-        timerSetupRef.current?.open();
-      });
     } else {
       setFABAction(null);
     }
   }, [activeTab, setFABAction]);
 
-  // Set FAB when screen gains focus or when activeTab changes
-  // (updateFAB depends on activeTab, so useFocusEffect re-runs on tab switch too)
   useFocusEffect(
     useCallback(() => {
       updateFAB();
     }, [updateFAB])
   );
+
+  // ── Chapter popup helpers ──────────────────────────────────────────────
+  const selectedSession = useMemo(() => {
+    if (!selectedChapter) return null;
+    return studySessions.find((s) => s.chapter_id === selectedChapter.id) ?? null;
+  }, [selectedChapter, studySessions]);
+
+  const nextRevision = useMemo(() => {
+    if (!selectedSession) return null;
+    const today = todayLocal();
+    const upcoming = selectedSession.revisions
+      .filter((r) => !r.completed && r.date >= today)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    return upcoming[0] ?? null;
+  }, [selectedSession]);
+
+  const revisionsCompleted = useMemo(() => {
+    if (!selectedSession) return { done: 0, total: 0 };
+    const today = todayLocal();
+    const pastRevisions = selectedSession.revisions.filter((r) => r.date <= today);
+    const total = pastRevisions.length;
+    const done = pastRevisions.filter((r) => r.completed).length;
+    return { done, total };
+  }, [selectedSession]);
 
   // ── Render ─────────────────────────────────────────────────────────────
 
@@ -568,7 +622,7 @@ export default function SubjectDetailScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={handleGoBack} style={styles.backButton}>
-          <ChevronLeft size={24} color={colors.primaryText} />
+          <CaretLeft size={24} color={colors.primaryText} />
         </TouchableOpacity>
         <Text style={styles.title} numberOfLines={1}>{subject.name}</Text>
         <View style={styles.backButton} />
@@ -588,16 +642,10 @@ export default function SubjectDetailScreen() {
               >
                 <IconComponent
                   size={20}
-                  color={isActive ? colors.focusBlue : colors.secondaryText}
+                  color={isActive ? colors.accent : colors.secondaryText}
                   style={styles.tabIcon}
-                  strokeWidth={isActive ? 2.5 : 2}
                 />
-                <Text
-                  style={[
-                    styles.tabText,
-                    isActive && styles.tabTextActive,
-                  ]}
-                >
+                <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
                   {tab.label}
                 </Text>
               </TouchableOpacity>
@@ -609,14 +657,42 @@ export default function SubjectDetailScreen() {
       {/* Tab Content */}
       <View style={styles.content}>
         {activeTab === 'chapters' && (
-          loadingChapters ? (
+          selectedChapterForFlashcards ? (
+            <View style={{ flex: 1 }}>
+              {/* Chapter flashcards header */}
+              <View style={styles.flashcardsHeader}>
+                <TouchableOpacity onPress={handleBackFromFlashcards} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <ArrowLeft size={22} color={colors.primaryText} />
+                </TouchableOpacity>
+                <Text style={styles.flashcardsHeaderTitle} numberOfLines={1}>
+                  {selectedChapterForFlashcards.name}
+                </Text>
+              </View>
+              {loadingFlashcards ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="large" color={colors.accent} />
+                </View>
+              ) : (
+                <FlashcardList
+                  flashcards={flashcards}
+                  onAdd={() => { setEditingFlashcard(null); setShowAddFlashcard(true); }}
+                  onImport={() => setShowImportFlashcards(true)}
+                  onEdit={(f) => { setEditingFlashcard(f); setShowAddFlashcard(true); }}
+                  onDelete={handleDeleteFlashcard}
+                />
+              )}
+            </View>
+          ) : loadingChapters ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={colors.focusBlue} />
+              <ActivityIndicator size="large" color={colors.accent} />
             </View>
           ) : (
             <ChapterList
               chapters={chapters}
+              studySessions={studySessions}
               onToggle={handleToggleChapter}
+              onPress={handleChapterPress}
+              onLog={handleChapterLog}
               onEdit={handleEditChapter}
               onDelete={handleDeleteChapter}
             />
@@ -625,7 +701,7 @@ export default function SubjectDetailScreen() {
         {activeTab === 'pastPapers' && (
           loadingPapers ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={colors.focusBlue} />
+              <ActivityIndicator size="large" color={colors.accent} />
             </View>
           ) : (
             <PastPapersTab
@@ -637,56 +713,89 @@ export default function SubjectDetailScreen() {
             />
           )
         )}
-        {activeTab === 'events' && (
-          loadingEvents ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={colors.focusBlue} />
-            </View>
-          ) : (
-            <EventsTab
-              studySessions={studySessions}
-              onToggleRevision={handleToggleRevision}
-              onManage={() => setManageModalVisible(true)}
-            />
-          )
-        )}
         {activeTab === 'insights' && (
           loadingPapers ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={colors.focusBlue} />
+              <ActivityIndicator size="large" color={colors.accent} />
             </View>
           ) : (
-            <InsightsTab pastPapers={pastPapers} studySessions={studySessions} chapters={chapters} timerSessions={timerSessions} />
-          )
-        )}
-        {activeTab === 'timer' && (
-          loadingTimer ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={colors.focusBlue} />
-            </View>
-          ) : (
-            <TimerTab
-              ref={timerSetupRef}
-              subjectId={id!}
-              subjectName={subject.name}
-              timerSessions={timerSessions}
-              onSaveSession={handleSaveTimerSession}
-              onDeleteSession={handleDeleteTimerSession}
-            />
+            <InsightsTab pastPapers={pastPapers} studySessions={studySessions} chapters={chapters} />
           )
         )}
       </View>
 
-      {/* Modals — conditionally mounted to avoid unnecessary component trees */}
+      {/* Chapter Detail Popup */}
+      {selectedChapter !== null && (
+        <Modal transparent animationType="fade" visible onRequestClose={() => setSelectedChapter(null)}>
+          <Pressable style={styles.popupOverlay} onPress={() => setSelectedChapter(null)}>
+            <Pressable style={styles.popupCard} onPress={() => {}}>
+              {/* Header */}
+              <View style={styles.popupHeader}>
+                <Text style={styles.popupName} numberOfLines={1}>{selectedChapter.name}</Text>
+                <TouchableOpacity onPress={() => setSelectedChapter(null)} style={styles.popupClose}>
+                  <X size={16} color={colors.secondaryText} />
+                </TouchableOpacity>
+              </View>
+
+              {/* Status */}
+              <View style={styles.popupRow}>
+                <Text style={styles.popupLabel}>Status</Text>
+                <View style={[styles.popupChip, {
+                  backgroundColor: selectedChapter.topicals_completed
+                    ? colors.successGreen + '20'
+                    : colors.red + '20',
+                }]}>
+                  <Text style={[styles.popupChipText, {
+                    color: selectedChapter.topicals_completed
+                      ? colors.successGreen
+                      : colors.red,
+                  }]}>
+                    {selectedChapter.topicals_completed ? 'Completed' : 'Not Completed'}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Study Date */}
+              {selectedSession && (
+                <>
+                  <View style={styles.popupRow}>
+                    <Text style={styles.popupLabel}>Study Date</Text>
+                    <Text style={styles.popupValue}>
+                      {new Date(selectedSession.study_date + 'T00:00:00').toLocaleDateString('en-US', {
+                        month: 'short', day: 'numeric', year: 'numeric'
+                      })}
+                    </Text>
+                  </View>
+
+                  {nextRevision && (
+                    <View style={styles.popupRow}>
+                      <Text style={styles.popupLabel}>Next Revision</Text>
+                      <Text style={[styles.popupValue, { color: colors.accent }]}>
+                        {new Date(nextRevision.date + 'T00:00:00').toLocaleDateString('en-US', {
+                          month: 'short', day: 'numeric'
+                        })} ({nextRevision.cycle})
+                      </Text>
+                    </View>
+                  )}
+
+                  <View style={styles.popupRow}>
+                    <Text style={styles.popupLabel}>Times Revised</Text>
+                    <Text style={styles.popupValue}>{revisionsCompleted.done} / {revisionsCompleted.total}</Text>
+                  </View>
+                </>
+              )}
+            </Pressable>
+          </Pressable>
+        </Modal>
+      )}
+
+      {/* Modals */}
       {chapterModalVisible && (
         <AddChapterModal
           visible={chapterModalVisible}
           editingChapter={editingChapter}
           onSubmit={handleAddChapter}
-          onClose={() => {
-            setEditingChapter(null);
-            setChapterModalVisible(false);
-          }}
+          onClose={() => { setEditingChapter(null); setChapterModalVisible(false); }}
         />
       )}
 
@@ -696,28 +805,16 @@ export default function SubjectDetailScreen() {
           chapters={chapters}
           editingPaper={editingPaper}
           onSubmit={handleAddPastPaper}
-          onClose={() => {
-            setEditingPaper(null);
-            setPaperModalVisible(false);
-          }}
+          onClose={() => { setEditingPaper(null); setPaperModalVisible(false); }}
         />
       )}
 
       {sessionModalVisible && (
         <AddStudySessionModal
           visible={sessionModalVisible}
-          chapters={chapters}
+          chapter={logChapter}
           onSubmit={handleAddStudySession}
-          onClose={() => setSessionModalVisible(false)}
-        />
-      )}
-
-      {manageModalVisible && (
-        <ManageSessionsModal
-          visible={manageModalVisible}
-          studySessions={studySessions}
-          onDelete={handleDeleteStudySession}
-          onClose={() => setManageModalVisible(false)}
+          onClose={() => { setSessionModalVisible(false); setLogChapter(null); }}
         />
       )}
 
@@ -750,6 +847,25 @@ export default function SubjectDetailScreen() {
           onDelete={handleDeleteNote}
           onEdit={handleEditNoteFromView}
           onClose={() => { setViewNotePaper(null); setViewNote(null); }}
+        />
+      )}
+
+      {showAddFlashcard && (
+        <AddFlashcardModal
+          visible={showAddFlashcard}
+          editingFlashcard={editingFlashcard}
+          onSubmit={handleAddFlashcard}
+          onClose={() => { setShowAddFlashcard(false); setEditingFlashcard(null); }}
+        />
+      )}
+
+      {showImportFlashcards && (
+        <ImportFlashcardsModal
+          visible={showImportFlashcards}
+          chapterId={selectedChapterForFlashcards?.id ?? ''}
+          subjectId={subject?.id ?? ''}
+          onImportComplete={handleFlashcardImportComplete}
+          onClose={() => setShowImportFlashcards(false)}
         />
       )}
     </View>
@@ -788,11 +904,11 @@ const createStyles = (colors: ThemeColors) =>
     },
     tabBar: {
       flexDirection: 'row',
-      justifyContent: 'space-between', // Distribute evenly across screen
+      justifyContent: 'space-between',
       paddingHorizontal: Spacing.sm,
     },
     tab: {
-      flex: 1, // Let tabs flex to fill the space
+      flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
       paddingVertical: Spacing.sm,
@@ -800,18 +916,19 @@ const createStyles = (colors: ThemeColors) =>
       borderBottomColor: 'transparent',
     },
     tabActive: {
-      borderBottomColor: colors.focusBlue,
+      borderBottomColor: colors.accent,
     },
     tabIcon: {
       marginBottom: 2,
     },
     tabText: {
-      ...Typography.caption,
+      ...Typography.overline,
+      textTransform: undefined,
+      letterSpacing: undefined,
       color: colors.secondaryText,
-      fontWeight: '600',
     },
     tabTextActive: {
-      color: colors.focusBlue,
+      color: colors.accent,
     },
     content: {
       flex: 1,
@@ -826,5 +943,76 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.secondaryText,
       textAlign: 'center',
       marginTop: Spacing.xxl,
+    },
+    // Chapter detail popup
+    popupOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.5)',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: Spacing.lg,
+    },
+    popupCard: {
+      width: '100%',
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.xl,
+      padding: Spacing.mld,
+    },
+    popupHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: Spacing.md,
+    },
+    popupName: {
+      ...Typography.h3,
+      color: colors.primaryText,
+      flex: 1,
+    },
+    popupClose: {
+      width: 32,
+      height: 32,
+      borderRadius: BorderRadius.sm,
+      backgroundColor: colors.card2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    popupRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: Spacing.sm,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    popupLabel: {
+      ...Typography.caption,
+      color: colors.secondaryText,
+    },
+    popupValue: {
+      ...Typography.bodySmall,
+      fontFamily: FontFamily.semiBold,
+      color: colors.primaryText,
+    },
+    popupChip: {
+      paddingHorizontal: Spacing.sm,
+      paddingVertical: 3,
+      borderRadius: BorderRadius.full,
+    },
+    popupChipText: {
+      ...Typography.caption,
+    },
+    // Flashcards header
+    flashcardsHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: Spacing.md,
+      paddingVertical: Spacing.sm,
+      gap: Spacing.sm,
+    },
+    flashcardsHeaderTitle: {
+      ...Typography.h3,
+      color: colors.primaryText,
+      flex: 1,
     },
   });
