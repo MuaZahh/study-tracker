@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study Tracker - New Color Palette v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* 1. SURFACES & LAYERS (The Base) */
+    --bg-base: #0B0E14;        /* Dark true bluish base you liked */
+    --bg-card: #151A23;        /* Slightly lighter for elevation */
+    --bg-input: #1D2430;       /* Lighter for hollow/interactive surfaces */
+    --border-dim: #2A3441;     /* Subtle divider lines */
+
+    /* 2. TEXT HIERARCHY */
+    --text-primary: #FFFFFF;   /* Core data, headings */
+    --text-secondary: #94A3B8; /* Slate gray-blue for placeholders, inactive */
+    --text-tertiary: #64748B;  /* Deeper slate for watermarks */
+
+    /* 3. BRAND & ACCENT */
+    /* Vibrant, deep Indigo instead of light blue. Very premium. */
+    --accent-primary: #6366F1;       
+    --accent-hover: #4F46E5;         
+    --accent-dim: rgba(99, 102, 241, 0.15); 
+    
+    /* 4. INVERSE & HIGH CONTRAST (The Niche Stuff) */
+    --text-on-accent: #FFFFFF; /* High contrast against Indigo */
+    --bg-active-pill: #FFFFFF; /* A bright solid block for selected day/tab */
+    --text-on-pill: #0B0E14;   /* Must flip to darkest color when inside a bright pill */
+    --bg-disabled: #1D2430;    
+    --text-disabled: #475569;  
+
+    /* 5. STATUS / TRAFFIC LIGHTS */
+    --status-success: #10B981; /* Emerald Green */
+    --status-success-dim: rgba(16, 185, 129, 0.15);
+    --text-on-success: #FFFFFF;
+
+    --status-warning: #F59E0B; /* Amber/Orange */
+    --status-warning-dim: rgba(245, 158, 11, 0.15);
+
+    --status-error: #EF4444;   /* Crisp Red */
+    --status-error-dim: rgba(239, 68, 68, 0.15);
+    --text-on-error: #FFFFFF;
+
+    --status-restful: #38BDF8; /* Sky Blue for timer break */
+    
+    /* Basic setup */
+    --font: 'Outfit', sans-serif;
+  }
+
+  body {
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    font-family: var(--font);
+    display: flex;
+    justify-content: center;
+    padding: 24px;
+    margin: 0;
+    line-height: 1.5;
+  }
+
+  .grid-container {
+    max-width: 1000px;
+    width: 100%;
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 40px;
+  }
+
+  @media (max-width: 800px) {
+    .grid-container { grid-template-columns: 1fr; }
+  }
+
+  h1 { font-size: 28px; margin: 0 0 8px 0; font-weight: 700; }
+  h2 { font-size: 14px; margin: 0 0 16px 0; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px;}
+  p.lead { color: var(--text-secondary); margin: 0 0 32px 0; font-size: 15px;}
+
+  /* SWATCHES */
+  .swatch-group { margin-bottom: 32px; }
+  .swatch {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; border-radius: 8px; margin-bottom: 8px;
+    font-size: 13px; font-family: monospace; font-weight: 600;
+  }
+
+  /* CARDS */
+  .ui-card {
+    background-color: var(--bg-card);
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.3);
+    margin-bottom: 24px;
+    border: 1px solid var(--border-dim);
+  }
+
+  /* BUTTONS */
+  .btn-primary {
+    background-color: var(--accent-primary);
+    color: var(--text-on-accent);
+    border: none;
+    padding: 14px 24px;
+    font-family: var(--font);
+    font-weight: 600;
+    font-size: 15px;
+    border-radius: 12px;
+    cursor: pointer;
+    width: 100%;
+    transition: 0.2s;
+  }
+  .btn-primary:hover { background-color: var(--accent-hover); }
+
+  .btn-disabled {
+    background-color: var(--bg-disabled);
+    color: var(--text-disabled);
+    border: none;
+    padding: 14px 24px;
+    font-family: var(--font);
+    font-weight: 600;
+    font-size: 15px;
+    border-radius: 12px;
+    cursor: not-allowed;
+    width: 100%;
+  }
+
+  /* INPUTS */
+  .input-label { margin-bottom: 8px; display: block; font-size: 13px; font-weight: 500; color: var(--text-primary);}
+  .input-field {
+    background-color: var(--bg-input);
+    color: var(--text-primary);
+    border: 1px solid var(--border-dim);
+    padding: 14px 16px;
+    border-radius: 12px;
+    width: 100%;
+    box-sizing: border-box;
+    font-family: var(--font);
+    font-size: 15px;
+    outline: none;
+  }
+  .input-field::placeholder { color: var(--text-secondary); }
+  .input-field:focus { border-color: var(--accent-primary); box-shadow: 0 0 0 3px var(--accent-dim); }
+  .input-error { border-color: var(--status-error); background-color: var(--status-error-dim); }
+
+  /* CALENDAR STRIP (Niche Inverse Example) */
+  .calendar-strip {
+    display: flex; gap: 8px; justify-content: space-between;
+  }
+  .cal-day {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 12px 8px; border-radius: 12px;
+    background-color: var(--bg-input); /* Not active state */
+    color: var(--text-secondary);
+    width: 48px;
+  }
+  .cal-day .dow { font-size: 11px; font-weight: 600; text-transform: uppercase; margin-bottom: 4px; }
+  .cal-day .date { font-size: 18px; font-weight: 700; color: var(--text-primary); } /* Date is primary text */
+  
+  .cal-day.active {
+    background-color: var(--bg-active-pill); /* Pure White background */
+    color: var(--text-on-pill); /* Text must flip to near-black to read against white */
+  }
+  .cal-day.active .date { color: var(--text-on-pill); }
+
+  /* BADGES */
+  .badge { padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .badge-success { background-color: var(--status-success-dim); color: var(--status-success); }
+  .badge-warning { background-color: var(--status-warning-dim); color: var(--status-warning); }
+  
+  /* LIST ITEMS */
+  .list-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 0; border-bottom: 1px solid var(--border-dim);
+  }
+  .list-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .item-title { font-size: 15px; font-weight: 500; }
+  .item-sub { font-size: 13px; color: var(--text-secondary); margin-top: 2px;}
+
+  /* TIMER MOCKUP */
+  .timer-card { text-align: center; border-radius: 100px; display: flex; flex-direction: column; justify-content: center; align-items: center; width: 180px; height: 180px; border: 4px solid var(--border-dim); }
+  .timer-active { border-color: var(--status-warning); background-color: var(--status-warning-dim); }
+  .timer-break { border-color: var(--status-restful); background-color: rgba(56, 189, 248, 0.1); }
+  .timer-time { font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; margin-bottom: 4px; color: var(--text-primary);}
+  .timer-phase { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;}
+  
+  /* BOTTOM NAV */
+  .bottom-nav {
+    display: flex; background-color: var(--bg-card); border-radius: 24px;
+    padding: 12px 24px; justify-content: space-between; align-items: center;
+    border: 1px solid var(--border-dim);
+  }
+  .nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--text-secondary); font-size: 10px; font-weight: 600; }
+  .nav-item.active { color: var(--accent-primary); }
+  .nav-icon { width: 24px; height: 24px; background-color: currentColor; border-radius: 4px; }
+  
+  .fab {
+    background-color: var(--accent-primary); color: var(--text-on-accent);
+    width: 52px; height: 52px; border-radius: 26px; display: flex; align-items: center; justify-content: center;
+    transform: translateY(-16px); box-shadow: 0 8px 20px var(--accent-dim); border: 4px solid var(--bg-base);
+  }
+
+</style>
+</head>
+<body>
+
+<div class="grid-container">
+  
+  <!-- LEFT COLUMN: COLOR SWATCHES -->
+  <div>
+    <h1>New Palette v2</h1>
+    <p class="lead">Built entirely from scratch. A premium indigo/violet action color on a deep technical blue base.</p>
+
+    <div class="swatch-group">
+      <h2>1. Base & Surfaces</h2>
+      <div class="swatch" style="background: var(--bg-base); border: 1px solid var(--border-dim);">--bg-base #0B0E14</div>
+      <div class="swatch" style="background: var(--bg-card); border: 1px solid var(--border-dim);">--bg-card #151A23</div>
+      <div class="swatch" style="background: var(--bg-input); border: 1px solid var(--border-dim);">--bg-input #1D2430</div>
+    </div>
+
+    <div class="swatch-group">
+      <h2>2. Text & Content</h2>
+      <div class="swatch" style="background: var(--bg-input); color: var(--text-primary);">--text-primary (White)</div>
+      <div class="swatch" style="background: var(--bg-input); color: var(--text-secondary);">--text-secondary (Slate)</div>
+      <!-- Inverse text -->
+      <div class="swatch" style="background: var(--bg-active-pill); color: var(--text-on-pill); margin-top: 12px;">--text-on-pill (Inverse)</div>
+    </div>
+
+    <div class="swatch-group">
+      <h2>3. Brand & Action</h2>
+      <div class="swatch" style="background: var(--accent-primary); color: #FFF;">--accent-primary #6366F1</div>
+      <div class="swatch" style="background: var(--bg-disabled); color: var(--text-disabled);">--disabled-state</div>
+    </div>
+
+    <div class="swatch-group">
+      <h2>4. Traffic Lights</h2>
+      <div class="swatch" style="background: var(--status-success-dim); color: var(--status-success);">--status-success #10B981</div>
+      <div class="swatch" style="background: var(--status-warning-dim); color: var(--status-warning);">--status-warning #F59E0B</div>
+      <div class="swatch" style="background: var(--status-error-dim); color: var(--status-error);">--status-error #EF4444</div>
+    </div>
+  </div>
+
+  <!-- RIGHT COLUMN: UI COMPONENTS -->
+  <div>
+    
+    <!-- CALENDAR STRIP (Shows Inverted active state) -->
+    <div class="ui-card">
+      <h2 style="margin-bottom: 20px;">Calendar Strip (Inverse Example)</h2>
+      <div class="calendar-strip">
+        <div class="cal-day">
+          <div class="dow">Sun</div><div class="date">12</div>
+        </div>
+        <div class="cal-day active">
+          <div class="dow">Mon</div><div class="date">13</div>
+        </div>
+        <div class="cal-day">
+          <div class="dow">Tue</div><div class="date">14</div>
+        </div>
+        <div class="cal-day">
+          <div class="dow">Wed</div><div class="date">15</div>
+        </div>
+        <div class="cal-day">
+          <div class="dow">Thu</div><div class="date">16</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FORMS & BUTTONS -->
+    <div class="ui-card">
+      <h2 style="margin-bottom: 20px;">Forms & Buttons (Depth & Hierarchy)</h2>
+      <div style="display: flex; flex-direction: column; gap: 20px;">
+        <!-- Input -->
+        <div>
+          <label class="input-label">Subject Name</label>
+          <input type="text" class="input-field" value="Advanced Physics" />
+        </div>
+        <!-- Error Input -->
+        <div>
+          <label class="input-label" style="color: var(--status-error);">Syllabus Code</label>
+          <input type="text" class="input-field input-error" value="9XYZ" />
+          <span style="color: var(--status-error); font-size: 11px; font-weight: 500; margin-top: 6px; display: block;">Code is invalid</span>
+        </div>
+        
+        <!-- Button Group -->
+        <div style="display: flex; gap: 12px; margin-top: 8px;">
+          <button class="btn-disabled" style="flex: 1;">Cancel</button>
+          <button class="btn-primary" style="flex: 2;">Save Subject</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIST & STATUS -->
+    <div class="ui-card">
+      <h2 style="margin-bottom: 20px;">Lists & Status Indicators</h2>
+      <div class="list-item">
+        <div>
+          <div class="item-title">Vectors & Kinematics</div>
+          <div class="item-sub">Completed 2 hrs ago</div>
+        </div>
+        <div class="badge badge-success">Done</div>
+      </div>
+      <div class="list-item">
+        <div>
+          <div class="item-title" style="color: var(--status-warning);">Moments & Stability</div>
+          <div class="item-sub">Overdue by 1 day</div>
+        </div>
+        <div class="badge badge-warning">Revision</div>
+      </div>
+    </div>
+
+    <!-- TIMERS -->
+    <div class="ui-card">
+      <h2 style="margin-bottom: 20px;">Timer Phases (Energy vs Rest)</h2>
+      <div style="display: flex; gap: 24px; justify-content: center;">
+        
+        <div class="timer-card timer-active">
+          <div class="timer-time">14:26</div>
+          <div class="timer-phase" style="color: var(--status-warning);">Study Phase</div>
+        </div>
+
+        <div class="timer-card timer-break">
+          <div class="timer-time">04:59</div>
+          <div class="timer-phase" style="color: var(--status-restful);">Short Break</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- TAB BAR -->
+    <h2 style="margin-bottom: 12px;">App Navigation (Brand Color)</h2>
+    <div class="bottom-nav">
+      <div class="nav-item">
+        <div class="nav-icon" style="mask: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/><polyline points=\"9 22 9 12 15 12 15 22\"/></svg>') center/cover; background-color: currentColor;"></div>
+        Home
+      </div>
+      <div class="nav-item">
+        <div class="nav-icon" style="mask: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20\"/></svg>') center/cover; background-color: currentColor;"></div>
+        Subjects
+      </div>
+      
+      <!-- Center FAB -->
+      <div class="fab">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      </div>
+
+      <div class="nav-item active">
+        <div class="nav-icon" style="mask: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2v20\"/><path d=\"M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6\"/></svg>') center/cover; background-color: currentColor;"></div>
+        Timer
+      </div>
+      <div class="nav-item">
+        <div class="nav-icon" style="mask: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>') center/cover; background-color: currentColor;"></div>
+        Settings
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+</body>
+</html>

@@ -50,8 +50,10 @@ export default function Step4CompleteScreen() {
         try {
             setStatus('saving');
 
-            if (!data.isGoogleAuth) {
-                // Email sign-up: create account now
+            const { data: { user: existingUser } } = await supabase.auth.getUser();
+
+            // Only create an account for email sign-up (Google users are already authenticated)
+            if (!existingUser) {
                 const creds = data.credentials;
                 if (!creds) throw new Error('Missing sign-up credentials. Please go back and try again.');
                 try {
@@ -59,26 +61,27 @@ export default function Step4CompleteScreen() {
                 } catch (err: any) {
                     const msg = err?.message ?? '';
                     if (msg.toLowerCase().includes('already registered')) {
-                        // Account was already created (e.g. first attempt succeeded but
-                        // completeOnboarding failed). Re-authenticate to continue onboarding.
                         await signIn(creds.email, creds.password);
                     } else {
                         throw err;
                     }
                 }
             }
-            // Google path: already authenticated — no signUp() needed
 
             // Wait for the profile row (created by DB trigger after sign-up) to exist
-            const { data: { user } } = await supabase.auth.getUser();
+            const { data: { user }, error: getUserError } = await supabase.auth.getUser();
+            if (getUserError) throw new Error(`Authentication error: ${getUserError.message}`);
             if (!user) throw new Error('Not authenticated. Please go back and try again.');
             let profileFound = false;
             for (let i = 0; i < 10; i++) {
-                const { data: profile } = await supabase
+                const { data: profile, error: profileError } = await supabase
                     .from('profiles')
                     .select('id')
                     .eq('id', user.id)
                     .single();
+                if (profileError && profileError.code !== 'PGRST116') {
+                    throw new Error(`Profile check failed: ${profileError.message}`);
+                }
                 if (profile) { profileFound = true; break; }
                 await new Promise(r => setTimeout(r, 500));
             }

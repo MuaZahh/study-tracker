@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Figtree Typography Scale Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-base: #0B0E14;        
+    --bg-card: #151A23;        
+    --border-dim: #2A3441;     
+    --text-primary: #FFFFFF;   
+    --text-secondary: #94A3B8; 
+    --accent-primary: #FFFFFF;       
+    --font-primary: 'Figtree', sans-serif;
+  }
+
+  body {
+    background-color: var(--bg-base); 
+    color: var(--text-primary);
+    font-family: var(--font-primary);
+    display: flex; justify-content: center; padding: 64px 24px; margin: 0;
+    line-height: 1.5; -webkit-font-smoothing: antialiased;
+  }
+
+  .container { max-width: 900px; width: 100%; display: flex; flex-direction: column; gap: 48px; }
+
+  header { border-bottom: 2px solid var(--border-dim); padding-bottom: 24px; }
+  h1 { font-size: 36px; font-weight: 800; margin: 0 0 16px 0; }
+  p.lead { font-size: 16px; color: var(--text-secondary); max-width: 600px; margin: 0; line-height: 1.6; }
+
+  /* Typography Grid Rows */
+  .type-row {
+    display: grid; 
+    grid-template-columns: 240px 1fr; 
+    gap: 32px; 
+    padding: 32px 0; 
+    border-bottom: 1px solid var(--border-dim);
+    align-items: center;
+  }
+  .type-row:last-child { border-bottom: none; }
+
+  /* Left Column: Spec Details */
+  .spec-col { display: flex; flex-direction: column; gap: 8px; }
+  .token-name { font-size: 13px; font-weight: 700; color: var(--accent-primary); font-family: monospace; letter-spacing: 1px; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 6px; display: inline-block; width: fit-content;}
+  .spec-details { font-size: 14px; font-weight: 500; color: var(--text-secondary); }
+  .usage-desc { font-size: 13px; color: var(--text-secondary); margin-top: 4px; line-height: 1.5;}
+
+  /* Right Column: The actual rendered text */
+  .render-col { display: flex; align-items: center; border-left: 1px dashed var(--border-dim); padding-left: 32px; min-height: 80px;}
+
+  /* --- THE EXPLICIT TYPOGRAPHY CLASSES --- */
+  
+  .text-display { 
+    font-size: 48px; 
+    font-weight: 800; /* ExtraBold */
+    line-height: 1.1; 
+    letter-spacing: -0.02em; 
+    font-variant-numeric: tabular-nums;
+  }
+  
+  .text-h1 { 
+    font-size: 32px; 
+    font-weight: 800; /* ExtraBold */
+    line-height: 1.2; 
+    letter-spacing: -0.02em; 
+  }
+  
+  .text-h2 { 
+    font-size: 24px; 
+    font-weight: 800; /* ExtraBold */
+    line-height: 1.3; 
+    letter-spacing: -0.01em; 
+  }
+  
+  .text-h3 { 
+    font-size: 18px; 
+    font-weight: 700; /* Bold */
+    line-height: 1.4; 
+    letter-spacing: 0; 
+  }
+  
+  .text-bodyLead { 
+    font-size: 16px; 
+    font-weight: 600; /* Semibold */
+    line-height: 1.5; 
+    letter-spacing: 0; 
+  }
+
+  .text-body { 
+    font-size: 15px; 
+    font-weight: 500; /* Medium */
+    line-height: 1.5; 
+    letter-spacing: 0; 
+  }
+  
+  .text-bodySmall { 
+    font-size: 14px; 
+    font-weight: 400; /* Regular */
+    line-height: 1.5; 
+    letter-spacing: 0; 
+  }
+
+  .text-caption { 
+    font-size: 13px; 
+    font-weight: 600; /* Semibold */
+    line-height: 1.4; 
+    letter-spacing: 0; 
+  }
+  
+  .text-captionSmall { 
+    font-size: 12px; 
+    font-weight: 500; /* Medium */
+    line-height: 1.4; 
+    letter-spacing: 0.01em; 
+  }
+  
+  .text-overline { 
+    font-size: 11px; 
+    font-weight: 700; /* Bold */
+    line-height: 1.4; 
+    letter-spacing: 0.05em; 
+    text-transform: uppercase;
+  }
+
+</style>
+</head>
+<body>
+
+<div class="container">
+  
+  <header>
+    <h1>Figtree Typography Scale</h1>
+    <p class="lead">A precise, 10-token hierarchy system designed to ensure perfect consistency across every screen and component in the Study Tracker app.</p>
+  </header>
+
+  <div style="background: var(--bg-card); border-radius: 24px; border: 1px solid var(--border-dim); padding: 0 40px;">
+
+    <!-- DISPLAY -->
+    <div class="type-row">
+      <div class="spec-col">
+        <div class="token-name">display</div>
+        <div class="spec-details">48px / ExtraBold (800)</div>
+        <div class="usage-desc">Massive countdown timer, or huge empty-state statistics.</div>
+      </div>
+      <div class="render-col">
+        <span class="text-display">25:00</span>
+      </div>
+    </div>
+
+    <!-- H1 -->
+    <div class="type-row">
+      <div class="spec-col">
+        <div class="token-name">h1</div>
+        <div class="spec-details">32px / ExtraBold (800)</div>
+        <div class="usage-desc">Major screen headers (e.g. at the absolute top of the Home or Settings tab).</div>
+      </div>
+      <div class="render-col">
+        <span class="text-h1">Settings & Account</span>
+      </div>
+    </div>
+
+    <!-- H2 -->
+    <div class="type-row">
+      <div class="spec-col">
+        <div class="token-name">h2</div>
+        <div class="spec-details">24px / ExtraBold (800)</div>
+        <div class="usage-desc">Section titles dividing content on the dashboard.</div>
+      </div>
+      <div class="render-col">
+        <span class="text-h2">Upcoming Revisions</span>
+      </div>
+    </div>
+
+    <!-- H3 -->
+    <div class="type-row">
+      <div class="spec-col">
+        <div class="token-name">h3</div>
+        <div class="spec-details">18px / Bold (700)</div>
+        <div class="usage-desc">Titles inside isolated cards or headers of modal slide-ups.</div>
+      </div>
+      <div class="render-col">
+        <span class="text-h3">Mathematics (9709)</span>
+      </div>
+    </div>
+
+    <!-- BODY LEAD -->
+    <div class="type-row">
+      <div class="spec-col">
+        <div class="token-name">bodyLead</div>
+        <div class="spec-details">16px / Semibold (600)</div>
+        <div class="usage-desc">Primary actions and major list items. The text inside the "Save" button.</div>
+      </div>
+      <div class="render-col">
+        <span class="text-bodyLead">Save Changes to Subject</span>
+      </div>
+    </div>
+
+    <!-- BODY -->
+    <div class="type-row">
+      <div class="spec-col">
+        <div class="token-name">body</div>
+        <div class="spec-details">15px / Medium (500)</div>
+        <div class="usage-desc">Standard content, user-typed input values, or the titles of standard list rows.</div>
+      </div>
+      <div class="render-col">
+        <span class="text-body">1. Mechanics and Kinematics</span>
+      </div>
+    </div>
+
+    <!-- BODY SMALL -->
+    <div class="type-row">
+      <div class="spec-col">
+        <div class="token-name">bodySmall</div>
+        <div class="spec-details">14px / Regular (400)</div>
+        <div class="usage-desc">Paragraphs, explanatory strings, or long descriptions inside insight cards.</div>
+      </div>
+      <div class="render-col">
+        <span class="text-bodySmall" style="color: var(--text-secondary);">Log at least two more past papers to unlock AI-driven insights for this subject.</span>
+      </div>
+    </div>
+
+    <!-- CAPTION -->
+    <div class="type-row">
+      <div class="spec-col">
+        <div class="token-name">caption</div>
+        <div class="spec-details">13px / Semibold (600)</div>
+        <div class="usage-desc">Small labels sitting just above input fields, or tabs in a segmented control.</div>
+      </div>
+      <div class="render-col">
+        <span class="text-caption" style="color: var(--text-secondary);">Syllabus Code (Optional)</span>
+      </div>
+    </div>
+
+    <!-- CAPTION SMALL -->
+    <div class="type-row">
+      <div class="spec-col">
+        <div class="token-name">captionSmall</div>
+        <div class="spec-details">12px / Medium (500)</div>
+        <div class="usage-desc">Minor metadata, such as timestamps on list items or bottom nav tab text.</div>
+      </div>
+      <div class="render-col">
+        <span class="text-captionSmall" style="color: var(--text-secondary);">Completed 2 days ago</span>
+      </div>
+    </div>
+
+    <!-- OVERLINE -->
+    <div class="type-row">
+      <div class="spec-col">
+        <div class="token-name">overline</div>
+        <div class="spec-details">11px / Bold (700)</div>
+        <div class="usage-desc">Tiny, tracking-spaced uppercase text. Used exclusively inside status badges or calendar day headers.</div>
+      </div>
+      <div class="render-col">
+        <span class="text-overline" style="color: var(--status-warning);">Due For Revision</span>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+</body>
+</html>

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Subject } from '@/src/types/database';
 import { supabase } from '@/src/lib/supabase';
@@ -10,7 +10,7 @@ const STORAGE_KEY = 'subjects_cache';
 interface SubjectsContextType {
   subjects: Subject[];
   loading: boolean;
-  addSubject: (name: string, iconName: string) => Promise<void>;
+  addSubject: (name: string, iconName: string, colorIndex?: number, customColor?: string) => Promise<void>;
   deleteSubject: (id: string) => Promise<void>;
   refreshSubjects: () => Promise<void>;
 }
@@ -32,36 +32,26 @@ function persistSubjects(data: Subject[]) {
 export function SubjectsProvider({ children }: { children: ReactNode }) {
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [loading, setLoading] = useState(true);
+  const hasFetchedRef = useRef(false);
 
   // Restore from AsyncStorage on mount (instant, no network)
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) { setLoading(false); return; }
-      perf.start('subjects:asyncStorage');
-      AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
-        perf.end('subjects:asyncStorage');
-        if (raw) {
-          try {
-            const cached = JSON.parse(raw) as Subject[];
-            setSubjects(cached);
-            setLoading(false);
-          } catch { }
-        }
-      });
+    perf.start('subjects:asyncStorage');
+    AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
+      perf.end('subjects:asyncStorage');
+      if (raw) {
+        try {
+          const cached = JSON.parse(raw) as Subject[];
+          setSubjects(cached);
+          setLoading(false);
+        } catch { }
+      }
     });
   }, []);
 
   const refreshSubjects = useCallback(async () => {
     perf.start('subjects:network');
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        setSubjects([]);
-        persistSubjects([]);
-        setLoading(false);
-        perf.end('subjects:network');
-        return;
-      }
       const data = await db.fetchSubjects();
       setSubjects((prev) => {
         const isSame =
@@ -79,22 +69,29 @@ export function SubjectsProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Listen for auth state — fetch subjects once on sign-in, clear on sign-out
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
       if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && s) {
-        refreshSubjects();
+        if (!hasFetchedRef.current) {
+          hasFetchedRef.current = true;
+          refreshSubjects();
+        }
       } else if (event === 'SIGNED_OUT') {
+        hasFetchedRef.current = false;
         setSubjects([]);
         persistSubjects([]);
+        setLoading(false);
       }
     });
 
     return () => subscription.unsubscribe();
   }, [refreshSubjects]);
 
-  const addSubject = useCallback(async (name: string, iconName: string) => {
+  const addSubject = useCallback(async (name: string, iconName: string, colorIndex?: number, customColor?: string) => {
     try {
-      const newSubject = await db.createSubject(name, iconName);
+      const sortOrder = subjects.length;
+      const newSubject = await db.createSubject(name, iconName, sortOrder, colorIndex, customColor);
       setSubjects((prev) => {
         const next = [...prev, newSubject];
         persistSubjects(next);

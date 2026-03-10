@@ -1,6 +1,6 @@
 import React, { useMemo, useCallback } from 'react';
 import { View, Text, FlatList, StyleSheet } from 'react-native';
-import { FileText } from 'lucide-react-native';
+import {FileText} from 'phosphor-react-native';
 import { PastPaperItem } from './PastPaperItem';
 import { PastPaper } from '@/src/types/database';
 import { useTheme } from '@/src/components/common/ThemeContext';
@@ -31,7 +31,7 @@ export function PastPapersTab({ pastPapers, onEdit, onDelete, onAddNote, onViewN
   if (pastPapers.length === 0) {
     return (
       <View style={styles.emptyContainer}>
-        <FileText size={48} color={colors.secondaryText} strokeWidth={1} />
+        <FileText size={48} color={colors.secondaryText} />
         <Text style={styles.emptyTitle}>No Past Papers</Text>
         <Text style={styles.emptySubtitle}>Tap + to add your first paper</Text>
       </View>

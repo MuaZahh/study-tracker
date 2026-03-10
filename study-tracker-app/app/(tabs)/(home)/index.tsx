@@ -1,327 +1,526 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { Text, View, StyleSheet, ActivityIndicator } from 'react-native';
-import * as SplashScreen from 'expo-splash-screen';
+import { Text, View, StyleSheet, ActivityIndicator, ScrollView, useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
-import { Clock } from 'lucide-react-native';
-import { SwipeableCardStack } from '@/src/components/home/SwipeableCardStack';
-import { CARD_WIDTH } from '@/src/components/home/SubjectCard';
+import Svg, { Path } from 'react-native-svg';
+import { ScreenBackground } from '@/src/components/common/ScreenBackground';
+import { CalendarStrip } from '@/src/components/home/CalendarStrip';
+import { RevisionCard, RevisionCardHeader, type RevisionItem } from '@/src/components/home/RevisionCard';
+import { WeeklyAnalyticsCard } from '@/src/components/home/WeeklyAnalyticsCard';
+import { InsightCard } from '@/src/components/home/InsightCard';
 import { AddSubjectModal } from '@/src/components/home/AddSubjectModal';
-import { RenameSubjectModal } from '@/src/components/home/ManageSubjectModal';
+import { EditSubjectModal } from '@/src/components/home/ManageSubjectModal';
+import type { EditSubjectUpdates } from '@/src/components/home/ManageSubjectModal';
 import { useFAB } from '@/src/components/common/FABContext';
-import { useAuth } from '@/src/components/common/AuthContext';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { useAlert } from '@/src/components/common/AlertContext';
-import { ThemeColors } from '@/src/constants/theme';
-import { Subject, StudySession, Chapter } from '@/src/types/database';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { cacheGet, cacheSet, cacheInvalidate, onCacheUpdate } from '@/src/lib/dataCache';
-import { ms, sh, SCREEN_WIDTH, SCREEN_HEIGHT } from '@/src/constants/responsive';
+import { useBoot } from '@/src/lib/BootContext';
+import { Typography, FontFamily, ThemeColors } from '@/src/constants/theme';
+import { sw, sh, ms } from '@/src/constants/responsive';
+import { resolveSubjectAccent } from '@/src/constants/subjectColors';
+import type { Subject, StudySession } from '@/src/types/database';
+import { cacheInvalidate, cacheHas, cacheGet, cacheSet, cacheUpdate, onCacheUpdate } from '@/src/lib/dataCache';
+import type { HomeData } from '@/src/lib/bootPreloader';
+import type { CrossSubjectInsight } from '@/src/lib/crossSubjectInsights';
+import type { TimerSession } from '@/src/types/database';
+import { todayLocal } from '@/src/lib/dates';
 import * as db from '@/src/services/supabaseService';
 import { perf } from '@/src/lib/perf';
-import { useSubscription } from '@/src/components/common/SubscriptionContext';
-import { maybeShowAd } from '@/src/services/adService';
-import { todayLocal } from '@/src/lib/dates';
 
-const HOME_DATA_STORAGE_KEY = 'homeData_cache';
+const PAGER_PAGES = ['revisions', 'analytics'] as const;
 
-const CARD_LEFT_MARGIN = (SCREEN_WIDTH - CARD_WIDTH) / 2;
-
-interface HomeData {
-  dueMap: [string, number][];
-  progressMap: [string, { completed: number; total: number }][];
-  dueTodayTotal: number;
+function FireIcon({ color }: { color: string }) {
+  return (
+    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 23C16.97 23 21 18.97 21 14C21 9 15 4 12 1C9 4 3 9 3 14C3 18.97 7.03 23 12 23Z"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
 }
 
 export default function HomeScreen() {
-  const { session } = useAuth();
   const router = useRouter();
   const { setFABAction } = useFAB();
-  const { subjects, loading: subjectsLoading, addSubject, deleteSubject, refreshSubjects } = useSubjects();
+  const { subjects, loading: subjectsLoading, addSubject, refreshSubjects } = useSubjects();
   const { colors } = useTheme();
-  const { alert } = useAlert();
-  const { isAdFree } = useSubscription();
+  const { bootReady, bootData, reboot } = useBoot();
   const [modalVisible, setModalVisible] = useState(false);
-  const [renameSubject, setRenameSubject] = useState<Subject | null>(null);
+  const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
 
-  // Initialize from in-memory cache synchronously
-  const cachedHome = useMemo(() => cacheGet<HomeData>('homeData'), []);
-  const [dueCountMap, setDueCountMap] = useState<Map<string, number>>(
-    () => cachedHome ? new Map(cachedHome.data.dueMap) : new Map()
-  );
-  const [dueTodayTotal, setDueTodayTotal] = useState(
-    () => cachedHome?.data.dueTodayTotal ?? 0
-  );
-  const [chapterProgressMap, setChapterProgressMap] = useState<Map<string, { completed: number; total: number }>>(
-    () => cachedHome ? new Map(cachedHome.data.progressMap) : new Map()
-  );
-  const [homeDataReady, setHomeDataReady] = useState(!!cachedHome);
+  // ── State from boot data ───────────────────────────────────────────────
+  const today = todayLocal();
+  const [selectedDate, setSelectedDate] = useState(today);
+  const [todayRevisions, setTodayRevisions] = useState<RevisionItem[]>([]);
+  const [allSessions, setAllSessions] = useState<StudySession[]>([]);
+  const [weeklyStats, setWeeklyStats] = useState({ revisionsCompleted: 0, revisionsTotal: 0, daysActive: 0, studyTimeSeconds: 0 });
+  const [streak, setStreak] = useState(0);
+  const [activeInsight, setActiveInsight] = useState<CrossSubjectInsight | null>(null);
+
+  // Build revisions for a given date from allSessions
+  const buildRevisionsForDate = useCallback((sessions: StudySession[], date: string): RevisionItem[] => {
+    const items: RevisionItem[] = [];
+    for (const s of sessions) {
+      const subject = subjects.find((sub) => sub.id === s.subject_id);
+      if (!subject) continue;
+      const colorEntry = resolveSubjectAccent(subject);
+      for (const r of s.revisions) {
+        if (r.date === date) {
+          items.push({
+            id: `${s.id}_${r.id}`,
+            sessionId: s.id,
+            revisionId: r.id,
+            subjectId: subject.id,
+            title: s.chapter_name,
+            subject: subject.name,
+            iconColor: colorEntry.accent,
+            iconBg: colorEntry.accent + '1A',
+            completed: r.completed,
+          });
+        }
+      }
+    }
+    items.sort((a, b) => {
+      if (a.completed !== b.completed) return a.completed ? 1 : -1;
+      return a.subject.localeCompare(b.subject);
+    });
+    return items;
+  }, [subjects]);
+
+  // Hydrate state from boot data when it arrives
+  useEffect(() => {
+    if (!bootData) return;
+    setAllSessions(bootData.allSessions);
+    setTodayRevisions(bootData.todayRevisions);
+    setWeeklyStats(bootData.weeklyStats);
+    setStreak(bootData.streak);
+    setActiveInsight(bootData.activeInsight);
+  }, [bootData]);
+
+  // Revisions for the selected date
+  const displayedRevisions = useMemo(() => {
+    if (selectedDate === today) return todayRevisions;
+    return buildRevisionsForDate(allSessions, selectedDate);
+  }, [selectedDate, today, todayRevisions, allSessions, buildRevisionsForDate]);
 
   // Reset local state when subjects are cleared (e.g. sign-out / new user)
   useEffect(() => {
     if (subjects.length === 0 && !subjectsLoading) {
-      setDueCountMap(new Map());
-      setDueTodayTotal(0);
-      setChapterProgressMap(new Map());
-      setHomeDataReady(false);
+      setTodayRevisions([]);
+      setWeeklyStats({ revisionsCompleted: 0, revisionsTotal: 0, daysActive: 0, studyTimeSeconds: 0 });
+      setStreak(0);
+      setActiveInsight(null);
     }
   }, [subjects, subjectsLoading]);
 
-  // Restore homeData from AsyncStorage on cold start
-  useEffect(() => {
-    if (homeDataReady) return;
-    if (!session) return; // Don't fetch data when not signed in
-    perf.start('homeData:asyncStorage');
-    AsyncStorage.getItem(HOME_DATA_STORAGE_KEY).then((raw) => {
-      perf.end('homeData:asyncStorage');
-      if (!raw) return;
-      try {
-        const stored = JSON.parse(raw) as HomeData;
-        cacheSet<HomeData>('homeData', stored);
-        setDueCountMap(new Map(stored.dueMap));
-        setChapterProgressMap(new Map(stored.progressMap));
-        setDueTodayTotal(stored.dueTodayTotal);
-        setHomeDataReady(true);
-      } catch { }
-    });
-  }, [session]);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  // Hide splash once home data is fully loaded (or no subjects exist)
-  useEffect(() => {
-    if (!subjectsLoading && (homeDataReady || subjects.length === 0)) {
-      SplashScreen.hideAsync().catch(() => {});
-    }
-  }, [homeDataReady, subjectsLoading, subjects.length]);
+  // Swipeable pager state
+  const { width: screenWidth } = useWindowDimensions();
+  const hPad = sw(22);
+  const PAGE_GAP = sw(32);
+  const pageWidth = screenWidth - hPad * 2;
+  const snapInterval = pageWidth + PAGE_GAP;
+  const [currentPage, setCurrentPage] = useState(0);
+  const pagerRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollView>(null);
 
-  // Keep a ref to subjects so the data loader doesn't depend on it
+
+  // Scroll to top when tab is focused
+  useFocusEffect(
+    useCallback(() => {
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }, [])
+  );
+
+  // Keep a ref to subjects so callbacks don't depend on it
   const subjectsRef = useRef(subjects);
   useEffect(() => { subjectsRef.current = subjects; }, [subjects]);
 
-  // Listen for optimistic cache updates from the subject detail screen
-  useEffect(() => {
-    return onCacheUpdate((key) => {
-      if (key === 'homeData') {
-        const updated = cacheGet<HomeData>('homeData');
-        if (updated) {
-          setDueCountMap(new Map(updated.data.dueMap));
-          setChapterProgressMap(new Map(updated.data.progressMap));
-          setDueTodayTotal(updated.data.dueTodayTotal);
-        }
-      }
-    });
+  // Helper: get start of week (Monday) as YYYY-MM-DD
+  const getWeekStart = useCallback((todayStr: string) => {
+    const d = new Date(todayStr + 'T00:00:00');
+    const day = d.getDay();
+    const diff = day === 0 ? 6 : day - 1;
+    d.setDate(d.getDate() - diff);
+    return d.toISOString().slice(0, 10);
   }, []);
 
-  // FAB setup — separate effect, stable deps
+  // Synchronously rebuild todayRevisions + weeklyStats from cache when sessions change.
+  // This runs immediately when subject detail sets homeDirty, so data is ready
+  // before the user navigates back — no visible loading delay.
+  useEffect(() => {
+    return onCacheUpdate((key) => {
+      if (key !== 'homeDirty') return;
+      cacheInvalidate('homeDirty');
+
+      const currentSubjects = subjectsRef.current;
+      const t = todayLocal();
+      const weekStart = getWeekStart(t);
+
+      // Rebuild allSessions + todayRevisions from cached session data
+      const newAllSessions: StudySession[] = [];
+      for (const s of currentSubjects) {
+        const cached = cacheGet<StudySession[]>(`sessions:${s.id}`);
+        if (cached) newAllSessions.push(...cached.data);
+      }
+      setAllSessions(newAllSessions);
+      setTodayRevisions(buildRevisionsForDate(newAllSessions, t));
+
+      // Rebuild weeklyStats
+      let weekCompleted = 0;
+      let weekTotal = 0;
+      const activeDays = new Set<string>();
+      for (const s of newAllSessions) {
+        for (const r of s.revisions) {
+          if (r.date >= weekStart && r.date <= t) {
+            weekTotal++;
+            if (r.completed) {
+              weekCompleted++;
+              activeDays.add(r.date);
+            }
+          }
+        }
+      }
+      let weeklyStudyTime = 0;
+      for (const s of currentSubjects) {
+        const cached = cacheGet<TimerSession[]>(`timerSessions:${s.id}`);
+        if (cached) {
+          for (const ts of cached.data) {
+            const d = ts.created_at.slice(0, 10);
+            if (d >= weekStart && d <= t) weeklyStudyTime += ts.duration_seconds;
+          }
+        }
+      }
+      setWeeklyStats({
+        revisionsCompleted: weekCompleted,
+        revisionsTotal: weekTotal,
+        daysActive: activeDays.size,
+        studyTimeSeconds: weeklyStudyTime,
+      });
+    });
+  }, [buildRevisionsForDate, getWeekStart]);
+
+  // Track whether the home tab has been focused before
+  const hasFocusedOnce = useRef(false);
+
+  // FAB setup + reset pager to page 0
   useFocusEffect(
     useCallback(() => {
       perf.end('nav:settings→home');
       perf.end('nav:subject→home');
       setFABAction(() => { setModalVisible(true); });
+
+      // Reset pager and selected date when returning from another tab
+      if (hasFocusedOnce.current) {
+        setCurrentPage(0);
+        setSelectedDate(today);
+        pagerRef.current?.scrollTo({ x: 0, animated: false });
+      }
+      hasFocusedOnce.current = true;
+
       return () => setModalVisible(false);
     }, [setFABAction])
   );
 
-  // Fetch from network — only runs on mount and when subjects change
-  const fetchSubjectData = useCallback(async () => {
-    const currentSubjects = subjectsRef.current;
-    if (currentSubjects.length === 0) return;
-
-    // If cache is fresh, skip network entirely
-    const cached = cacheGet<HomeData>('homeData');
-    if (cached && !cached.isStale) {
-      setHomeDataReady(true);
-      return;
-    }
-
-    perf.start('homeData:network');
-    const today = todayLocal();
-
-    const results = await Promise.all(
-      currentSubjects.map(async (subject) => {
-        const sessionsCache = cacheGet<StudySession[]>(`sessions:${subject.id}`);
-        const chaptersCache = cacheGet<Chapter[]>(`chapters:${subject.id}`);
-
-        const [sessions, chapters] = await Promise.all([
-          sessionsCache && !sessionsCache.isStale
-            ? sessionsCache.data
-            : db.fetchStudySessions(subject.id).then((d) => { cacheSet(`sessions:${subject.id}`, d); return d; }),
-          chaptersCache && !chaptersCache.isStale
-            ? chaptersCache.data
-            : db.fetchChapters(subject.id).then((d) => { cacheSet(`chapters:${subject.id}`, d); return d; }),
-        ]);
-
-        let subjectDue = 0;
-        for (const s of sessions) {
-          for (const r of s.revisions) {
-            if (!r.completed && r.date === today) subjectDue++;
-          }
+  // Refetch data when home tab regains focus — only if caches were invalidated
+  const hasFetchedOnce = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (hasFetchedOnce.current) {
+        const currentSubjects = subjectsRef.current;
+        const needsNetworkFetch = currentSubjects.some(
+          (s) => !cacheHas(`sessions:${s.id}`) || !cacheHas(`chapters:${s.id}`)
+        );
+        if (needsNetworkFetch) {
+          // Cache was fully invalidated — need network
+          reboot();
+        } else if (!cacheHas('homeData')) {
+          // homeData was invalidated — need to rebuild
+          reboot();
         }
-        return {
-          id: subject.id,
-          due: subjectDue,
-          completed: chapters.filter((ch) => ch.topicals_completed).length,
-          total: chapters.length,
-        };
-      })
-    );
+      }
+      hasFetchedOnce.current = true;
+    }, [reboot])
+  );
 
-    const dueMap = new Map<string, number>();
-    const progressMap = new Map<string, { completed: number; total: number }>();
-    let totalDueToday = 0;
-
-    for (const r of results) {
-      dueMap.set(r.id, r.due);
-      totalDueToday += r.due;
-      progressMap.set(r.id, { completed: r.completed, total: r.total });
-    }
-
-    const homeData: HomeData = {
-      dueMap: [...dueMap],
-      progressMap: [...progressMap],
-      dueTodayTotal: totalDueToday,
-    };
-    cacheSet<HomeData>('homeData', homeData);
-    AsyncStorage.setItem(HOME_DATA_STORAGE_KEY, JSON.stringify(homeData)).catch(() => { });
-
-    perf.end('homeData:network');
-    setDueCountMap(dueMap);
-    setDueTodayTotal(totalDueToday);
-    setChapterProgressMap(progressMap);
-    setHomeDataReady(true);
-  }, []);
-
-  // Load on mount
-  useEffect(() => {
-    fetchSubjectData();
-  }, [fetchSubjectData]);
-
-  // Reload when subjects list changes (add/delete), not on initial load
+  // Reload when subjects list changes
   const prevSubjectIds = useRef<string | null>(null);
   useEffect(() => {
     const ids = subjects.map((s) => s.id).join(',');
     if (prevSubjectIds.current === null) {
-      // Initial load — just record, don't refetch
       prevSubjectIds.current = ids;
       return;
     }
     if (ids !== prevSubjectIds.current) {
       prevSubjectIds.current = ids;
       cacheInvalidate('homeData');
-      fetchSubjectData();
+      reboot();
     }
-  }, [subjects, fetchSubjectData]);
+  }, [subjects, reboot]);
 
-  const sortedSubjects = useMemo(() => {
-    return [...subjects].sort((a, b) => {
-      const aDue = dueCountMap.get(a.id) ?? 0;
-      const bDue = dueCountMap.get(b.id) ?? 0;
-      if (aDue > 0 && bDue === 0) return -1;
-      if (aDue === 0 && bDue > 0) return 1;
-      return 0;
-    });
-  }, [subjects, dueCountMap]);
+  // Toggle revision handler — works for any selected date
+  const handleToggleRevision = useCallback(async (compositeId: string) => {
+    const item = displayedRevisions.find((r) => r.id === compositeId);
+    if (!item) return;
 
-  const lastNavTime = useRef(0);
-  const handleSelectSubject = useCallback(async (subject: Subject) => {
-    const now = Date.now();
-    if (now - lastNavTime.current < 500) return;
-    lastNavTime.current = now;
-    await maybeShowAd(isAdFree);
-    perf.start('nav:home→subject');
-    router.push(`/(tabs)/(home)/subject/${subject.id}`);
-  }, [router, isAdFree]);
+    const newCompleted = !item.completed;
+    const sortRevisions = (arr: RevisionItem[]) => {
+      arr.sort((a, b) => {
+        if (a.completed !== b.completed) return a.completed ? 1 : -1;
+        return a.subject.localeCompare(b.subject);
+      });
+      return arr;
+    };
 
-  const handleAddSubject = async (name: string, iconName: string) => {
+    // Optimistic update on allSessions (drives both today + other date views)
+    setAllSessions((prev) =>
+      prev.map((s) =>
+        s.id === item.sessionId
+          ? { ...s, revisions: s.revisions.map((r) => r.id === item.revisionId ? { ...r, completed: newCompleted } : r) }
+          : s
+      )
+    );
+
+    // If viewing today, also update todayRevisions for immediate feedback
+    if (selectedDate === today) {
+      setTodayRevisions((prev) =>
+        sortRevisions(prev.map((r) => r.id === compositeId ? { ...r, completed: newCompleted } : r))
+      );
+    }
+
+    // Also update weekly stats optimistically
+    setWeeklyStats((prev) => ({
+      ...prev,
+      revisionsCompleted: prev.revisionsCompleted + (newCompleted ? 1 : -1),
+    }));
+
     try {
-      await addSubject(name, iconName);
+      await db.toggleRevision(item.sessionId, item.revisionId, newCompleted);
+      // Update sessions cache in-place so subject detail reads fresh data
+      const cachedSessions = cacheGet<StudySession[]>(`sessions:${item.subjectId}`);
+      if (cachedSessions) {
+        cacheSet(`sessions:${item.subjectId}`, cachedSessions.data.map((s) =>
+          s.id === item.sessionId
+            ? { ...s, revisions: s.revisions.map((r) => r.id === item.revisionId ? { ...r, completed: newCompleted } : r) }
+            : s
+        ));
+      }
+      cacheUpdate<HomeData>('homeData', (prev) => {
+        const dueMap = new Map(prev.dueMap);
+        const currentDue = dueMap.get(item.subjectId) ?? 0;
+        dueMap.set(item.subjectId, currentDue + (newCompleted ? -1 : 1));
+        return {
+          ...prev,
+          dueMap: [...dueMap],
+          dueTodayTotal: prev.dueTodayTotal + (newCompleted ? -1 : 1),
+        };
+      });
+    } catch (e: any) {
+      const msg = e?.message ?? e?.code ?? JSON.stringify(e);
+      const isStale = msg?.includes('not found') || msg?.includes('Cannot coerce');
+
+      if (isStale) {
+        // Session was deleted (e.g. chapter removed) — remove stale revision from UI
+        setAllSessions((prev) => prev.filter((s) => s.id !== item.sessionId));
+        setTodayRevisions((prev) => prev.filter((r) => r.sessionId !== item.sessionId));
+        setWeeklyStats((prev) => ({
+          ...prev,
+          revisionsCompleted: prev.revisionsCompleted + (newCompleted ? -1 : 1),
+        }));
+        cacheInvalidate(`sessions:${item.subjectId}`);
+        cacheInvalidate('homeData');
+      } else {
+        // Genuine failure — revert optimistic update
+        setAllSessions((prev) =>
+          prev.map((s) =>
+            s.id === item.sessionId
+              ? { ...s, revisions: s.revisions.map((r) => r.id === item.revisionId ? { ...r, completed: !newCompleted } : r) }
+              : s
+          )
+        );
+        if (selectedDate === today) {
+          setTodayRevisions((prev) =>
+            sortRevisions(prev.map((r) => r.id === compositeId ? { ...r, completed: !newCompleted } : r))
+          );
+        }
+        setWeeklyStats((prev) => ({
+          ...prev,
+          revisionsCompleted: prev.revisionsCompleted + (newCompleted ? -1 : 1),
+        }));
+        // Revert sessions cache too
+        const revertCached = cacheGet<StudySession[]>(`sessions:${item.subjectId}`);
+        if (revertCached) {
+          cacheSet(`sessions:${item.subjectId}`, revertCached.data.map((s) =>
+            s.id === item.sessionId
+              ? { ...s, revisions: s.revisions.map((r) => r.id === item.revisionId ? { ...r, completed: !newCompleted } : r) }
+              : s
+          ));
+        }
+        // Revert homeData due count
+        cacheUpdate<HomeData>('homeData', (prev) => {
+          const dueMap = new Map(prev.dueMap);
+          const currentDue = dueMap.get(item.subjectId) ?? 0;
+          dueMap.set(item.subjectId, currentDue + (newCompleted ? 1 : -1));
+          return {
+            ...prev,
+            dueMap: [...dueMap],
+            dueTodayTotal: prev.dueTodayTotal + (newCompleted ? 1 : -1),
+          };
+        });
+      }
+      console.error('Failed to toggle revision:', msg);
+    }
+  }, [displayedRevisions, selectedDate, today]);
+
+  const handleAddSubject = async (name: string, iconName: string, _code?: string, colorIndex?: number, customColor?: string) => {
+    try {
+      await addSubject(name, iconName, colorIndex, customColor);
       setModalVisible(false);
     } catch (error) {
       console.error('Failed to add subject:', error);
     }
   };
 
-  const handleManageSubject = useCallback((subject: Subject) => {
-    alert('Manage Subject', undefined, [
-      { text: 'Rename Subject', onPress: () => setRenameSubject(subject) },
-      {
-        text: 'Delete Subject',
-        style: 'destructive',
-        onPress: () => {
-          alert(
-            'Delete Subject',
-            `Are you sure you want to delete "${subject.name}"? This will also delete all its chapters and past papers.`,
-            [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Delete',
-                style: 'destructive',
-                onPress: async () => {
-                  try {
-                    await deleteSubject(subject.id);
-                  } catch (error) {
-                    console.error('Failed to delete subject:', error);
-                  }
-                },
-              },
-            ]
-          );
-        },
-      },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
-  }, [deleteSubject]);
-
-  const handleRenameSubject = async (id: string, newName: string) => {
+  const handleEditSubject = async (id: string, updates: EditSubjectUpdates) => {
     try {
-      await db.updateSubject(id, { name: newName });
+      await db.updateSubject(id, {
+        name: updates.name,
+        icon_name: updates.icon_name,
+        color_index: updates.color_index ?? null,
+        custom_color: updates.custom_color ?? null,
+      });
       await refreshSubjects();
+      reboot();
     } catch (error) {
-      console.error('Failed to rename subject:', error);
+      console.error('Failed to update subject:', error);
     }
-    setRenameSubject(null);
+    setEditingSubject(null);
   };
 
+  const isLoading = !bootReady || (subjectsLoading && subjects.length === 0);
+
+  const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const offsetX = e.nativeEvent.contentOffset.x;
+    const page = Math.round(offsetX / snapInterval);
+    const validPage = Math.max(0, Math.min(page, PAGER_PAGES.length - 1));
+    if (validPage !== currentPage) setCurrentPage(validPage);
+  }, [snapInterval, currentPage]);
+
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <Text style={styles.header}>Your Subjects</Text>
+    <ScreenBackground>
+      <SafeAreaView style={styles.container} edges={['top']}>
+        {isLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={colors.accent} />
+          </View>
+        ) : (
+          <ScrollView
+            ref={scrollRef}
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+            overScrollMode="never"
+          >
+            {/* Header */}
+            <View style={styles.header}>
+              <Text style={styles.appTitle}>Recall</Text>
+              {streak > 0 && (
+                <View style={styles.streakPill}>
+                  <FireIcon color={colors.orange} />
+                  <Text style={styles.streakText}>{streak}</Text>
+                </View>
+              )}
+            </View>
 
-      {dueTodayTotal > 0 && (
-        <View style={styles.banner}>
-          <Clock size={ms(15)} color={colors.reminderAmber} strokeWidth={2.5} />
-          <Text style={styles.bannerText}>
-            {dueTodayTotal} revision{dueTodayTotal === 1 ? '' : 's'} due today
-          </Text>
-        </View>
-      )}
+            {/* Calendar */}
+            <CalendarStrip selectedDate={selectedDate} onSelectDate={setSelectedDate} />
 
-      {(subjectsLoading && subjects.length === 0) || (subjects.length > 0 && !homeDataReady) ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.focusBlue} />
-        </View>
-      ) : (
-        <SwipeableCardStack
-          subjects={sortedSubjects}
-          dueCountMap={dueCountMap}
-          chapterProgressMap={chapterProgressMap}
-          onSelectSubject={handleSelectSubject}
-          onLongPressSubject={handleManageSubject}
+            {/* Swipeable pages — ScrollView ensures both pages render immediately */}
+            <ScrollView
+              ref={pagerRef}
+              horizontal
+              pagingEnabled={false}
+              snapToInterval={snapInterval}
+              decelerationRate="fast"
+              showsHorizontalScrollIndicator={false}
+              bounces={false}
+              overScrollMode="never"
+              onScroll={handleScroll}
+              scrollEventThrottle={16}
+              contentContainerStyle={{ gap: PAGE_GAP }}
+            >
+              {/* Page 1: Today's Revisions */}
+              <View style={{ width: pageWidth }}>
+                <RevisionCardHeader items={displayedRevisions} selectedDate={selectedDate} />
+                <RevisionCard items={displayedRevisions} onToggle={handleToggleRevision} selectedDate={selectedDate} />
+              </View>
+
+              {/* Page 2: Weekly Analytics */}
+              <View style={{ width: pageWidth }}>
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionTitle}>Weekly Analytics</Text>
+                </View>
+                <WeeklyAnalyticsCard
+                  revisionsCompleted={weeklyStats.revisionsCompleted}
+                  revisionsTotal={weeklyStats.revisionsTotal}
+                  daysActive={weeklyStats.daysActive}
+                  studyTimeSeconds={weeklyStats.studyTimeSeconds}
+                  isVisible={currentPage === 1}
+                />
+              </View>
+            </ScrollView>
+
+            {/* Pagination dots */}
+            <View style={styles.dotsRow}>
+              {PAGER_PAGES.map((_, i) => (
+                <View
+                  key={i}
+                  style={currentPage === i ? styles.dotActive : styles.dotInactive}
+                />
+              ))}
+            </View>
+
+            {/* Insights */}
+            <InsightCard
+              insight={activeInsight}
+              onPress={() => {
+                if (!activeInsight) return;
+                if (activeInsight.actionType === 'navigate_subject' || activeInsight.actionType === 'navigate_insights') {
+                  const subjectId = activeInsight.actionPayload?.subjectId;
+                  if (subjectId) router.push(`/(tabs)/(home)/subject/${subjectId}`);
+                } else if (activeInsight.actionType === 'show_revisions') {
+                  setCurrentPage(0);
+                  pagerRef.current?.scrollTo({ x: 0, animated: true });
+                  scrollRef.current?.scrollTo({ y: 0, animated: true });
+                }
+              }}
+            />
+
+            {/* Bottom spacer for tab bar */}
+            <View style={{ height: sh(120) }} />
+          </ScrollView>
+        )}
+
+        <AddSubjectModal
+          visible={modalVisible}
+          onSubmit={handleAddSubject}
+          onClose={() => setModalVisible(false)}
         />
-      )}
-      <AddSubjectModal
-        visible={modalVisible}
-        onSubmit={handleAddSubject}
-        onClose={() => setModalVisible(false)}
-      />
-      <RenameSubjectModal
-        visible={renameSubject !== null}
-        subject={renameSubject}
-        onRename={handleRenameSubject}
-        onClose={() => setRenameSubject(null)}
-      />
-    </SafeAreaView>
+        <EditSubjectModal
+          visible={editingSubject !== null}
+          subject={editingSubject}
+          onSave={handleEditSubject}
+          onClose={() => setEditingSubject(null)}
+        />
+      </SafeAreaView>
+    </ScreenBackground>
   );
 }
 
@@ -329,34 +528,66 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: colors.offWhite,
+    },
+    scroll: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingHorizontal: sw(22),
+      paddingTop: sh(16),
     },
     header: {
-      fontSize: ms(28),
-      fontWeight: '800',
-      color: colors.primaryText,
-      paddingLeft: CARD_LEFT_MARGIN,
-      paddingRight: CARD_LEFT_MARGIN,
-      paddingBottom: sh(12),
-      marginTop: sh(20),
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: sh(20),
     },
-    banner: {
+    appTitle: {
+      ...Typography.h1,
+      color: colors.primaryText,
+    },
+    streakPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: ms(8),
-      marginHorizontal: CARD_LEFT_MARGIN,
-      marginBottom: sh(12),
-      paddingHorizontal: 4,
+      gap: sw(4),
+      backgroundColor: colors.offWhite,
+      borderRadius: ms(14),
+      paddingVertical: sh(6),
+      paddingHorizontal: sw(10),
     },
-    bannerText: {
-      fontSize: ms(14),
-      fontWeight: '600',
-      color: colors.reminderAmber,
-      flexShrink: 1,
+    streakText: {
+      ...Typography.bodySmall,
+      color: colors.orange,
     },
     loadingContainer: {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    sectionHeader: {
+      marginBottom: sh(14),
+    },
+    sectionTitle: {
+      ...Typography.h3,
+      color: colors.primaryText,
+    },
+    dotsRow: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: sw(6),
+      marginTop: sh(14),
+    },
+    dotActive: {
+      width: ms(7),
+      height: ms(7),
+      borderRadius: ms(3.5),
+      backgroundColor: colors.accent,
+    },
+    dotInactive: {
+      width: ms(7),
+      height: ms(7),
+      borderRadius: ms(3.5),
+      borderWidth: 1.5,
+      borderColor: colors.grayDark,
     },
   });

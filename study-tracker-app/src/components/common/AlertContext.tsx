@@ -160,9 +160,9 @@ export function AlertProvider({ children }: { children: ReactNode }) {
                         key={index}
                         style={[
                           styles.dialogButton,
-                          isCancel && { backgroundColor: colors.offWhite },
+                          isCancel && { backgroundColor: colors.card2 },
                           isDestructive && { backgroundColor: colors.destructiveRed },
-                          !isCancel && !isDestructive && { backgroundColor: colors.focusBlue },
+                          !isCancel && !isDestructive && { backgroundColor: colors.accent },
                         ]}
                         onPress={() => handleButtonPress(button)}
                         activeOpacity={0.8}
@@ -197,7 +197,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'flex-end',
     },
     actionSheet: {
-      backgroundColor: colors.white,
+      backgroundColor: colors.card,
       padding: Spacing.xl,
       width: '85%',
       maxWidth: sw(360),
@@ -215,14 +215,13 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: Spacing.md,
       paddingHorizontal: Spacing.md,
       alignItems: 'center',
-      backgroundColor: colors.offWhite,
+      backgroundColor: colors.card2,
       borderRadius: BorderRadius.md,
       marginBottom: Spacing.sm,
     },
     actionSheetOptionText: {
-      ...Typography.body,
-      fontWeight: '600',
-      color: colors.focusBlue,
+      ...Typography.bodyBold,
+      color: colors.accent,
     },
     actionSheetCancel: {
       paddingVertical: Spacing.md,
@@ -233,8 +232,7 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: BorderRadius.md,
     },
     actionSheetCancelText: {
-      ...Typography.body,
-      fontWeight: '600',
+      ...Typography.bodyBold,
       color: colors.secondaryText,
     },
 
@@ -246,7 +244,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
     },
     dialogSheet: {
-      backgroundColor: colors.white,
+      backgroundColor: colors.card,
       borderRadius: BorderRadius.lg,
       padding: Spacing.lg,
       width: '80%',
@@ -273,8 +271,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
     },
     dialogButtonText: {
-      ...Typography.body,
-      fontWeight: '600',
-      color: '#FFFFFF',
+      ...Typography.bodyBold,
+      color: colors.accentText,
     },
   });

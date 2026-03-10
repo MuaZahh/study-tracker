@@ -40,6 +40,14 @@ export function FlashcardList({ flashcards, onAdd, onImport, onEdit, onDelete }:
         <Cards size={48} color={colors.secondaryText} />
         <Text style={styles.emptyTitle}>No flashcards yet</Text>
         <Text style={styles.emptySubtitle}>Add your own or import from CSV</Text>
+        <View style={[styles.headerButtons, { marginTop: Spacing.lg }]}>
+          <TouchableOpacity style={styles.addButton} onPress={onAdd} activeOpacity={0.8}>
+            <Text style={styles.addButtonText}>Add</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.importButton} onPress={onImport} activeOpacity={0.8}>
+            <Text style={styles.importButtonText}>Import CSV</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }

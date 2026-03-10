@@ -7,16 +7,15 @@ import {
     StyleSheet,
     ScrollView,
     ActivityIndicator,
-    Dimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, ChevronDown, ChevronUp, Check, BookOpen, Search } from 'lucide-react-native';
+import {ArrowLeft, CaretDown, CaretUp, Check, BookOpen, MagnifyingGlass} from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { CURRICULUMS, getSubject } from '@/src/data/onboarding/curriculums';
-import { OnboardingSubjectPayload, applySubjectChanges, backfillCurriculumMetadata, fetchSubjects } from '@/src/services/supabaseService';
+import { OnboardingSubjectPayload, applySubjectChanges, backfillCurriculumMetadata } from '@/src/services/supabaseService';
 import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { sh } from '@/src/constants/responsive';
 
@@ -51,7 +50,7 @@ export default function ManageSubjectsScreen() {
     const insets = useSafeAreaInsets();
     const router = useRouter();
     const { colors } = useTheme();
-    const { refreshSubjects } = useSubjects();
+    const { subjects: contextSubjects, refreshSubjects } = useSubjects();
     const { alert } = useAlert();
     const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -72,25 +71,30 @@ export default function ManageSubjectsScreen() {
     useEffect(() => {
         (async () => {
             try {
-                let subjects = await fetchSubjects();
-                const didUpdate = await backfillCurriculumMetadata(subjects);
-                if (didUpdate) subjects = await fetchSubjects();
+                await backfillCurriculumMetadata(contextSubjects);
                 if (!mountedRef.current) return;
-
-                const keys = new Set<string>();
-                for (const s of subjects) {
-                    if (s.board_id && s.tier_id && s.curriculum_subject_id) {
-                        keys.add(`${s.board_id}|${s.tier_id}|${s.curriculum_subject_id}`);
-                    }
-                }
-                setExistingKeys(keys);
+                // After backfill, refresh to get updated metadata
+                await refreshSubjects();
             } catch (error) {
-                console.error('Failed to load subjects:', error);
+                console.error('Failed to backfill metadata:', error);
             } finally {
                 if (mountedRef.current) setLoading(false);
             }
         })();
     }, []);
+
+    // Build existing keys from context subjects (updates reactively after refresh)
+    useEffect(() => {
+        const keys = new Set<string>();
+        for (const s of contextSubjects) {
+            if (s.board_id && s.tier_id && s.curriculum_subject_id) {
+                keys.add(`${s.board_id}|${s.tier_id}|${s.curriculum_subject_id}`);
+            }
+        }
+        setExistingKeys(keys);
+    }, [contextSubjects]);
+
+    const isSearching = searchQuery.trim().length > 0;
 
     const sections = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
@@ -121,6 +125,9 @@ export default function ManageSubjectsScreen() {
     const isSelected = (boardId: string, tierId: string, subjectId: string) =>
         selectedSubjects.some(s => s.boardId === boardId && s.tierId === tierId && s.subjectId === subjectId);
 
+    const selectedInSection = (boardId: string, tierId: string) =>
+        selectedSubjects.filter(s => s.boardId === boardId && s.tierId === tierId).length;
+
     const doSave = async () => {
         setSaving(true);
         try {
@@ -136,7 +143,7 @@ export default function ManageSubjectsScreen() {
                 };
             });
 
-            await applySubjectChanges(addPayloads, []);
+            await applySubjectChanges(addPayloads, [], contextSubjects.length);
             await refreshSubjects();
             router.back();
         } catch (error) {
@@ -157,7 +164,7 @@ export default function ManageSubjectsScreen() {
                     <Text style={styles.title}>Add Subjects</Text>
                 </View>
                 <View style={styles.loadingContainer}>
-                    <ActivityIndicator size="large" color={colors.focusBlue} />
+                    <ActivityIndicator size="large" color={colors.accent} />
                 </View>
             </View>
         );
@@ -180,12 +187,12 @@ export default function ManageSubjectsScreen() {
             </View>
 
             <View style={styles.searchContainer}>
-                <Search size={18} color={colors.secondaryText} />
+                <MagnifyingGlass size={18} color={colors.secondaryText} />
                 <TextInput
                     style={styles.searchInput}
                     value={searchQuery}
                     onChangeText={setSearchQuery}
-                    placeholder="Search subjects..."
+                    placeholder="MagnifyingGlass subjects..."
                     placeholderTextColor={colors.secondaryText}
                     autoCorrect={false}
                     autoCapitalize="none"
@@ -203,63 +210,81 @@ export default function ManageSubjectsScreen() {
                     </Text>
                 </View>
             ) : (
-                <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+                <ScrollView
+                    style={styles.sectionsScroll}
+                    contentContainerStyle={styles.sectionsContent}
+                    showsVerticalScrollIndicator={false}
+                    bounces={false}
+                >
                     {sections.map(section => {
                         const sectionId = `${section.boardId}-${section.tierId}`;
-                        const isExpanded = expandedSections[sectionId] === true;
+                        const isExpanded = isSearching || expandedSections[sectionId] === true;
                         const count = section.subjects.length;
+                        const selCount = selectedInSection(section.boardId, section.tierId);
 
                         return (
-                            <View key={sectionId}>
+                            <View key={sectionId} style={styles.sectionCard}>
                                 <TouchableOpacity
                                     style={styles.sectionHeader}
                                     onPress={() => toggleSection(sectionId)}
                                     activeOpacity={0.6}
                                 >
-                                    <Text style={styles.sectionTitle}>{section.boardName} {section.tierName}</Text>
-                                    <View style={styles.sectionRight}>
-                                        <View style={styles.countBadge}>
-                                            <Text style={styles.countBadgeText}>{count}</Text>
-                                        </View>
-                                        {isExpanded
-                                            ? <ChevronUp size={18} color={colors.secondaryText} />
-                                            : <ChevronDown size={18} color={colors.secondaryText} />}
-                                    </View>
-                                </TouchableOpacity>
-
-                                {isExpanded && <ScrollView style={styles.subjectScroll} nestedScrollEnabled showsVerticalScrollIndicator>
-                                {section.subjects.map((subject: any, index: number) => {
-                                    const active = isSelected(section.boardId, section.tierId, subject.id);
-                                    const { displayName, code } = parseSubjectName(subject.name);
-                                    const isLast = index === section.subjects.length - 1;
-                                    return (
-                                        <TouchableOpacity
-                                            key={subject.id}
-                                            style={[
-                                                styles.subjectRow,
-                                                active && styles.subjectRowActive,
-                                                !isLast && styles.subjectRowBorder,
-                                            ]}
-                                            onPress={() => toggleSubject(section.boardId, section.tierId, subject.id)}
-                                            activeOpacity={0.6}
-                                        >
-                                            <View style={styles.subjectInfo}>
-                                                <Text style={styles.subjectName}>{displayName}</Text>
-                                                {(code || subject.syllabusYear) && (
-                                                    <Text style={styles.subjectMeta}>
-                                                        {[code, subject.syllabusYear && `Syllabus ${subject.syllabusYear}`].filter(Boolean).join(' · ')}
-                                                    </Text>
-                                                )}
+                                    <View style={styles.sectionHeaderLeft}>
+                                        <Text style={styles.sectionTitle}>{section.boardName} {section.tierName}</Text>
+                                        <View style={styles.sectionBadges}>
+                                            <View style={styles.countBadge}>
+                                                <Text style={styles.countBadgeText}>{count}</Text>
                                             </View>
-                                            {active && (
-                                                <View style={styles.checkCircle}>
-                                                    <Check size={12} color="#FFF" strokeWidth={3} />
+                                            {selCount > 0 && (
+                                                <View style={[styles.countBadge, styles.selectedBadge]}>
+                                                    <Text style={styles.selectedBadgeText}>{selCount} picked</Text>
                                                 </View>
                                             )}
-                                        </TouchableOpacity>
-                                    );
-                                })}
-                                </ScrollView>}
+                                        </View>
+                                    </View>
+                                    {isExpanded
+                                        ? <CaretUp size={18} color={colors.secondaryText} />
+                                        : <CaretDown size={18} color={colors.secondaryText} />}
+                                </TouchableOpacity>
+
+                                {isExpanded && (
+                                    <ScrollView
+                                        style={styles.subjectList}
+                                        nestedScrollEnabled
+                                        showsVerticalScrollIndicator
+                                        bounces={false}
+                                    >
+                                        {section.subjects.map((subject: any) => {
+                                            const active = isSelected(section.boardId, section.tierId, subject.id);
+                                            const { displayName, code } = parseSubjectName(subject.name);
+                                            return (
+                                                <TouchableOpacity
+                                                    key={subject.id}
+                                                    style={[
+                                                        styles.subjectRow,
+                                                        active && styles.subjectRowActive,
+                                                    ]}
+                                                    onPress={() => toggleSubject(section.boardId, section.tierId, subject.id)}
+                                                    activeOpacity={0.6}
+                                                >
+                                                    <View style={styles.subjectInfo}>
+                                                        <Text style={styles.subjectName}>{displayName}</Text>
+                                                        {(code || subject.syllabusYear) && (
+                                                            <Text style={styles.subjectMeta}>
+                                                                {[code, subject.syllabusYear && `Syllabus ${subject.syllabusYear}`].filter(Boolean).join(' · ')}
+                                                            </Text>
+                                                        )}
+                                                    </View>
+                                                    {active && (
+                                                        <View style={styles.checkCircle}>
+                                                            <Check size={12} color={colors.accentText} />
+                                                        </View>
+                                                    )}
+                                                </TouchableOpacity>
+                                            );
+                                        })}
+                                    </ScrollView>
+                                )}
                             </View>
                         );
                     })}
@@ -274,7 +299,7 @@ export default function ManageSubjectsScreen() {
                     activeOpacity={0.8}
                 >
                     {saving ? (
-                        <ActivityIndicator color="#FFF" size="small" />
+                        <ActivityIndicator color={colors.accentText} size="small" />
                     ) : (
                         <Text style={styles.buttonText}>
                             {selectedSubjects.length > 0
@@ -294,8 +319,6 @@ const createStyles = (colors: ThemeColors) =>
             flex: 1,
             backgroundColor: colors.offWhite,
         },
-
-        // Header
         header: {
             paddingHorizontal: Spacing.lg,
             paddingTop: Spacing.sm,
@@ -308,7 +331,7 @@ const createStyles = (colors: ThemeColors) =>
             marginLeft: -Spacing.xs,
         },
         title: {
-            ...Typography.h1,
+            ...Typography.h2,
             color: colors.primaryText,
             marginBottom: Spacing.xs,
         },
@@ -317,12 +340,10 @@ const createStyles = (colors: ThemeColors) =>
             color: colors.secondaryText,
             lineHeight: 22,
         },
-
-        // Search
         searchContainer: {
             flexDirection: 'row',
             alignItems: 'center',
-            backgroundColor: colors.white,
+            backgroundColor: colors.card,
             borderRadius: BorderRadius.sm,
             borderWidth: 1,
             borderColor: colors.border,
@@ -337,15 +358,11 @@ const createStyles = (colors: ThemeColors) =>
             ...Typography.body,
             color: colors.primaryText,
         },
-
-        // Loading
         loadingContainer: {
             flex: 1,
             alignItems: 'center',
             justifyContent: 'center',
         },
-
-        // Empty state
         emptyState: {
             flex: 1,
             alignItems: 'center',
@@ -372,34 +389,41 @@ const createStyles = (colors: ThemeColors) =>
             color: colors.secondaryText,
             textAlign: 'center',
         },
-
-        // Scroll
-        scroll: {
+        sectionsScroll: {
             flex: 1,
         },
-        scrollContent: {
+        sectionsContent: {
+            paddingHorizontal: Spacing.lg,
+            paddingTop: Spacing.xs,
             paddingBottom: Spacing.sm,
+            gap: Spacing.sm,
         },
-
-        // Section header
+        sectionCard: {
+            backgroundColor: colors.card,
+            borderRadius: BorderRadius.md,
+            borderWidth: 1,
+            borderColor: colors.border,
+            overflow: 'hidden',
+        },
         sectionHeader: {
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            paddingVertical: 12,
-            paddingHorizontal: Spacing.lg,
+            paddingVertical: Spacing.md,
+            paddingHorizontal: Spacing.md,
         },
-        sectionTitle: {
-            fontSize: 16,
-            fontWeight: '700',
-            color: colors.primaryText,
+        sectionHeaderLeft: {
             flex: 1,
             marginRight: Spacing.sm,
         },
-        sectionRight: {
+        sectionTitle: {
+            ...Typography.bodyBold,
+            color: colors.primaryText,
+            marginBottom: 4,
+        },
+        sectionBadges: {
             flexDirection: 'row',
-            alignItems: 'center',
-            gap: Spacing.sm,
+            gap: 6,
         },
         countBadge: {
             backgroundColor: colors.border,
@@ -408,39 +432,44 @@ const createStyles = (colors: ThemeColors) =>
             paddingVertical: 2,
         },
         countBadgeText: {
-            fontSize: 12,
-            fontWeight: '600',
+            ...Typography.caption,
             color: colors.primaryText,
         },
-
-        // Subject rows
-        subjectScroll: {
-            maxHeight: Dimensions.get('window').height * 0.33,
+        selectedBadge: {
+            backgroundColor: `${colors.accent}20`,
+        },
+        selectedBadgeText: {
+            ...Typography.caption,
+            color: colors.accent,
+        },
+        subjectList: {
+            maxHeight: 300,
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
         },
         subjectRow: {
             flexDirection: 'row',
             alignItems: 'center',
             paddingVertical: 14,
-            paddingHorizontal: Spacing.lg,
+            paddingHorizontal: Spacing.md,
             borderBottomWidth: 1,
             borderBottomColor: colors.border,
         },
         subjectRowActive: {
-            backgroundColor: `${colors.focusBlue}14`,
+            backgroundColor: `${colors.accent}14`,
             borderLeftWidth: 3,
-            borderLeftColor: colors.focusBlue,
+            borderLeftColor: colors.accent,
         },
-        subjectRowBorder: {},
         subjectInfo: {
             flex: 1,
             marginRight: Spacing.md,
         },
         subjectName: {
-            fontSize: 15,
+            ...Typography.body,
             color: colors.primaryText,
         },
         subjectMeta: {
-            fontSize: 12,
+            ...Typography.caption,
             color: colors.secondaryText,
             marginTop: 2,
         },
@@ -448,22 +477,20 @@ const createStyles = (colors: ThemeColors) =>
             width: 20,
             height: 20,
             borderRadius: 10,
-            backgroundColor: colors.focusBlue,
+            backgroundColor: colors.accent,
             alignItems: 'center',
             justifyContent: 'center',
         },
-
-        // Footer
         footer: {
-            paddingHorizontal: 16,
-            paddingTop: 12,
-            paddingBottom: 24,
+            paddingHorizontal: Spacing.lg,
+            paddingTop: Spacing.sm,
+            paddingBottom: Spacing.lg,
             backgroundColor: colors.offWhite,
         },
         button: {
-            backgroundColor: colors.focusBlue,
-            borderRadius: 14,
-            paddingVertical: 16,
+            backgroundColor: colors.accent,
+            borderRadius: BorderRadius.md,
+            height: 56,
             alignItems: 'center',
             justifyContent: 'center',
         },
@@ -472,6 +499,6 @@ const createStyles = (colors: ThemeColors) =>
         },
         buttonText: {
             ...Typography.button,
-            color: '#FFF',
+            color: colors.accentText,
         },
     });

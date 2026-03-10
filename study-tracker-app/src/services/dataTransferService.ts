@@ -53,14 +53,34 @@ async function retryInsert<T>(
 // ── Export ────────────────────────────────────────────────────────────────────
 
 export async function exportAllData(): Promise<void> {
-  const subjects = await db.fetchSubjects();
+  // 4 bulk calls instead of N*5 per-subject calls
+  const [subjects, allChapters, allSessions] = await Promise.all([
+    db.fetchSubjects(),
+    db.fetchAllChapters(),
+    db.fetchAllStudySessions(),
+  ]);
+
+  // Group by subject
+  const chaptersBySubject = new Map<string, Chapter[]>();
+  const sessionsBySubject = new Map<string, StudySession[]>();
+  for (const c of allChapters) {
+    const list = chaptersBySubject.get(c.subject_id) ?? [];
+    list.push(c);
+    chaptersBySubject.set(c.subject_id, list);
+  }
+  for (const s of allSessions) {
+    const list = sessionsBySubject.get(s.subject_id) ?? [];
+    list.push(s);
+    sessionsBySubject.set(s.subject_id, list);
+  }
 
   const exportSubjects: ExportSubject[] = [];
 
   for (const subject of subjects) {
-    const chapters = await db.fetchChapters(subject.id);
+    const chapters = chaptersBySubject.get(subject.id) ?? [];
+    // Past papers need junctions+notes — still per-subject but only 3 calls each
     const pastPapers = await db.fetchPastPapers(subject.id);
-    const studySessions = await db.fetchStudySessions(subject.id);
+    const studySessions = sessionsBySubject.get(subject.id) ?? [];
 
     // Convert past papers: store chapter references as indices
     const exportPapers: ExportPastPaper[] = pastPapers.map((paper) => ({
@@ -153,12 +173,25 @@ export async function pickAndReadFile(): Promise<string | null> {
   return content;
 }
 
+function isFirestoreBackup(data: unknown): boolean {
+  if (!data || typeof data !== 'object') return false;
+  const d = data as Record<string, unknown>;
+  return d.data != null && typeof d.data === 'object'
+    && Array.isArray((d.data as Record<string, unknown>).subjects)
+    && d.version === undefined;
+}
+
 export async function importData(jsonString: string): Promise<{ success: boolean; error?: string }> {
   let data: unknown;
   try {
     data = JSON.parse(jsonString);
   } catch {
     return { success: false, error: 'Invalid JSON file' };
+  }
+
+  // Handle Firestore backup format (from old web app)
+  if (isFirestoreBackup(data)) {
+    return importFirestoreBackup(data as Record<string, unknown>);
   }
 
   if (!validateImportData(data)) {
@@ -292,6 +325,172 @@ export async function importData(jsonString: string): Promise<{ success: boolean
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
     console.error('Import failed:', msg);
+    return { success: false, error: msg };
+  }
+}
+
+// ── Firestore Backup Import ──────────────────────────────────────────────────
+
+const FIRESTORE_ICON_MAP: Record<string, string> = {
+  'Chemistry': 'FlaskConical',
+  'Chemistry (Practical)': 'TestTube',
+  'Math (P1)': 'Calculator',
+  'Math (P2)': 'Pi',
+  'Math (M1)': 'Sigma',
+  'Physics': 'Atom',
+  'Computer Science': 'Code',
+  'Computer Science (Practical)': 'Terminal',
+};
+
+async function importFirestoreBackup(raw: Record<string, unknown>): Promise<{ success: boolean; error?: string }> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: 'Not authenticated' };
+
+  const backupData = raw.data as { subjects: any[] };
+  if (!Array.isArray(backupData.subjects) || backupData.subjects.length === 0) {
+    return { success: false, error: 'No subjects found in backup' };
+  }
+
+  try {
+    // Delete all existing subjects (cascades to chapters, past_papers, study_sessions)
+    const { error: deleteError } = await supabase.from('subjects').delete().eq('user_id', user.id);
+    if (deleteError) throw new Error(`Delete subjects: ${deleteError.message}`);
+
+    for (let si = 0; si < backupData.subjects.length; si++) {
+      const bs = backupData.subjects[si];
+      const subjectName = String(bs.name || '').trim();
+      if (!subjectName) continue;
+
+      const iconName = FIRESTORE_ICON_MAP[subjectName] ?? 'BookOpen';
+
+      // Create subject
+      const newSubject = await retryInsert(() =>
+        supabase
+          .from('subjects')
+          .insert({ user_id: user.id, name: subjectName, icon_name: iconName, sort_order: si })
+          .select()
+          .single()
+          .then(({ data, error }) => {
+            if (error) throw new Error(`Create subject "${subjectName}": ${error.message}`);
+            return data;
+          })
+      );
+
+      // Create chapters
+      const chapters: any[] = Array.isArray(bs.chapters) ? bs.chapters : [];
+      const chapterNameToId = new Map<string, string>();
+
+      if (chapters.length > 0) {
+        const chapterRows = chapters.map((ch: any, idx: number) => ({
+          subject_id: newSubject.id,
+          name: sanitizeString(ch.name, 100),
+          topicals_completed: !!ch.topicalsCompleted,
+          sort_order: idx,
+        }));
+
+        const newChapters = await retryInsert(() =>
+          supabase
+            .from('chapters')
+            .insert(chapterRows)
+            .select('id, name')
+            .then(({ data, error }) => {
+              if (error) throw new Error(`Create chapters for "${subjectName}": ${error.message}`);
+              return data;
+            })
+        );
+
+        if (newChapters) {
+          for (const ch of newChapters) {
+            chapterNameToId.set(ch.name, ch.id);
+          }
+        }
+      }
+
+      // Create study sessions (preserving existing revisions + completed status)
+      const sessions: any[] = Array.isArray(bs.studySessions) ? bs.studySessions : [];
+      for (let i = 0; i < sessions.length; i++) {
+        const ss = sessions[i];
+        const chapterName = String(ss.chapterName || '').trim();
+        const chapterId = chapterNameToId.get(chapterName) || '';
+        if (!chapterId) continue; // skip if chapter wasn't found
+
+        const revisions = Array.isArray(ss.revisions)
+          ? ss.revisions.map((r: any) => ({
+              id: String(r.id || ''),
+              date: String(r.date || ''),
+              cycle: String(r.cycle || '').replace(' (30 days)', ''),
+              completed: !!r.completed,
+            }))
+          : [];
+
+        await retryInsert(() =>
+          supabase
+            .from('study_sessions')
+            .insert({
+              subject_id: newSubject.id,
+              chapter_id: chapterId,
+              chapter_name: chapterName,
+              study_date: String(ss.studyDate || ''),
+              revisions,
+            })
+            .then(({ error }) => {
+              if (error) throw new Error(`Create session "${chapterName}": ${error.message}`);
+            })
+        );
+
+        if (i > 0 && i % 5 === 0) await delay(200);
+      }
+
+      // Create past papers
+      const papers: any[] = Array.isArray(bs.pastPapers) ? bs.pastPapers : [];
+      for (const pp of papers) {
+        const session = String(pp.session || '').toUpperCase();
+        const normalizedSession = session === 'ON' ? 'ON' : session === 'JN' ? 'JN' : 'MJ';
+
+        const newPaper = await retryInsert(() =>
+          supabase
+            .from('past_papers')
+            .insert({
+              subject_id: newSubject.id,
+              session: normalizedSession,
+              year: Number(pp.year) || 0,
+              paper_number: sanitizeString(pp.paperNumber, 30),
+              score: parseInt(String(pp.score), 10) || 0,
+            })
+            .select()
+            .single()
+            .then(({ data, error }) => {
+              if (error) throw new Error(`Create past paper: ${error.message}`);
+              return data;
+            })
+        );
+
+        // Link difficult chapters
+        if (pp.hardChapters) {
+          const chapterNames = String(pp.hardChapters).split(',').map((s: string) => s.trim()).filter(Boolean);
+          const junctions = chapterNames
+            .map((name: string) => chapterNameToId.get(name))
+            .filter((id): id is string => !!id)
+            .map((chapterId) => ({ past_paper_id: newPaper.id, chapter_id: chapterId }));
+
+          if (junctions.length > 0) {
+            await retryInsert(() =>
+              supabase
+                .from('past_paper_chapters')
+                .insert(junctions)
+                .then(({ error }) => {
+                  if (error) throw new Error(`Link chapters to paper: ${error.message}`);
+                })
+            );
+          }
+        }
+      }
+    }
+
+    return { success: true };
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error('Firestore import failed:', msg);
     return { success: false, error: msg };
   }
 }

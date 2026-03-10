@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Color Palette Demonstration</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Backgrounds */
+    --bg-app: #0E1117;
+    --bg-card: #161B25;
+    --bg-input: #1C212D;
+    
+    /* Text */
+    --text-primary: #F0F0F0;
+    --text-secondary: #888888;
+    
+    /* Brand & Accent */
+    --accent-blue: #2F7CF6;
+    --accent-blue-dim: #E8F0FE;
+    --accent-text: #FFFFFF;
+    
+    /* Status */
+    --status-green: #34D399;
+    --status-red: #EF4444;
+    --status-amber: #F59E0B;
+    --status-blue: #60A5FA;
+    
+    /* Subject Colors */
+    --subject-teal: #5EEAD4;
+    --subject-purple: #C084FC;
+    --subject-orange: #FB923C;
+
+    /* Base Setup */
+    --font: 'Outfit', sans-serif;
+  }
+
+  body {
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+    font-family: var(--font);
+    display: flex;
+    justify-content: center;
+    padding: 40px;
+    margin: 0;
+  }
+
+  .container {
+    max-width: 600px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+  }
+
+  h1 { margin: 0 0 8px 0; font-size: 28px; }
+  h2 { margin: 0 0 16px 0; font-size: 20px; font-weight: 600; color: var(--text-primary); border-bottom: 1px solid var(--bg-input); padding-bottom: 8px;}
+  p { margin: 0; font-size: 15px; color: var(--text-secondary); line-height: 1.5; }
+
+  /* CARDS */
+  .card {
+    background-color: var(--bg-card);
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+  }
+
+  /* BUTTONS */
+  .btn-primary {
+    background-color: var(--accent-blue);
+    color: var(--accent-text);
+    border: none;
+    padding: 14px 24px;
+    font-family: var(--font);
+    font-weight: 600;
+    font-size: 16px;
+    border-radius: 12px;
+    cursor: pointer;
+    width: 100%;
+  }
+
+  /* INPUTS */
+  .input-label { margin-bottom: 8px; display: block; font-size: 13px; font-weight: 500;}
+  
+  .input-field {
+    background-color: var(--bg-input);
+    color: var(--text-primary); /* Primary text used for what the user typed */
+    border: 1px solid var(--bg-input);
+    padding: 14px 16px;
+    border-radius: 12px;
+    width: 100%;
+    box-sizing: border-box;
+    font-family: var(--font);
+    font-size: 15px;
+    outline: none;
+  }
+  .input-field::placeholder {
+    color: var(--text-secondary); /* Secondary text used for placeholder */
+  }
+  .input-field:focus {
+    border-color: var(--accent-blue);
+  }
+
+  .input-error {
+    border-color: var(--status-red);
+  }
+  .error-text {
+    color: var(--status-red);
+    font-size: 11px;
+    margin-top: 6px;
+    display: block;
+  }
+
+  /* LIST ITEMS */
+  .list-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: var(--bg-card);
+    padding: 16px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+  }
+  .list-left { display: flex; align-items: center; gap: 12px; }
+  .dot { width: 10px; height: 10px; border-radius: 5px; }
+  .item-title { font-size: 15px; font-weight: 500; }
+  .item-sub { font-size: 13px; color: var(--text-secondary); margin-top: 2px;}
+  .status-badge { padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+
+  /* OVERDUE BADGE */
+  .badge-overdue { background-color: rgba(245, 158, 11, 0.1); color: var(--status-amber); }
+  .badge-done { background-color: rgba(52, 211, 153, 0.1); color: var(--status-green); }
+
+  /* TIMER MOCKUP */
+  .timer-card { text-align: center; }
+  .timer-time { font-size: 64px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; margin: 24px 0; }
+  .timer-phase { font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;}
+  
+  /* Study Phase = Amber */
+  .phase-study { color: var(--status-amber); }
+  /* Break Phase = Blue */
+  .phase-break { color: var(--status-blue); }
+
+  /* NAVIGATION MOCKUP */
+  .bottom-nav {
+    display: flex;
+    background-color: var(--bg-card);
+    border-radius: 20px;
+    padding: 12px 24px;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-secondary);
+    font-size: 10px;
+    font-weight: 500;
+  }
+  .nav-item.active {
+    color: var(--accent-blue);
+  }
+  .nav-icon {
+    width: 24px;
+    height: 24px;
+    background-color: currentColor;
+    border-radius: 4px; /* block placeholder for icons */
+  }
+
+</style>
+</head>
+<body>
+
+<div class="container">
+  
+  <div>
+    <h1>Color Palette Examples</h1>
+    <p>A demonstration of the proposed color mapping in a dark mode context.</p>
+  </div>
+
+  <!-- INPUTS & FORMS -->
+  <section>
+    <h2>1. Inputs & Primary/Secondary Text</h2>
+    <p style="margin-bottom: 24px; font-size: 13px;">Notice how the text the user types is white (Primary Text), which feels active and solid, whereas the placeholder hinting is gray (Secondary Text). This is standard UI practice!</p>
+    
+    <div class="card" style="display: flex; flex-direction: column; gap: 20px;">
+      
+      <!-- Normal Input -->
+      <div>
+        <label class="input-label">Subject Name</label>
+        <input type="text" class="input-field" value="Mathematics" />
+      </div>
+
+      <!-- Empty/Placeholder Input -->
+      <div>
+        <label class="input-label">Syllabus Code</label>
+        <input type="text" class="input-field" placeholder="e.g. 9709" />
+      </div>
+
+      <!-- Error State Input -->
+      <div>
+        <label class="input-label" style="color: var(--status-red);">Email Address</label>
+        <input type="email" class="input-field input-error" value="not-an-email" />
+        <span class="error-text">Please enter a valid email address</span>
+      </div>
+
+      <button class="btn-primary">Save Subject</button>
+    </div>
+  </section>
+
+  <!-- DASHBOARD ITEMS & STATUS COLORS -->
+  <section>
+    <h2>2. Status Colors (Green vs Amber)</h2>
+    <p style="margin-bottom: 16px; font-size: 13px;">Used for positive reinforcement and urgent warnings.</p>
+
+    <!-- Completed Item -->
+    <div class="list-item">
+      <div class="list-left">
+        <div class="dot" style="background-color: var(--subject-teal);"></div>
+        <div>
+          <div class="item-title">Waves & Oscillations</div>
+          <div class="item-sub">Completed yesterday</div>
+        </div>
+      </div>
+      <div class="status-badge badge-done">Done</div>
+    </div>
+
+    <!-- Overdue Item -->
+    <div class="list-item" style="border: 1px solid var(--status-amber);">
+      <div class="list-left">
+        <div class="dot" style="background-color: var(--subject-orange);"></div>
+        <div>
+          <div class="item-title">Differentiation</div>
+          <div class="item-sub">Day 14 Revision</div>
+        </div>
+      </div>
+      <div class="status-badge badge-overdue">Overdue</div>
+    </div>
+  </section>
+
+  <!-- TIMER PHASES -->
+  <section>
+    <h2>3. Phase Colors (Timer)</h2>
+    <p style="margin-bottom: 16px; font-size: 13px;">Using Amber to signify "Focus/Energy" and Restful Blue for "Breaks" avoids using Red/Green which imply Error/Success.</p>
+
+    <div style="display: flex; gap: 16px;">
+      <!-- Focus Phase -->
+      <div class="card timer-card" style="flex: 1; border-top: 4px solid var(--status-amber);">
+        <div class="timer-phase phase-study">Focus Session</div>
+        <div class="timer-time">25:00</div>
+      </div>
+
+      <!-- Break Phase -->
+      <div class="card timer-card" style="flex: 1; border-top: 4px solid var(--status-blue);">
+        <div class="timer-phase phase-break">Short Break</div>
+        <div class="timer-time">05:00</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- NAVIGATION & ACCENTS -->
+  <section>
+    <h2>4. Navigation & Accent Actions</h2>
+    <p style="margin-bottom: 16px; font-size: 13px;">The primary accent color (Focus Blue) directs the eye to the current location or necessary action.</p>
+
+    <div class="bottom-nav">
+      <div class="nav-item">
+        <div class="nav-icon" style="mask: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/><polyline points=\"9 22 9 12 15 12 15 22\"/></svg>') center/cover; background-color: currentColor;"></div>
+        Home
+      </div>
+      <div class="nav-item">
+        <div class="nav-icon" style="mask: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20\"/></svg>') center/cover; background-color: currentColor;"></div>
+        Subjects
+      </div>
+      
+      <!-- Central Action Button -->
+      <div style="background-color: var(--accent-blue); color: white; width: 48px; height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; transform: translateY(-16px); box-shadow: 0 4px 12px rgba(47, 124, 246, 0.4);">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      </div>
+
+      <div class="nav-item active">
+        <div class="nav-icon" style="mask: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2v20\"/><path d=\"M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6\"/></svg>') center/cover; background-color: currentColor;"></div>
+        Timer
+      </div>
+      <div class="nav-item">
+        <div class="nav-icon" style="mask: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>') center/cover; background-color: currentColor;"></div>
+        Settings
+      </div>
+    </div>
+  </section>
+
+</div>
+
+</body>
+</html>

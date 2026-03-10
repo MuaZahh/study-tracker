@@ -54,10 +54,8 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
 
   // Hide tab bar entirely when studying flashcards
   const isStudyMode =
-    (state.index === 1 && focusedHomeScreen === 'subject/study-flashcards') ||
-    (state.index === 2 && focusedSubjectsScreen === 'subject/study-flashcards');
-
-  if (isStudyMode) return null;
+    (state.index === 1 && focusedHomeScreen === 'study-flashcards') ||
+    (state.index === 2 && focusedSubjectsScreen === 'study-flashcards');
 
   // Determine which visual tab is active: visual 0=House, 1=Subjects, 2=Timer; settings has no visual tab
   // Route order: 0=timer, 1=home, 2=subjects, 3=settings
@@ -157,6 +155,9 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
       switchTab(tab.tabIndex);
     }
   }, 350);
+
+  // Hide tab bar entirely when studying flashcards — placed after all hooks
+  if (isStudyMode) return null;
 
   return (
     <>

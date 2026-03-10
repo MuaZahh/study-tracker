@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Modal,
   View,
@@ -10,11 +10,12 @@ import {
   Platform,
   StyleSheet,
 } from 'react-native';
-import { X } from 'lucide-react-native';
+import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
-import { ms, sh } from '@/src/constants/responsive';
+import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
+import { sh } from '@/src/constants/responsive';
 import { PastPaper, Chapter, SESSION_LABELS } from '@/src/types/database';
+import { useThrottledPress } from '@/src/lib/useThrottledPress';
 
 const SESSIONS: PastPaper['session'][] = ['MJ', 'ON', 'JN'];
 
@@ -39,7 +40,8 @@ export function AddPastPaperModal({
   const [session, setSession] = useState<PastPaper['session']>('MJ');
   const [year, setYear] = useState('');
   const [paperNumber, setPaperNumber] = useState('');
-  const [score, setScore] = useState('');
+  const [scoreNumerator, setScoreNumerator] = useState('');
+  const [scoreTotal, setScoreTotal] = useState('');
   const [selectedChapterIds, setSelectedChapterIds] = useState<Set<string>>(new Set());
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -51,13 +53,15 @@ export function AddPastPaperModal({
       setSession(editingPaper.session);
       setYear(String(editingPaper.year));
       setPaperNumber(editingPaper.paperNumber);
-      setScore(String(editingPaper.score));
+      setScoreNumerator(String(editingPaper.score));
+      setScoreTotal('100');
       setSelectedChapterIds(new Set(editingPaper.difficultChapters.map((ch) => ch.id)));
     } else if (visible) {
       setSession('MJ');
       setYear('');
       setPaperNumber('');
-      setScore('');
+      setScoreNumerator('');
+      setScoreTotal('');
       setSelectedChapterIds(new Set());
     }
   }, [visible, editingPaper]);
@@ -71,27 +75,30 @@ export function AddPastPaperModal({
     });
   };
 
-  const canSubmit = year.trim() && paperNumber.trim() && score.trim();
+  const canSubmit = year.trim() && paperNumber.trim() && scoreNumerator.trim() && scoreTotal.trim() && Number(scoreTotal) > 0;
 
-  const handleSubmit = () => {
+  const handleSubmit = useThrottledPress(useCallback(() => {
     if (!canSubmit) return;
-    const scoreNum = Math.max(0, Math.min(100, Number(score)));
+    const num = Number(scoreNumerator);
+    const total = Number(scoreTotal);
+    const scorePercent = Math.max(0, Math.min(100, Math.round((num / total) * 100)));
     onSubmit(
       {
         session,
         year: Number(year),
         paperNumber: paperNumber.trim(),
-        score: scoreNum,
+        score: scorePercent,
       },
       Array.from(selectedChapterIds)
     );
-  };
+  }, [canSubmit, scoreNumerator, scoreTotal, session, year, paperNumber, selectedChapterIds, onSubmit]));
 
   const resetForm = () => {
     setSession('MJ');
     setYear('');
     setPaperNumber('');
-    setScore('');
+    setScoreNumerator('');
+    setScoreTotal('');
     setSelectedChapterIds(new Set());
   };
 
@@ -101,20 +108,18 @@ export function AddPastPaperModal({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
       <KeyboardAvoidingView
         style={styles.overlay}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={handleClose} />
         <View style={styles.sheet}>
-          {/* Header */}
-          <View style={styles.header}>
-            <TouchableOpacity onPress={handleClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <X size={22} color={colors.primaryText} />
-            </TouchableOpacity>
-            <Text style={styles.title}>{isEditing ? 'Edit Past Paper' : 'Add Past Paper'}</Text>
-            <View style={{ width: 22 }} />
-          </View>
+          <View style={styles.handle} />
+
+          <Text style={styles.title}>
+            {isEditing ? 'Edit Past Paper' : 'Add Past Paper'}
+          </Text>
 
           {/* Session picker */}
           <Text style={styles.label}>Session</Text>
@@ -122,92 +127,112 @@ export function AddPastPaperModal({
             {SESSIONS.map((s) => (
               <TouchableOpacity
                 key={s}
-                style={[styles.sessionButton, session === s && styles.sessionButtonActive]}
+                style={[styles.sessionChip, session === s && styles.sessionChipSelected]}
                 onPress={() => setSession(s)}
               >
-                <Text style={[styles.sessionText, session === s && styles.sessionTextActive]}>
+                <Text style={[styles.sessionChipText, session === s && styles.sessionChipTextSelected]}>
                   {SESSION_LABELS[s]}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          {/* Year + Paper Number row */}
-          <View style={styles.row}>
-            <View style={styles.halfField}>
-              <Text style={styles.label}>Year</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="YYYY"
-                placeholderTextColor={colors.secondaryText}
-                value={year}
-                onChangeText={(t) => {
-                  if (!/^\d*$/.test(t)) return;
-                  if (t.length === 4 && Number(t) > new Date().getFullYear()) return;
-                  setYear(t);
-                }}
-                keyboardType="number-pad"
-                maxLength={4}
-              />
-            </View>
-            <View style={styles.halfField}>
-              <Text style={styles.label}>Paper Number</Text>
-              <TextInput
-                style={styles.input}
-                placeholder=""
-                placeholderTextColor={colors.secondaryText}
-                value={paperNumber}
-                onChangeText={setPaperNumber}
-                keyboardType="default"
-              />
-            </View>
-          </View>
-
-          {/* Score */}
-          <Text style={styles.label}>Score (%)</Text>
+          {/* Year */}
+          <Text style={styles.label}>Year</Text>
           <TextInput
             style={styles.input}
-            placeholder="0 - 100"
-            placeholderTextColor={colors.secondaryText}
-            value={score}
+            placeholder="e.g. 2024"
+            placeholderTextColor={colors.grayDark}
+            value={year}
             onChangeText={(t) => {
               if (!/^\d*$/.test(t)) return;
-              if (t && Number(t) > 100) return;
-              setScore(t);
+              if (t.length === 4 && Number(t) > new Date().getFullYear()) return;
+              setYear(t);
             }}
             keyboardType="number-pad"
-            maxLength={3}
+            maxLength={4}
           />
 
-          {/* Difficult chapters */}
+          {/* Paper Number */}
+          <Text style={styles.label}>Paper</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="e.g. Paper 21"
+            placeholderTextColor={colors.grayDark}
+            value={paperNumber}
+            onChangeText={setPaperNumber}
+            keyboardType="default"
+          />
+
+          {/* Score as fraction */}
+          <Text style={styles.label}>Score</Text>
+          <View style={styles.scoreRow}>
+            <TextInput
+              style={[styles.input, styles.scoreInput]}
+              placeholder="87"
+              placeholderTextColor={colors.grayDark}
+              value={scoreNumerator}
+              onChangeText={(t) => {
+                if (!/^\d*$/.test(t)) return;
+                setScoreNumerator(t);
+              }}
+              keyboardType="number-pad"
+              maxLength={4}
+            />
+            <Text style={styles.scoreDivider}>/</Text>
+            <TextInput
+              style={[styles.input, styles.scoreInput]}
+              placeholder="100"
+              placeholderTextColor={colors.grayDark}
+              value={scoreTotal}
+              onChangeText={(t) => {
+                if (!/^\d*$/.test(t)) return;
+                setScoreTotal(t);
+              }}
+              keyboardType="number-pad"
+              maxLength={4}
+            />
+          </View>
+
+          {/* Difficult chapters as list */}
           {chapters.length > 0 && (
             <>
-              <Text style={styles.label}>
-                Difficult Chapters <Text style={styles.optional}>(optional)</Text>
-              </Text>
+              <Text style={styles.label}>Difficult Chapters</Text>
               <ScrollView
                 style={styles.chapterList}
-                showsVerticalScrollIndicator
+                bounces={false}
+                overScrollMode="never"
+                showsVerticalScrollIndicator={false}
+                nestedScrollEnabled
                 keyboardShouldPersistTaps="handled"
               >
-                {chapters.map((ch) => (
-                  <TouchableOpacity
-                    key={ch.id}
-                    style={styles.checkboxRow}
-                    onPress={() => toggleChapter(ch.id)}
-                    activeOpacity={0.7}
-                  >
-                    <View style={[styles.checkbox, selectedChapterIds.has(ch.id) && styles.checkboxChecked]}>
-                      {selectedChapterIds.has(ch.id) && <Text style={styles.checkmark}>✓</Text>}
-                    </View>
-                    <Text style={styles.checkboxLabel}>{ch.name}</Text>
-                  </TouchableOpacity>
-                ))}
+                {chapters.map((ch) => {
+                  const isSelected = selectedChapterIds.has(ch.id);
+                  return (
+                    <TouchableOpacity
+                      key={ch.id}
+                      style={styles.chapterRow}
+                      onPress={() => toggleChapter(ch.id)}
+                      activeOpacity={0.7}
+                    >
+                      <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
+                        {isSelected && (
+                          <Svg width={10} height={10} viewBox="0 0 12 12" fill="none">
+                            <Path d="M2 6L5 9L10 3" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                          </Svg>
+                        )}
+                      </View>
+                      <Text style={[styles.chapterName, isSelected && styles.chapterNameSelected]}>
+                        {ch.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </ScrollView>
             </>
           )}
 
-          {/* Submit — always visible outside the scroll */}
+          {/* Submit */}
           <TouchableOpacity
             style={[styles.submitButton, !canSubmit && styles.submitButtonDisabled]}
             onPress={handleSubmit}
@@ -218,7 +243,6 @@ export function AddPastPaperModal({
               {isEditing ? 'Save' : 'Add Paper'}
             </Text>
           </TouchableOpacity>
-
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -233,119 +257,120 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.overlay,
     },
     sheet: {
-      backgroundColor: colors.white,
-      borderTopLeftRadius: BorderRadius.lg,
-      borderTopRightRadius: BorderRadius.lg,
+      backgroundColor: colors.card,
+      borderTopLeftRadius: BorderRadius.xxl,
+      borderTopRightRadius: BorderRadius.xxl,
       padding: Spacing.lg,
       paddingBottom: Spacing.xxl,
       maxHeight: '85%',
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
+    handle: {
+      width: 40,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.track,
+      alignSelf: 'center',
       marginBottom: Spacing.lg,
     },
     title: {
       ...Typography.h3,
       color: colors.primaryText,
+      marginBottom: Spacing.lg,
     },
     label: {
-      ...Typography.bodyBold,
-      color: colors.primaryText,
-      marginBottom: Spacing.sm,
-      marginTop: Spacing.md,
-    },
-    optional: {
       ...Typography.bodySmall,
-      color: colors.secondaryText,
-      fontWeight: '400',
-    },
-    sessionRow: {
-      flexDirection: 'row',
-      gap: Spacing.sm,
-    },
-    sessionButton: {
-      flex: 1,
-      paddingVertical: Spacing.sm + 2,
-      borderRadius: BorderRadius.sm,
-      borderWidth: 1,
-      borderColor: colors.border,
-      alignItems: 'center',
-    },
-    sessionButtonActive: {
-      backgroundColor: colors.focusBlue,
-      borderColor: colors.focusBlue,
-    },
-    sessionText: {
-      ...Typography.bodySmall,
-      color: colors.primaryText,
-    },
-    sessionTextActive: {
-      color: '#FFFFFF',
-      fontWeight: '600',
-    },
-    row: {
-      flexDirection: 'row',
-      gap: Spacing.md,
-    },
-    halfField: {
-      flex: 1,
+      color: colors.gray,
+      marginBottom: 6,
     },
     input: {
-      backgroundColor: colors.offWhite,
-      borderRadius: BorderRadius.sm,
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.md,
       padding: Spacing.md,
       ...Typography.body,
       color: colors.primaryText,
+      marginBottom: Spacing.md,
+    },
+    scoreRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.sm,
+    },
+    scoreInput: {
+      flex: 1,
+    },
+    scoreDivider: {
+      ...Typography.h3,
+      color: colors.gray,
+      marginBottom: Spacing.md,
+    },
+    sessionRow: {
+      flexDirection: 'row',
+      gap: 8,
+      marginBottom: Spacing.md,
+    },
+    sessionChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: BorderRadius.md,
+      backgroundColor: colors.card2,
+    },
+    sessionChipSelected: {
+      backgroundColor: colors.accent + '18',
+    },
+    sessionChipText: {
+      ...Typography.bodySmall,
+      color: colors.secondaryText,
+    },
+    sessionChipTextSelected: {
+      ...Typography.bodySmallBold,
+      color: colors.accent,
     },
     chapterList: {
       maxHeight: sh(180),
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: BorderRadius.sm,
-      paddingHorizontal: Spacing.sm,
+      marginBottom: Spacing.md,
     },
-    checkboxRow: {
+    chapterRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: Spacing.sm,
+      paddingVertical: 10,
+      gap: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
     },
     checkbox: {
-      width: ms(22),
-      height: ms(22),
-      borderRadius: ms(4),
-      borderWidth: 1.5,
-      borderColor: colors.secondaryText,
+      width: 20,
+      height: 20,
+      borderRadius: 6,
+      borderWidth: 2,
+      borderColor: colors.track,
       alignItems: 'center',
       justifyContent: 'center',
-      marginRight: Spacing.sm + 4,
     },
     checkboxChecked: {
-      backgroundColor: colors.focusBlue,
-      borderColor: colors.focusBlue,
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
     },
-    checkmark: {
-      color: '#FFFFFF',
-      fontSize: 14,
-      fontWeight: '700',
-      marginTop: -1,
-    },
-    checkboxLabel: {
-      ...Typography.body,
+    chapterName: {
+      ...Typography.bodySmall,
       color: colors.primaryText,
+      flex: 1,
+    },
+    chapterNameSelected: {
+      ...Typography.bodySmallBold,
+      color: colors.accent,
     },
     submitButton: {
-      backgroundColor: colors.focusBlue,
+      backgroundColor: colors.accent,
       borderRadius: BorderRadius.md,
-      paddingVertical: Spacing.md,
+      paddingVertical: 14,
       alignItems: 'center',
-      marginTop: Spacing.lg,
+      marginTop: Spacing.sm,
     },
     submitButtonDisabled: {
-      opacity: 0.5,
+      opacity: 0.3,
     },
     submitButtonText: {
       ...Typography.button,
+      color: colors.accentText,
     },
   });

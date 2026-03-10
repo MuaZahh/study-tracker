@@ -2,11 +2,12 @@ import React, { useState, useMemo, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronRight, ChevronDown, ChevronUp, ArrowLeft } from 'lucide-react-native';
+import {CaretRight, ArrowLeft} from 'phosphor-react-native';
 import { useOnboarding, SelectedTier } from '@/src/components/onboarding/OnboardingContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { CURRICULUMS } from '@/src/data/onboarding/curriculums';
 import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { sw, sh, ms } from '@/src/constants/responsive';
 
 import StepProgressBar from '@/src/components/onboarding/StepProgressBar';
 
@@ -18,12 +19,6 @@ export default function Step1BoardsScreen() {
 
     const [selectedTiers, setSelectedTiers] = useState<SelectedTier[]>(data.selectedTiers || []);
     const navigatingRef = useRef(false);
-    // Auto-expand all boards on first render
-    const [expandedBoards, setExpandedBoards] = useState<Record<string, boolean>>({});
-
-    const toggleBoard = (boardId: string) => {
-        setExpandedBoards(prev => ({ ...prev, [boardId]: !prev[boardId] }));
-    };
 
     const toggleTier = (boardId: string, tierId: string) => {
         setSelectedTiers((prev) => {
@@ -58,61 +53,49 @@ export default function Step1BoardsScreen() {
 
     return (
         <SafeAreaView style={styles.container}>
-            <StepProgressBar currentStep={2} />
+            <StepProgressBar currentStep={1} />
 
             <View style={styles.header}>
                 <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
                     <ArrowLeft size={24} color={colors.primaryText} />
                 </TouchableOpacity>
                 <Text style={styles.title}>What are you studying?</Text>
-                <Text style={styles.subtitle}>Select all the exam boards and levels you are currently taking.</Text>
+                <Text style={styles.subtitle}>Select all the exam boards and levels you're taking.</Text>
             </View>
 
             <View style={styles.body}>
-                {CURRICULUMS.map((board) => {
-                    const isExpanded = expandedBoards[board.id] === true;
-                    return (
-                        <View key={board.id} style={styles.boardGroup}>
-                            <TouchableOpacity
-                                style={styles.boardHeaderRow}
-                                onPress={() => toggleBoard(board.id)}
-                                activeOpacity={0.7}
-                            >
-                                <Text style={styles.boardTitle}>{board.name}</Text>
-                                {isExpanded ? (
-                                    <ChevronUp size={20} color={colors.secondaryText} />
-                                ) : (
-                                    <ChevronDown size={20} color={colors.secondaryText} />
-                                )}
-                            </TouchableOpacity>
-
-                            {isExpanded && (
-                                <View style={styles.tierContainer}>
-                                    {board.tiers.map((tier) => {
-                                        const active = isSelected(board.id, tier.id);
-                                        return (
-                                            <TouchableOpacity
-                                                key={tier.id}
-                                                style={[styles.tierCard, active && styles.tierCardActive]}
-                                                onPress={() => toggleTier(board.id, tier.id)}
-                                                activeOpacity={0.7}
-                                            >
-                                                <Text style={[styles.tierName, active && styles.tierNameActive]}>
-                                                    {tier.name}
-                                                </Text>
-                                            </TouchableOpacity>
-                                        );
-                                    })}
-                                </View>
-                            )}
+                {CURRICULUMS.map((board) => (
+                    <View key={board.id} style={styles.boardCard}>
+                        <Text style={styles.boardName}>{board.name}</Text>
+                        <View style={styles.tierGrid}>
+                            {board.tiers.map((tier) => {
+                                const active = isSelected(board.id, tier.id);
+                                return (
+                                    <TouchableOpacity
+                                        key={tier.id}
+                                        style={[styles.tierPill, active && styles.tierPillActive]}
+                                        onPress={() => toggleTier(board.id, tier.id)}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Text style={[styles.tierLabel, active && styles.tierLabelActive]}>
+                                            {tier.name}
+                                        </Text>
+                                        <View style={[styles.tierCount, active && styles.tierCountActive]}>
+                                            <Text style={[styles.tierCountText, active && styles.tierCountTextActive]}>
+                                                {tier.subjects.length}
+                                            </Text>
+                                        </View>
+                                    </TouchableOpacity>
+                                );
+                            })}
                         </View>
-                    );
-                })}
+                    </View>
+                ))}
             </View>
 
             <View style={styles.footer}>
                 <View style={styles.skipSection}>
-                    <Text style={styles.skipNote}>You can always add subjects later in Settings</Text>
+                    <Text style={styles.skipNote}>You can always add subjects later in Gear</Text>
                     <TouchableOpacity onPress={handleSkip} activeOpacity={0.7}>
                         <Text style={styles.skipText}>Skip for now</Text>
                     </TouchableOpacity>
@@ -124,7 +107,7 @@ export default function Step1BoardsScreen() {
                     activeOpacity={0.8}
                 >
                     <Text style={styles.buttonText}>Continue</Text>
-                    <ChevronRight size={20} color="#FFF" />
+                    <CaretRight size={20} color={colors.accentText} />
                 </TouchableOpacity>
             </View>
         </SafeAreaView>
@@ -139,11 +122,11 @@ const createStyles = (colors: ThemeColors) =>
         },
         header: {
             paddingHorizontal: Spacing.lg,
-            paddingTop: Spacing.sm,
-            paddingBottom: Spacing.md,
+            paddingTop: Spacing.xs,
+            paddingBottom: Spacing.sm,
         },
         backButton: {
-            marginBottom: Spacing.md,
+            marginBottom: Spacing.sm,
             alignSelf: 'flex-start',
             padding: Spacing.xs,
             marginLeft: -Spacing.xs,
@@ -160,54 +143,69 @@ const createStyles = (colors: ThemeColors) =>
         body: {
             flex: 1,
             paddingHorizontal: Spacing.lg,
+            gap: sh(20),
         },
-        boardGroup: {
-            gap: Spacing.md,
-            backgroundColor: colors.white,
-            borderRadius: BorderRadius.md,
-            padding: Spacing.md,
+        boardCard: {
+            backgroundColor: colors.card,
+            borderRadius: ms(16),
+            padding: sw(16),
             borderWidth: 1,
             borderColor: colors.border,
         },
-        boardHeaderRow: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
+        boardName: {
+            fontSize: 13,
+            fontWeight: '600',
+            textTransform: 'uppercase',
+            letterSpacing: 0.5,
+            color: colors.secondaryText,
+            marginBottom: 14,
         },
-        boardTitle: {
-            ...Typography.h3,
-            color: colors.primaryText,
-            flex: 1,
-            marginRight: Spacing.sm,
-        },
-        tierContainer: {
+        tierGrid: {
             flexDirection: 'row',
             flexWrap: 'wrap',
-            gap: Spacing.sm,
+            gap: sw(8),
         },
-        tierCard: {
-            backgroundColor: colors.white,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: BorderRadius.md,
-            paddingVertical: Spacing.sm,
-            paddingHorizontal: Spacing.md,
+        tierPill: {
             flexDirection: 'row',
             alignItems: 'center',
+            gap: sw(6),
+            paddingVertical: sh(10),
+            paddingHorizontal: sw(14),
+            backgroundColor: colors.card2,
+            borderWidth: 1.5,
+            borderColor: colors.border,
+            borderRadius: ms(12),
+            minWidth: sw(90),
             justifyContent: 'center',
-            minWidth: 80,
         },
-        tierCardActive: {
-            borderColor: colors.focusBlue,
-            backgroundColor: colors.focusBlue,
-            borderWidth: 0,
+        tierPillActive: {
+            backgroundColor: colors.accent,
+            borderColor: colors.accent,
         },
-        tierName: {
-            ...Typography.bodyBold,
+        tierLabel: {
+            fontSize: 15,
+            fontWeight: '600',
             color: colors.primaryText,
         },
-        tierNameActive: {
-            color: '#FFF',
+        tierLabelActive: {
+            color: colors.accentText,
+        },
+        tierCount: {
+            backgroundColor: 'rgba(255,255,255,0.06)',
+            paddingHorizontal: 8,
+            paddingVertical: 2,
+            borderRadius: 999,
+        },
+        tierCountActive: {
+            backgroundColor: 'rgba(0,0,0,0.1)',
+        },
+        tierCountText: {
+            fontSize: 12,
+            fontWeight: '500',
+            color: colors.secondaryText,
+        },
+        tierCountTextActive: {
+            color: 'rgba(0,0,0,0.5)',
         },
         footer: {
             paddingHorizontal: Spacing.lg,
@@ -217,7 +215,7 @@ const createStyles = (colors: ThemeColors) =>
             borderTopColor: colors.border,
         },
         button: {
-            backgroundColor: colors.focusBlue,
+            backgroundColor: colors.accent,
             borderRadius: BorderRadius.md,
             height: 56,
             flexDirection: 'row',
@@ -230,20 +228,20 @@ const createStyles = (colors: ThemeColors) =>
         },
         buttonText: {
             ...Typography.button,
-            color: '#FFF',
+            color: colors.accentText,
         },
         skipSection: {
             alignItems: 'center',
             marginBottom: Spacing.md,
         },
         skipNote: {
-            fontSize: 12,
+            ...Typography.caption,
             color: colors.secondaryText,
             textAlign: 'center',
             marginBottom: 8,
         },
         skipText: {
-            fontSize: 14,
+            ...Typography.bodySmallBold,
             color: colors.secondaryText,
             textAlign: 'center',
         },

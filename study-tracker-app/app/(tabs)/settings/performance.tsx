@@ -4,10 +4,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, Trash2, Copy, Clock, Zap } from 'lucide-react-native';
+import {CaretLeft, Trash, Copy, Clock, Lightning} from 'phosphor-react-native';
 import { perf, PerfEntry } from '@/src/lib/perf';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -99,15 +99,15 @@ export default function PerformanceScreen() {
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-                    <ChevronLeft size={24} color={colors.primaryText} />
+                    <CaretLeft size={24} color={colors.primaryText} />
                 </TouchableOpacity>
                 <Text style={styles.title}>Performance</Text>
                 <View style={styles.headerActions}>
                     <TouchableOpacity onPress={handleCopy} style={styles.headerBtn}>
-                        <Copy size={20} color={colors.focusBlue} />
+                        <Copy size={20} color={colors.accent} />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={handleClear} style={styles.headerBtn}>
-                        <Trash2 size={20} color={colors.destructiveRed} />
+                        <Trash size={20} color={colors.destructiveRed} />
                     </TouchableOpacity>
                 </View>
             </View>
@@ -115,7 +115,7 @@ export default function PerformanceScreen() {
             {/* Summary bar */}
             <View style={styles.summary}>
                 <View style={styles.summaryItem}>
-                    <Zap size={14} color={colors.secondaryText} />
+                    <Lightning size={14} color={colors.secondaryText} />
                     <Text style={styles.summaryVal}>{entries.length} events</Text>
                 </View>
                 <View style={styles.summaryItem}>
@@ -133,7 +133,7 @@ export default function PerformanceScreen() {
                 contentContainerStyle={styles.chipRow}
                 renderItem={({ item: cat }) => {
                     const isActive = cat === filter;
-                    const chipColor = cat ? CATEGORY_COLORS[cat] : colors.focusBlue;
+                    const chipColor = cat ? CATEGORY_COLORS[cat] : colors.accent;
                     return (
                         <TouchableOpacity
                             style={[
@@ -233,11 +233,10 @@ const createStyles = (colors: ThemeColors) =>
             borderRadius: BorderRadius.full,
             borderWidth: 1,
             borderColor: colors.border,
-            backgroundColor: colors.white,
+            backgroundColor: colors.card,
         },
         chipText: {
-            fontSize: ms(11),
-            fontWeight: '600',
+            ...Typography.captionSmall,
             color: colors.secondaryText,
         },
         listContent: {
@@ -245,7 +244,7 @@ const createStyles = (colors: ThemeColors) =>
             paddingBottom: 120,
         },
         entry: {
-            backgroundColor: colors.white,
+            backgroundColor: colors.card,
             borderRadius: BorderRadius.sm,
             padding: Spacing.sm + 2,
             marginBottom: 6,
@@ -256,19 +255,14 @@ const createStyles = (colors: ThemeColors) =>
             marginBottom: 2,
         },
         entryCat: {
-            fontSize: ms(10),
-            fontWeight: '700',
-            letterSpacing: 0.5,
+            ...Typography.overline,
         },
         entryTs: {
-            ...Typography.caption,
-            fontSize: ms(10),
-            fontFamily: 'Courier',
+            ...Typography.captionSmall,
             color: colors.secondaryText,
         },
         entryLabel: {
-            ...Typography.body,
-            fontSize: ms(13),
+            ...Typography.bodySmall,
             color: colors.primaryText,
         },
         durationBadge: {
@@ -278,14 +272,11 @@ const createStyles = (colors: ThemeColors) =>
             marginTop: 2,
         },
         durationText: {
-            fontSize: ms(11),
-            fontWeight: '600',
-            fontFamily: 'Courier',
+            ...Typography.captionSmall,
             color: colors.secondaryText,
         },
         entryDetail: {
             ...Typography.caption,
-            fontSize: ms(11),
             color: colors.secondaryText,
             marginTop: 2,
         },
@@ -300,6 +291,7 @@ const createStyles = (colors: ThemeColors) =>
         },
         emptySubtext: {
             ...Typography.caption,
+            color: colors.secondaryText,
             marginTop: 4,
         },
     });

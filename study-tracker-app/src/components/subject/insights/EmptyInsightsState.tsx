@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { BarChart3 } from 'lucide-react-native';
+import {ChartBar} from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, Spacing, ThemeColors } from '@/src/constants/theme';
 import { sh } from '@/src/constants/responsive';
@@ -11,7 +11,7 @@ export function EmptyInsightsState() {
 
     return (
         <View style={styles.emptyContainer}>
-            <BarChart3 size={48} color={colors.secondaryText} strokeWidth={1} />
+            <ChartBar size={48} color={colors.secondaryText} />
             <Text style={styles.emptyTitle}>No Insights Yet</Text>
             <Text style={styles.emptySubtitle}>
                 Add past papers or study sessions to see analytics

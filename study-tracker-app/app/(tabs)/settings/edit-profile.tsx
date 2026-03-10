@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import {CaretLeft} from 'phosphor-react-native';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
@@ -54,7 +54,7 @@ export default function EditProfileScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <ChevronLeft size={24} color={colors.primaryText} />
+          <CaretLeft size={24} color={colors.primaryText} />
         </TouchableOpacity>
         <Text style={styles.title}>Edit Profile</Text>
         <View style={styles.backButton} />
@@ -87,7 +87,7 @@ export default function EditProfileScreen() {
           disabled={loading}
         >
           {loading ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={colors.accentText} />
           ) : (
             <Text style={styles.saveButtonText}>Save</Text>
           )}
@@ -132,7 +132,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.xs,
     },
     input: {
-      backgroundColor: colors.white,
+      backgroundColor: colors.card,
       borderRadius: BorderRadius.sm,
       borderWidth: 1,
       borderColor: colors.border,
@@ -151,7 +151,7 @@ const createStyles = (colors: ThemeColors) =>
       opacity: 0.5,
     },
     saveButton: {
-      backgroundColor: colors.focusBlue,
+      backgroundColor: colors.accent,
       borderRadius: BorderRadius.md,
       paddingVertical: Spacing.md,
       alignItems: 'center',
@@ -162,5 +162,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     saveButtonText: {
       ...Typography.button,
+      color: colors.accentText,
     },
   });

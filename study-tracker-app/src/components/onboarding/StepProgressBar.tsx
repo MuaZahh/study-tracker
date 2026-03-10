@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Spacing, ThemeColors } from '@/src/constants/theme';
+import { Typography, Spacing, ThemeColors } from '@/src/constants/theme';
 
-const DEFAULT_STEPS = ['Basic Info', 'Subjects', 'Timezone', "Let's Go!"];
+const DEFAULT_STEPS = ['Basic Info', 'Subjects', 'Timezone'];
 
 interface StepProgressBarProps {
     currentStep: number; // 1-indexed
@@ -44,9 +44,7 @@ export default function StepProgressBar({
             <View style={styles.trackRow}>
                 {steps.map((label, i) => {
                     const stepNum = i + 1;
-                    const isActive = stepNum === currentStep;
-                    const isCompleted = stepNum < currentStep;
-                    const isFilled = isActive || isCompleted;
+                    const isFilled = stepNum <= currentStep;
                     const isLast = i === steps.length - 1;
 
                     return (
@@ -57,11 +55,10 @@ export default function StepProgressBar({
                                 !isLast && styles.trackGap,
                             ]}
                         >
-                            <View style={[styles.track, { backgroundColor: colors.border }]}>
-                                {isFilled && (
-                                    <View style={[styles.fill, { backgroundColor: colors.focusBlue }]} />
-                                )}
-                            </View>
+                            <View style={[
+                                styles.track,
+                                { backgroundColor: isFilled ? colors.accent : colors.border },
+                            ]} />
                         </View>
                     );
                 })}
@@ -86,11 +83,9 @@ const createStyles = (colors: ThemeColors) =>
             alignItems: 'center',
         },
         label: {
-            fontSize: 12,
-            fontWeight: '500',
+            ...Typography.caption,
             color: colors.secondaryText,
             textAlign: 'center',
-            letterSpacing: 0.2,
         },
         labelActive: {
             color: colors.primaryText,
@@ -113,9 +108,5 @@ const createStyles = (colors: ThemeColors) =>
             height: 3,
             borderRadius: 1.5,
             overflow: 'hidden',
-        },
-        fill: {
-            height: '100%',
-            borderRadius: 1.5,
         },
     });

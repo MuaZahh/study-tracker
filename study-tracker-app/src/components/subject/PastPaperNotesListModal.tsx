@@ -7,7 +7,6 @@ import {
   FlatList,
   StyleSheet,
 } from 'react-native';
-import { X } from 'lucide-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
 import { PastPaper, PastPaperNote } from '@/src/types/database';
@@ -36,7 +35,6 @@ export function PastPaperNotesListModal({
 
   const notes = paper?.notes ?? [];
 
-  // Auto-close when notes become empty
   useEffect(() => {
     if (visible && notes.length === 0) {
       onClose();
@@ -47,13 +45,10 @@ export function PastPaperNotesListModal({
     <Modal visible={visible} transparent animationType="fade">
       <View style={styles.overlay}>
         <View style={styles.sheet}>
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.title}>Notes</Text>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <X size={22} color={colors.primaryText} />
-            </TouchableOpacity>
-          </View>
+          {/* Handle */}
+          <View style={styles.handle} />
+
+          <Text style={styles.title}>Notes</Text>
 
           {notes.length === 0 ? (
             <View style={styles.emptyContainer}>
@@ -81,6 +76,10 @@ export function PastPaperNotesListModal({
               showsVerticalScrollIndicator={false}
             />
           )}
+
+          <TouchableOpacity onPress={onClose} activeOpacity={0.7}>
+            <Text style={styles.cancelText}>Close</Text>
+          </TouchableOpacity>
         </View>
       </View>
     </Modal>
@@ -95,26 +94,29 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.overlay,
     },
     sheet: {
-      backgroundColor: colors.white,
-      borderTopLeftRadius: BorderRadius.lg,
-      borderTopRightRadius: BorderRadius.lg,
+      backgroundColor: colors.card,
+      borderTopLeftRadius: BorderRadius.xxl,
+      borderTopRightRadius: BorderRadius.xxl,
       padding: Spacing.lg,
       paddingBottom: Spacing.xxl,
       maxHeight: '70%',
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
+    handle: {
+      width: 40,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.track,
+      alignSelf: 'center',
       marginBottom: Spacing.lg,
     },
     title: {
       ...Typography.h3,
       color: colors.primaryText,
+      marginBottom: Spacing.lg,
     },
     noteRow: {
-      backgroundColor: colors.offWhite,
-      borderRadius: BorderRadius.sm,
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.md,
       padding: Spacing.md,
       marginBottom: Spacing.sm,
     },
@@ -139,5 +141,12 @@ const createStyles = (colors: ThemeColors) =>
     emptyText: {
       ...Typography.body,
       color: colors.secondaryText,
+    },
+    cancelText: {
+      ...Typography.body,
+      color: colors.gray,
+      textAlign: 'center',
+      paddingVertical: Spacing.sm,
+      marginTop: Spacing.sm,
     },
   });

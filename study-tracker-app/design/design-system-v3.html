@@ -7,35 +7,34 @@
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* ============================================================
-   DESIGN TOKENS v3 — Simplified Cal AI-inspired
+   DESIGN TOKENS v3 — Glow Core · Midnight
    ============================================================ */
 :root {
-  /* --- Core 5 Colors (blue-tinted darks) --- */
-  --black: #0E1117;
-  --card: #11151C;
-  --card-2: #161A24;
-  --white: #FFFFFF;
-  --gray: #8B8FA0;
+  /* --- Master Foundations --- */
+  --black: #0E1117;    /* Deepest Navy Base */
+  --card: #161B25;     /* Elevation 1: Seamlessly blends into the haze */
+  --card-2: #1C212D;   /* Elevation 2: Inputs and nested cards */
+  --track: #2D3446;    /* Subtle borders and empty tracks */
+  --white: #F8F9FA;
+  --gray: #8B8FA0;     /* Muted Slate Gray */
   --gray-light: #B0B4C4;
   --gray-dark: #4A4F63;
-  --track: #2A3040;
-  --accent: #FFFFFF;
+  --accent: #FFFFFF;   /* Luxury White Accent */
 
-  /* --- Semantic 3 --- */
+  /* --- Semantic Status --- */
   --green: #34D399;
   --red: #F87171;
   --orange: #FB923C;
 
-  /* --- Derived (blue-tinted dims) --- */
-  --accent-dim: #161A24;
+  /* --- Dim Backgrounds --- */
+  --accent-dim: #1A1F2C;
   --green-dim: #142822;
   --red-dim: #281418;
   --orange-dim: #28201A;
 
-  /* --- Shadows --- */
-  --shadow-card: 0 2px 16px #080A10;
-  --shadow-glow: 0 4px 24px #FFFFFF12;
-  --shadow-white: 0 2px 20px #FFFFFF08;
+  /* --- Shadows (Deep Ambient Occlusion) --- */
+  --shadow-card: 0 16px 64px rgba(0, 0, 0, 0.5);
+  --shadow-glow: 0 4px 24px rgba(255, 255, 255, 0.08);
 
   /* --- Typography --- */
   --font: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -64,12 +63,13 @@ body {
 }
 
 /* ============================================================
-   BACKGROUND GRADIENT — Corner glow bleeds
+   BACKGROUND — 8-Layer Glow Core Atmospheric Mesh
    ============================================================ */
 .bg-glow {
   position: fixed; inset: 0; z-index: 0; pointer-events: none;
   background:
-    linear-gradient(to bottom, transparent 25%, #0E1117 55%),
+    linear-gradient(to bottom, transparent 20%, #0E1117 65%),
+    radial-gradient(ellipse at 70% 45%, rgba(255, 218, 185, 0.12) 0%, transparent 60%),
     radial-gradient(ellipse at 2% 2%, #1E1828 0%, transparent 65%),
     radial-gradient(ellipse at 4% 22%, #1C2030 0%, transparent 60%),
     radial-gradient(ellipse at 50% 10%, #222638 0%, transparent 70%),
@@ -150,7 +150,7 @@ body {
    BUTTONS
    ============================================================ */
 .btn { font-family: var(--font); font-weight: 600; border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); transition: 120ms ease; white-space: nowrap; line-height: 1; }
-.btn-primary { background: var(--accent); color: var(--black); border-radius: var(--r-md); padding: 12px 20px; font-size: 13px; box-shadow: 0 4px 20px #FFFFFF12; }
+.btn-primary { background: var(--accent); color: var(--black); border-radius: var(--r-md); padding: 12px 20px; font-size: 13px; box-shadow: var(--shadow-glow); }
 .btn-primary:hover { filter: brightness(1.15); }
 .btn-secondary { background: var(--card-2); color: var(--white); border-radius: var(--r-md); padding: 12px 20px; font-size: 13px; }
 .btn-ghost { background: transparent; color: var(--gray-light); border-radius: var(--r-md); padding: 10px 16px; font-size: 13px; }
@@ -159,13 +159,13 @@ body {
 .btn-sm { padding: 8px 14px; font-size: 11px; border-radius: var(--r-sm); }
 .btn-lg { padding: 16px 28px; font-size: 16px; border-radius: var(--r-lg); }
 .btn-icon { width: 40px; height: 40px; padding: 0; border-radius: var(--r-full); background: var(--card-2); color: var(--white); }
-.btn-fab { width: 56px; height: 56px; padding: 0; border-radius: var(--r-full); background: var(--white); color: var(--black); font-size: 24px; box-shadow: 0 4px 24px #FFFFFF18; }
+.btn-fab { width: 56px; height: 56px; padding: 0; border-radius: var(--r-full); background: var(--white); color: var(--black); font-size: 24px; box-shadow: var(--shadow-glow); }
 .btn:disabled { opacity: 0.3; cursor: not-allowed; }
 
 /* ============================================================
    INPUTS
    ============================================================ */
-.input { font-family: var(--font); font-size: 13px; color: var(--white); background: var(--card-2); border: none; border-radius: var(--r-md); padding: 12px 16px; width: 100%; outline: none; transition: 120ms ease; }
+.input { font-family: var(--font); font-size: 13px; color: var(--white); background: var(--card-2); border: 1px solid var(--track); border-radius: var(--r-md); padding: 12px 16px; width: 100%; outline: none; transition: 120ms ease; }
 .input::placeholder { color: var(--gray-dark); }
 .input:focus { box-shadow: 0 0 0 2px var(--accent); }
 .input-label { font-size: 13px; font-weight: 500; color: var(--gray); margin-bottom: 6px; display: block; }
@@ -194,7 +194,7 @@ body {
 /* ============================================================
    TOASTS
    ============================================================ */
-.toast { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); font-size: 13px; font-weight: 500; max-width: 360px; }
+.toast { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-full); font-size: 13px; font-weight: 500; max-width: 360px; }
 .toast-icon { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
 .toast-success { background: var(--green-dim); color: var(--green); }
 .toast-success .toast-icon { background: #1E3C2C; }
@@ -210,7 +210,7 @@ body {
   display: flex; align-items: center; justify-content: space-around;
   background: #0C0E16; border-radius: var(--r-2xl) var(--r-2xl) 0 0;
   padding: 8px 0 16px; position: relative;
-  box-shadow: 0 -2px 20px #0A0A0C;
+  box-shadow: 0 -2px 20px #080A10;
 }
 .tab-item { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; padding: 4px 16px; }
 .tab-icon { color: var(--gray-dark); transition: 120ms ease; line-height: 0; }
@@ -243,6 +243,7 @@ body {
     <li><a href="#toasts">Toasts</a></li>
     <li><a href="#tabbar">Tab Bar</a></li>
     <li><a href="#revisions">Revision Cards</a></li>
+    <li><a href="#auth">Auth Screens</a></li>
   </ul>
 </aside>
 
@@ -253,7 +254,7 @@ body {
 <div class="section">
   <div class="section-badge">DESIGN SYSTEM v3</div>
   <h1 style="font-size:48px;font-weight:800;letter-spacing:-0.03em;line-height:1.1;margin-bottom:var(--sp-4);">Study Tracker</h1>
-  <p class="section-desc">Stripped-back design system inspired by Cal AI. 5 core colors, 3 semantic. No card borders — elevation only. Warm gradient glow from corners. Designed for dark environments and long study sessions.</p>
+  <p class="section-desc">Master-level design system inspired by Cal AI's lighting and elevation. Glow Core atmospheric mesh with a balanced center-down light source. Seamless dark-slate surface elevations — no card borders. Deep ambient occlusion shadows. Designed for dark environments and long study sessions.</p>
   <div class="flex" style="gap:var(--sp-3);">
     <span class="badge" style="background:var(--accent-dim);color:var(--accent);">5 Core Colors</span>
     <span class="badge" style="background:var(--green-dim);color:var(--green);">3 Semantic</span>
@@ -266,19 +267,19 @@ body {
 <div class="section" id="colors">
   <div class="section-badge">FOUNDATIONS</div>
   <h2 class="section-title">Color System</h2>
-  <p class="section-desc">5 core colors + 3 semantic. That's it. No subject palette, no muted variants grid. Color is used sparingly — only where it communicates meaning.</p>
+  <p class="section-desc">Glow Core palette — 5 master foundations + 3 semantic. Color is used sparingly — only where it communicates meaning.</p>
 
   <div class="subsection">
     <div class="subsection-title">Core 5</div>
-    <div class="subsection-desc">The entire UI is built from these five. Dark base, card surface, white text, gray secondary, and one accent for interactive elements.</div>
+    <div class="subsection-desc">The entire UI is built from these. Deepest navy base, seamless card elevations, off-white text, muted slate gray, and a luxury white accent.</div>
     <div class="grid-5">
-      <div class="swatch"><div class="swatch-color" style="background:var(--black);"></div><div class="swatch-info"><div class="swatch-name">Black</div><div class="swatch-hex">#0E1117</div><div class="swatch-use">Screen background</div></div></div>
-      <div class="swatch"><div class="swatch-color" style="background:var(--card);"></div><div class="swatch-info"><div class="swatch-name">Card</div><div class="swatch-hex">#131720</div><div class="swatch-use">Cards, surfaces</div></div></div>
-      <div class="swatch"><div class="swatch-color" style="background:var(--white);"></div><div class="swatch-info"><div class="swatch-name">White</div><div class="swatch-hex">#FFFFFF</div><div class="swatch-use">Headings, primary text</div></div></div>
-      <div class="swatch"><div class="swatch-color" style="background:var(--gray);"></div><div class="swatch-info"><div class="swatch-name">Gray</div><div class="swatch-hex">#8A8A92</div><div class="swatch-use">Secondary text, labels</div></div></div>
-      <div class="swatch"><div class="swatch-color" style="background:var(--accent);"></div><div class="swatch-info"><div class="swatch-name">Accent</div><div class="swatch-hex">#FFFFFF</div><div class="swatch-use">Buttons, active states</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="background:var(--black);"></div><div class="swatch-info"><div class="swatch-name">Black</div><div class="swatch-hex">#0E1117</div><div class="swatch-use">Deepest navy base</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="background:var(--card);"></div><div class="swatch-info"><div class="swatch-name">Card</div><div class="swatch-hex">#161B25</div><div class="swatch-use">Elevation 1 surfaces</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="background:var(--white);"></div><div class="swatch-info"><div class="swatch-name">White</div><div class="swatch-hex">#F8F9FA</div><div class="swatch-use">Headings, primary text</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="background:var(--gray);"></div><div class="swatch-info"><div class="swatch-name">Gray</div><div class="swatch-hex">#8B8FA0</div><div class="swatch-use">Muted slate secondary</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="background:var(--accent);"></div><div class="swatch-info"><div class="swatch-name">Accent</div><div class="swatch-hex">#FFFFFF</div><div class="swatch-use">Luxury white CTAs</div></div></div>
     </div>
-    <div class="rationale"><strong>Why only 5?</strong> Cal AI uses roughly this many. More colors = more decisions = less consistency. The accent is white — maximum contrast on dark, zero color distraction. Everything else is just dark surfaces + gray text.</div>
+    <div class="rationale"><strong>Why only 5?</strong> Cal AI uses roughly this many. The accent is white — maximum contrast on dark, zero color distraction. Everything else is just dark surfaces + gray text. Deep ambient occlusion shadows provide depth instead of borders.</div>
   </div>
 
   <div class="subsection">
@@ -296,10 +297,10 @@ body {
     <div class="subsection-title">Dim Variants</div>
     <div class="subsection-desc">Each semantic color has one dim background variant for badges and toasts. Solid, no transparency.</div>
     <div class="grid-4" style="max-width:560px;">
-      <div class="swatch"><div class="swatch-color" style="height:48px;background:var(--accent-dim);"></div><div class="swatch-info"><div class="swatch-name">Accent Dim</div><div class="swatch-hex">#1A1A1E</div></div></div>
-      <div class="swatch"><div class="swatch-color" style="height:48px;background:var(--green-dim);"></div><div class="swatch-info"><div class="swatch-name">Green Dim</div><div class="swatch-hex">#1A2C24</div></div></div>
-      <div class="swatch"><div class="swatch-color" style="height:48px;background:var(--red-dim);"></div><div class="swatch-info"><div class="swatch-name">Red Dim</div><div class="swatch-hex">#2C1A1A</div></div></div>
-      <div class="swatch"><div class="swatch-color" style="height:48px;background:var(--orange-dim);"></div><div class="swatch-info"><div class="swatch-name">Orange Dim</div><div class="swatch-hex">#2C2218</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="height:48px;background:var(--accent-dim);"></div><div class="swatch-info"><div class="swatch-name">Accent Dim</div><div class="swatch-hex">#1A1F2C</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="height:48px;background:var(--green-dim);"></div><div class="swatch-info"><div class="swatch-name">Green Dim</div><div class="swatch-hex">#142822</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="height:48px;background:var(--red-dim);"></div><div class="swatch-info"><div class="swatch-name">Red Dim</div><div class="swatch-hex">#281418</div></div></div>
+      <div class="swatch"><div class="swatch-color" style="height:48px;background:var(--orange-dim);"></div><div class="swatch-info"><div class="swatch-name">Orange Dim</div><div class="swatch-hex">#28201A</div></div></div>
     </div>
   </div>
 </div>
@@ -308,31 +309,316 @@ body {
 <div class="section" id="gradient">
   <div class="section-badge">FOUNDATIONS</div>
   <h2 class="section-title">Background Gradient</h2>
-  <p class="section-desc">Point Picker — colors placed at their actual sampled positions from Cal AI screenshot. Purple top-left, blue center-top, rose top-right, purple-rose mid-right. 6 colors.</p>
+  <p class="section-desc">8-layer Glow Core atmospheric mesh. A warm peach light source at center-down (70% 45%) creates balanced, ambient illumination that bleeds into overlapping purple, navy, rose, and violet washes. Linear fade crushes everything below 65% to the deepest navy base.</p>
   <div class="card" style="height:300px;position:relative;overflow:hidden;padding:0;">
-    <div style="position:absolute;inset:0;background:linear-gradient(to bottom, transparent 25%, #0E1117 55%), radial-gradient(ellipse at 2% 2%, #1E1828 0%, transparent 65%), radial-gradient(ellipse at 4% 22%, #1C2030 0%, transparent 60%), radial-gradient(ellipse at 50% 10%, #222638 0%, transparent 70%), radial-gradient(ellipse at 85% 1%, #2E2028 0%, transparent 65%), radial-gradient(ellipse at 87% 15%, #2A2030 0%, transparent 60%), radial-gradient(ellipse at 67% 36%, #242038 0%, transparent 65%), #0E1117;"></div>
+    <div style="position:absolute;inset:0;background:linear-gradient(to bottom, transparent 20%, #0E1117 65%), radial-gradient(ellipse at 70% 45%, rgba(255, 218, 185, 0.12) 0%, transparent 60%), radial-gradient(ellipse at 2% 2%, #1E1828 0%, transparent 65%), radial-gradient(ellipse at 4% 22%, #1C2030 0%, transparent 60%), radial-gradient(ellipse at 50% 10%, #222638 0%, transparent 70%), radial-gradient(ellipse at 85% 1%, #2E2028 0%, transparent 65%), radial-gradient(ellipse at 87% 15%, #2A2030 0%, transparent 60%), radial-gradient(ellipse at 67% 36%, #242038 0%, transparent 65%), #0E1117;"></div>
     <div style="position:absolute;bottom:var(--sp-5);left:var(--sp-5);z-index:1;">
-      <div style="font-size:13px;color:var(--gray);"><span style="color:var(--white);">#1E1828</span> purple · <span style="color:var(--white);">#1C2030</span> navy · <span style="color:var(--white);">#222638</span> steel · <span style="color:var(--white);">#2E2028</span> rose · <span style="color:var(--white);">#2A2030</span> mauve · <span style="color:var(--white);">#242038</span> violet</div>
+      <div style="font-size:13px;color:var(--gray);"><span style="color:var(--white);">rgba(255,218,185,0.12)</span> glow core · <span style="color:var(--white);">#1E1828</span> purple · <span style="color:var(--white);">#1C2030</span> navy · <span style="color:var(--white);">#222638</span> steel · <span style="color:var(--white);">#2E2028</span> rose · <span style="color:var(--white);">#2A2030</span> mauve · <span style="color:var(--white);">#242038</span> violet</div>
     </div>
   </div>
-  <div class="rationale"><strong>Cal AI approach:</strong> Not tight corner spots — wide atmospheric washes that overlap and blend. The top half has warm and cool tones mixing together. The bottom fades to pure black. You see color but can't pinpoint where one ends and another begins.</div>
+  <div class="rationale"><strong>Glow Core:</strong> Warm peach light source at 70% 45% (center-down) creates balanced, atmospheric illumination — not directional, but ambient. 7 radial layers overlap and blend underneath. Linear fade crushes everything below 65% to pure #0E1117 navy. You see color but can't pinpoint where one ends and another begins.</div>
 </div>
 
 <!-- TYPOGRAPHY -->
 <div class="section" id="typography">
   <div class="section-badge">FOUNDATIONS</div>
   <h2 class="section-title">Typography</h2>
-  <p class="section-desc">Outfit. Big numbers for stats, clean hierarchy for everything else.</p>
-  <div class="card">
-    <div style="display:flex;flex-direction:column;gap:var(--sp-6);">
-      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Display · 48px · 800</div><div style="font-size:48px;font-weight:800;letter-spacing:-0.03em;line-height:1.05;">2,500</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Hero stats — hours studied, big scores</div></div>
-      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">H1 · 28px · 700</div><div style="font-size:28px;font-weight:700;letter-spacing:-0.02em;line-height:1.15;">Your Subjects</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Screen titles</div></div>
-      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">H2 · 22px · 600</div><div style="font-size:22px;font-weight:600;line-height:1.25;">Physics (9702)</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Section headings</div></div>
-      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">H3 · 18px · 600</div><div style="font-size:18px;font-weight:600;line-height:1.3;">Revisions Due</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Card headers</div></div>
-      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Body · 15px · 400</div><div style="font-size:15px;font-weight:400;color:var(--gray-light);">Next revision due in 3 days</div></div>
-      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Small · 13px · 400</div><div style="font-size:13px;font-weight:400;color:var(--gray);">Completed Mar 1 · Day 3 revision</div></div>
-      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Caption · 11px · 500</div><div style="font-size:11px;font-weight:500;color:var(--gray-dark);">4 of 12 chapters</div></div>
-      <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Overline · 10px · 600 · Uppercase · +0.08em</div><div style="font-size:10px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--gray-dark);">THIS WEEK · DUE TODAY</div></div>
+  <p class="section-desc">Outfit. 11 tokens cover every text element in the app. Each token has a fixed size + weight — no ad-hoc values allowed. Bold variants exist at 15px and 13px for emphasis within body text.</p>
+
+  <!-- ── Token Reference ── -->
+  <div class="subsection">
+    <div class="subsection-title">Type Scale</div>
+    <div class="subsection-desc">Every text element maps to exactly one of these tokens. No 12px, 14px, or other orphaned sizes.</div>
+    <div class="card">
+      <div style="display:flex;flex-direction:column;gap:var(--sp-6);">
+        <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Display · 48px · 800 · -0.03em</div><div style="font-size:48px;font-weight:800;letter-spacing:-0.03em;line-height:1.05;">2,500</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Hero stats only — total hours, big score numbers</div></div>
+        <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">H1 · 28px · 700 · -0.02em</div><div style="font-size:28px;font-weight:700;letter-spacing:-0.02em;line-height:1.15;">Settings</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Full-page titles — one per screen, top of hierarchy</div></div>
+        <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">H2 · 22px · 600</div><div style="font-size:22px;font-weight:600;line-height:1.25;">Today's Revisions</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Section headings, sub-page headers, large stat values</div></div>
+        <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">H3 · 18px · 600</div><div style="font-size:18px;font-weight:600;line-height:1.3;">Add Past Paper</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Modal titles, card headers, empty state titles</div></div>
+        <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Body · 15px · 400</div><div style="font-size:15px;font-weight:400;color:var(--gray-light);">Sign in to continue, or create an account below.</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">General text, inputs, descriptions, row labels, subtitles</div></div>
+        <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Body Bold · 15px · 600</div><div style="font-size:15px;font-weight:600;color:var(--white);">Manage Subjects</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Emphasized body — settings row labels, in-card headings, bold links</div></div>
+        <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Body Small · 13px · 400</div><div style="font-size:13px;font-weight:400;color:var(--gray);">Completed Mar 1 · Day 3 revision</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Secondary text, form labels, hints, FAQ answers</div></div>
+        <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Body Small Bold · 13px · 600</div><div style="font-size:13px;font-weight:600;color:var(--white);">Kinematics</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Chapter names, item titles in lists, stat values, accent links</div></div>
+        <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Caption · 11px · 500</div><div style="font-size:11px;font-weight:500;color:var(--gray-dark);">4 of 12 chapters</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Metadata, counts, badges, subtitles, empty state subtext</div></div>
+        <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Overline · 10px · 600 · uppercase · +0.08em</div><div style="font-size:10px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--gray-dark);">ACCOUNT · EMAIL · DUE TODAY</div><div style="font-size:11px;color:var(--gray-dark);margin-top:2px;font-style:italic;">Section group labels, form field labels, tab labels, tiny metadata</div></div>
+        <div><div style="font-size:11px;color:var(--gray-dark);margin-bottom:4px;">Button · 15px · 600</div><div style="font-size:15px;font-weight:600;color:var(--black);background:var(--accent);display:inline-block;padding:4px 16px;border-radius:var(--r-sm);">Sign In</div><div style="font-size:11px;color:var(--gray-dark);margin-top:6px;font-style:italic;">All button text — same as bodyBold but semantically distinct</div></div>
+      </div>
+    </div>
+    <div class="rationale"><strong>Why 11 tokens?</strong> The app needs bold variants at both 15px (row labels, card titles) and 13px (chapter names, stat values). Adding bodyBold and bodySmallBold eliminates ad-hoc inline styles. Every other size (12px, 14px) is an error — normalize to the nearest token.</div>
+  </div>
+
+  <!-- ── In-Context Mockups ── -->
+  <div class="subsection">
+    <div class="subsection-title">In Context</div>
+    <div class="subsection-desc">Every token shown in the actual UI patterns where it's used.</div>
+
+    <div class="grid-2" style="gap:var(--sp-8);align-items:start;">
+
+      <!-- ── Mockup 1: Page Title + Section Headings (Home screen) ── -->
+      <div>
+        <div class="label">Home Screen — h1, h2, bodySmallBold, caption</div>
+        <div style="background:var(--black);border-radius:20px;padding:24px 20px;max-width:320px;">
+          <!-- App title: H1 -->
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+            <div style="font-size:28px;font-weight:700;letter-spacing:-0.02em;color:var(--white);">Recall</div>
+            <div style="display:flex;align-items:center;gap:4px;background:var(--card-2);border-radius:20px;padding:4px 10px;">
+              <div style="font-size:11px;color:var(--orange);">🔥</div>
+              <div style="font-size:13px;font-weight:400;color:var(--white);">7</div>
+            </div>
+          </div>
+          <!-- Section heading: H2 -->
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;">
+            <div style="font-size:22px;font-weight:600;color:var(--white);">Today's Revisions</div>
+            <div style="font-size:11px;font-weight:500;color:var(--gray);">2 of 5</div>
+          </div>
+          <!-- Progress bar -->
+          <div style="height:4px;border-radius:2px;background:var(--track);margin-bottom:12px;"><div style="width:40%;height:100%;border-radius:2px;background:var(--green);"></div></div>
+          <!-- Revision row -->
+          <div style="background:var(--card);border-radius:14px;padding:12px 14px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div style="width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gray)" stroke-width="1.5"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>
+              </div>
+              <div style="flex:1;min-width:0;">
+                <!-- Item title: bodySmallBold -->
+                <div style="font-size:13px;font-weight:600;color:var(--white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Kinematics</div>
+                <!-- Item subtitle: caption -->
+                <div style="font-size:11px;font-weight:500;color:var(--gray);margin-top:2px;">Physics</div>
+              </div>
+              <div style="width:20px;height:20px;border-radius:6px;border:1.5px solid var(--gray-dark);"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Mockup 2: Modal (Add Past Paper) ── -->
+      <div>
+        <div class="label">Modal — h3, bodySmall, body, overline, button</div>
+        <div style="background:var(--card);border-radius:20px;padding:20px;max-width:320px;">
+          <!-- Modal title: H3 -->
+          <div style="font-size:18px;font-weight:600;color:var(--white);margin-bottom:20px;">Add Past Paper</div>
+          <!-- Form label: bodySmall -->
+          <div style="font-size:13px;font-weight:400;color:var(--gray);margin-bottom:6px;">Session</div>
+          <!-- Chips row -->
+          <div style="display:flex;gap:8px;margin-bottom:16px;">
+            <div style="background:var(--accent);border-radius:var(--r-sm);padding:8px 14px;"><div style="font-size:13px;font-weight:600;color:var(--black);">May/June</div></div>
+            <div style="background:var(--card-2);border-radius:var(--r-sm);padding:8px 14px;"><div style="font-size:13px;font-weight:400;color:var(--gray);">Oct/Nov</div></div>
+          </div>
+          <!-- Form label: bodySmall -->
+          <div style="font-size:13px;font-weight:400;color:var(--gray);margin-bottom:6px;">Score</div>
+          <!-- Input: body -->
+          <div style="background:var(--card-2);border-radius:var(--r-md);padding:12px 16px;margin-bottom:16px;">
+            <div style="font-size:15px;font-weight:400;color:var(--gray-dark);">75</div>
+          </div>
+          <!-- Form label: bodySmall -->
+          <div style="font-size:13px;font-weight:400;color:var(--gray);margin-bottom:6px;">Difficult Chapters</div>
+          <!-- Chapter checkbox items -->
+          <div style="background:var(--card-2);border-radius:var(--r-md);padding:4px 0;margin-bottom:20px;">
+            <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;">
+              <div style="width:18px;height:18px;border-radius:4px;background:var(--accent);display:flex;align-items:center;justify-content:center;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--black)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div>
+              <!-- Selected chapter: bodySmallBold -->
+              <div style="font-size:13px;font-weight:600;color:var(--white);">Kinematics</div>
+            </div>
+            <div style="height:1px;background:var(--track);margin:0 14px;opacity:0.5;"></div>
+            <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;">
+              <div style="width:18px;height:18px;border-radius:4px;border:1.5px solid var(--gray-dark);"></div>
+              <!-- Unselected chapter: bodySmall -->
+              <div style="font-size:13px;font-weight:400;color:var(--gray);">Waves</div>
+            </div>
+          </div>
+          <!-- Button: button -->
+          <div style="background:var(--accent);border-radius:var(--r-md);padding:14px;text-align:center;box-shadow:var(--shadow-glow);">
+            <div style="font-size:15px;font-weight:600;color:var(--black);">Add Paper</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Mockup 3: Settings page ── -->
+      <div>
+        <div class="label">Settings — h2, overline, bodyBold, caption</div>
+        <div style="background:var(--black);border-radius:20px;padding:24px 20px;max-width:320px;">
+          <!-- Page title: H2 -->
+          <div style="font-size:22px;font-weight:600;color:var(--white);margin-bottom:20px;">Settings</div>
+          <!-- Section label: Overline -->
+          <div style="font-size:10px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--gray-dark);margin-bottom:8px;padding-left:4px;">ACCOUNT</div>
+          <!-- Card with row -->
+          <div style="background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;gap:12px;">
+            <div style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--white)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </div>
+            <!-- Row label: bodyBold -->
+            <div style="flex:1;font-size:15px;font-weight:600;color:var(--white);">Account</div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gray-dark)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </div>
+          <!-- Section label: Overline -->
+          <div style="font-size:10px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--gray-dark);margin-bottom:8px;padding-left:4px;">DATA</div>
+          <div style="background:var(--card);border-radius:16px;overflow:hidden;margin-bottom:16px;">
+            <div style="padding:14px 16px;display:flex;align-items:center;gap:12px;">
+              <div style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--white)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              </div>
+              <div style="flex:1;">
+                <!-- Row label: bodyBold -->
+                <div style="font-size:15px;font-weight:600;color:var(--white);">Export Data</div>
+              </div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gray-dark)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+            <!-- Divider aligned past icon -->
+            <div style="height:1px;background:var(--track);margin-left:64px;"></div>
+            <div style="padding:14px 16px;display:flex;align-items:center;gap:12px;">
+              <div style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--white)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </div>
+              <div style="flex:1;">
+                <div style="font-size:15px;font-weight:600;color:var(--white);">Import Data</div>
+              </div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gray-dark)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+          </div>
+          <!-- Footer: caption -->
+          <div style="text-align:center;margin-top:8px;">
+            <div style="font-size:11px;font-weight:500;color:var(--gray-dark);opacity:0.6;">Study Tracker v1.0.0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Mockup 4: Subject Detail ── -->
+      <div>
+        <div class="label">Subject Detail — h1, caption, bodySmallBold, overline</div>
+        <div style="background:var(--black);border-radius:20px;padding:24px 20px;max-width:320px;">
+          <!-- Back arrow + title: H1 -->
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--white)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            <div style="font-size:28px;font-weight:700;letter-spacing:-0.02em;color:var(--white);">Physics</div>
+          </div>
+          <!-- Tabs: caption (11px/600 for active, 500 for inactive) -->
+          <div style="display:flex;gap:20px;margin-bottom:20px;padding-top:8px;border-bottom:1px solid var(--track);padding-bottom:10px;">
+            <div style="font-size:11px;font-weight:600;color:var(--white);border-bottom:2px solid var(--white);padding-bottom:8px;margin-bottom:-11px;">CHAPTERS</div>
+            <div style="font-size:11px;font-weight:500;color:var(--gray);">PAPERS</div>
+            <div style="font-size:11px;font-weight:500;color:var(--gray);">INSIGHTS</div>
+          </div>
+          <!-- Chapter list -->
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <!-- Chapter row -->
+            <div style="background:var(--card);border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;">
+              <div style="flex:1;">
+                <!-- Chapter name: bodySmallBold -->
+                <div style="font-size:13px;font-weight:600;color:var(--white);">Kinematics</div>
+              </div>
+              <!-- Logged badge: overline -->
+              <div style="background:var(--green-dim);border-radius:var(--r-full);padding:3px 10px;">
+                <div style="font-size:10px;font-weight:600;color:var(--green);">LOGGED</div>
+              </div>
+            </div>
+            <div style="background:var(--card);border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;">
+              <div style="flex:1;">
+                <div style="font-size:13px;font-weight:600;color:var(--white);">Forces & Dynamics</div>
+              </div>
+              <!-- Log button: bodySmallBold -->
+              <div style="background:var(--card-2);border-radius:var(--r-sm);padding:5px 12px;">
+                <div style="font-size:13px;font-weight:600;color:var(--accent);">Log</div>
+              </div>
+            </div>
+            <div style="background:var(--card);border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;">
+              <div style="flex:1;">
+                <div style="font-size:13px;font-weight:600;color:var(--white);">Work, Energy & Power</div>
+              </div>
+              <div style="background:var(--card-2);border-radius:var(--r-sm);padding:5px 12px;">
+                <div style="font-size:13px;font-weight:600;color:var(--accent);">Log</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Mockup 5: Sub-page Form (Edit Profile) ── -->
+      <div>
+        <div class="label">Sub-page Form — h2, bodySmall, body, caption, button</div>
+        <div style="background:var(--black);border-radius:20px;padding:24px 20px;max-width:320px;">
+          <!-- Header: H2 (sub-page, not full-page) -->
+          <div style="display:flex;align-items:center;justify-content:center;position:relative;margin-bottom:24px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--white)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;left:0;"><path d="M15 18l-6-6 6-6"/></svg>
+            <div style="font-size:22px;font-weight:600;color:var(--white);">Edit Profile</div>
+          </div>
+          <!-- Form label: bodySmall -->
+          <div style="font-size:13px;font-weight:400;color:var(--gray);margin-bottom:6px;">Name</div>
+          <!-- Input: body -->
+          <div style="background:var(--card-2);border-radius:var(--r-md);padding:14px 16px;margin-bottom:4px;">
+            <div style="font-size:15px;font-weight:400;color:var(--white);">John Doe</div>
+          </div>
+          <!-- Char count: caption -->
+          <div style="text-align:right;font-size:11px;font-weight:500;color:var(--gray-dark);margin-bottom:14px;">8/30</div>
+          <!-- Form label: bodySmall -->
+          <div style="font-size:13px;font-weight:400;color:var(--gray);margin-bottom:6px;">Email</div>
+          <!-- Disabled input: body + opacity -->
+          <div style="background:var(--card-2);border-radius:var(--r-md);padding:14px 16px;margin-bottom:24px;opacity:0.5;">
+            <div style="font-size:15px;font-weight:400;color:var(--white);">john@example.com</div>
+          </div>
+          <!-- Button: button -->
+          <div style="background:var(--accent);border-radius:var(--r-md);padding:14px;text-align:center;box-shadow:var(--shadow-glow);">
+            <div style="font-size:15px;font-weight:600;color:var(--black);">Save</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Mockup 6: Stats Card (Weekly Analytics) ── -->
+      <div>
+        <div class="label">Stats Card — h2, bodyBold, caption, overline</div>
+        <div style="background:var(--black);border-radius:20px;padding:24px 20px;max-width:320px;">
+          <!-- Section heading: H2 -->
+          <div style="font-size:22px;font-weight:600;color:var(--white);margin-bottom:14px;">Weekly Analytics</div>
+          <!-- Top card -->
+          <div style="background:var(--card);border-radius:16px;padding:16px;margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+              <div>
+                <!-- Card title: bodyBold -->
+                <div style="font-size:15px;font-weight:600;color:var(--white);">Revisions</div>
+                <!-- Card subtitle: caption -->
+                <div style="font-size:11px;font-weight:500;color:var(--gray);margin-top:2px;">12 of 18 completed</div>
+                <!-- Tiny label: overline -->
+                <div style="font-size:10px;font-weight:600;color:var(--gray-dark);margin-top:2px;">this week</div>
+              </div>
+              <div style="width:48px;height:48px;border-radius:50%;border:3px solid var(--green);display:flex;align-items:center;justify-content:center;">
+                <div style="font-size:13px;font-weight:600;color:var(--green);">67%</div>
+              </div>
+            </div>
+          </div>
+          <!-- Half cards row -->
+          <div style="display:flex;gap:10px;">
+            <div style="flex:1;background:var(--card);border-radius:16px;padding:14px;">
+              <!-- Tiny label: overline -->
+              <div style="font-size:10px;font-weight:600;color:var(--gray-dark);margin-bottom:6px;">STUDY TIME</div>
+              <!-- Large stat: H2 -->
+              <div style="font-size:22px;font-weight:600;color:var(--white);">—</div>
+              <div style="font-size:10px;font-weight:500;color:var(--gray-dark);margin-top:3px;">timer not set up</div>
+            </div>
+            <div style="flex:1;background:var(--card);border-radius:16px;padding:14px;">
+              <div style="font-size:10px;font-weight:600;color:var(--gray-dark);margin-bottom:6px;">DAYS ACTIVE</div>
+              <div style="display:flex;align-items:baseline;">
+                <!-- Large stat: H2 -->
+                <div style="font-size:22px;font-weight:600;color:var(--white);">5</div>
+                <!-- Dim suffix: bodySmall -->
+                <div style="font-size:13px;font-weight:400;color:var(--gray);"> / 7</div>
+              </div>
+              <div style="font-size:10px;font-weight:500;color:var(--gray-dark);margin-top:3px;">this week</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Rules ── -->
+  <div class="subsection">
+    <div class="subsection-title">Rules</div>
+    <div style="display:flex;flex-direction:column;gap:var(--sp-4);">
+      <div class="rationale"><strong>No orphan sizes.</strong> Every text element must map to one of the 11 tokens. If you're reaching for 12px or 14px, you're wrong — use 11 or 13, or 13 or 15.</div>
+      <div class="rationale"><strong>Form labels = bodySmall (13/400).</strong> Everywhere. Sign-in, sign-up, modals, settings sub-pages. No exceptions. The old sign-in used 15px/semiBold labels — that's wrong.</div>
+      <div class="rationale"><strong>Row labels in cards = bodyBold (15/600).</strong> Settings rows, account menu rows. The weight distinguishes them from body text around them.</div>
+      <div class="rationale"><strong>Section headings on content pages = h2 (22/600).</strong> "Today's Revisions", "Weekly Analytics", "Insights". On settings, the grouped card pattern uses overline (10/600/uppercase) instead — that's by design, not an inconsistency.</div>
+      <div class="rationale"><strong>Page titles = h1 (28/700).</strong> Top-level screens only: "Settings", "Subjects", "Recall", onboarding titles. Sub-page headers (back-arrow screens like "Account", "Edit Profile") use h2 (22/600).</div>
+      <div class="rationale"><strong>Inline styles are bugs.</strong> If a text element doesn't reference a Typography token, it should. The only exception is one-off decorative text (streak counter, progress ring percentage).</div>
     </div>
   </div>
 </div>
@@ -341,26 +627,26 @@ body {
 <div class="section" id="elevation">
   <div class="section-badge">FOUNDATIONS</div>
   <h2 class="section-title">Elevation &amp; Shadows</h2>
-  <p class="section-desc">No borders. Depth comes from surface lightness. Cards float on the base through contrast alone. Shadows are subtle and dark — except on CTAs which get a colored glow.</p>
+  <p class="section-desc">No borders. Depth comes from deep ambient occlusion shadows and seamless surface elevation. Cards float on the Glow Core through contrast alone.</p>
 
   <div class="subsection">
     <div class="subsection-title">Surface Elevation</div>
     <div class="flex" style="gap:var(--sp-6);">
-      <div style="text-align:center;"><div style="width:100px;height:72px;background:var(--black);border-radius:var(--r-lg);margin-bottom:8px;box-shadow:inset 0 0 0 1px #FFFFFF06;"></div><div style="font-size:11px;color:var(--gray-dark);">Base</div><div style="font-size:11px;color:var(--gray-dark);">#0E1117</div></div>
-      <div style="text-align:center;"><div style="width:100px;height:72px;background:var(--card);border-radius:var(--r-lg);margin-bottom:8px;box-shadow:var(--shadow-card);"></div><div style="font-size:11px;color:var(--gray-dark);">Card</div><div style="font-size:11px;color:var(--gray-dark);">#131720</div></div>
-      <div style="text-align:center;"><div style="width:100px;height:72px;background:var(--card-2);border-radius:var(--r-lg);margin-bottom:8px;box-shadow:var(--shadow-card);"></div><div style="font-size:11px;color:var(--gray-dark);">Card-2</div><div style="font-size:11px;color:var(--gray-dark);">#1A1E2A</div></div>
+      <div style="text-align:center;"><div style="width:100px;height:72px;background:linear-gradient(to bottom, transparent 0%, #0E1117 100%), radial-gradient(ellipse at 70% 50%, rgba(255,218,185,0.12) 0%, transparent 60%), radial-gradient(ellipse at 0% 0%, #1E1828 0%, transparent 70%), radial-gradient(ellipse at 35% 0%, #222638 0%, transparent 85%), #0E1117;border-radius:var(--r-lg);margin-bottom:8px;box-shadow:inset 0 0 0 1px #FFFFFF06;"></div><div style="font-size:11px;color:var(--gray-dark);">Base</div><div style="font-size:11px;color:var(--gray-dark);">#0E1117</div></div>
+      <div style="text-align:center;"><div style="width:100px;height:72px;background:var(--card);border-radius:var(--r-lg);margin-bottom:8px;box-shadow:var(--shadow-card);"></div><div style="font-size:11px;color:var(--gray-dark);">Card</div><div style="font-size:11px;color:var(--gray-dark);">#161B25</div></div>
+      <div style="text-align:center;"><div style="width:100px;height:72px;background:var(--card-2);border-radius:var(--r-lg);margin-bottom:8px;box-shadow:var(--shadow-card);"></div><div style="font-size:11px;color:var(--gray-dark);">Card-2</div><div style="font-size:11px;color:var(--gray-dark);">#1C212D</div></div>
       <div style="text-align:center;"><div style="width:100px;height:72px;background:var(--accent);border-radius:var(--r-lg);margin-bottom:8px;box-shadow:var(--shadow-glow);"></div><div style="font-size:11px;color:var(--gray-dark);">CTA Glow</div><div style="font-size:11px;color:var(--gray-dark);">accent + glow</div></div>
     </div>
-    <div class="rationale"><strong>Why no borders?</strong> Cal AI doesn't use them. The jump from base (#0E1117) to card (#131720) creates enough contrast — both carry the same blue undertone so they feel cohesive. Shadows are dark and subtle — you feel them more than see them.</div>
+    <div class="rationale"><strong>Seamless dark-slate elevations.</strong> Base (#0E1117) → Card (#161B25) → Card-2 (#1C212D). Each step is a subtle lift in lightness with the same blue undertone. The Glow Core mesh lives behind the base — cards emerge from the haze through deep ambient occlusion shadows (0 16px 64px rgba(0,0,0,0.5)), not borders.</div>
   </div>
 
   <div class="subsection">
     <div class="subsection-title">Shadow Tokens</div>
     <div class="flex" style="gap:var(--sp-5);">
-      <div class="card" style="padding:var(--sp-4);text-align:center;min-width:140px;"><div style="font-size:13px;font-weight:500;">Card Shadow</div><div style="font-size:11px;color:var(--gray-dark);margin-top:4px;">0 2px 16px #0A0A0C</div></div>
-      <div class="card" style="padding:var(--sp-4);text-align:center;min-width:140px;box-shadow:var(--shadow-glow);"><div style="font-size:13px;font-weight:500;">Accent Glow</div><div style="font-size:11px;color:var(--gray-dark);margin-top:4px;">0 4px 24px #1A1530</div></div>
-      <div class="card" style="padding:var(--sp-4);text-align:center;min-width:140px;box-shadow:var(--shadow-white);"><div style="font-size:13px;font-weight:500;">White Glow</div><div style="font-size:11px;color:var(--gray-dark);margin-top:4px;">0 2px 20px #FFFFFF08</div></div>
+      <div class="card" style="padding:var(--sp-4);text-align:center;min-width:160px;"><div style="font-size:13px;font-weight:500;">Deep Ambient Occlusion</div><div style="font-size:11px;color:var(--gray-dark);margin-top:4px;">0 16px 64px rgba(0,0,0,0.5)</div></div>
+      <div class="card" style="padding:var(--sp-4);text-align:center;min-width:160px;box-shadow:var(--shadow-glow);"><div style="font-size:13px;font-weight:500;">CTA Glow</div><div style="font-size:11px;color:var(--gray-dark);margin-top:4px;">0 4px 24px rgba(255,255,255,0.08)</div></div>
     </div>
+    <div class="rationale"><strong>Deep ambient occlusion:</strong> Cards cast large, soft shadows (64px blur) that ground them into the atmospheric base. CTAs get a subtle white glow to lift them above the surface hierarchy.</div>
   </div>
 </div>
 
@@ -409,7 +695,7 @@ body {
         <div class="flex" style="gap:var(--sp-2);"><div class="toggle"><div class="toggle-thumb"></div></div><span style="font-size:13px;color:var(--gray);">Off</span></div>
         <div class="flex" style="gap:var(--sp-2);"><div class="toggle on"><div class="toggle-thumb"></div></div><span style="font-size:13px;color:var(--gray);">On</span></div>
       </div>
-      <div class="rationale"><strong>No borders on inputs either.</strong> Background color difference (card-2 inside card) creates the field boundary. Focus state uses a 2px accent ring — clear without being loud.</div>
+      <div class="rationale"><strong>Subtle track border on inputs.</strong> Background var(--card-2) #1C212D inside var(--card) #161B25, plus a 1px solid var(--track) border gives inputs clear definition. Focus state uses a 2px accent ring — clear without being loud.</div>
     </div>
   </div>
 </div>
@@ -519,7 +805,7 @@ body {
 
   <div class="card" style="max-width:320px;">
     <!-- Top box — Revisions completed (full width) -->
-    <div style="background:var(--card);border-radius:14px;padding:16px;margin-bottom:8px;box-shadow:0 2px 12px rgba(0,0,0,0.3);">
+    <div style="background:var(--card);border-radius:14px;padding:16px;margin-bottom:8px;box-shadow:var(--shadow-card);">
       <div style="display:flex;align-items:center;gap:16px;">
         <!-- Circle ring (bigger, green completed + red remaining) -->
         <svg width="72" height="72" viewBox="0 0 72 72">
@@ -538,7 +824,7 @@ body {
     <!-- Bottom row — two half-width boxes -->
     <div style="display:flex;gap:8px;">
       <!-- Study time -->
-      <div style="flex:1;background:var(--card);border-radius:14px;padding:16px;box-shadow:0 2px 12px rgba(0,0,0,0.3);">
+      <div style="flex:1;background:var(--card);border-radius:14px;padding:16px;box-shadow:var(--shadow-card);">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--gray)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
           <div style="font-size:10px;color:var(--gray);font-weight:500;">Study Time</div>
@@ -548,7 +834,7 @@ body {
       </div>
 
       <!-- Days Active -->
-      <div style="flex:1;background:var(--card);border-radius:14px;padding:16px;box-shadow:0 2px 12px rgba(0,0,0,0.3);">
+      <div style="flex:1;background:var(--card);border-radius:14px;padding:16px;box-shadow:var(--shadow-card);">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
           <div style="font-size:10px;color:var(--gray);font-weight:500;">Days Active</div>
@@ -608,7 +894,7 @@ body {
     <!-- Phone mockup -->
     <div style="width:280px;height:580px;background:var(--black);border-radius:32px;position:relative;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.06);flex-shrink:0;">
       <!-- Gradient background -->
-      <div style="position:absolute;inset:0;background:linear-gradient(to bottom, transparent 35%, #0E1117 70%),radial-gradient(ellipse at 2% 2%, #1E1828 0%, transparent 65%),radial-gradient(ellipse at 4% 22%, #1C2030 0%, transparent 60%),radial-gradient(ellipse at 50% 10%, #222638 0%, transparent 70%),radial-gradient(ellipse at 85% 1%, #2E2028 0%, transparent 65%),radial-gradient(ellipse at 87% 15%, #2A2030 0%, transparent 60%),radial-gradient(ellipse at 67% 36%, #242038 0%, transparent 65%),#0E1117;"></div>
+      <div style="position:absolute;inset:0;background:linear-gradient(to bottom, transparent 20%, #0E1117 65%),radial-gradient(ellipse at 70% 45%, rgba(255,218,185,0.12) 0%, transparent 60%),radial-gradient(ellipse at 2% 2%, #1E1828 0%, transparent 65%),radial-gradient(ellipse at 4% 22%, #1C2030 0%, transparent 60%),radial-gradient(ellipse at 50% 10%, #222638 0%, transparent 70%),radial-gradient(ellipse at 85% 1%, #2E2028 0%, transparent 65%),radial-gradient(ellipse at 87% 15%, #2A2030 0%, transparent 60%),radial-gradient(ellipse at 67% 36%, #242038 0%, transparent 65%),#0E1117;"></div>
 
       <!-- Content area (scrollable zone) -->
       <div style="position:absolute;inset:0;padding:40px 16px 70px;overflow-y:auto;z-index:1;">
@@ -671,10 +957,10 @@ body {
           </div>
 
           <!-- Revision card (grows to fill) -->
-          <div style="background:var(--card);border-radius:14px;padding:4px 0;box-shadow:0 2px 12px rgba(0,0,0,0.3);">
+          <div style="background:var(--card);border-radius:14px;padding:4px 0;box-shadow:var(--shadow-card);">
             <!-- Physics - Mechanics (unchecked) -->
             <div style="padding:9px 12px;display:flex;align-items:center;gap:10px;">
-              <div style="width:26px;height:26px;border-radius:7px;background:#1E2636;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <div style="width:26px;height:26px;border-radius:7px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
               </div>
               <div style="flex:1;min-width:0;">
@@ -689,7 +975,7 @@ body {
 
             <!-- Chemistry - Organic (unchecked) -->
             <div style="padding:9px 12px;display:flex;align-items:center;gap:10px;">
-              <div style="width:26px;height:26px;border-radius:7px;background:#1E2627;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <div style="width:26px;height:26px;border-radius:7px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v4H9z"/><path d="M7 7h10l2 13H5L7 7z"/></svg>
               </div>
               <div style="flex:1;min-width:0;">
@@ -704,14 +990,14 @@ body {
 
             <!-- Physics - Waves (checked) -->
             <div style="padding:9px 12px;display:flex;align-items:center;gap:10px;opacity:0.45;">
-              <div style="width:26px;height:26px;border-radius:7px;background:#1E2636;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <div style="width:26px;height:26px;border-radius:7px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
               </div>
               <div style="flex:1;min-width:0;">
                 <div style="font-size:10px;font-weight:600;color:var(--gray);text-decoration:line-through;">Waves</div>
                 <div style="font-size:7px;color:var(--gray-dark);margin-top:1px;">Physics · Ch. 5</div>
               </div>
-              <div style="width:16px;height:16px;border-radius:4px;background:#1A3A2A;border:1.5px solid #2D6B4A;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <div style="width:16px;height:16px;border-radius:4px;background:var(--green-dim);border:1.5px solid var(--green);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                 <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
               </div>
             </div>
@@ -721,7 +1007,7 @@ body {
 
             <!-- Maths - Differentiation (unchecked) -->
             <div style="padding:9px 12px;display:flex;align-items:center;gap:10px;">
-              <div style="width:26px;height:26px;border-radius:7px;background:#262230;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <div style="width:26px;height:26px;border-radius:7px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C084FC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4z"/><path d="M14 4h6v6h-6z"/><path d="M4 14h6v6H4z"/><path d="M17 14v6"/><path d="M14 17h6"/></svg>
               </div>
               <div style="flex:1;min-width:0;">
@@ -741,8 +1027,8 @@ body {
 
         <!-- Insight -->
         <div style="font-size:18px;font-weight:600;margin-top:16px;margin-bottom:10px;">Insights</div>
-        <div style="background:var(--card);border-radius:12px;padding:11px 12px;box-shadow:0 2px 12px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;">
-          <div style="width:26px;height:26px;border-radius:7px;background:#1E2636;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <div style="background:var(--card);border-radius:12px;padding:11px 12px;box-shadow:var(--shadow-card);display:flex;align-items:center;gap:10px;">
+          <div style="width:26px;height:26px;border-radius:7px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
           </div>
           <div style="flex:1;min-width:0;">
@@ -783,10 +1069,10 @@ body {
     <!-- Annotations -->
     <div style="display:flex;flex-direction:column;gap:var(--sp-5);padding-top:var(--sp-4);">
       <div class="rationale"><strong>Gradient:</strong> Point Picker — fades to #0E1117 at 55%. Smoother transition into the blue-dark base.</div>
-      <div class="rationale"><strong>Cards:</strong> var(--card) #11151C — blue-tinted dark. Shadow: 0 2px 12px rgba(0,0,0,0.3). Cards feel like an extension of the background, not separate.</div>
-      <div class="rationale"><strong>Checkbox unchecked:</strong> 1.5px border, var(--gray-dark). <strong>Checked:</strong> #1A3A2A fill + #2D6B4A border + green checkmark.</div>
+      <div class="rationale"><strong>Cards:</strong> var(--card) #161B25 — blue-tinted dark. Shadow: 0 2px 16px #080A10. Cards are subtly lifted from the background with shadow depth.</div>
+      <div class="rationale"><strong>Checkbox unchecked:</strong> 1.5px border, var(--gray-dark). <strong>Checked:</strong> var(--green-dim) fill + var(--green) border + green checkmark.</div>
       <div class="rationale"><strong>Tab bar:</strong> Taller pill with 18px icons, active icon is filled white, inactive is gray-dark stroke. + FAB replaces cog.</div>
-      <div class="rationale"><strong>Subject icons:</strong> Physics #60A5FA (blue), Chemistry #5EEAD4 (teal), Maths #C084FC (purple). Icon bg is tinted dark version.</div>
+      <div class="rationale"><strong>Subject icons:</strong> Physics #60A5FA (blue), Chemistry #5EEAD4 (teal), Maths #C084FC (purple). Icon bg uses subtle glass effect: rgba(255,255,255,0.05).</div>
       <div class="rationale"><strong>Calendar:</strong> Cal AI style — 30px circles with dashed borders, today filled white. Bigger and more noticeable.</div>
     </div>
   </div>
@@ -802,7 +1088,7 @@ body {
     <!-- Phone mockup -->
     <div style="width:280px;height:580px;background:var(--black);border-radius:32px;position:relative;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.06);flex-shrink:0;">
       <!-- Gradient background -->
-      <div style="position:absolute;inset:0;background:linear-gradient(to bottom, transparent 25%, #0E1117 55%),radial-gradient(ellipse at 2% 2%, #1E1828 0%, transparent 65%),radial-gradient(ellipse at 4% 22%, #1C2030 0%, transparent 60%),radial-gradient(ellipse at 50% 10%, #222638 0%, transparent 70%),radial-gradient(ellipse at 85% 1%, #2E2028 0%, transparent 65%),radial-gradient(ellipse at 87% 15%, #2A2030 0%, transparent 60%),radial-gradient(ellipse at 67% 36%, #242038 0%, transparent 65%),#0E1117;"></div>
+      <div style="position:absolute;inset:0;background:linear-gradient(to bottom, transparent 20%, #0E1117 65%),radial-gradient(ellipse at 70% 45%, rgba(255,218,185,0.12) 0%, transparent 60%),radial-gradient(ellipse at 2% 2%, #1E1828 0%, transparent 65%),radial-gradient(ellipse at 4% 22%, #1C2030 0%, transparent 60%),radial-gradient(ellipse at 50% 10%, #222638 0%, transparent 70%),radial-gradient(ellipse at 85% 1%, #2E2028 0%, transparent 65%),radial-gradient(ellipse at 87% 15%, #2A2030 0%, transparent 60%),radial-gradient(ellipse at 67% 36%, #242038 0%, transparent 65%),#0E1117;"></div>
 
       <!-- Content area -->
       <div style="position:absolute;inset:0;padding:40px 16px 70px;overflow-y:auto;z-index:1;">
@@ -853,7 +1139,7 @@ body {
           <div style="font-size:18px;font-weight:600;margin-bottom:14px;">Weekly Analytics</div>
 
           <!-- Top box — Revisions (full width) -->
-          <div style="background:var(--card);border-radius:12px;padding:14px;margin-bottom:6px;box-shadow:0 2px 12px rgba(0,0,0,0.3);">
+          <div style="background:var(--card);border-radius:12px;padding:14px;margin-bottom:6px;box-shadow:var(--shadow-card);">
             <div style="display:flex;align-items:center;gap:14px;">
               <svg width="60" height="60" viewBox="0 0 60 60">
                 <circle cx="30" cy="30" r="24" fill="none" stroke="var(--track)" stroke-width="4"/>
@@ -871,7 +1157,7 @@ body {
           <!-- Bottom row — two half-width boxes -->
           <div style="display:flex;gap:6px;">
             <!-- Study time -->
-            <div style="flex:1;background:var(--card);border-radius:12px;padding:14px;box-shadow:0 2px 12px rgba(0,0,0,0.3);">
+            <div style="flex:1;background:var(--card);border-radius:12px;padding:14px;box-shadow:var(--shadow-card);">
               <div style="display:flex;align-items:center;gap:4px;margin-bottom:8px;">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--gray)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
                 <div style="font-size:8px;color:var(--gray);font-weight:500;">Study Time</div>
@@ -880,7 +1166,7 @@ body {
               <div style="font-size:7px;color:var(--gray);margin-top:3px;">this week</div>
             </div>
             <!-- Days Active -->
-            <div style="flex:1;background:var(--card);border-radius:12px;padding:14px;box-shadow:0 2px 12px rgba(0,0,0,0.3);">
+            <div style="flex:1;background:var(--card);border-radius:12px;padding:14px;box-shadow:var(--shadow-card);">
               <div style="display:flex;align-items:center;gap:4px;margin-bottom:8px;">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
                 <div style="font-size:8px;color:var(--gray);font-weight:500;">Days Active</div>
@@ -899,8 +1185,8 @@ body {
 
         <!-- Insight -->
         <div style="font-size:18px;font-weight:600;margin-top:16px;margin-bottom:10px;">Insights</div>
-        <div style="background:var(--card);border-radius:12px;padding:11px 12px;box-shadow:0 2px 12px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;">
-          <div style="width:26px;height:26px;border-radius:7px;background:#1E2636;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <div style="background:var(--card);border-radius:12px;padding:11px 12px;box-shadow:var(--shadow-card);display:flex;align-items:center;gap:10px;">
+          <div style="width:26px;height:26px;border-radius:7px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
           </div>
           <div style="flex:1;min-width:0;">
@@ -957,14 +1243,14 @@ body {
     <!-- Phone mockup -->
     <div style="width:280px;height:580px;background:var(--black);border-radius:32px;position:relative;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.06);flex-shrink:0;">
       <!-- Gradient background -->
-      <div style="position:absolute;inset:0;background:linear-gradient(to bottom, transparent 25%, #0E1117 55%),radial-gradient(ellipse at 2% 2%, #1E1828 0%, transparent 65%),radial-gradient(ellipse at 4% 22%, #1C2030 0%, transparent 60%),radial-gradient(ellipse at 50% 10%, #222638 0%, transparent 70%),radial-gradient(ellipse at 85% 1%, #2E2028 0%, transparent 65%),radial-gradient(ellipse at 87% 15%, #2A2030 0%, transparent 60%),radial-gradient(ellipse at 67% 36%, #242038 0%, transparent 65%),#0E1117;"></div>
+      <div style="position:absolute;inset:0;background:linear-gradient(to bottom, transparent 20%, #0E1117 65%),radial-gradient(ellipse at 70% 45%, rgba(255,218,185,0.12) 0%, transparent 60%),radial-gradient(ellipse at 2% 2%, #1E1828 0%, transparent 65%),radial-gradient(ellipse at 4% 22%, #1C2030 0%, transparent 60%),radial-gradient(ellipse at 50% 10%, #222638 0%, transparent 70%),radial-gradient(ellipse at 85% 1%, #2E2028 0%, transparent 65%),radial-gradient(ellipse at 87% 15%, #2A2030 0%, transparent 60%),radial-gradient(ellipse at 67% 36%, #242038 0%, transparent 65%),#0E1117;"></div>
 
       <!-- Content area -->
       <div style="position:absolute;inset:0;padding:40px 16px 70px;overflow-y:auto;z-index:1;">
         <!-- Header -->
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
           <div style="font-size:18px;font-weight:600;">Subjects</div>
-          <div style="width:26px;height:26px;border-radius:8px;background:var(--card);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.3);">
+          <div style="width:26px;height:26px;border-radius:8px;background:var(--card);display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-card);">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--white)" stroke-width="2" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
           </div>
         </div>
@@ -973,9 +1259,9 @@ body {
         <div style="display:flex;flex-direction:column;gap:8px;">
 
           <!-- Physics -->
-          <div style="background:var(--card);border-radius:14px;padding:12px;box-shadow:0 2px 12px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;">
+          <div style="background:var(--card);border-radius:14px;padding:12px;box-shadow:var(--shadow-card);display:flex;align-items:center;gap:10px;">
             <!-- Icon -->
-            <div style="width:34px;height:34px;border-radius:10px;background:#1E2636;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <div style="width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
             </div>
             <!-- Text -->
@@ -1002,8 +1288,8 @@ body {
           </div>
 
           <!-- Chemistry -->
-          <div style="background:var(--card);border-radius:14px;padding:12px;box-shadow:0 2px 12px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;">
-            <div style="width:34px;height:34px;border-radius:10px;background:#1E2627;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <div style="background:var(--card);border-radius:14px;padding:12px;box-shadow:var(--shadow-card);display:flex;align-items:center;gap:10px;">
+            <div style="width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v4H9z"/><path d="M7 7h10l2 13H5L7 7z"/></svg>
             </div>
             <div style="flex:1;min-width:0;">
@@ -1027,8 +1313,8 @@ body {
           </div>
 
           <!-- Maths -->
-          <div style="background:var(--card);border-radius:14px;padding:12px;box-shadow:0 2px 12px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;">
-            <div style="width:34px;height:34px;border-radius:10px;background:#262230;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <div style="background:var(--card);border-radius:14px;padding:12px;box-shadow:var(--shadow-card);display:flex;align-items:center;gap:10px;">
+            <div style="width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C084FC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4z"/><path d="M14 4h6v6h-6z"/><path d="M4 14h6v6H4z"/><path d="M17 14v6"/><path d="M14 17h6"/></svg>
             </div>
             <div style="flex:1;min-width:0;">
@@ -1052,8 +1338,8 @@ body {
           </div>
 
           <!-- Biology -->
-          <div style="background:var(--card);border-radius:14px;padding:12px;box-shadow:0 2px 12px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;">
-            <div style="width:34px;height:34px;border-radius:10px;background:#1E2822;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <div style="background:var(--card);border-radius:14px;padding:12px;box-shadow:var(--shadow-card);display:flex;align-items:center;gap:10px;">
+            <div style="width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 00-7 17"/><path d="M12 2v10"/><path d="M12 12l7 5"/><path d="M7 19a10 10 0 0010 0"/></svg>
             </div>
             <div style="flex:1;min-width:0;">
@@ -1116,8 +1402,655 @@ body {
   </div>
 </div>
 
+<!-- ============================================================
+     AUTH SCREENS — Sign In & Sign Up
+     ============================================================ -->
+<div class="section" id="auth">
+  <div class="section-badge">SCREENS</div>
+  <h2 class="section-title">Authentication</h2>
+  <p class="section-desc">Sign In and Sign Up screens. Clean, focused forms with minimal distractions. The sign-up flow leads into onboarding. Both screens share the same form language — card-2 inputs, accent CTA, bottom switch link.</p>
+
+  <div class="grid-2" style="gap:var(--sp-8);align-items:start;">
+
+    <!-- ─── SIGN IN ─── -->
+    <div class="subsection">
+      <div class="subsection-title">Sign In</div>
+      <div class="subsection-desc">Single-screen login. Vertically centered content. Minimal — just email, password, CTA, and a forgot password link.</div>
+
+      <!-- Phone Frame -->
+      <div style="width:320px;height:640px;background:var(--black);border-radius:36px;border:2px solid var(--track);overflow:hidden;position:relative;display:flex;flex-direction:column;">
+
+        <!-- Status bar area -->
+        <div style="height:48px;flex-shrink:0;"></div>
+
+        <!-- Centered content -->
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 28px;">
+
+          <!-- App icon / brand mark -->
+          <div style="width:48px;height:48px;border-radius:14px;background:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:24px;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--black)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>
+          </div>
+
+          <!-- Heading — H1: 28px / 700 / -0.02em -->
+          <div style="font-size:28px;font-weight:700;color:var(--white);letter-spacing:-0.02em;line-height:1.15;margin-bottom:6px;">Welcome</div>
+          <!-- Body: 15px / 400 -->
+          <div style="font-size:15px;font-weight:400;color:var(--gray);margin-bottom:32px;line-height:1.5;">Sign in to continue, or create an account below.</div>
+
+          <!-- Email field — bodySmall label: 13px / 400 -->
+          <div style="font-size:13px;font-weight:400;color:var(--gray);margin-bottom:6px;">Email</div>
+          <!-- Input: Body 15px / 400, card-2 bg, r-md -->
+          <div style="background:var(--card-2);border-radius:var(--r-md);padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;">
+            <div style="font-size:15px;font-weight:400;color:var(--gray-dark);">Enter your email</div>
+          </div>
+
+          <!-- Password field -->
+          <div style="font-size:13px;font-weight:400;color:var(--gray);margin-bottom:6px;">Password</div>
+          <div style="background:var(--card-2);border-radius:var(--r-md);padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;">
+            <div style="font-size:15px;font-weight:400;color:var(--gray-dark);">Enter your password</div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gray-dark)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </div>
+
+          <!-- Forgot password — Small: 13px / 600 (semibold link) -->
+          <div style="text-align:right;margin-bottom:28px;">
+            <span style="font-size:13px;font-weight:600;color:var(--accent);cursor:pointer;">Forgot Password?</span>
+          </div>
+
+          <!-- Sign In button — Button: 15px / 600 -->
+          <div style="background:var(--accent);border-radius:var(--r-md);padding:16px;text-align:center;cursor:pointer;box-shadow:var(--shadow-glow);">
+            <div style="font-size:15px;font-weight:600;color:var(--black);">Sign In</div>
+          </div>
+        </div>
+
+        <!-- Bottom link — Body: 15px / 400 + 600 for link -->
+        <div style="padding:24px 28px 36px;text-align:center;">
+          <span style="font-size:15px;font-weight:400;color:var(--gray);">Don't have an account? </span>
+          <span style="font-size:15px;font-weight:600;color:var(--accent);cursor:pointer;">Sign Up</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── SIGN UP ─── -->
+    <div class="subsection">
+      <div class="subsection-title">Sign Up</div>
+      <div class="subsection-desc">First step of onboarding. Collects name, email, password. Progress bar at top indicates this is step 1 of the flow. Scrollable for smaller screens.</div>
+
+      <!-- Phone Frame -->
+      <div style="width:320px;height:640px;background:var(--black);border-radius:36px;border:2px solid var(--track);overflow:hidden;position:relative;display:flex;flex-direction:column;">
+
+        <!-- Status bar area -->
+        <div style="height:48px;flex-shrink:0;"></div>
+
+        <!-- Progress bar (step 1 of 5) -->
+        <div style="padding:0 28px 16px;display:flex;gap:4px;">
+          <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+          <div style="flex:1;height:3px;border-radius:2px;background:var(--track);"></div>
+          <div style="flex:1;height:3px;border-radius:2px;background:var(--track);"></div>
+          <div style="flex:1;height:3px;border-radius:2px;background:var(--track);"></div>
+          <div style="flex:1;height:3px;border-radius:2px;background:var(--track);"></div>
+        </div>
+
+        <!-- Content -->
+        <div style="flex:1;padding:0 28px;overflow-y:auto;">
+
+          <!-- Heading — H2: 22px / 600 (fits two lines in phone frame) -->
+          <div style="font-size:22px;font-weight:600;color:var(--white);line-height:1.35;margin-bottom:28px;">Welcome to Study Tracker.<br>Let's get you set up.</div>
+
+          <!-- Full Name — bodySmall label: 13px / 400 -->
+          <div style="font-size:13px;font-weight:400;color:var(--gray);margin-bottom:6px;">Full Name</div>
+          <div style="background:var(--card-2);border-radius:var(--r-md);padding:14px 16px;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;">
+            <div style="font-size:15px;font-weight:400;color:var(--gray-dark);">Enter your full name</div>
+          </div>
+          <!-- Caption: 11px / 500 -->
+          <div style="text-align:right;font-size:11px;font-weight:500;color:var(--gray-dark);margin-bottom:14px;">0/30</div>
+
+          <!-- Email -->
+          <div style="font-size:13px;font-weight:400;color:var(--gray);margin-bottom:6px;">Email</div>
+          <div style="background:var(--card-2);border-radius:var(--r-md);padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;">
+            <div style="font-size:15px;font-weight:400;color:var(--gray-dark);">Enter your email</div>
+          </div>
+
+          <!-- Password -->
+          <div style="font-size:13px;font-weight:400;color:var(--gray);margin-bottom:6px;">Password</div>
+          <div style="background:var(--card-2);border-radius:var(--r-md);padding:14px 16px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;">
+            <div style="font-size:15px;font-weight:400;color:var(--gray-dark);">At least 8 characters</div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gray-dark)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </div>
+          <!-- Small: 13px / 400 -->
+          <div style="font-size:13px;font-weight:400;color:var(--gray-dark);margin-bottom:24px;line-height:1.4;">Must be 8+ characters with an uppercase letter and a number.</div>
+
+          <!-- Continue button — Button: 15px / 600 -->
+          <div style="background:var(--accent);border-radius:var(--r-md);padding:16px;text-align:center;cursor:pointer;box-shadow:var(--shadow-glow);">
+            <div style="font-size:15px;font-weight:600;color:var(--black);">Continue</div>
+          </div>
+        </div>
+
+        <!-- Bottom link — Body: 15px / 400 + 600 for link -->
+        <div style="padding:20px 28px 36px;text-align:center;">
+          <span style="font-size:15px;font-weight:400;color:var(--gray);">Already have an account? </span>
+          <span style="font-size:15px;font-weight:600;color:var(--accent);cursor:pointer;">Sign In</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Annotations -->
+  <div style="display:flex;flex-direction:column;gap:var(--sp-5);padding-top:var(--sp-6);">
+    <div class="rationale"><strong>Typography mapping:</strong> Every element maps to the type scale — H1 (28px/700) for sign-in heading, H2 (22px/600) for sign-up heading (fits two lines), bodySmall (13px/400) for field labels, Body (15px/400) for input placeholders and subtitles, bodySmall (13px/400) for password hint, Caption (11px/500) for char counter, Button (15px/600) for CTAs. No custom sizes.</div>
+    <div class="rationale"><strong>Brand mark:</strong> Small app icon (48px rounded-square, accent bg) anchors the sign-in screen. Gives identity without a large logo. Not shown on sign-up since the progress bar takes that role.</div>
+    <div class="rationale"><strong>Input labels:</strong> bodySmall (13px/400) in gray. Simple, readable, consistent with every other form in the app (modals, settings sub-pages, forgot-password). Card-2 background inputs with no visible border (border only appears on focus).</div>
+    <div class="rationale"><strong>Vertical centering:</strong> Sign-in content is vertically centered in the viewport for a calm, focused feel. Sign-up scrolls since it has more fields + progress bar.</div>
+    <div class="rationale"><strong>Heading choice:</strong> Sign-in uses H1 (28px) — it's the primary screen title, one line. Sign-up uses H2 (22px) — wraps to two lines in the phone frame and sits below the progress bar, so a slightly smaller size keeps the visual balance.</div>
+    <div class="rationale"><strong>Welcome text:</strong> "Welcome" is universal — works for first-time users and returning users alike. The subtitle "Sign in to continue, or create an account below" covers both cases without assuming.</div>
+    <div class="rationale"><strong>CTA:</strong> Full-width accent button with glow shadow. Button token (15px/600). "Sign In" / "Continue" — action-oriented labels. Sign-up says "Continue" because it leads to onboarding, not a final action.</div>
+    <div class="rationale"><strong>Switch link:</strong> Pinned to the bottom of the screen on both. Body (15px) with 400 weight for gray text + 600 for accent link. `replace` navigation (not push) to avoid stacking auth screens.</div>
+    <div class="rationale"><strong>Password field:</strong> Eye toggle icon on the right. Same card-2 input style. Hint text (Small 13px/400) below on sign-up only.</div>
+    <div class="rationale"><strong>Progress bar:</strong> Sign-up shows step 1 of 5 (sign-up → boards → subjects → timezone → complete). Thin 3px segments — accent for active, track for remaining.</div>
+  </div>
+</div>
+
+<!-- ============================================================
+     SECTION: ONBOARDING FLOW REDESIGN
+     ============================================================ -->
+<div class="section" id="onboarding-redesign">
+  <div class="section-badge">Onboarding</div>
+  <div class="section-title">Onboarding Flow Redesign</div>
+  <div class="section-desc">
+    5-step onboarding: Basic Info (sign-up) → Exam Board → Pick Subjects → Timezone → All Set.
+    Each step shares a consistent layout: progress bar at top, back arrow + heading + subtitle, sticky footer with CTA.
+    Auto-detect timezone to reduce friction. Boards always expanded. Subject list is flat (no nested scroll).
+  </div>
+
+  <!-- ==================== STEP 2: EXAM BOARD ==================== -->
+  <div class="subsection">
+    <div class="subsection-title">Step 2 — Exam Board</div>
+    <div class="subsection-desc">User selects which exam boards and tiers they're studying. Boards are always expanded (no accordion). Tiers are pill-shaped chips — tap to toggle. Skip option for users who want to add subjects manually later.</div>
+
+    <div style="display:flex;gap:var(--sp-8);flex-wrap:wrap;">
+      <!-- Phone frame -->
+      <div style="width:375px;min-height:720px;background:var(--black);border-radius:var(--r-2xl);overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow-card);">
+
+        <!-- Progress bar -->
+        <div style="padding:16px 24px 12px;">
+          <!-- Step labels -->
+          <div style="display:flex;margin-bottom:8px;">
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:600;color:var(--gray-dark);">1. Basic Info</div>
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:700;color:var(--white);">2. Subjects</div>
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:500;color:var(--gray-dark);">3. Timezone</div>
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:500;color:var(--gray-dark);">4. Let's Go!</div>
+          </div>
+          <!-- Track segments -->
+          <div style="display:flex;gap:4px;">
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--track);"></div>
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--track);"></div>
+          </div>
+        </div>
+
+        <!-- Header -->
+        <div style="padding:4px 24px 16px;">
+          <!-- Back arrow -->
+          <div style="width:36px;height:36px;display:flex;align-items:center;margin-bottom:12px;margin-left:-6px;">
+            <svg width="24" height="24" fill="none" stroke="var(--white)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
+          </div>
+          <!-- H1: 28px/700 -->
+          <div style="font-size:28px;font-weight:700;color:var(--white);letter-spacing:-0.02em;margin-bottom:6px;">What are you studying?</div>
+          <!-- Body: 15px/400 -->
+          <div style="font-size:15px;font-weight:400;color:var(--gray);line-height:1.5;">Select all the exam boards and levels you're currently taking.</div>
+        </div>
+
+        <!-- Content area -->
+        <div style="flex:1;padding:0 24px;overflow-y:auto;">
+
+          <!-- Board 1: Cambridge — Always expanded -->
+          <div style="background:var(--card);border-radius:var(--r-md);padding:16px;margin-bottom:12px;">
+            <!-- Board name — H3: 17px/600 -->
+            <div style="font-size:17px;font-weight:600;color:var(--white);margin-bottom:12px;">Cambridge International</div>
+            <!-- Tier chips -->
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <!-- Selected chip -->
+              <div style="background:var(--accent);border-radius:var(--r-md);padding:10px 18px;cursor:pointer;">
+                <div style="font-size:15px;font-weight:600;color:var(--black);">IGCSE</div>
+              </div>
+              <!-- Selected chip -->
+              <div style="background:var(--accent);border-radius:var(--r-md);padding:10px 18px;cursor:pointer;">
+                <div style="font-size:15px;font-weight:600;color:var(--black);">AS Level</div>
+              </div>
+              <!-- Unselected chip -->
+              <div style="background:var(--card);border:1px solid var(--track);border-radius:var(--r-md);padding:10px 18px;cursor:pointer;">
+                <div style="font-size:15px;font-weight:600;color:var(--white);">A2 Level</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Board 2: Edexcel — Always expanded -->
+          <div style="background:var(--card);border-radius:var(--r-md);padding:16px;margin-bottom:12px;">
+            <div style="font-size:17px;font-weight:600;color:var(--white);margin-bottom:12px;">Edexcel International</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <div style="background:var(--card);border:1px solid var(--track);border-radius:var(--r-md);padding:10px 18px;cursor:pointer;">
+                <div style="font-size:15px;font-weight:600;color:var(--white);">IGCSE</div>
+              </div>
+              <div style="background:var(--card);border:1px solid var(--track);border-radius:var(--r-md);padding:10px 18px;cursor:pointer;">
+                <div style="font-size:15px;font-weight:600;color:var(--white);">AS Level</div>
+              </div>
+              <div style="background:var(--card);border:1px solid var(--track);border-radius:var(--r-md);padding:10px 18px;cursor:pointer;">
+                <div style="font-size:15px;font-weight:600;color:var(--white);">A Level</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Footer -->
+        <div style="padding:12px 24px 24px;border-top:1px solid var(--track);">
+          <!-- Skip -->
+          <div style="text-align:center;margin-bottom:12px;">
+            <div style="font-size:11px;font-weight:500;color:var(--gray-dark);margin-bottom:6px;">You can always add subjects later in Settings</div>
+            <div style="font-size:13px;font-weight:600;color:var(--gray);cursor:pointer;">Skip for now</div>
+          </div>
+          <!-- CTA -->
+          <div style="background:var(--accent);border-radius:var(--r-md);height:56px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;box-shadow:var(--shadow-glow);">
+            <div style="font-size:15px;font-weight:600;color:var(--black);">Continue</div>
+            <svg width="20" height="20" fill="none" stroke="var(--black)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Annotations -->
+      <div style="flex:1;min-width:280px;display:flex;flex-direction:column;gap:var(--sp-4);">
+        <div class="rationale"><strong>Always expanded:</strong> No accordion — boards are always visible with their tiers. Most users have 1-2 boards max, so collapsing adds friction without saving space. Reduces taps from 3 (expand → select → continue) to 2 (select → continue).</div>
+        <div class="rationale"><strong>Chip selection:</strong> Tier chips use bodyBold (15px/600). Selected = accent bg + black text (solid fill). Unselected = card bg + track border + white text. Clear visual distinction without checkmarks or radio buttons.</div>
+        <div class="rationale"><strong>Board names:</strong> H3 (17px/600) — same as modal titles elsewhere in the app. Each board is a card with subtle elevation.</div>
+        <div class="rationale"><strong>Skip path:</strong> "Skip for now" is secondary text (13px/600 gray) — visible but not competing with the primary CTA. The helper note (11px/500) explains they can add later. Skip goes directly to timezone step.</div>
+        <div class="rationale"><strong>Progress bar:</strong> Steps 1 (Basic Info) is complete (accent filled). Step 2 (Subjects) is active (accent filled, bold label). Steps 3-4 are unfilled (track). Boards and subject picking share the "Subjects" step — no confusion about sub-steps.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STEP 3: PICK SUBJECTS ==================== -->
+  <div class="subsection">
+    <div class="subsection-title">Step 3 — Pick Subjects</div>
+    <div class="subsection-desc">Flat subject list grouped by board/tier. Search bar at top filters across all groups. Selected subjects get a left accent bar + check circle. Floating pill shows count. No nested scroll — one continuous list.</div>
+
+    <div style="display:flex;gap:var(--sp-8);flex-wrap:wrap;">
+      <!-- Phone frame -->
+      <div style="width:375px;min-height:720px;background:var(--black);border-radius:var(--r-2xl);overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow-card);">
+
+        <!-- Progress bar (same as step 2) -->
+        <div style="padding:16px 24px 12px;">
+          <div style="display:flex;margin-bottom:8px;">
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:600;color:var(--gray-dark);">1. Basic Info</div>
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:700;color:var(--white);">2. Subjects</div>
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:500;color:var(--gray-dark);">3. Timezone</div>
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:500;color:var(--gray-dark);">4. Let's Go!</div>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--track);"></div>
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--track);"></div>
+          </div>
+        </div>
+
+        <!-- Header -->
+        <div style="padding:4px 24px 12px;">
+          <div style="width:36px;height:36px;display:flex;align-items:center;margin-bottom:12px;margin-left:-6px;">
+            <svg width="24" height="24" fill="none" stroke="var(--white)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
+          </div>
+          <div style="font-size:28px;font-weight:700;color:var(--white);letter-spacing:-0.02em;margin-bottom:6px;">Pick your subjects</div>
+          <div style="font-size:15px;font-weight:400;color:var(--gray);line-height:1.5;">Select the subjects you want to track.</div>
+        </div>
+
+        <!-- Search bar -->
+        <div style="padding:0 24px 8px;">
+          <div style="display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--track);border-radius:var(--r-sm);padding:0 16px;">
+            <svg width="18" height="18" fill="none" stroke="var(--gray)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <div style="flex:1;padding:12px 0;font-size:15px;font-weight:400;color:var(--gray-dark);">Search subjects...</div>
+          </div>
+        </div>
+
+        <!-- Subject list (flat, scrollable) -->
+        <div style="flex:1;overflow-y:auto;">
+
+          <!-- Section header: CIE IGCSE -->
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 24px;">
+            <div style="font-size:15px;font-weight:700;color:var(--white);">CIE IGCSE</div>
+            <div style="background:var(--track);border-radius:999px;padding:2px 10px;">
+              <div style="font-size:11px;font-weight:600;color:var(--white);">24</div>
+            </div>
+          </div>
+
+          <!-- Subject row: selected -->
+          <div style="display:flex;align-items:center;padding:14px 24px;border-bottom:1px solid var(--track);background:rgba(255,255,255,0.03);border-left:3px solid var(--accent);">
+            <div style="flex:1;margin-right:16px;">
+              <div style="font-size:15px;font-weight:400;color:var(--white);">Mathematics</div>
+              <div style="font-size:11px;font-weight:500;color:var(--gray-dark);margin-top:2px;">0580 · Syllabus 2025</div>
+            </div>
+            <div style="width:20px;height:20px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center;">
+              <svg width="12" height="12" fill="none" stroke="var(--black)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="1.5,6 5,9.5 10.5,2.5"/></svg>
+            </div>
+          </div>
+
+          <!-- Subject row: selected -->
+          <div style="display:flex;align-items:center;padding:14px 24px;border-bottom:1px solid var(--track);background:rgba(255,255,255,0.03);border-left:3px solid var(--accent);">
+            <div style="flex:1;margin-right:16px;">
+              <div style="font-size:15px;font-weight:400;color:var(--white);">Physics</div>
+              <div style="font-size:11px;font-weight:500;color:var(--gray-dark);margin-top:2px;">0625 · Syllabus 2025</div>
+            </div>
+            <div style="width:20px;height:20px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center;">
+              <svg width="12" height="12" fill="none" stroke="var(--black)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="1.5,6 5,9.5 10.5,2.5"/></svg>
+            </div>
+          </div>
+
+          <!-- Subject row: unselected -->
+          <div style="display:flex;align-items:center;padding:14px 24px;border-bottom:1px solid var(--track);">
+            <div style="flex:1;margin-right:16px;">
+              <div style="font-size:15px;font-weight:400;color:var(--white);">Chemistry</div>
+              <div style="font-size:11px;font-weight:500;color:var(--gray-dark);margin-top:2px;">0620 · Syllabus 2025</div>
+            </div>
+          </div>
+
+          <!-- Subject row: unselected -->
+          <div style="display:flex;align-items:center;padding:14px 24px;border-bottom:1px solid var(--track);">
+            <div style="flex:1;margin-right:16px;">
+              <div style="font-size:15px;font-weight:400;color:var(--white);">Biology</div>
+              <div style="font-size:11px;font-weight:500;color:var(--gray-dark);margin-top:2px;">0610 · Syllabus 2025</div>
+            </div>
+          </div>
+
+          <!-- Subject row: unselected -->
+          <div style="display:flex;align-items:center;padding:14px 24px;border-bottom:1px solid var(--track);">
+            <div style="flex:1;margin-right:16px;">
+              <div style="font-size:15px;font-weight:400;color:var(--white);">English Language</div>
+              <div style="font-size:11px;font-weight:500;color:var(--gray-dark);margin-top:2px;">0500 · Syllabus 2025</div>
+            </div>
+          </div>
+
+          <!-- Section header: CIE AS Level -->
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 24px;margin-top:4px;">
+            <div style="font-size:15px;font-weight:700;color:var(--white);">CIE AS Level</div>
+            <div style="background:var(--track);border-radius:999px;padding:2px 10px;">
+              <div style="font-size:11px;font-weight:600;color:var(--white);">18</div>
+            </div>
+          </div>
+
+          <!-- Subject row: selected -->
+          <div style="display:flex;align-items:center;padding:14px 24px;border-bottom:1px solid var(--track);background:rgba(255,255,255,0.03);border-left:3px solid var(--accent);">
+            <div style="flex:1;margin-right:16px;">
+              <div style="font-size:15px;font-weight:400;color:var(--white);">Mathematics</div>
+              <div style="font-size:11px;font-weight:500;color:var(--gray-dark);margin-top:2px;">9709 · Syllabus 2025</div>
+            </div>
+            <div style="width:20px;height:20px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center;">
+              <svg width="12" height="12" fill="none" stroke="var(--black)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="1.5,6 5,9.5 10.5,2.5"/></svg>
+            </div>
+          </div>
+
+          <!-- Subject row: unselected -->
+          <div style="display:flex;align-items:center;padding:14px 24px;border-bottom:1px solid var(--track);">
+            <div style="flex:1;margin-right:16px;">
+              <div style="font-size:15px;font-weight:400;color:var(--white);">Physics</div>
+              <div style="font-size:11px;font-weight:500;color:var(--gray-dark);margin-top:2px;">9702 · Syllabus 2025</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div style="padding:12px 24px 24px;border-top:1px solid var(--track);">
+          <div style="text-align:center;margin-bottom:12px;">
+            <div style="font-size:11px;font-weight:500;color:var(--gray-dark);margin-bottom:6px;">You can always add subjects later in Settings</div>
+            <div style="font-size:13px;font-weight:600;color:var(--gray);cursor:pointer;">Skip for now</div>
+          </div>
+          <!-- CTA with count -->
+          <div style="background:var(--accent);border-radius:var(--r-md);height:56px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;box-shadow:var(--shadow-glow);">
+            <div style="font-size:15px;font-weight:600;color:var(--black);">Continue (3 selected)</div>
+            <svg width="20" height="20" fill="none" stroke="var(--black)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Annotations -->
+      <div style="flex:1;min-width:280px;display:flex;flex-direction:column;gap:var(--sp-4);">
+        <div class="rationale"><strong>Flat list:</strong> No nested ScrollView. All subjects render in a single flat ScrollView grouped by section headers. Section headers stick to the top naturally. Much smoother scroll performance on low-end devices.</div>
+        <div class="rationale"><strong>Section headers:</strong> bodyBold (15px/700) for group title ("CIE IGCSE"). Count badge shows total subjects in that group — helps users gauge how many options exist without expanding.</div>
+        <div class="rationale"><strong>Subject rows:</strong> Body (15px/400) for name. Caption meta (11px/500) shows subject code + syllabus year. Selected rows get a subtle tinted background (3% white) + 3px accent left bar + check circle. Unselected rows are plain — no empty circle, just absence of check.</div>
+        <div class="rationale"><strong>Search:</strong> Search bar sits below the header, above the list. Filters across all sections in real-time. If no results, show an empty state. Uses card bg + track border, same as current implementation.</div>
+        <div class="rationale"><strong>CTA with count:</strong> "Continue (3 selected)" — shows selection count inline on the button. When 0 selected, button is disabled (opacity 0.35) and just says "Continue". Removes need for a separate floating pill.</div>
+        <div class="rationale"><strong>Same progress step:</strong> Both board and subject screens show step 2 ("Subjects") active in the progress bar. This groups them logically — the user is still in the "choosing subjects" phase.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STEP 4: TIMEZONE ==================== -->
+  <div class="subsection">
+    <div class="subsection-title">Step 4 — Timezone</div>
+    <div class="subsection-desc">Auto-detect the user's timezone on mount. Show the detected timezone prominently with a "Detected automatically" badge. Below, offer a manual override list for the 6 common timezones. If auto-detect matches one, pre-select it.</div>
+
+    <div style="display:flex;gap:var(--sp-8);flex-wrap:wrap;">
+      <!-- Phone frame -->
+      <div style="width:375px;min-height:720px;background:var(--black);border-radius:var(--r-2xl);overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow-card);">
+
+        <!-- Progress bar -->
+        <div style="padding:16px 24px 12px;">
+          <div style="display:flex;margin-bottom:8px;">
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:600;color:var(--gray-dark);">1. Basic Info</div>
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:600;color:var(--gray-dark);">2. Subjects</div>
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:700;color:var(--white);">3. Timezone</div>
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:500;color:var(--gray-dark);">4. Let's Go!</div>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--track);"></div>
+          </div>
+        </div>
+
+        <!-- Header -->
+        <div style="padding:4px 24px 16px;">
+          <div style="width:36px;height:36px;display:flex;align-items:center;margin-bottom:12px;margin-left:-6px;">
+            <svg width="24" height="24" fill="none" stroke="var(--white)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
+          </div>
+          <div style="font-size:28px;font-weight:700;color:var(--white);letter-spacing:-0.02em;margin-bottom:6px;">Where are you based?</div>
+          <div style="font-size:15px;font-weight:400;color:var(--gray);line-height:1.5;">We reset your daily goals at midnight in your timezone.</div>
+        </div>
+
+        <!-- Content -->
+        <div style="flex:1;padding:0 24px;">
+
+          <!-- Auto-detected card -->
+          <div style="background:var(--card);border:1px solid var(--accent);border-radius:var(--r-md);padding:16px;margin-bottom:20px;position:relative;">
+            <!-- Badge -->
+            <div style="position:absolute;top:-10px;left:16px;background:var(--accent);border-radius:999px;padding:3px 12px;">
+              <div style="font-size:10px;font-weight:600;color:var(--black);text-transform:uppercase;letter-spacing:0.04em;">Detected automatically</div>
+            </div>
+            <!-- Radio + label -->
+            <div style="display:flex;align-items:center;gap:12px;margin-top:6px;">
+              <div style="width:22px;height:22px;border-radius:11px;border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;">
+                <div style="width:12px;height:12px;border-radius:6px;background:var(--accent);"></div>
+              </div>
+              <div>
+                <div style="font-size:15px;font-weight:600;color:var(--accent);">Sri Lanka / India (GMT+5:30)</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Divider label -->
+          <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:var(--gray-dark);margin-bottom:12px;">Or select manually</div>
+
+          <!-- Manual timezone options -->
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <!-- Unselected -->
+            <div style="background:var(--card);border:1px solid var(--track);border-radius:var(--r-md);padding:14px 16px;cursor:pointer;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="width:22px;height:22px;border-radius:11px;border:2px solid var(--track);"></div>
+                <div style="font-size:15px;font-weight:400;color:var(--white);">UK (GMT)</div>
+              </div>
+            </div>
+            <!-- Unselected -->
+            <div style="background:var(--card);border:1px solid var(--track);border-radius:var(--r-md);padding:14px 16px;cursor:pointer;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="width:22px;height:22px;border-radius:11px;border:2px solid var(--track);"></div>
+                <div style="font-size:15px;font-weight:400;color:var(--white);">UAE (GMT+4)</div>
+              </div>
+            </div>
+            <!-- Unselected -->
+            <div style="background:var(--card);border:1px solid var(--track);border-radius:var(--r-md);padding:14px 16px;cursor:pointer;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="width:22px;height:22px;border-radius:11px;border:2px solid var(--track);"></div>
+                <div style="font-size:15px;font-weight:400;color:var(--white);">Singapore (GMT+8)</div>
+              </div>
+            </div>
+            <!-- Unselected -->
+            <div style="background:var(--card);border:1px solid var(--track);border-radius:var(--r-md);padding:14px 16px;cursor:pointer;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="width:22px;height:22px;border-radius:11px;border:2px solid var(--track);"></div>
+                <div style="font-size:15px;font-weight:400;color:var(--white);">US Eastern (GMT-5)</div>
+              </div>
+            </div>
+            <!-- Unselected -->
+            <div style="background:var(--card);border:1px solid var(--track);border-radius:var(--r-md);padding:14px 16px;cursor:pointer;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="width:22px;height:22px;border-radius:11px;border:2px solid var(--track);"></div>
+                <div style="font-size:15px;font-weight:400;color:var(--white);">US Pacific (GMT-8)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div style="padding:12px 24px 24px;border-top:1px solid var(--track);">
+          <div style="background:var(--accent);border-radius:var(--r-md);height:56px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;box-shadow:var(--shadow-glow);">
+            <div style="font-size:15px;font-weight:600;color:var(--black);">Continue</div>
+            <svg width="20" height="20" fill="none" stroke="var(--black)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Annotations -->
+      <div style="flex:1;min-width:280px;display:flex;flex-direction:column;gap:var(--sp-4);">
+        <div class="rationale"><strong>Auto-detect:</strong> On mount, use `Intl.DateTimeFormat().resolvedOptions().timeZone` to get the IANA timezone, then map to the nearest GMT offset from the preset list. Pre-select it and show the "Detected automatically" badge. Reduces friction to zero for most users — they just tap Continue.</div>
+        <div class="rationale"><strong>Detected card:</strong> Accent border highlights the auto-detected option. A floating pill badge ("Detected automatically") in overline style (10px/600/uppercase) sits on the top edge. Radio is pre-filled. Label is bodyBold in accent color.</div>
+        <div class="rationale"><strong>Manual override:</strong> "Or select manually" divider in overline style separates auto from manual. All 6 timezone options listed below with radio buttons. Tapping one deselects the auto-detected and selects the manual choice. Same radio button pattern as current implementation.</div>
+        <div class="rationale"><strong>No skip:</strong> Timezone is required — it affects daily reset. The button is always enabled since auto-detect pre-selects a value. If auto-detect fails (unlikely), fall back to unselected state with button disabled.</div>
+        <div class="rationale"><strong>Layout:</strong> Same header pattern as other steps (back arrow + H1 + subtitle). Footer has just the CTA — no skip option here since timezone is required and auto-detected.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STEP 5: ALL SET ==================== -->
+  <div class="subsection">
+    <div class="subsection-title">Step 5 — All Set!</div>
+    <div class="subsection-desc">Three states: saving (spinner), done (success), error (retry). The success state shows a large icon, motivational copy, and a summary of what was set up. The CTA takes them to the home screen.</div>
+
+    <div style="display:flex;gap:var(--sp-8);flex-wrap:wrap;">
+
+      <!-- Phone frame: SAVING state -->
+      <div style="width:375px;min-height:720px;background:var(--black);border-radius:var(--r-2xl);overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow-card);">
+        <!-- Progress bar -->
+        <div style="padding:16px 24px 12px;">
+          <div style="display:flex;margin-bottom:8px;">
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:600;color:var(--gray-dark);">1. Basic Info</div>
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:600;color:var(--gray-dark);">2. Subjects</div>
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:600;color:var(--gray-dark);">3. Timezone</div>
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:700;color:var(--white);">4. Let's Go!</div>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+          </div>
+        </div>
+
+        <!-- Centered content: Saving -->
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 48px;">
+          <!-- Spinner placeholder -->
+          <div style="width:48px;height:48px;border-radius:24px;border:3px solid var(--track);border-top-color:var(--accent);margin-bottom:24px;animation:spin 1s linear infinite;"></div>
+          <div style="font-size:15px;font-weight:400;color:var(--gray);text-align:center;">Setting up your study tracker...</div>
+        </div>
+      </div>
+
+      <!-- Phone frame: SUCCESS state -->
+      <div style="width:375px;min-height:720px;background:var(--black);border-radius:var(--r-2xl);overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow-card);">
+        <!-- Progress bar -->
+        <div style="padding:16px 24px 12px;">
+          <div style="display:flex;margin-bottom:8px;">
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:600;color:var(--gray-dark);">1. Basic Info</div>
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:600;color:var(--gray-dark);">2. Subjects</div>
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:600;color:var(--gray-dark);">3. Timezone</div>
+            <div style="flex:1;text-align:center;font-size:11px;font-weight:700;color:var(--white);">4. Let's Go!</div>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+            <div style="flex:1;height:3px;border-radius:2px;background:var(--accent);"></div>
+          </div>
+        </div>
+
+        <!-- Centered content: Success -->
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 48px;">
+          <!-- Success icon -->
+          <div style="width:96px;height:96px;border-radius:48px;background:var(--green);display:flex;align-items:center;justify-content:center;margin-bottom:28px;box-shadow:0 8px 32px rgba(52,211,153,0.25);">
+            <svg width="48" height="48" fill="none" stroke="#FFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M34 18 22 30l-6-6"/><path d="M24 44c11.046 0 20-8.954 20-20S35.046 4 24 4 4 12.954 4 24s8.954 20 20 20z" opacity="0"/></svg>
+          </div>
+          <!-- H1: 28px/700 -->
+          <div style="font-size:28px;font-weight:700;color:var(--white);text-align:center;margin-bottom:8px;letter-spacing:-0.02em;">You're all set!</div>
+          <!-- Body: 15px/400 -->
+          <div style="font-size:15px;font-weight:400;color:var(--gray);text-align:center;line-height:1.6;">Your subjects and chapters are ready. Time to start crushing those exams.</div>
+
+          <!-- Setup summary pills -->
+          <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:24px;">
+            <div style="background:var(--card);border-radius:999px;padding:6px 14px;display:flex;align-items:center;gap:6px;">
+              <div style="width:6px;height:6px;border-radius:3px;background:var(--green);"></div>
+              <div style="font-size:13px;font-weight:500;color:var(--gray-light);">3 subjects</div>
+            </div>
+            <div style="background:var(--card);border-radius:999px;padding:6px 14px;display:flex;align-items:center;gap:6px;">
+              <div style="width:6px;height:6px;border-radius:3px;background:var(--green);"></div>
+              <div style="font-size:13px;font-weight:500;color:var(--gray-light);">12 chapters</div>
+            </div>
+            <div style="background:var(--card);border-radius:999px;padding:6px 14px;display:flex;align-items:center;gap:6px;">
+              <div style="width:6px;height:6px;border-radius:3px;background:var(--green);"></div>
+              <div style="font-size:13px;font-weight:500;color:var(--gray-light);">GMT+5:30</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div style="padding:12px 24px 24px;">
+          <div style="background:var(--accent);border-radius:var(--r-md);height:56px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;box-shadow:var(--shadow-glow);">
+            <div style="font-size:15px;font-weight:600;color:var(--black);">Let's crush it!</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Annotations -->
+      <div style="flex:1;min-width:280px;display:flex;flex-direction:column;gap:var(--sp-4);">
+        <div class="rationale"><strong>Saving state:</strong> Simple spinner + body text. No back button — the process is in-flight. Progress bar shows all 4 segments filled. User waits 1-3 seconds typically.</div>
+        <div class="rationale"><strong>Success state:</strong> Large green circle (96px) with a rocket or checkmark icon. H1 "You're all set!" + supportive body copy. No back button here either — it's a terminus screen.</div>
+        <div class="rationale"><strong>Summary pills:</strong> Three small pills below the copy showing what was set up: "3 subjects", "12 chapters", "GMT+5:30". Green dots + bodySmall (13px/500). Gives a sense of accomplishment and confirms the setup was saved. If user skipped subjects, show "0 subjects" or hide the pill.</div>
+        <div class="rationale"><strong>CTA:</strong> "Let's crush it!" — motivational, action-oriented. Uses `router.replace` to clear the auth stack. No emoji in code — just text (the current code has a rocket emoji which is fine for personality).</div>
+        <div class="rationale"><strong>Error state (not shown):</strong> Same centered layout. Red H1 "Oops!", body text with error message, destructive-red "Try Again" button. Same as current implementation — it works well.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Spinner animation -->
+  <style>@keyframes spin { to { transform: rotate(360deg); } }</style>
+
+  <!-- Overall flow annotations -->
+  <div style="display:flex;flex-direction:column;gap:var(--sp-5);padding-top:var(--sp-6);">
+    <div class="rationale"><strong>Flow overview:</strong> Sign-up (step 1) → Boards (step 2a) → Subjects (step 2b) → Timezone (step 3) → Complete (step 4). The progress bar has 4 segments, not 5 — boards and subjects share the "Subjects" step since they're logically grouped. This avoids a 5-segment bar that feels overwhelming on a phone screen.</div>
+    <div class="rationale"><strong>Consistent layout:</strong> Every step follows the same structure: progress bar → back arrow → H1 title (28px/700) → Body subtitle (15px/400) → content area → sticky footer with CTA. This creates muscle memory — users always know where to look.</div>
+    <div class="rationale"><strong>Typography tokens:</strong> H1 for page titles, H3 for card/group headers, bodyBold for chip labels and section titles, Body for options and subtitles, overline for divider labels and badges, Caption for metadata. All mapped to the existing type scale — no custom sizes.</div>
+    <div class="rationale"><strong>Skip vs required:</strong> Boards and subjects have a skip option (user can add later). Timezone does NOT have skip — it's auto-detected so there's no friction, and it's required for daily reset logic.</div>
+    <div class="rationale"><strong>Navigation:</strong> Back arrow on every step (except completion). Uses `router.back()` to go to previous screen. Skip on boards jumps to timezone (skipping subjects). Skip on subjects goes to timezone normally. All forward navigation uses `router.push()`, completion uses `router.replace()` to clear the stack.</div>
+    <div class="rationale"><strong>Inline font cleanup:</strong> Current code uses inline `FontFamily.medium`, `FontFamily.semiBold` etc. in step1/step2 skip text and section headers. These should be converted to Typography tokens (Caption for skip note, bodySmallBold for skip link, bodyBold for section titles, Caption for count badges).</div>
+  </div>
+</div>
+
 <!-- Footer -->
-<div style="text-align:center;padding:var(--sp-12) 0;color:var(--gray-dark);font-size:13px;">Recall Design System v3 · 2026</div>
+<div style="text-align:center;padding:var(--sp-12) 0;color:var(--gray-dark);font-size:13px;">Recall Design System v3 · Glow Core Midnight · 2026</div>
 
 </main>
 </div>

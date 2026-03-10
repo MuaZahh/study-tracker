@@ -147,28 +147,28 @@ export default function SubjectDetailScreen() {
   const [showAddFlashcard, setShowAddFlashcard] = useState(false);
   const [editingFlashcard, setEditingFlashcard] = useState<Flashcard | null>(null);
   const [showImportFlashcards, setShowImportFlashcards] = useState(false);
-  const [flashcardCount, setFlashcardCount] = useState(0);
+  // Read flashcard count from boot cache — available instantly, no API call needed
+  const cachedCount = cacheGet<number>(`flashcardCount:${id}`);
+  const [flashcardCount, setFlashcardCount] = useState(cachedCount?.data ?? 0);
 
   // ── Flashcard count for Study Flashcards button ─────────────────────────
   const refreshFlashcardCount = useCallback(() => {
     if (!id) return;
-    db.countFlashcardsBySubject(id).then(setFlashcardCount).catch((err) =>
+    db.countFlashcardsBySubject(id).then((count) => {
+      setFlashcardCount(count);
+      cacheSet(`flashcardCount:${id}`, count); // keep boot cache in sync
+    }).catch((err) =>
       console.warn('[subject] flashcard count failed:', err)
     );
   }, [id]);
-
-  // flashcardCount is now loaded alongside chapters in the useFocusEffect below
 
   // ── Fetch data ─────────────────────────────────────────────────────────
   const loadChapters = useCallback(async () => {
     if (!id) return;
     perf.start('load:chapters');
-    // Fetch flashcard count in parallel so the Study button renders with chapters
-    const countPromise = db.countFlashcardsBySubject(id).then(setFlashcardCount).catch(() => {});
     const cached = cacheGet<Chapter[]>(`chapters:${id}`);
     if (cached) {
       setChapters(cached.data);
-      await countPromise; // wait for count before showing
       setLoadingChapters(false);
       if (!cached.isStale) { perf.end('load:chapters'); perf.end('subject:mount→ready'); return; }
     }
@@ -179,7 +179,6 @@ export default function SubjectDetailScreen() {
     } catch (error) {
       console.error('Failed to fetch chapters:', error);
     } finally {
-      await countPromise; // ensure count is ready before unblocking
       setLoadingChapters(false);
       perf.end('load:chapters');
       perf.end('subject:mount→ready');

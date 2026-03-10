@@ -1,17 +1,21 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Dimensions } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronRight, ChevronDown, ChevronUp, ArrowLeft, Check, Search } from 'lucide-react-native';
+import {CaretRight, ArrowLeft, Check, MagnifyingGlass} from 'phosphor-react-native';
 import { useOnboarding, SelectedSubject } from '@/src/components/onboarding/OnboardingContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { getBoard, getTier } from '@/src/data/onboarding/curriculums';
 import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { sw, sh, ms } from '@/src/constants/responsive';
 import StepProgressBar from '@/src/components/onboarding/StepProgressBar';
 
 function parseSubjectName(name: string) {
     const m = name.match(/\((\d+)\)\s*$/);
-    return { displayName: m ? name.replace(/\s*\(\d+\)\s*$/, '') : name, code: m?.[1] ?? null };
+    return {
+        displayName: m ? name.replace(/\s*\(\d+\)\s*$/, '') : name,
+        code: m ? m[1] : null,
+    };
 }
 
 export default function Step2SubjectsScreen() {
@@ -22,13 +26,10 @@ export default function Step2SubjectsScreen() {
 
     const [selectedSubjects, setSelectedSubjects] = useState<SelectedSubject[]>(data.selectedSubjects || []);
     const navigatingRef = useRef(false);
-    const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
     const [searchQuery, setSearchQuery] = useState('');
+    const [activeTier, setActiveTier] = useState('all');
 
-    const toggleSection = (sectionId: string) => {
-        setExpandedSections(prev => ({ ...prev, [sectionId]: !prev[sectionId] }));
-    };
-
+    // Build sections from selected tiers
     const allSections = useMemo(() => {
         const sections: { boardName: string; tierName: string; boardId: string; tierId: string; subjects: any[] }[] = [];
         data.selectedTiers.forEach((st) => {
@@ -47,16 +48,19 @@ export default function Step2SubjectsScreen() {
         return sections;
     }, [data.selectedTiers]);
 
-    const availableSections = useMemo(() => {
+    // Filter by active tier tab and search query
+    const filteredSections = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
-        if (!q) return allSections;
         return allSections
+            .filter(s => activeTier === 'all' || s.tierId === activeTier)
             .map(section => ({
                 ...section,
-                subjects: section.subjects.filter((s: any) => s.name.toLowerCase().includes(q)),
+                subjects: q
+                    ? section.subjects.filter((s: any) => s.name.toLowerCase().includes(q))
+                    : section.subjects,
             }))
             .filter(section => section.subjects.length > 0);
-    }, [allSections, searchQuery]);
+    }, [allSections, activeTier, searchQuery]);
 
     const toggleSubject = (boardId: string, tierId: string, subjectId: string) => {
         setSelectedSubjects((prev) => {
@@ -85,102 +89,106 @@ export default function Step2SubjectsScreen() {
         setTimeout(() => { navigatingRef.current = false; }, 1000);
     };
 
+    const showTierTabs = allSections.length > 1;
+
     return (
         <SafeAreaView style={styles.container}>
             <StepProgressBar currentStep={2} />
 
             <View style={styles.header}>
-                <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+                <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
                     <ArrowLeft size={24} color={colors.primaryText} />
                 </TouchableOpacity>
                 <Text style={styles.title}>Pick your subjects</Text>
-                <Text style={styles.subtitle}>Select the subjects you want to track for your chosen boards.</Text>
+                <Text style={styles.subtitle}>Select the subjects you want to track.</Text>
             </View>
 
+            {/* MagnifyingGlass bar */}
             <View style={styles.searchContainer}>
-                <Search size={18} color={colors.secondaryText} />
+                <MagnifyingGlass size={16} color={colors.secondaryText} />
                 <TextInput
                     style={styles.searchInput}
                     value={searchQuery}
                     onChangeText={setSearchQuery}
-                    placeholder="Search subjects..."
+                    placeholder="MagnifyingGlass subjects..."
                     placeholderTextColor={colors.secondaryText}
                     autoCorrect={false}
                     autoCapitalize="none"
                 />
             </View>
 
-            <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-                {availableSections.map((section) => {
-                    const sectionId = `${section.boardId}-${section.tierId}`;
-                    const isExpanded = expandedSections[sectionId] === true;
-                    const count = section.subjects.length;
+            {/* Tier filter tabs */}
+            {showTierTabs && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tierTabsScroll} contentContainerStyle={styles.tierTabsContent}>
+                    <TouchableOpacity
+                        style={[styles.tierTab, activeTier === 'all' && styles.tierTabActive]}
+                        onPress={() => setActiveTier('all')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.tierTabText, activeTier === 'all' && styles.tierTabTextActive]}>All</Text>
+                    </TouchableOpacity>
+                    {allSections.map((section) => (
+                        <TouchableOpacity
+                            key={section.tierId}
+                            style={[styles.tierTab, activeTier === section.tierId && styles.tierTabActive]}
+                            onPress={() => setActiveTier(section.tierId)}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={[styles.tierTabText, activeTier === section.tierId && styles.tierTabTextActive]}>
+                                {section.tierName}
+                            </Text>
+                        </TouchableOpacity>
+                    ))}
+                </ScrollView>
+            )}
 
-                    return (
-                        <View key={sectionId}>
-                            <TouchableOpacity
-                                style={styles.sectionHeader}
-                                onPress={() => toggleSection(sectionId)}
-                                activeOpacity={0.6}
-                            >
-                                <Text style={styles.sectionTitle}>{section.boardName} {section.tierName}</Text>
-                                <View style={styles.sectionRight}>
-                                    <View style={styles.countBadge}>
-                                        <Text style={styles.countBadgeText}>{count}</Text>
-                                    </View>
-                                    {isExpanded
-                                        ? <ChevronUp size={18} color={colors.secondaryText} />
-                                        : <ChevronDown size={18} color={colors.secondaryText} />}
-                                </View>
-                            </TouchableOpacity>
-
-                            {isExpanded && <ScrollView style={styles.subjectScroll} nestedScrollEnabled showsVerticalScrollIndicator>
-                                {section.subjects.map((subject: any, index: number) => {
+            {/* Subject list */}
+            <ScrollView style={styles.subjectsScroll} contentContainerStyle={styles.subjectsContent} showsVerticalScrollIndicator={false}>
+                {filteredSections.length === 0 ? (
+                    <Text style={styles.emptyText}>No subjects found</Text>
+                ) : (
+                    filteredSections.map((section) => (
+                        <View key={`${section.boardId}-${section.tierId}`}>
+                            {activeTier === 'all' && (
+                                <Text style={styles.sectionLabel}>{section.tierName}</Text>
+                            )}
+                            <View style={styles.listCard}>
+                                {section.subjects.map((subject: any, i: number) => {
                                     const active = isSelected(section.boardId, section.tierId, subject.id);
                                     const { displayName, code } = parseSubjectName(subject.name);
-                                    const isLast = index === section.subjects.length - 1;
+                                    const isLast = i === section.subjects.length - 1;
                                     return (
                                         <TouchableOpacity
                                             key={subject.id}
-                                            style={[
-                                                styles.subjectRow,
-                                                active && styles.subjectRowActive,
-                                                !isLast && styles.subjectRowBorder,
-                                            ]}
+                                            style={[styles.row, active && styles.rowActive, !isLast && styles.rowBorder]}
                                             onPress={() => toggleSubject(section.boardId, section.tierId, subject.id)}
                                             activeOpacity={0.6}
                                         >
-                                            {active && <View style={styles.accentBar} />}
-                                            <View style={styles.subjectInfo}>
-                                                <Text style={styles.subjectName}>{displayName}</Text>
-                                                {(code || subject.syllabusYear) && (
-                                                    <Text style={styles.subjectMeta}>
-                                                        {[code, subject.syllabusYear && `Syllabus ${subject.syllabusYear}`].filter(Boolean).join(' · ')}
-                                                    </Text>
-                                                )}
+                                            <View style={[styles.checkbox, active && styles.checkboxSelected]}>
+                                                {active && <Check size={11} color={colors.accentText} />}
                                             </View>
-                                            {active && (
-                                                <View style={styles.checkCircle}>
-                                                    <Check size={12} color="#FFF" strokeWidth={3} />
-                                                </View>
+                                            <Text style={[styles.rowName, active && styles.rowNameSelected]} numberOfLines={1}>
+                                                {displayName}
+                                            </Text>
+                                            {code && (
+                                                <Text style={styles.rowCode}>{code}</Text>
                                             )}
                                         </TouchableOpacity>
                                     );
                                 })}
-                            </ScrollView>}
+                            </View>
                         </View>
-                    );
-                })}
+                    ))
+                )}
             </ScrollView>
 
             <View style={styles.footer}>
                 <View style={styles.skipSection}>
-                    <Text style={styles.skipNote}>You can always add subjects later in Settings</Text>
+                    <Text style={styles.skipNote}>You can always add subjects later in Gear</Text>
                     <TouchableOpacity onPress={handleSkip} activeOpacity={0.7}>
                         <Text style={styles.skipText}>Skip for now</Text>
                     </TouchableOpacity>
                 </View>
-
                 <TouchableOpacity
                     style={[styles.button, selectedSubjects.length === 0 && styles.buttonDisabled]}
                     onPress={handleNext}
@@ -190,7 +198,7 @@ export default function Step2SubjectsScreen() {
                     <Text style={styles.buttonText}>
                         {selectedSubjects.length > 0 ? `Continue (${selectedSubjects.length} selected)` : 'Continue'}
                     </Text>
-                    <ChevronRight size={20} color="#FFF" />
+                    <CaretRight size={20} color={colors.accentText} />
                 </TouchableOpacity>
             </View>
         </SafeAreaView>
@@ -205,11 +213,11 @@ const createStyles = (colors: ThemeColors) =>
         },
         header: {
             paddingHorizontal: Spacing.lg,
-            paddingTop: Spacing.sm,
-            paddingBottom: Spacing.md,
+            paddingTop: Spacing.xs,
+            paddingBottom: Spacing.sm,
         },
         backButton: {
-            marginBottom: Spacing.md,
+            marginBottom: Spacing.sm,
             alignSelf: 'flex-start',
             padding: Spacing.xs,
             marginLeft: -Spacing.xs,
@@ -226,104 +234,121 @@ const createStyles = (colors: ThemeColors) =>
         searchContainer: {
             flexDirection: 'row',
             alignItems: 'center',
-            backgroundColor: colors.white,
+            backgroundColor: colors.card2,
             borderRadius: BorderRadius.sm,
-            borderWidth: 1,
-            borderColor: colors.border,
             marginHorizontal: Spacing.lg,
-            marginBottom: Spacing.sm,
-            paddingHorizontal: Spacing.md,
-            gap: Spacing.sm,
+            paddingHorizontal: sw(14),
+            height: sh(42),
+            gap: sw(10),
         },
         searchInput: {
             flex: 1,
-            paddingVertical: Spacing.sm + 2,
             ...Typography.body,
+            fontSize: 14,
+            color: colors.primaryText,
+            paddingVertical: 0,
+        },
+        // Tier filter tabs
+        tierTabsScroll: {
+            flexGrow: 0,
+        },
+        tierTabsContent: {
+            paddingHorizontal: Spacing.lg,
+            paddingVertical: 10,
+            gap: 8,
+        },
+        tierTab: {
+            paddingHorizontal: sw(14),
+            paddingVertical: sh(6),
+            borderRadius: 999,
+            backgroundColor: colors.card2,
+            borderWidth: 1.5,
+            borderColor: 'transparent',
+        },
+        tierTabActive: {
+            backgroundColor: 'transparent',
+            borderColor: colors.accent,
+        },
+        tierTabText: {
+            fontSize: 13,
+            fontWeight: '600',
+            color: colors.secondaryText,
+        },
+        tierTabTextActive: {
             color: colors.primaryText,
         },
-        scroll: {
+        // Subject pills scroll area
+        subjectsScroll: {
             flex: 1,
         },
-        scrollContent: {
+        subjectsContent: {
+            paddingHorizontal: Spacing.lg,
             paddingBottom: Spacing.sm,
         },
-
-        // Section header
-        sectionHeader: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingVertical: 12,
-            paddingHorizontal: Spacing.lg,
-        },
-        sectionTitle: {
-            fontSize: 16,
-            fontWeight: '700',
-            color: colors.primaryText,
-            flex: 1,
-            marginRight: Spacing.sm,
-        },
-        sectionRight: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: Spacing.sm,
-        },
-        countBadge: {
-            backgroundColor: colors.border,
-            borderRadius: 999,
-            paddingHorizontal: 8,
-            paddingVertical: 2,
-        },
-        countBadgeText: {
-            fontSize: 12,
+        sectionLabel: {
+            fontSize: 11,
             fontWeight: '600',
-            color: colors.primaryText,
+            textTransform: 'uppercase',
+            letterSpacing: 0.6,
+            color: colors.secondaryText,
+            paddingTop: 10,
+            paddingBottom: 6,
         },
-
-        // Subject rows
-        subjectScroll: {
-            maxHeight: Dimensions.get('window').height * 0.33,
+        listCard: {
+            backgroundColor: colors.card,
+            borderRadius: BorderRadius.md,
+            borderWidth: 1,
+            borderColor: colors.border,
+            overflow: 'hidden',
+            marginBottom: 4,
         },
-        subjectRow: {
+        row: {
             flexDirection: 'row',
             alignItems: 'center',
-            paddingVertical: 14,
-            paddingHorizontal: Spacing.lg,
-            borderBottomWidth: 1,
+            paddingVertical: sh(12),
+            paddingHorizontal: sw(14),
+            gap: sw(12),
+        },
+        rowActive: {
+            backgroundColor: `${colors.accent}10`,
+        },
+        rowBorder: {
+            borderBottomWidth: StyleSheet.hairlineWidth,
             borderBottomColor: colors.border,
         },
-        subjectRowActive: {
-            backgroundColor: `${colors.focusBlue}14`,
-            borderLeftWidth: 3,
-            borderLeftColor: colors.focusBlue,
-        },
-        subjectRowBorder: {},
-        accentBar: {
-            display: 'none',
-        },
-        subjectInfo: {
-            flex: 1,
-            marginRight: Spacing.md,
-        },
-        subjectName: {
-            fontSize: 15,
-            color: colors.primaryText,
-        },
-        subjectMeta: {
-            fontSize: 12,
-            color: colors.secondaryText,
-            marginTop: 2,
-        },
-        checkCircle: {
-            width: 20,
-            height: 20,
-            borderRadius: 10,
-            backgroundColor: colors.focusBlue,
+        checkbox: {
+            width: ms(20, 0.3),
+            height: ms(20, 0.3),
+            borderRadius: ms(6),
+            borderWidth: 1.5,
+            borderColor: colors.border,
             alignItems: 'center',
             justifyContent: 'center',
         },
-
-        // Footer
+        checkboxSelected: {
+            backgroundColor: colors.accent,
+            borderColor: colors.accent,
+        },
+        rowName: {
+            flex: 1,
+            fontSize: 14,
+            fontWeight: '500',
+            color: colors.primaryText,
+        },
+        rowNameSelected: {
+            fontWeight: '600',
+        },
+        rowCode: {
+            fontSize: 12,
+            fontWeight: '500',
+            color: colors.secondaryText,
+        },
+        emptyText: {
+            textAlign: 'center',
+            paddingVertical: 40,
+            color: colors.secondaryText,
+            fontSize: 14,
+        },
         footer: {
             paddingHorizontal: Spacing.lg,
             paddingVertical: Spacing.md,
@@ -336,18 +361,18 @@ const createStyles = (colors: ThemeColors) =>
             marginBottom: Spacing.md,
         },
         skipNote: {
-            fontSize: 12,
+            ...Typography.caption,
             color: colors.secondaryText,
             textAlign: 'center',
             marginBottom: 8,
         },
         skipText: {
-            fontSize: 14,
+            ...Typography.bodySmallBold,
             color: colors.secondaryText,
             textAlign: 'center',
         },
         button: {
-            backgroundColor: colors.focusBlue,
+            backgroundColor: colors.accent,
             borderRadius: BorderRadius.md,
             height: 56,
             flexDirection: 'row',
@@ -360,6 +385,6 @@ const createStyles = (colors: ThemeColors) =>
         },
         buttonText: {
             ...Typography.button,
-            color: '#FFF',
+            color: colors.accentText,
         },
     });

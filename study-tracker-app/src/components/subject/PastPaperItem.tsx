@@ -2,9 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
-import { Typography, BorderRadius, Shadows, Spacing, ThemeColors } from '@/src/constants/theme';
-import { ms } from '@/src/constants/responsive';
-import { FileText, PlusCircle } from 'lucide-react-native';
+import { Typography, BorderRadius, Shadows, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
+import {FileText, PlusCircle} from 'phosphor-react-native';
 import { PastPaper, SESSION_LABELS } from '@/src/types/database';
 
 const MAX_VISIBLE_PILLS = 1;
@@ -25,6 +24,7 @@ export const PastPaperItem = React.memo(function PastPaperItem({ paper, onEdit, 
 
   const sessionLabel = SESSION_LABELS[paper.session];
   const header = `Paper ${paper.paperNumber} | ${sessionLabel} ${paper.year}`;
+  const scoreColor = paper.score >= 70 ? colors.green : paper.score >= 40 ? colors.orange : colors.red;
 
   const notes = paper.notes ?? [];
   const chapters = paper.difficultChapters;
@@ -57,8 +57,10 @@ export const PastPaperItem = React.memo(function PastPaperItem({ paper, onEdit, 
       onLongPress={showManageSheet}
       delayLongPress={400}
     >
-      <Text style={styles.header}>{header}</Text>
-      <Text style={styles.score}>{paper.score}%</Text>
+      <View style={styles.paperHeader}>
+        <Text style={styles.header}>{header}</Text>
+        <Text style={[styles.score, { color: scoreColor }]}>{paper.score}%</Text>
+      </View>
       {chapters.length > 0 && (
         <View style={styles.difficultRow}>
           <Text style={styles.difficultLabel}>Difficult:</Text>
@@ -92,11 +94,11 @@ export const PastPaperItem = React.memo(function PastPaperItem({ paper, onEdit, 
         <View style={styles.noteIcons}>
           {notes.length > 0 && (
             <TouchableOpacity onPress={() => onViewNotes?.(paper)} activeOpacity={0.6} style={styles.iconHit}>
-              <FileText size={16} color={colors.focusBlue} />
+              <FileText size={16} color={colors.accent} />
             </TouchableOpacity>
           )}
           <TouchableOpacity onPress={() => onAddNote?.(paper)} activeOpacity={0.6} style={styles.iconHit}>
-            <PlusCircle size={16} color={colors.focusBlue} />
+            <PlusCircle size={16} color={colors.accent} />
           </TouchableOpacity>
         </View>
       </View>
@@ -117,16 +119,29 @@ export const PastPaperItem = React.memo(function PastPaperItem({ paper, onEdit, 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
-      backgroundColor: colors.white,
-      borderRadius: BorderRadius.md,
-      padding: Spacing.md,
-      marginBottom: Spacing.sm,
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.lg,
+      paddingVertical: 16,
+      paddingHorizontal: Spacing.md,
+      marginBottom: 10,
       ...Shadows.card,
     },
+    paperHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 10,
+    },
     header: {
-      ...Typography.bodySmall,
+      fontSize: 15,
+      fontFamily: FontFamily.semiBold,
       color: colors.primaryText,
-      marginBottom: Spacing.xs,
+      flex: 1,
+      marginRight: 12,
+    },
+    score: {
+      ...Typography.h3,
+      flexShrink: 0,
     },
     notesRow: {
       flexDirection: 'row',
@@ -135,7 +150,7 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 12,
       paddingTop: 12,
       borderTopWidth: 1,
-      borderTopColor: colors.border,
+      borderTopColor: 'rgba(255,255,255,0.04)',
     },
     notesLabelRow: {
       flexDirection: 'row' as const,
@@ -143,17 +158,17 @@ const createStyles = (colors: ThemeColors) =>
       gap: 6,
     },
     notesLabel: {
-      fontSize: ms(12),
-      color: colors.secondaryText,
+      ...Typography.caption,
+      color: colors.gray,
     },
     countBadge: {
-      backgroundColor: colors.border,
+      backgroundColor: colors.card2,
       borderRadius: 999,
       paddingHorizontal: 6,
       paddingVertical: 2,
     },
     countBadgeText: {
-      fontSize: 11,
+      ...Typography.caption,
       color: colors.primaryText,
     },
     noteIcons: {
@@ -163,21 +178,14 @@ const createStyles = (colors: ThemeColors) =>
     iconHit: {
       padding: 4,
     },
-    score: {
-      fontSize: ms(26),
-      fontWeight: '700',
-      color: colors.primaryText,
-      marginBottom: Spacing.xs,
-    },
     difficultRow: {
       flexDirection: 'row',
       alignItems: 'flex-start',
-      marginTop: Spacing.xs,
+      marginBottom: 4,
     },
     difficultLabel: {
-      fontSize: ms(12),
-      color: colors.secondaryText,
-      fontWeight: '500',
+      ...Typography.overline,
+      color: colors.grayDark,
       marginRight: 6,
       marginTop: 3,
     },
@@ -185,16 +193,17 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 6,
+      gap: 4,
     },
     pill: {
-      backgroundColor: colors.border,
+      backgroundColor: colors.redDim,
       borderRadius: 999,
       paddingHorizontal: 8,
-      paddingVertical: 3,
+      paddingVertical: 2,
     },
     pillText: {
-      fontSize: ms(12),
-      color: colors.primaryText,
+      ...Typography.caption,
+      fontSize: 10,
+      color: colors.red,
     },
   });

@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=430, initial-scale=1">
+<title>Onboarding — Boards + Subjects (v3)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0E1117;
+    --card: #161B25;
+    --card2: #1C212D;
+    --border: #2A2F3A;
+    --primary: #F0F0F0;
+    --secondary: #888888;
+    --accent: #FFFFFF;
+    --accent-text: #000000;
+    --green: #34D399;
+    --green-dim: #142822;
+    --track: #2D3446;
+    --gray-dark: #4A4F63;
+  }
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg);
+    color: var(--primary);
+    max-width: 430px;
+    margin: 0 auto;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .page-label {
+    text-align: center;
+    padding: 32px 24px 12px;
+    font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 2px;
+    color: var(--green);
+    border-top: 2px solid var(--border);
+  }
+  .page-label:first-child { border-top: none; padding-top: 16px; }
+
+  .screen {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  /* ── Progress Bar ── */
+  .progress-bar {
+    display: flex; padding: 14px 24px; gap: 0;
+  }
+  .progress-step { flex: 1; text-align: center; }
+  .progress-step .label {
+    font-size: 11px; font-weight: 500; color: var(--secondary); margin-bottom: 6px;
+  }
+  .progress-step.active .label { color: var(--primary); font-weight: 700; }
+  .progress-step.done .label { color: var(--secondary); font-weight: 600; }
+  .progress-step .bar {
+    height: 3px; border-radius: 2px; background: var(--track); margin: 0 3px;
+  }
+  .progress-step.active .bar, .progress-step.done .bar { background: var(--accent); }
+
+  /* ── Header ── */
+  .header { padding: 8px 24px 14px; }
+  .back-btn {
+    width: 32px; height: 32px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 10px; margin-left: -4px; cursor: pointer;
+  }
+  .back-btn svg { stroke: var(--primary); }
+  .header h1 { font-size: 26px; font-weight: 700; margin-bottom: 4px; line-height: 1.2; }
+  .header p { font-size: 15px; color: var(--secondary); line-height: 1.4; }
+
+  /* ── Footer ── */
+  .footer {
+    padding: 12px 24px 28px;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .skip-section { text-align: center; margin-bottom: 14px; }
+  .skip-note { font-size: 12px; color: var(--secondary); margin-bottom: 4px; }
+  .skip-link { font-size: 14px; font-weight: 600; color: var(--secondary); cursor: pointer; }
+  .continue-btn {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    width: 100%; height: 56px; background: var(--accent); color: var(--accent-text);
+    border: none; border-radius: 14px;
+    font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 700;
+    cursor: pointer; transition: opacity 0.15s;
+  }
+  .continue-btn:hover { opacity: 0.9; }
+  .continue-btn.disabled { opacity: 0.3; pointer-events: none; }
+  .continue-btn svg { stroke: var(--accent-text); }
+
+  /* ═══ SCREEN 1: BOARDS ═══ */
+  .boards-body {
+    flex: 1; padding: 0 24px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  .board-card {
+    background: var(--card); border-radius: 16px; padding: 20px;
+    border: 1px solid var(--border);
+  }
+  .board-name {
+    font-size: 13px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.5px; color: var(--secondary); margin-bottom: 14px;
+  }
+  .tier-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+  .tier-pill {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 18px; background: var(--card2);
+    border: 1.5px solid var(--border); border-radius: 12px;
+    cursor: pointer; transition: all 0.15s; user-select: none;
+    min-width: 100px; justify-content: center;
+  }
+  .tier-pill:hover { border-color: #555; }
+  .tier-pill.selected { background: var(--accent); border-color: var(--accent); }
+  .tier-pill .tier-label {
+    font-size: 15px; font-weight: 600; color: var(--primary); transition: color 0.15s;
+  }
+  .tier-pill.selected .tier-label { color: var(--accent-text); }
+  .tier-pill .tier-count {
+    font-size: 12px; font-weight: 500; color: var(--secondary);
+    background: rgba(255,255,255,0.06); padding: 2px 8px; border-radius: 99px;
+    transition: all 0.15s;
+  }
+  .tier-pill.selected .tier-count { color: rgba(0,0,0,0.5); background: rgba(0,0,0,0.1); }
+
+  /* ═══ SCREEN 2: SUBJECTS ═══ */
+
+  /* Search */
+  .search-bar {
+    margin: 0 24px; display: flex; align-items: center; gap: 10px;
+    background: var(--card2); border-radius: 12px;
+    padding: 0 14px; height: 42px; flex-shrink: 0;
+  }
+  .search-bar svg { stroke: var(--secondary); flex-shrink: 0; }
+  .search-bar input {
+    flex: 1; background: none; border: none; outline: none;
+    color: var(--primary); font-family: 'Outfit', sans-serif; font-size: 14px;
+  }
+  .search-bar input::placeholder { color: var(--gray-dark); }
+
+  /* Tier filter tabs */
+  .tier-tabs {
+    display: flex; gap: 8px; padding: 10px 24px; overflow-x: auto; flex-shrink: 0;
+  }
+  .tier-tabs::-webkit-scrollbar { display: none; }
+  .tier-tab {
+    padding: 6px 14px; border-radius: 99px;
+    font-size: 13px; font-weight: 600; color: var(--secondary);
+    background: var(--card2); border: 1.5px solid transparent;
+    cursor: pointer; white-space: nowrap; transition: all 0.15s; user-select: none;
+  }
+  .tier-tab:hover { color: var(--primary); }
+  .tier-tab.active { color: var(--primary); background: transparent; border-color: var(--accent); }
+
+  /* Subjects pill grid */
+  .subjects-scroll {
+    flex: 1; overflow-y: auto; padding: 0 24px 8px;
+  }
+  .subjects-scroll::-webkit-scrollbar { width: 3px; }
+  .subjects-scroll::-webkit-scrollbar-track { background: transparent; }
+  .subjects-scroll::-webkit-scrollbar-thumb { background: var(--track); border-radius: 2px; }
+
+  .section-label-row {
+    padding: 10px 0 6px;
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.6px; color: var(--secondary);
+  }
+
+  .pill-grid {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    padding-bottom: 6px;
+  }
+
+  .subject-pill {
+    display: flex; align-items: center; gap: 7px;
+    padding: 8px 13px;
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.12s;
+    user-select: none;
+  }
+  .subject-pill:hover { border-color: #555; background: var(--card2); }
+  .subject-pill.selected {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: var(--accent);
+  }
+
+  .pill-check {
+    width: 16px; height: 16px; border-radius: 5px;
+    border: 1.5px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: all 0.12s;
+  }
+  .subject-pill.selected .pill-check {
+    background: var(--accent); border-color: var(--accent);
+  }
+  .pill-check svg { opacity: 0; transition: opacity 0.1s; }
+  .subject-pill.selected .pill-check svg { opacity: 1; }
+
+  .pill-name {
+    font-size: 13px; font-weight: 500; color: var(--primary);
+    line-height: 1.2; white-space: nowrap;
+  }
+  .subject-pill.selected .pill-name { font-weight: 600; }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center; padding: 40px 0;
+    color: var(--secondary); font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══ SCREEN 1: BOARDS ═══ -->
+<div class="page-label">Screen 1 — Boards & Levels</div>
+<div class="screen">
+  <div class="progress-bar">
+    <div class="progress-step done"><div class="label">1. Basic Info</div><div class="bar"></div></div>
+    <div class="progress-step active"><div class="label">2. Boards</div><div class="bar"></div></div>
+    <div class="progress-step"><div class="label">3. Subjects</div><div class="bar"></div></div>
+    <div class="progress-step"><div class="label">4. Let's Go!</div><div class="bar"></div></div>
+  </div>
+  <div class="header">
+    <div class="back-btn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></div>
+    <h1>What are you studying?</h1>
+    <p>Select all the exam boards and levels you're taking.</p>
+  </div>
+  <div class="boards-body">
+    <div class="board-card">
+      <div class="board-name">Cambridge International</div>
+      <div class="tier-grid">
+        <div class="tier-pill selected" onclick="this.classList.toggle('selected')">
+          <span class="tier-label">IGCSE</span><span class="tier-count">30</span>
+        </div>
+        <div class="tier-pill" onclick="this.classList.toggle('selected')">
+          <span class="tier-label">O Level</span><span class="tier-count">28</span>
+        </div>
+        <div class="tier-pill selected" onclick="this.classList.toggle('selected')">
+          <span class="tier-label">A Level</span><span class="tier-count">25</span>
+        </div>
+      </div>
+    </div>
+    <div class="board-card">
+      <div class="board-name">Edexcel</div>
+      <div class="tier-grid">
+        <div class="tier-pill" onclick="this.classList.toggle('selected')">
+          <span class="tier-label">GCSE</span><span class="tier-count">24</span>
+        </div>
+        <div class="tier-pill" onclick="this.classList.toggle('selected')">
+          <span class="tier-label">A Level</span><span class="tier-count">18</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <div class="skip-section">
+      <div class="skip-note">You can always add subjects later in Settings</div>
+      <div class="skip-link">Skip for now</div>
+    </div>
+    <button class="continue-btn">Continue <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+  </div>
+</div>
+
+<!-- ═══ SCREEN 2: SUBJECTS ═══ -->
+<div class="page-label">Screen 2 — Pick Subjects</div>
+<div class="screen" id="screen2">
+  <div class="progress-bar">
+    <div class="progress-step done"><div class="label">1. Basic Info</div><div class="bar"></div></div>
+    <div class="progress-step done"><div class="label">2. Boards</div><div class="bar"></div></div>
+    <div class="progress-step active"><div class="label">3. Subjects</div><div class="bar"></div></div>
+    <div class="progress-step"><div class="label">4. Let's Go!</div><div class="bar"></div></div>
+  </div>
+  <div class="header">
+    <div class="back-btn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></div>
+    <h1>Pick your subjects</h1>
+    <p>Select the subjects you want to track.</p>
+  </div>
+  <div class="search-bar">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <input type="text" placeholder="Search subjects..." id="searchInput">
+  </div>
+  <div class="tier-tabs" id="tierTabs">
+    <div class="tier-tab active" data-tier="all" onclick="filterTier('all')">All</div>
+    <div class="tier-tab" data-tier="igcse" onclick="filterTier('igcse')">IGCSE</div>
+    <div class="tier-tab" data-tier="alevel" onclick="filterTier('alevel')">A Level</div>
+  </div>
+  <div class="subjects-scroll" id="subjectsList"></div>
+  <div class="footer">
+    <div class="skip-section">
+      <div class="skip-note">You can always add subjects later in Settings</div>
+      <div class="skip-link">Skip for now</div>
+    </div>
+    <button class="continue-btn disabled" id="continueBtn">Continue <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+  </div>
+</div>
+
+<script>
+const sections = [
+  {
+    tier: 'igcse', label: 'IGCSE',
+    subjects: [
+      { id: 1, name: 'Mathematics' },
+      { id: 2, name: 'Add. Mathematics' },
+      { id: 3, name: 'Int. Mathematics' },
+      { id: 4, name: 'Physics' },
+      { id: 5, name: 'Chemistry' },
+      { id: 6, name: 'Biology' },
+      { id: 7, name: 'Computer Science' },
+      { id: 8, name: 'ICT' },
+      { id: 9, name: 'English Language' },
+      { id: 10, name: 'English Literature' },
+      { id: 11, name: 'Economics' },
+      { id: 12, name: 'Business Studies' },
+      { id: 13, name: 'Accounting' },
+      { id: 14, name: 'History' },
+      { id: 15, name: 'Geography' },
+      { id: 16, name: 'Sociology' },
+      { id: 17, name: 'Art & Design' },
+      { id: 18, name: 'Music' },
+      { id: 19, name: 'French' },
+      { id: 20, name: 'Spanish' },
+      { id: 21, name: 'Arabic' },
+      { id: 22, name: 'Urdu' },
+      { id: 23, name: 'Travel & Tourism' },
+      { id: 24, name: 'Food & Nutrition' },
+      { id: 25, name: 'Design & Tech.' },
+      { id: 26, name: 'Environmental Mgmt' },
+      { id: 27, name: 'Global Perspectives' },
+      { id: 28, name: 'Marine Science' },
+      { id: 29, name: 'Physical Education' },
+      { id: 30, name: 'Psychology' },
+    ]
+  },
+  {
+    tier: 'alevel', label: 'A Level',
+    subjects: [
+      { id: 101, name: 'Mathematics' },
+      { id: 102, name: 'Further Maths' },
+      { id: 103, name: 'Physics' },
+      { id: 104, name: 'Chemistry' },
+      { id: 105, name: 'Biology' },
+      { id: 106, name: 'Computer Science' },
+      { id: 107, name: 'Economics' },
+      { id: 108, name: 'Business' },
+      { id: 109, name: 'Accounting' },
+      { id: 110, name: 'Psychology' },
+      { id: 111, name: 'English Language' },
+      { id: 112, name: 'Law' },
+      { id: 113, name: 'History' },
+      { id: 114, name: 'Geography' },
+      { id: 115, name: 'Sociology' },
+      { id: 116, name: 'Art & Design' },
+      { id: 117, name: 'Media Studies' },
+      { id: 118, name: 'Thinking Skills' },
+      { id: 119, name: 'Marine Science' },
+      { id: 120, name: 'Global Perspectives' },
+      { id: 121, name: 'French' },
+      { id: 122, name: 'Spanish' },
+      { id: 123, name: 'Arabic' },
+      { id: 124, name: 'Divinity' },
+      { id: 125, name: 'Music' },
+    ]
+  }
+];
+
+const selected = new Set();
+let activeTier = 'all';
+
+function filterTier(tier) {
+  activeTier = tier;
+  document.querySelectorAll('.tier-tab').forEach(t =>
+    t.classList.toggle('active', t.dataset.tier === tier)
+  );
+  render();
+}
+
+function render() {
+  const q = document.getElementById('searchInput').value.toLowerCase().trim();
+  const list = document.getElementById('subjectsList');
+  let html = '';
+
+  const visible = sections.filter(s => activeTier === 'all' || s.tier === activeTier);
+
+  visible.forEach(section => {
+    const filtered = q
+      ? section.subjects.filter(s => s.name.toLowerCase().includes(q))
+      : section.subjects;
+    if (filtered.length === 0) return;
+
+    // Only show section label when viewing "All"
+    if (activeTier === 'all') {
+      html += `<div class="section-label-row">${section.label}</div>`;
+    }
+
+    html += `<div class="pill-grid">`;
+    filtered.forEach(subject => {
+      const sel = selected.has(subject.id);
+      html += `<div class="subject-pill ${sel ? 'selected' : ''}" onclick="toggleSubject(${subject.id})">
+        <div class="pill-check">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <span class="pill-name">${subject.name}</span>
+      </div>`;
+    });
+    html += `</div>`;
+  });
+
+  if (!html) html = '<div class="empty-state">No subjects found</div>';
+  list.innerHTML = html;
+  updateBtn();
+}
+
+function toggleSubject(id) {
+  if (selected.has(id)) selected.delete(id);
+  else selected.add(id);
+  render();
+}
+
+function updateBtn() {
+  const count = selected.size;
+  const btn = document.getElementById('continueBtn');
+  const chevron = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`;
+  if (count > 0) {
+    btn.classList.remove('disabled');
+    btn.innerHTML = `Continue (${count} selected) ${chevron}`;
+  } else {
+    btn.classList.add('disabled');
+    btn.innerHTML = `Continue ${chevron}`;
+  }
+}
+
+document.getElementById('searchInput').addEventListener('input', () => render());
+
+// Pre-select a few for demo
+[1, 4, 5, 7, 101, 103, 104, 106].forEach(id => selected.add(id));
+render();
+</script>
+</body>
+</html>

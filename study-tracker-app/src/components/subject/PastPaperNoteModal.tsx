@@ -9,7 +9,6 @@ import {
   Platform,
   StyleSheet,
 } from 'react-native';
-import { X } from 'lucide-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
@@ -86,16 +85,12 @@ export function PastPaperNoteModal({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.sheet}>
-          {/* Header */}
-          <View style={styles.header}>
-            <TouchableOpacity onPress={handleClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <X size={22} color={colors.primaryText} />
-            </TouchableOpacity>
-            <Text style={styles.headerTitle}>
-              {readOnly ? 'View Note' : isEditing ? 'Edit Note' : 'Add Note'}
-            </Text>
-            <View style={{ width: 22 }} />
-          </View>
+          {/* Handle */}
+          <View style={styles.handle} />
+
+          <Text style={styles.headerTitle}>
+            {readOnly ? 'View Note' : isEditing ? 'Edit Note' : 'Add Note'}
+          </Text>
 
           {readOnly ? (
             <>
@@ -103,11 +98,11 @@ export function PastPaperNoteModal({
               <Text style={styles.viewBody}>{body}</Text>
               {note && onEdit && (
                 <TouchableOpacity
-                  style={styles.editButton}
+                  style={styles.submitButton}
                   onPress={() => onEdit(note)}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.editButtonText}>Edit Note</Text>
+                  <Text style={styles.submitButtonText}>Edit Note</Text>
                 </TouchableOpacity>
               )}
               {note && (
@@ -123,7 +118,7 @@ export function PastPaperNoteModal({
               <TextInput
                 style={styles.input}
                 placeholder="Title (optional)"
-                placeholderTextColor={colors.secondaryText}
+                placeholderTextColor={colors.grayDark}
                 value={title}
                 onChangeText={setTitle}
               />
@@ -133,7 +128,7 @@ export function PastPaperNoteModal({
               <TextInput
                 style={[styles.input, styles.bodyInput]}
                 placeholder="Write your notes here..."
-                placeholderTextColor={colors.secondaryText}
+                placeholderTextColor={colors.grayDark}
                 value={body}
                 onChangeText={setBody}
                 multiline
@@ -159,7 +154,9 @@ export function PastPaperNoteModal({
             </>
           )}
 
-          {/* Cancel is unnecessary — X button in header handles dismissal */}
+          <TouchableOpacity onPress={handleClose} activeOpacity={0.7}>
+            <Text style={styles.cancelText}>Cancel</Text>
+          </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -174,22 +171,25 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.overlay,
     },
     sheet: {
-      backgroundColor: colors.white,
-      borderTopLeftRadius: BorderRadius.lg,
-      borderTopRightRadius: BorderRadius.lg,
+      backgroundColor: colors.card,
+      borderTopLeftRadius: BorderRadius.xxl,
+      borderTopRightRadius: BorderRadius.xxl,
       padding: Spacing.lg,
       paddingBottom: Spacing.xxl,
       maxHeight: '85%',
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
+    handle: {
+      width: 40,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.track,
+      alignSelf: 'center',
       marginBottom: Spacing.lg,
     },
     headerTitle: {
       ...Typography.h3,
       color: colors.primaryText,
+      marginBottom: Spacing.lg,
     },
     viewTitle: {
       ...Typography.h3,
@@ -202,52 +202,48 @@ const createStyles = (colors: ThemeColors) =>
       lineHeight: 22,
     },
     label: {
-      ...Typography.bodyBold,
-      color: colors.primaryText,
-      marginBottom: Spacing.sm,
-      marginTop: Spacing.md,
+      ...Typography.bodySmall,
+      color: colors.gray,
+      marginBottom: 6,
     },
     input: {
-      backgroundColor: colors.offWhite,
-      borderRadius: BorderRadius.sm,
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.md,
       padding: Spacing.md,
       ...Typography.body,
       color: colors.primaryText,
+      marginBottom: Spacing.md,
     },
     bodyInput: {
       minHeight: 120,
     },
     submitButton: {
-      backgroundColor: colors.focusBlue,
+      backgroundColor: colors.accent,
       borderRadius: BorderRadius.md,
-      paddingVertical: Spacing.md,
+      paddingVertical: 14,
       alignItems: 'center',
-      marginTop: Spacing.lg,
+      marginTop: Spacing.sm,
+      marginBottom: Spacing.sm,
     },
     submitButtonDisabled: {
-      opacity: 0.5,
+      opacity: 0.3,
     },
     submitButtonText: {
       ...Typography.button,
-    },
-    editButton: {
-      backgroundColor: colors.focusBlue,
-      borderRadius: BorderRadius.md,
-      paddingVertical: Spacing.md,
-      alignItems: 'center',
-      marginTop: Spacing.lg,
-    },
-    editButtonText: {
-      ...Typography.button,
+      color: colors.accentText,
     },
     deleteButton: {
       alignItems: 'center',
-      paddingVertical: Spacing.md,
-      marginTop: Spacing.xs,
+      paddingVertical: Spacing.sm,
     },
     deleteText: {
-      ...Typography.body,
+      ...Typography.bodyBold,
       color: colors.destructiveRed,
-      fontWeight: '600',
+    },
+    cancelText: {
+      ...Typography.body,
+      color: colors.gray,
+      textAlign: 'center',
+      paddingVertical: Spacing.sm,
     },
   });

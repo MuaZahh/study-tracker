@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import {CaretLeft} from 'phosphor-react-native';
 import { supabase } from '@/src/lib/supabase';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
@@ -72,7 +72,7 @@ export default function ResetPasswordScreen() {
       {/* Header with back arrow */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <ChevronLeft size={24} color={colors.primaryText} />
+          <CaretLeft size={24} color={colors.primaryText} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Set New Password</Text>
         <View style={styles.backButton} />
@@ -113,7 +113,7 @@ export default function ResetPasswordScreen() {
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={colors.accentText} />
             ) : (
               <Text style={styles.buttonText}>Update Password</Text>
             )}
@@ -167,7 +167,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.xs,
     },
     input: {
-      backgroundColor: colors.white,
+      backgroundColor: colors.card,
       borderRadius: BorderRadius.sm,
       borderWidth: 1,
       borderColor: colors.border,
@@ -177,7 +177,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.lg,
     },
     button: {
-      backgroundColor: colors.focusBlue,
+      backgroundColor: colors.accent,
       borderRadius: BorderRadius.md,
       paddingVertical: Spacing.md,
       alignItems: 'center',

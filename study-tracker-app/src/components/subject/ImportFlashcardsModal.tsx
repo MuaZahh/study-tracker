@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Modal,
   View,
@@ -23,6 +23,7 @@ interface ImportFlashcardsModalProps {
 }
 
 type ModalState =
+  | { kind: 'idle' }
   | { kind: 'picking' }
   | { kind: 'preview'; result: ParseResult }
   | { kind: 'importing' }
@@ -37,52 +38,70 @@ export function ImportFlashcardsModal({
 }: ImportFlashcardsModalProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [state, setState] = useState<ModalState>({ kind: 'picking' });
-  const pickingRef = useRef(false);
+  const [state, setState] = useState<ModalState>({ kind: 'idle' });
 
-  const pickAndParse = useCallback(async () => {
-    if (pickingRef.current) return;
-    pickingRef.current = true;
+  const openPicker = useCallback(async (): Promise<DocumentPicker.DocumentPickerResult | null> => {
+    console.log('[Import] calling getDocumentAsync...');
     try {
-      const pickerResult = await DocumentPicker.getDocumentAsync({
-        type: ['text/*', 'application/csv', 'application/vnd.ms-excel'],
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['*/*'],
         copyToCacheDirectory: true,
       });
+      console.log('[Import] picker result:', result.canceled ? 'canceled' : result.assets?.[0]?.name);
+      return result;
+    } catch (err: any) {
+      console.log('[Import] picker threw:', err?.message);
+      if (err?.message?.includes('Different document picking')) {
+        console.log('[Import] retrying after 500ms...');
+        await new Promise(r => setTimeout(r, 500));
+        return await DocumentPicker.getDocumentAsync({
+          type: ['*/*'],
+          copyToCacheDirectory: true,
+        });
+      }
+      throw err;
+    }
+  }, []);
 
-      if (pickerResult.canceled) {
+  const pickAndParse = useCallback(async () => {
+    setState({ kind: 'picking' });
+    try {
+      const pickerResult = await openPicker();
+      if (!pickerResult || pickerResult.canceled) {
         onClose();
         return;
       }
 
       const asset = pickerResult.assets[0];
+      console.log('[Import] asset uri:', asset.uri);
+      console.log('[Import] asset mimeType:', asset.mimeType);
+      console.log('[Import] asset size:', asset.size);
       const uri = decodeURIComponent(asset.uri);
+      console.log('[Import] decoded uri:', uri);
       let content: string;
       try {
         content = await FileSystem.readAsStringAsync(uri, {
           encoding: FileSystem.EncodingType.UTF8,
         });
+        console.log('[Import] file read success, length:', content.length);
       } catch (err) {
-        console.warn('[ImportFlashcards] file read failed:', err);
-        setState({ kind: 'error', message: 'Could not read file' });
+        console.warn('[Import] file read FAILED:', err);
+        setState({ kind: 'error', message: 'Could not read this file. Make sure it\'s a .csv or .txt file.' });
         return;
       }
 
       const result = parseFlashcardCsv(content);
       setState({ kind: 'preview', result });
     } catch (err) {
-      console.warn('[ImportFlashcards] picker/parse failed:', err);
-      setState({ kind: 'error', message: 'Could not read file' });
-    } finally {
-      pickingRef.current = false;
+      console.warn('[ImportFlashcards] picker failed:', err);
+      setState({ kind: 'error', message: 'Could not open file picker. Try closing and reopening the app if this persists.' });
     }
-  }, [onClose]);
+  }, [onClose, openPicker]);
 
+  // Reset state when modal opens
   useEffect(() => {
-    if (visible) {
-      setState({ kind: 'picking' });
-      pickAndParse();
-    }
-  }, [visible, pickAndParse]);
+    if (visible) setState({ kind: 'idle' });
+  }, [visible]);
 
   const handleImport = async () => {
     if (state.kind !== 'preview') return;
@@ -107,6 +126,17 @@ export function ImportFlashcardsModal({
 
   const renderContent = () => {
     switch (state.kind) {
+      case 'idle':
+        return (
+          <>
+            <Text style={styles.title}>Import Flashcards</Text>
+            <Text style={styles.statusText}>Select a CSV or text file with front and back columns.</Text>
+            <TouchableOpacity style={styles.submitButton} onPress={pickAndParse} activeOpacity={0.8}>
+              <Text style={styles.submitButtonText}>Select File</Text>
+            </TouchableOpacity>
+          </>
+        );
+
       case 'picking':
         return (
           <View style={styles.centered}>
@@ -167,6 +197,9 @@ export function ImportFlashcardsModal({
           <>
             <Text style={styles.title}>Import Error</Text>
             <Text style={styles.errorText}>{state.message}</Text>
+            <TouchableOpacity style={styles.submitButton} onPress={pickAndParse} activeOpacity={0.8}>
+              <Text style={styles.submitButtonText}>Try Again</Text>
+            </TouchableOpacity>
             <TouchableOpacity style={styles.cancelButton} onPress={onClose} activeOpacity={0.8}>
               <Text style={styles.cancelButtonText}>Close</Text>
             </TouchableOpacity>

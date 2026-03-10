@@ -571,6 +571,22 @@ export async function countFlashcardsBySubject(subjectId: string): Promise<numbe
   return count ?? 0;
 }
 
+/** Fetch flashcard counts per subject in one query — used by the boot preloader */
+export async function fetchAllFlashcardCounts(): Promise<Map<string, number>> {
+  const { data, error } = await supabase
+    .from('flashcards')
+    .select('subject_id');
+  if (error) {
+    console.warn('[fetchAllFlashcardCounts] failed:', error.message);
+    return new Map();
+  }
+  const counts = new Map<string, number>();
+  for (const row of data ?? []) {
+    counts.set(row.subject_id, (counts.get(row.subject_id) ?? 0) + 1);
+  }
+  return counts;
+}
+
 // ── Past Papers ─────────────────────────────────────────────────────────────
 
 export async function fetchPastPapers(subjectId: string): Promise<PastPaper[]> {

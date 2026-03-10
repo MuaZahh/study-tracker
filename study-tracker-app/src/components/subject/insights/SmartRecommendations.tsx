@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Lightbulb, ChevronDown, ChevronRight } from 'lucide-react-native';
+import {Lightbulb, CaretDown, CaretRight} from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, Spacing, BorderRadius, Shadows, ThemeColors } from '@/src/constants/theme';
 
@@ -31,13 +31,13 @@ export function SmartRecommendations({ recommendations }: SmartRecommendationsPr
                 activeOpacity={0.7}
             >
                 <View style={styles.headerTitleRow}>
-                    <Lightbulb size={20} color={colors.focusBlue} strokeWidth={2.5} />
+                    <Lightbulb size={20} color={colors.accent} />
                     <Text style={styles.sectionTitle}>Smart Recommendations</Text>
                 </View>
                 {isExpanded ? (
-                    <ChevronDown size={20} color={colors.secondaryText} />
+                    <CaretDown size={20} color={colors.secondaryText} />
                 ) : (
-                    <ChevronRight size={20} color={colors.secondaryText} />
+                    <CaretRight size={20} color={colors.secondaryText} />
                 )}
             </TouchableOpacity>
 
@@ -49,9 +49,9 @@ export function SmartRecommendations({ recommendations }: SmartRecommendationsPr
                             style={[
                                 styles.recCard,
                                 rec.priority === 'critical' && { borderLeftColor: colors.destructiveRed },
-                                rec.priority === 'warning' && { borderLeftColor: '#F59E0B' },
+                                rec.priority === 'warning' && { borderLeftColor: colors.reminderAmber },
                                 rec.priority === 'positive' && { borderLeftColor: colors.successGreen },
-                                rec.priority === 'info' && { borderLeftColor: colors.focusBlue },
+                                rec.priority === 'info' && { borderLeftColor: colors.accent },
                             ]}
                         >
                             <View style={styles.recIconContainer}>{rec.icon}</View>
@@ -72,7 +72,7 @@ const createStyles = (colors: ThemeColors) =>
         container: {
             marginTop: 0,
             marginBottom: Spacing.xl,
-            backgroundColor: colors.white,
+            backgroundColor: colors.card,
             borderRadius: BorderRadius.md,
             overflow: 'hidden',
             ...Shadows.card,
@@ -82,7 +82,7 @@ const createStyles = (colors: ThemeColors) =>
             alignItems: 'center',
             justifyContent: 'space-between',
             padding: Spacing.md,
-            backgroundColor: colors.white,
+            backgroundColor: colors.card,
         },
         headerTitleRow: {
             flexDirection: 'row',
@@ -97,16 +97,16 @@ const createStyles = (colors: ThemeColors) =>
             gap: Spacing.sm,
             paddingHorizontal: Spacing.md,
             paddingBottom: Spacing.md,
-            backgroundColor: colors.white,
+            backgroundColor: colors.card,
         },
         recCard: {
             flexDirection: 'row',
             alignItems: 'flex-start',
-            backgroundColor: colors.offWhite,
+            backgroundColor: colors.card2,
             borderRadius: BorderRadius.md,
             padding: Spacing.md,
             borderLeftWidth: 4,
-            borderLeftColor: colors.focusBlue,
+            borderLeftColor: colors.accent,
         },
         recIconContainer: {
             marginRight: Spacing.sm,

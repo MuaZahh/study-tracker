@@ -41,6 +41,7 @@ CREATE TABLE public.subjects (
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   name text NOT NULL,
   icon_name text NOT NULL,
+  color_index smallint,
   sort_order int DEFAULT 0,
   created_at timestamptz DEFAULT now(),
   updated_at timestamptz DEFAULT now()

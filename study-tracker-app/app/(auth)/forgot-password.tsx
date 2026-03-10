@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import {CaretLeft} from 'phosphor-react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { supabase, getRedirectUrl } from '@/src/lib/supabase';
 import { useTheme } from '@/src/components/common/ThemeContext';
@@ -59,7 +59,7 @@ export default function ForgotPasswordScreen() {
       {/* Header with back arrow */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <ChevronLeft size={24} color={colors.primaryText} />
+          <CaretLeft size={24} color={colors.primaryText} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Reset Password</Text>
         <View style={styles.backButton} />
@@ -93,7 +93,7 @@ export default function ForgotPasswordScreen() {
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={colors.accentText} />
             ) : (
               <Text style={styles.buttonText}>Send Reset Link</Text>
             )}
@@ -149,7 +149,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.xs,
     },
     input: {
-      backgroundColor: colors.white,
+      backgroundColor: colors.card,
       borderRadius: BorderRadius.sm,
       borderWidth: 1,
       borderColor: colors.border,
@@ -159,7 +159,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.lg,
     },
     button: {
-      backgroundColor: colors.focusBlue,
+      backgroundColor: colors.accent,
       borderRadius: BorderRadius.md,
       paddingVertical: Spacing.md,
       alignItems: 'center',

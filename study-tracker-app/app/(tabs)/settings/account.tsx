@@ -1,12 +1,12 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, ChevronRight, Pencil, Lock } from 'lucide-react-native';
+import {CaretLeft, CaretRight, Pencil, Lock} from 'phosphor-react-native';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
-import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 
 export default function AccountScreen() {
@@ -14,6 +14,7 @@ export default function AccountScreen() {
   const router = useRouter();
   const { user, signOut, deleteAccount } = useAuth();
   const [deleting, setDeleting] = useState(false);
+  const navigatingRef = useRef(false);
   const { colors } = useTheme();
   const { alert } = useAlert();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -69,7 +70,7 @@ export default function AccountScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <ChevronLeft size={24} color={colors.primaryText} />
+          <CaretLeft size={24} color={colors.primaryText} />
         </TouchableOpacity>
         <Text style={styles.title}>Account</Text>
         <View style={styles.backButton} />
@@ -88,28 +89,38 @@ export default function AccountScreen() {
       <View style={styles.menuSection}>
         <TouchableOpacity
           style={styles.row}
-          onPress={() => router.push('/(tabs)/settings/edit-profile')}
+          onPress={() => {
+            if (navigatingRef.current) return;
+            navigatingRef.current = true;
+            router.push('/(tabs)/settings/edit-profile');
+            setTimeout(() => { navigatingRef.current = false; }, 1000);
+          }}
           activeOpacity={0.6}
         >
           <View style={styles.rowLeft}>
             <Pencil size={18} color={colors.primaryText} />
             <Text style={styles.rowLabel}>Edit Profile</Text>
           </View>
-          <ChevronRight size={20} color={colors.secondaryText} />
+          <CaretRight size={20} color={colors.secondaryText} />
         </TouchableOpacity>
 
         <View style={styles.divider} />
 
         <TouchableOpacity
           style={styles.row}
-          onPress={() => router.push('/(tabs)/settings/change-password')}
+          onPress={() => {
+            if (navigatingRef.current) return;
+            navigatingRef.current = true;
+            router.push('/(tabs)/settings/change-password');
+            setTimeout(() => { navigatingRef.current = false; }, 1000);
+          }}
           activeOpacity={0.6}
         >
           <View style={styles.rowLeft}>
             <Lock size={18} color={colors.primaryText} />
             <Text style={styles.rowLabel}>Change Password</Text>
           </View>
-          <ChevronRight size={20} color={colors.secondaryText} />
+          <CaretRight size={20} color={colors.secondaryText} />
         </TouchableOpacity>
       </View>
 
@@ -174,14 +185,13 @@ const createStyles = (colors: ThemeColors) =>
       width: ms(80),
       height: ms(80),
       borderRadius: ms(40),
-      backgroundColor: colors.focusBlue,
+      backgroundColor: colors.accent,
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: Spacing.sm,
     },
     avatarText: {
-      fontSize: 22,
-      fontWeight: 'bold',
+      ...Typography.h2,
       color: '#FFF',
     },
     name: {
@@ -194,7 +204,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.secondaryText,
     },
     menuSection: {
-      backgroundColor: colors.white,
+      backgroundColor: colors.card,
       borderRadius: BorderRadius.md,
       marginHorizontal: Spacing.md,
       marginTop: Spacing.md,
@@ -242,8 +252,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.lg,
     },
     deleteText: {
-      ...Typography.body,
+      ...Typography.bodyLead,
       color: colors.destructiveRed,
-      fontWeight: '600',
     },
   });

@@ -1,41 +1,24 @@
-import React, { useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useMemo, useEffect, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native';
 import Svg, { Circle as SvgCircle, Path } from 'react-native-svg';
 import {
-  Calculator, Atom, FlaskConical, Leaf, BookOpen,
-  Landmark, Globe, Monitor, TrendingUp, Pen,
-  type LucideIcon,
-} from 'lucide-react-native';
+  Clock,
+} from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { FontFamily, ThemeColors } from '@/src/constants/theme';
+import { Typography, ThemeColors, Shadows, Spacing, BorderRadius, FontFamily } from '@/src/constants/theme';
+import { sw, ms } from '@/src/constants/responsive';
+import { resolveSubjectAccent } from '@/src/constants/subjectColors';
+import { resolveIcon } from '@/src/constants/icons';
 import { Subject } from '@/src/types/database';
 
-// Color mapping per icon_name
-const SUBJECT_COLORS: Record<string, { accent: string; iconBg: string }> = {
-  Atom:         { accent: '#60A5FA', iconBg: '#1E2636' },
-  FlaskConical: { accent: '#5EEAD4', iconBg: '#1E2627' },
-  Calculator:   { accent: '#C084FC', iconBg: '#262230' },
-  Leaf:         { accent: '#34D399', iconBg: '#1E2822' },
-  BookOpen:     { accent: '#F59E0B', iconBg: '#282218' },
-  Landmark:     { accent: '#F87171', iconBg: '#281818' },
-  Globe:        { accent: '#38BDF8', iconBg: '#182028' },
-  Monitor:      { accent: '#A78BFA', iconBg: '#1E1E30' },
-  TrendingUp:   { accent: '#FB923C', iconBg: '#28201A' },
-  Pen:          { accent: '#E879F9', iconBg: '#281828' },
-};
-const DEFAULT_COLOR = { accent: '#8B8FA0', iconBg: '#1E2030' };
+// Progress ring constants — bigger ring, icon inside
+const RING_SIZE = ms(80, 0.3);
+const RING_CX = RING_SIZE / 2;
+const RING_CY = RING_SIZE / 2;
+const RING_STROKE = 6;
+const RING_R = Math.round((RING_SIZE - RING_STROKE) / 2 * 0.85);
+const CIRCUMFERENCE = 2 * Math.PI * RING_R;
 
-const ICON_MAP: Record<string, LucideIcon> = {
-  Calculator, Atom, FlaskConical, Leaf, BookOpen,
-  Landmark, Globe, Monitor, TrendingUp, Pen,
-};
-
-// Progress ring constants
-const RING_SIZE = 42;
-const RING_CX = 21;
-const RING_CY = 21;
-const RING_R = 16;
-const CIRCUMFERENCE = 2 * Math.PI * RING_R; // ≈ 100.5
 
 interface SubjectCardProps {
   subject: Subject;
@@ -44,23 +27,78 @@ interface SubjectCardProps {
   hoursLogged: number;
   onPress: () => void;
   onLongPress?: () => void;
+  isVisible?: boolean;
 }
 
-export function SubjectCard({
+function formatHours(hours: number): string {
+  if (hours === 0) return '0h';
+  if (hours < 1) return `${Math.round(hours * 60)}m`;
+  const h = Math.floor(hours);
+  const m = Math.round((hours - h) * 60);
+  return m > 0 ? `${h}h ${m}m` : `${h}h`;
+}
+
+export const SubjectCard = React.memo(function SubjectCard({
   subject,
   chaptersCompleted,
   chaptersTotal,
   hoursLogged,
   onPress,
   onLongPress,
+  isVisible = false,
 }: SubjectCardProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const subjectColor = SUBJECT_COLORS[subject.icon_name] ?? DEFAULT_COLOR;
-  const Icon = ICON_MAP[subject.icon_name];
+  const colorEntry = resolveSubjectAccent(subject);
+  const subjectColor = { accent: colorEntry.accent, iconBg: colorEntry.bg };
+  const Icon = resolveIcon(subject.icon_name);
   const progress = chaptersTotal > 0 ? chaptersCompleted / chaptersTotal : 0;
-  const dashOffset = CIRCUMFERENCE * (1 - progress);
+  const targetOffset = CIRCUMFERENCE * (1 - progress);
+  const isComplete = chaptersTotal > 0 && chaptersCompleted === chaptersTotal;
+
+  // Animate ring — only when screen becomes visible
+  const [dashOffset, setDashOffset] = useState(CIRCUMFERENCE);
+  const animVal = useRef(new Animated.Value(CIRCUMFERENCE)).current;
+  const lastShownTarget = useRef(CIRCUMFERENCE);
+  const wasVisible = useRef(false);
+  useEffect(() => {
+    const id = animVal.addListener(({ value }) => setDashOffset(value));
+    return () => animVal.removeListener(id);
+  }, []);
+  useEffect(() => {
+    if (!isVisible) {
+      wasVisible.current = false;
+      return;
+    }
+    if (chaptersTotal === 0) {
+      animVal.setValue(CIRCUMFERENCE);
+      lastShownTarget.current = CIRCUMFERENCE;
+      return;
+    }
+    const justBecameVisible = !wasVisible.current;
+    wasVisible.current = true;
+    if (justBecameVisible) {
+      // Screen just became visible — animate from last shown position
+      animVal.setValue(lastShownTarget.current);
+      Animated.timing(animVal, {
+        toValue: targetOffset,
+        duration: targetOffset === lastShownTarget.current ? 0 : 600,
+        useNativeDriver: false,
+      }).start(() => {
+        lastShownTarget.current = targetOffset;
+      });
+    } else if (targetOffset !== lastShownTarget.current) {
+      // Data changed while screen is already visible — animate the delta
+      Animated.timing(animVal, {
+        toValue: targetOffset,
+        duration: 600,
+        useNativeDriver: false,
+      }).start(() => {
+        lastShownTarget.current = targetOffset;
+      });
+    }
+  }, [isVisible, chaptersCompleted, chaptersTotal]);
 
   return (
     <TouchableOpacity
@@ -69,99 +107,161 @@ export function SubjectCard({
       onLongPress={onLongPress}
       activeOpacity={0.7}
     >
-      {/* Icon box */}
-      <View style={[styles.iconBox, { backgroundColor: subjectColor.iconBg }]}>
-        {Icon && <Icon size={16} color={subjectColor.accent} strokeWidth={1.5} />}
-      </View>
-
-      {/* Text info */}
-      <View style={styles.textArea}>
-        <View style={styles.nameRow}>
+      {/* Top info row — name, code, icon, chevron */}
+      <View style={styles.infoRow}>
+        <View style={[styles.iconBox, { backgroundColor: subjectColor.iconBg }]}>
+          {Icon && <Icon size={16} color={subjectColor.accent} />}
+        </View>
+        <View style={styles.textArea}>
           <Text style={styles.name} numberOfLines={1}>{subject.name}</Text>
           {subject.syllabus_year && (
             <Text style={styles.code}>{subject.syllabus_year}</Text>
           )}
         </View>
-        <Text style={styles.stats} numberOfLines={1}>
-          {chaptersTotal} chapter{chaptersTotal !== 1 ? 's' : ''} · {hoursLogged}h logged
-        </Text>
+        {/* Chevron */}
+        <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+          <Path d="M9 18L15 12L9 6" stroke={colors.grayDark} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
       </View>
 
-      {/* Progress ring area */}
-      <View style={styles.progressArea}>
-        <View style={styles.labels}>
-          <Text style={styles.fraction}>{chaptersCompleted}/{chaptersTotal}</Text>
-          <Text style={styles.chaptersLabel}>chapters</Text>
+      {/* Inner stats card */}
+      <View style={[styles.innerCard, { backgroundColor: subjectColor.iconBg }]}>
+        <View style={styles.statsRow}>
+          {/* Progress ring with book icon inside */}
+          <View style={styles.ringContainer}>
+            <Svg width={RING_SIZE} height={RING_SIZE} viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}>
+              <SvgCircle
+                cx={RING_CX}
+                cy={RING_CY}
+                r={RING_R}
+                fill="none"
+                stroke={subjectColor.accent + '26'}
+                strokeWidth={RING_STROKE}
+              />
+              {chaptersTotal > 0 && (
+                <SvgCircle
+                  cx={RING_CX}
+                  cy={RING_CY}
+                  r={RING_R}
+                  fill="none"
+                  stroke={subjectColor.accent}
+                  strokeWidth={RING_STROKE}
+                  strokeLinecap="round"
+                  strokeDasharray={CIRCUMFERENCE}
+                  strokeDashoffset={dashOffset}
+                  rotation={-90}
+                  origin={`${RING_CX}, ${RING_CY}`}
+                />
+              )}
+            </Svg>
+            <View style={styles.ringCenter}>
+              <Icon size={18} color={subjectColor.accent} />
+            </View>
+          </View>
+
+          {/* Stats rows */}
+          <View style={styles.statsColumn}>
+            <View style={styles.statRow}>
+              <Icon size={14} color={subjectColor.accent} />
+              <View>
+                <Text style={styles.statLabel}>Chapters</Text>
+                <Text style={styles.statValue}>
+                  {chaptersCompleted} <Text style={styles.statDim}>of {chaptersTotal}</Text>
+                </Text>
+              </View>
+            </View>
+            <View style={styles.statRow}>
+              <Clock size={14} color={subjectColor.accent} />
+              <View>
+                <Text style={styles.statLabel}>Time Logged</Text>
+                <Text style={styles.statValue}>
+                  {formatHours(hoursLogged)}
+                </Text>
+              </View>
+            </View>
+          </View>
         </View>
-        <Svg width={RING_SIZE} height={RING_SIZE} viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}>
-          {/* Track */}
-          <SvgCircle
-            cx={RING_CX}
-            cy={RING_CY}
-            r={RING_R}
-            fill="none"
-            stroke={colors.track}
-            strokeWidth={3}
-          />
-          {/* Progress arc */}
-          {chaptersTotal > 0 && (
-            <SvgCircle
-              cx={RING_CX}
-              cy={RING_CY}
-              r={RING_R}
-              fill="none"
-              stroke={subjectColor.accent}
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeDasharray={CIRCUMFERENCE}
-              strokeDashoffset={dashOffset}
-              rotation={-90}
-              origin={`${RING_CX}, ${RING_CY}`}
-            />
-          )}
-          {/* Book icon centered */}
-          <Path
-            d="M13 13h4.5a3 3 0 013 3v10.5a2 2 0 00-2-2H13z"
-            stroke={subjectColor.accent}
-            strokeWidth={1.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-            scale={0.67}
-            translate={[RING_CX - 8, RING_CY - 8]}
-          />
-          <Path
-            d="M29 13h-4.5a3 3 0 00-3 3v10.5a2 2 0 012-2H29z"
-            stroke={subjectColor.accent}
-            strokeWidth={1.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-            scale={0.67}
-            translate={[RING_CX - 8, RING_CY - 8]}
-          />
-        </Svg>
       </View>
     </TouchableOpacity>
   );
-}
+}, (prev, next) => {
+  return prev.subject.id === next.subject.id
+    && prev.subject.name === next.subject.name
+    && prev.subject.icon_name === next.subject.icon_name
+    && prev.subject.color_index === next.subject.color_index
+    && prev.subject.custom_color === next.subject.custom_color
+    && prev.chaptersCompleted === next.chaptersCompleted
+    && prev.chaptersTotal === next.chaptersTotal
+    && prev.hoursLogged === next.hoursLogged
+    && prev.isVisible === next.isVisible;
+});
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     card: {
       backgroundColor: colors.card,
-      borderRadius: 14,
-      padding: 12,
+      borderRadius: BorderRadius.xl,
+      overflow: 'hidden',
+      ...Shadows.card,
+    },
+    innerCard: {
+      marginHorizontal: Spacing.sm,
+      marginBottom: Spacing.sm,
+      borderRadius: BorderRadius.lg,
+      padding: Spacing.md,
+    },
+    statsRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
-      borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.06)',
+      gap: Spacing.lg,
+    },
+    ringContainer: {
+      width: RING_SIZE,
+      height: RING_SIZE,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    ringCenter: {
+      ...StyleSheet.absoluteFillObject,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    statsColumn: {
+      flex: 1,
+      gap: sw(10),
+    },
+    statRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: sw(8),
+    },
+    statLabel: {
+      fontSize: ms(12, 0.3),
+      fontFamily: FontFamily.medium,
+      color: colors.gray,
+    },
+    statValue: {
+      fontSize: ms(18, 0.3),
+      fontFamily: FontFamily.bold,
+      color: colors.primaryText,
+    },
+    statDim: {
+      fontSize: ms(14, 0.3),
+      fontFamily: FontFamily.medium,
+      color: colors.gray,
+    },
+    infoRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.smd,
+      paddingHorizontal: Spacing.md,
+      paddingTop: Spacing.md,
+      paddingBottom: Spacing.sm,
     },
     iconBox: {
-      width: 34,
-      height: 34,
-      borderRadius: 10,
+      width: ms(36, 0.3),
+      height: ms(36, 0.3),
+      borderRadius: ms(12),
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
@@ -170,45 +270,15 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       minWidth: 0,
     },
-    nameRow: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-      gap: 6,
-    },
     name: {
-      fontSize: 14,
-      fontFamily: FontFamily.semiBold,
-      color: colors.primaryText,
-      flexShrink: 1,
-    },
-    code: {
-      fontSize: 10,
-      fontFamily: FontFamily.regular,
-      color: colors.gray,
-    },
-    stats: {
-      fontSize: 10,
-      fontFamily: FontFamily.regular,
-      color: colors.gray,
-      marginTop: 2,
-    },
-    progressArea: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      flexShrink: 0,
-    },
-    labels: {
-      alignItems: 'flex-end',
-    },
-    fraction: {
-      fontSize: 11,
+      fontSize: ms(17, 0.3),
       fontFamily: FontFamily.bold,
       color: colors.primaryText,
     },
-    chaptersLabel: {
-      fontSize: 8,
-      fontFamily: FontFamily.regular,
+    code: {
+      fontSize: ms(13, 0.3),
+      fontFamily: FontFamily.medium,
       color: colors.gray,
+      marginTop: 2,
     },
   });

@@ -1,70 +1,84 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { TrendingUp, TrendingDown, Minus } from 'lucide-react-native';
+import {TrendUp, TrendDown, Minus} from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Typography, Spacing, BorderRadius, Shadows, ThemeColors } from '@/src/constants/theme';
-import { ms } from '@/src/constants/responsive';
+import { Typography, FontFamily, Spacing, BorderRadius, Shadows, ThemeColors } from '@/src/constants/theme';
+
 
 interface ScoreOverviewProps {
     scoreStats: { avg: number; best: number; worst: number; count: number } | null;
     scoreTrend: { diff: number; direction: 'up' | 'down' | 'flat' } | null;
+    totalStudySessions: number;
+    revisionStats: { totalDue: number; completed: number; rate: number };
 }
 
-export function ScoreOverview({ scoreStats, scoreTrend }: ScoreOverviewProps) {
+export function ScoreOverview({ scoreStats, scoreTrend, totalStudySessions, revisionStats }: ScoreOverviewProps) {
     const { colors } = useTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
 
-    if (!scoreStats) return null;
+    if (!scoreStats && totalStudySessions === 0) return null;
 
     return (
         <View>
             <Text style={styles.sectionTitlePlain}>Score Overview</Text>
 
-            {/* Core Stats Grid */}
-            <View style={styles.statsRow}>
+            {/* Top row: Worst, Best, Average */}
+            {scoreStats && (
+                <View style={styles.statsRow}>
+                    <View style={styles.statCard}>
+                        <Text
+                            style={[styles.statValue, { color: colors.destructiveRed }]}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                        >
+                            {scoreStats.worst}%
+                        </Text>
+                        <Text style={styles.statLabel}>Worst</Text>
+                    </View>
+                    <View style={styles.statCard}>
+                        <Text
+                            style={[styles.statValue, { color: colors.successGreen }]}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                        >
+                            {scoreStats.best}%
+                        </Text>
+                        <Text style={styles.statLabel}>Best</Text>
+                    </View>
+                    <View style={styles.statCard}>
+                        <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+                            {scoreStats.avg}%
+                        </Text>
+                        <Text style={styles.statLabel}>Average</Text>
+                    </View>
+                </View>
+            )}
+
+            {/* Second row: Papers Attempted + Total Study Time */}
+            <View style={[styles.statsRow, { marginTop: Spacing.sm }]}>
                 <View style={styles.statCard}>
                     <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
-                        {scoreStats.avg}%
+                        {scoreStats?.count ?? 0}
                     </Text>
-                    <Text style={styles.statLabel}>Average</Text>
-                </View>
-                <View style={styles.statCard}>
-                    <Text
-                        style={[styles.statValue, { color: colors.successGreen }]}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                    >
-                        {scoreStats.best}%
-                    </Text>
-                    <Text style={styles.statLabel}>Best</Text>
-                </View>
-                <View style={styles.statCard}>
-                    <Text
-                        style={[styles.statValue, { color: colors.destructiveRed }]}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                    >
-                        {scoreStats.worst}%
-                    </Text>
-                    <Text style={styles.statLabel}>Worst</Text>
+                    <Text style={styles.statLabel}>Papers Attempted</Text>
                 </View>
                 <View style={styles.statCard}>
                     <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
-                        {scoreStats.count}
+                        {revisionStats.completed}/{revisionStats.totalDue}
                     </Text>
-                    <Text style={styles.statLabel}>Papers</Text>
+                    <Text style={styles.statLabel}>Days Revised</Text>
                 </View>
             </View>
 
-            {/* Simplified Score Trend */}
+            {/* Score Trend */}
             {scoreTrend && (
                 <View style={styles.trendCard}>
                     {scoreTrend.direction === 'up' ? (
-                        <TrendingUp size={18} color={colors.successGreen} strokeWidth={2.5} />
+                        <TrendUp size={18} color={colors.successGreen} />
                     ) : scoreTrend.direction === 'down' ? (
-                        <TrendingDown size={18} color={colors.destructiveRed} strokeWidth={2.5} />
+                        <TrendDown size={18} color={colors.destructiveRed} />
                     ) : (
-                        <Minus size={18} color={colors.secondaryText} strokeWidth={2.5} />
+                        <Minus size={18} color={colors.secondaryText} />
                     )}
                     <Text
                         style={[
@@ -98,27 +112,27 @@ const createStyles = (colors: ThemeColors) =>
         },
         statCard: {
             flex: 1,
-            backgroundColor: colors.white,
+            backgroundColor: colors.card,
             borderRadius: BorderRadius.md,
             padding: Spacing.md,
             alignItems: 'center',
             ...Shadows.card,
         },
         statValue: {
-            fontSize: ms(18),
-            fontWeight: '700',
+            ...Typography.h3,
             color: colors.primaryText,
             marginBottom: 4,
         },
         statLabel: {
             ...Typography.caption,
             color: colors.secondaryText,
+            textAlign: 'center',
         },
         trendCard: {
             flexDirection: 'row',
             alignItems: 'center',
             gap: Spacing.sm,
-            backgroundColor: colors.white,
+            backgroundColor: colors.card,
             borderRadius: BorderRadius.md,
             padding: Spacing.md,
             marginTop: Spacing.sm,

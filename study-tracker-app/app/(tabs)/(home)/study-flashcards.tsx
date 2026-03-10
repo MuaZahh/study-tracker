@@ -7,7 +7,7 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withSpring, interpolate, runOnJS } from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedStyle, withSpring, interpolate, runOnJS, cancelAnimation } from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter, useSegments } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Cards, X, Check } from 'phosphor-react-native';
@@ -150,6 +150,11 @@ export default function StudyFlashcardsScreen() {
     };
   }, []);
 
+  // Cancel any in-flight spring animation on unmount
+  useEffect(() => {
+    return () => { cancelAnimation(spin); };
+  }, [spin]);
+
   // ── Card flip ─────────────────────────────────────────────────────────
 
   const flipCard = useCallback(() => {
@@ -160,15 +165,15 @@ export default function StudyFlashcardsScreen() {
         if (finished) {
           runOnJS(setFlipped)(true);
           runOnJS(setHasFlipped)(true);
-          runOnJS(setTransitioning)(false);
         }
+        runOnJS(setTransitioning)(false); // always reset, even if interrupted
       });
     } else {
       spin.value = withSpring(0, { damping: 20, stiffness: 200 }, (finished) => {
         if (finished) {
           runOnJS(setFlipped)(false);
-          runOnJS(setTransitioning)(false);
         }
+        runOnJS(setTransitioning)(false); // always reset, even if interrupted
       });
     }
   }, [flipped, transitioning, spin]);
@@ -220,7 +225,7 @@ export default function StudyFlashcardsScreen() {
       // Small delay so state settles before re-enabling
       setTimeout(() => setTransitioning(false), 100);
     },
-    [flipped, transitioning, currentIndex, spin],
+    [hasFlipped, transitioning, currentIndex, spin],
   );
 
   // ── Save & finish ─────────────────────────────────────────────────────

@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Subject Card — Redesign v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --black: #0E1117;
+  --card: #161B25;
+  --card-2: #1C212D;
+  --track: #2D3446;
+  --white: #F8F9FA;
+  --gray: #8B8FA0;
+  --gray-light: #B0B4C4;
+  --gray-dark: #4A4F63;
+  --green: #34D399;
+  --red: #F87171;
+  --orange: #FB923C;
+  --blue: #60A5FA;
+  --purple: #C084FC;
+  --teal: #5EEAD4;
+  --coral: #FB7185;
+  --font: 'Outfit', -apple-system, sans-serif;
+}
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: var(--font);
+  background: var(--black);
+  color: var(--white);
+  padding: 40px 20px;
+}
+
+.section { max-width: 900px; margin: 0 auto 60px; }
+.section-title { font-size: 28px; font-weight: 800; margin-bottom: 8px; }
+.section-desc { font-size: 14px; color: var(--gray); margin-bottom: 32px; line-height: 1.6; }
+.section-badge {
+  display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+  color: var(--blue); background: rgba(96, 165, 250, 0.1); padding: 4px 10px;
+  border-radius: 4px; margin-bottom: 12px; text-transform: uppercase;
+}
+
+.phone-row { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 40px; }
+.phone-wrap { flex: 0 0 auto; }
+.phone {
+  width: 375px; background: var(--black); border-radius: 40px;
+  border: 2px solid var(--track); padding: 20px 16px;
+  box-shadow: 0 16px 64px rgba(0,0,0,0.5);
+}
+.phone-label {
+  text-align: center; font-size: 11px; font-weight: 600;
+  color: var(--gray); letter-spacing: 1px; margin-top: 12px;
+  text-transform: uppercase;
+}
+
+/* ============================================================
+   SUBJECT CARD — v2 Design
+   ============================================================ */
+
+.subject-card {
+  background: var(--card);
+  border-radius: 20px;
+  overflow: hidden;
+  margin-bottom: 12px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+}
+
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 16px 12px;
+}
+
+.card-icon-box {
+  width: 32px; height: 32px;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+
+.card-text { flex: 1; min-width: 0; }
+.card-name { font-size: 15px; font-weight: 600; color: var(--white); }
+.card-code { font-size: 11px; color: var(--gray); margin-top: 1px; }
+
+.card-chevron { color: var(--gray-dark); font-size: 18px; }
+
+/* Inner stats area */
+.card-inner {
+  margin: 0 8px 8px;
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Progress ring — small book icon centered inside */
+.ring-wrap {
+  position: relative;
+  width: 72px; height: 72px;
+  flex-shrink: 0;
+}
+.ring-wrap svg { display: block; }
+.ring-center {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* Stats beside ring */
+.card-stats { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.stat-row { display: flex; align-items: center; gap: 8px; }
+.stat-icon { flex-shrink: 0; opacity: 0.7; }
+.stat-content { flex: 1; }
+.stat-label { font-size: 11px; font-weight: 500; color: var(--gray); }
+.stat-value { font-size: 14px; font-weight: 700; color: var(--white); }
+.stat-value .dim { font-weight: 500; color: var(--gray); font-size: 12px; }
+
+/* Rationale */
+.rationale {
+  background: var(--card-2); border-radius: 12px;
+  padding: 16px 20px; margin-top: 24px;
+  font-size: 13px; color: var(--gray-light); line-height: 1.6;
+}
+.rationale strong { color: var(--white); font-weight: 600; }
+.rationale ul { margin-top: 8px; padding-left: 20px; }
+.rationale li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+
+<div class="section">
+  <div class="section-badge">COMPONENTS</div>
+  <h2 class="section-title">Subject Card — v2 Redesign</h2>
+  <p class="section-desc">
+    Bigger progress ring (72px) with nothing inside — the arc speaks for itself.
+    Clean stat rows beside the ring. No progress bar, no redundancy.
+  </p>
+
+  <div class="phone-row">
+    <div class="phone-wrap">
+      <div class="phone">
+        <p style="font-size: 11px; color: var(--gray); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 16px; text-align: center;">Subject Cards</p>
+
+        <!-- Physics — 33% -->
+        <div class="subject-card">
+          <div class="card-top">
+            <div class="card-icon-box" style="background: rgba(251, 113, 133, 0.12);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FB7185" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+            </div>
+            <div class="card-text">
+              <div class="card-name">Physics</div>
+              <div class="card-code">9702</div>
+            </div>
+            <span class="card-chevron">›</span>
+          </div>
+          <div class="card-inner" style="background: rgba(251, 113, 133, 0.06);">
+            <div class="ring-wrap">
+              <svg width="72" height="72" viewBox="0 0 72 72">
+                <circle cx="36" cy="36" r="30" fill="none" stroke="rgba(251, 113, 133, 0.15)" stroke-width="5"/>
+                <circle cx="36" cy="36" r="30" fill="none" stroke="#FB7185" stroke-width="5" stroke-linecap="round"
+                  stroke-dasharray="188.5" stroke-dashoffset="126.3" transform="rotate(-90 36 36)"/>
+              </svg>
+              <div class="ring-center">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FB7185" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              </div>
+            </div>
+            <div class="card-stats">
+              <div class="stat-row">
+                <svg class="stat-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FB7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                <div class="stat-content">
+                  <div class="stat-label">Chapters</div>
+                  <div class="stat-value">4 <span class="dim">of 12</span></div>
+                </div>
+              </div>
+              <div class="stat-row">
+                <svg class="stat-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FB7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <div class="stat-content">
+                  <div class="stat-label">Study Time</div>
+                  <div class="stat-value">12<span class="dim">h</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mathematics — 69% -->
+        <div class="subject-card">
+          <div class="card-top">
+            <div class="card-icon-box" style="background: rgba(192, 132, 252, 0.12);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C084FC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            </div>
+            <div class="card-text">
+              <div class="card-name">Mathematics</div>
+              <div class="card-code">9709</div>
+            </div>
+            <span class="card-chevron">›</span>
+          </div>
+          <div class="card-inner" style="background: rgba(192, 132, 252, 0.06);">
+            <div class="ring-wrap">
+              <svg width="72" height="72" viewBox="0 0 72 72">
+                <circle cx="36" cy="36" r="30" fill="none" stroke="rgba(192, 132, 252, 0.15)" stroke-width="5"/>
+                <circle cx="36" cy="36" r="30" fill="none" stroke="#C084FC" stroke-width="5" stroke-linecap="round"
+                  stroke-dasharray="188.5" stroke-dashoffset="58.4" transform="rotate(-90 36 36)"/>
+              </svg>
+              <div class="ring-center">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C084FC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              </div>
+            </div>
+            <div class="card-stats">
+              <div class="stat-row">
+                <svg class="stat-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C084FC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                <div class="stat-content">
+                  <div class="stat-label">Chapters</div>
+                  <div class="stat-value">22 <span class="dim">of 32</span></div>
+                </div>
+              </div>
+              <div class="stat-row">
+                <svg class="stat-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C084FC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <div class="stat-content">
+                  <div class="stat-label">Study Time</div>
+                  <div class="stat-value">48<span class="dim">h</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chemistry — 100% -->
+        <div class="subject-card">
+          <div class="card-top">
+            <div class="card-icon-box" style="background: rgba(52, 211, 153, 0.12);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v8L4 20h16L14 10V2"/><path d="M8.5 2h7"/></svg>
+            </div>
+            <div class="card-text">
+              <div class="card-name">Chemistry</div>
+              <div class="card-code">9701</div>
+            </div>
+            <span class="card-chevron">›</span>
+          </div>
+          <div class="card-inner" style="background: rgba(52, 211, 153, 0.06);">
+            <div class="ring-wrap">
+              <svg width="72" height="72" viewBox="0 0 72 72">
+                <circle cx="36" cy="36" r="30" fill="none" stroke="rgba(52, 211, 153, 0.15)" stroke-width="5"/>
+                <circle cx="36" cy="36" r="30" fill="none" stroke="#34D399" stroke-width="5" stroke-linecap="round"
+                  stroke-dasharray="188.5" stroke-dashoffset="0" transform="rotate(-90 36 36)"/>
+              </svg>
+              <div class="ring-center">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="1"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              </div>
+            </div>
+            <div class="card-stats">
+              <div class="stat-row">
+                <svg class="stat-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                <div class="stat-content">
+                  <div class="stat-label">Chapters</div>
+                  <div class="stat-value">14 <span class="dim">of 14</span></div>
+                </div>
+              </div>
+              <div class="stat-row">
+                <svg class="stat-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <div class="stat-content">
+                  <div class="stat-label">Study Time</div>
+                  <div class="stat-value">62<span class="dim">h</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Computer Science — 0% -->
+        <div class="subject-card">
+          <div class="card-top">
+            <div class="card-icon-box" style="background: rgba(96, 165, 250, 0.12);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </div>
+            <div class="card-text">
+              <div class="card-name">Computer Science</div>
+              <div class="card-code">9618</div>
+            </div>
+            <span class="card-chevron">›</span>
+          </div>
+          <div class="card-inner" style="background: rgba(96, 165, 250, 0.06);">
+            <div class="ring-wrap">
+              <svg width="72" height="72" viewBox="0 0 72 72">
+                <circle cx="36" cy="36" r="30" fill="none" stroke="rgba(96, 165, 250, 0.15)" stroke-width="5"/>
+              </svg>
+              <div class="ring-center">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              </div>
+            </div>
+            <div class="card-stats">
+              <div class="stat-row">
+                <svg class="stat-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                <div class="stat-content">
+                  <div class="stat-label">Chapters</div>
+                  <div class="stat-value">0 <span class="dim">of 18</span></div>
+                </div>
+              </div>
+              <div class="stat-row">
+                <svg class="stat-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <div class="stat-content">
+                  <div class="stat-label">Study Time</div>
+                  <div class="stat-value">0<span class="dim">h</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <div class="phone-label">SUBJECT CARDS — v2</div>
+    </div>
+  </div>
+
+  <div class="rationale">
+    <strong>Design changes from v1:</strong>
+    <ul>
+      <li><strong>Bigger ring (72px vs 52px)</strong> — more visual presence, breathes better</li>
+      <li><strong>Nothing inside the ring</strong> — the arc speaks for itself; chapters "4 of 12" beside it gives the exact numbers</li>
+      <li><strong>No progress bar</strong> — the ring + chapters count already convey completion, no redundancy</li>
+      <li><strong>"4 of 12" format</strong> — reads naturally instead of mixed-size "4/12"</li>
+      <li><strong>Two clean stat rows</strong> — Chapters + Study Time, each with a subtle colored icon</li>
+    </ul>
+  </div>
+</div>
+
+</body>
+</html>

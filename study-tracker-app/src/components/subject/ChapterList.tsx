@@ -1,33 +1,49 @@
 import React, { useMemo, useCallback } from 'react';
 import { View, Text, FlatList, StyleSheet } from 'react-native';
-import { BookOpen } from 'lucide-react-native';
+import {BookOpen} from 'phosphor-react-native';
 import { ChapterItem } from './ChapterItem';
-import { Chapter } from '@/src/types/database';
+import { Chapter, StudySession } from '@/src/types/database';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, Spacing, ThemeColors } from '@/src/constants/theme';
 import { sh } from '@/src/constants/responsive';
 
 interface ChapterListProps {
   chapters: Chapter[];
+  studySessions: StudySession[];
   onToggle: (id: string) => void;
+  onPress: (chapter: Chapter) => void;
+  onLog: (chapter: Chapter) => void;
+  onFlashcards: (chapter: Chapter) => void;
   onEdit: (chapter: Chapter) => void;
   onDelete: (id: string) => void;
 }
 
-export function ChapterList({ chapters, onToggle, onEdit, onDelete }: ChapterListProps) {
+export function ChapterList({ chapters, studySessions, onToggle, onPress, onLog, onFlashcards, onEdit, onDelete }: ChapterListProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+
+  const loggedChapterIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const session of studySessions) {
+      ids.add(session.chapter_id);
+    }
+    return ids;
+  }, [studySessions]);
 
   const renderChapter = useCallback(
     ({ item }: { item: Chapter }) => (
       <ChapterItem
         chapter={item}
+        isLogged={loggedChapterIds.has(item.id)}
         onToggle={onToggle}
+        onPress={onPress}
+        onLog={onLog}
+        onFlashcards={onFlashcards}
         onEdit={onEdit}
         onDelete={onDelete}
       />
     ),
-    [onToggle, onEdit, onDelete]
+    [loggedChapterIds, onToggle, onPress, onLog, onFlashcards, onEdit, onDelete]
   );
 
   const keyExtractor = useCallback((item: Chapter) => item.id, []);
@@ -35,7 +51,7 @@ export function ChapterList({ chapters, onToggle, onEdit, onDelete }: ChapterLis
   if (chapters.length === 0) {
     return (
       <View style={styles.emptyContainer}>
-        <BookOpen size={48} color={colors.secondaryText} strokeWidth={1} />
+        <BookOpen size={48} color={colors.secondaryText} />
         <Text style={styles.emptyTitle}>No Chapters</Text>
         <Text style={styles.emptySubtitle}>Tap + to add your first chapter</Text>
       </View>

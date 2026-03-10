@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
-import { AlertTriangle, TrendingDown, Target, BookOpen, Trophy, Flame, CheckCircle } from 'lucide-react-native';
+import {Warning, TrendDown, Target, BookOpen, Trophy, Fire, CheckCircle} from 'phosphor-react-native';
 import { Spacing } from '@/src/constants/theme';
 import { sh } from '@/src/constants/responsive';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { PastPaper, StudySession, Chapter, TimerSession } from '@/src/types/database';
+import { PastPaper, StudySession, Chapter } from '@/src/types/database';
 import { formatLocalDate } from '@/src/lib/dates';
 
 // Extracted UI Components
@@ -18,7 +18,6 @@ interface InsightsTabProps {
   pastPapers: PastPaper[];
   studySessions: StudySession[];
   chapters: Chapter[];
-  timerSessions?: TimerSession[];
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -175,7 +174,7 @@ export function InsightsTab({
       if (ch.frequency >= 2 && ch.revisionsScheduled === 0) {
         recs.push({
           id: `study-${ch.name}`,
-          icon: <AlertTriangle size={18} color={colors.destructiveRed} strokeWidth={2} />,
+          icon: <Warning size={18} color={colors.destructiveRed} />,
           title: `Start studying ${ch.name}`,
           reason: `Flagged difficult in ${ch.frequency} papers but you've never scheduled a study session for it`,
           priority: 'critical',
@@ -183,7 +182,7 @@ export function InsightsTab({
       } else if (ch.frequency >= 3 && ch.revisionsCompleted < ch.revisionsScheduled * 0.5) {
         recs.push({
           id: `revise-${ch.name}`,
-          icon: <AlertTriangle size={18} color={colors.destructiveRed} strokeWidth={2} />,
+          icon: <Warning size={18} color={colors.destructiveRed} />,
           title: `Revise ${ch.name}`,
           reason: `Flagged difficult in ${ch.frequency} papers and only ${ch.revisionsCompleted} of ${ch.revisionsScheduled} revisions completed`,
           priority: 'critical',
@@ -195,7 +194,7 @@ export function InsightsTab({
     if (revisionStats.totalDue > 5 && revisionStats.rate < 50) {
       recs.push({
         id: 'low-revision-rate',
-        icon: <AlertTriangle size={18} color={colors.destructiveRed} strokeWidth={2} />,
+        icon: <Warning size={18} color={colors.destructiveRed} />,
         title: 'Catch up on revisions',
         reason: `Only ${revisionStats.rate}% of due revisions completed. Spaced repetition only works if you follow through`,
         priority: 'critical',
@@ -206,7 +205,7 @@ export function InsightsTab({
     if (scoreTrend?.direction === 'down') {
       recs.push({
         id: 'score-declining',
-        icon: <TrendingDown size={18} color={colors.destructiveRed} strokeWidth={2} />,
+        icon: <TrendDown size={18} color={colors.destructiveRed} />,
         title: 'Review the basics',
         reason: `Your scores have dropped ~${Math.abs(scoreTrend.diff)}% across recent papers. Consider revisiting weak chapters`,
         priority: 'warning',
@@ -219,7 +218,7 @@ export function InsightsTab({
       if (chapter && !chapter.topicals_completed && ch.frequency >= 2) {
         recs.push({
           id: `topicals-${ch.name}`,
-          icon: <Target size={18} color={colors.focusBlue} strokeWidth={2} />,
+          icon: <Target size={18} color={colors.accent} />,
           title: `Complete topicals for ${ch.name}`,
           reason: `Topical practice directly targets your weak areas. This chapter came up in ${ch.frequency} papers`,
           priority: 'warning',
@@ -231,7 +230,7 @@ export function InsightsTab({
     if (studySessions.length > 0 && pastPapers.length === 0) {
       recs.push({
         id: 'try-past-paper',
-        icon: <BookOpen size={18} color={colors.focusBlue} strokeWidth={2} />,
+        icon: <BookOpen size={18} color={colors.accent} />,
         title: 'Try a past paper',
         reason: `You've been studying but haven't tested yourself with any past papers yet`,
         priority: 'info',
@@ -246,7 +245,7 @@ export function InsightsTab({
       if (last3Avg >= 85) {
         recs.push({
           id: 'exam-ready',
-          icon: <Trophy size={18} color={colors.successGreen} strokeWidth={2} />,
+          icon: <Trophy size={18} color={colors.successGreen} />,
           title: `You're doing great!`,
           reason: `Your last 3 papers averaged ${last3Avg}%. Keep maintaining your revision schedule`,
           priority: 'positive',
@@ -258,7 +257,7 @@ export function InsightsTab({
     if (revisionStreak >= 3) {
       recs.push({
         id: 'great-streak',
-        icon: <Flame size={18} color={colors.successGreen} strokeWidth={2} />,
+        icon: <Fire size={18} color={colors.successGreen} />,
         title: `${revisionStreak}-day revision streak!`,
         reason: `You've completed all due revisions ${revisionStreak} days in a row. Consistency is key`,
         priority: 'positive',
@@ -269,7 +268,7 @@ export function InsightsTab({
     if (revisionStats.totalDue > 5 && revisionStats.rate >= 80 && revisionStats.rate < 100) {
       recs.push({
         id: 'good-revision-rate',
-        icon: <CheckCircle size={18} color={colors.successGreen} strokeWidth={2} />,
+        icon: <CheckCircle size={18} color={colors.successGreen} />,
         title: 'Strong revision discipline',
         reason: `${revisionStats.rate}% revision completion rate. You're building solid long-term memory`,
         priority: 'positive',
@@ -309,6 +308,8 @@ export function InsightsTab({
       <ScoreOverview
         scoreStats={scoreStats}
         scoreTrend={scoreTrend}
+        totalStudySessions={studySessions.length}
+        revisionStats={revisionStats}
       />
 
       <SmartRecommendations recommendations={recommendations} />
