@@ -6,8 +6,8 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  Animated,
 } from 'react-native';
+import Animated, { useSharedValue, useAnimatedStyle, withSpring, interpolate, runOnJS } from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter, useSegments } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Cards, X, Check } from 'phosphor-react-native';
@@ -20,9 +20,9 @@ import * as db from '@/src/services/supabaseService';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const ORANGE = '#F59E0B';
+const RED = '#EF4444';
 const GREEN = '#22C55E';
-const ORANGE_DIM = 'rgba(245, 158, 11, 0.20)';
+const RED_DIM = 'rgba(239, 68, 68, 0.20)';
 const GREEN_DIM = 'rgba(34, 197, 94, 0.20)';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -87,6 +87,7 @@ export default function StudyFlashcardsScreen() {
   const [deck, setDeck] = useState<Flashcard[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const [hasFlipped, setHasFlipped] = useState(false); // true after first flip — shows grade buttons
   const [transitioning, setTransitioning] = useState(false);
   const [finished, setFinished] = useState(false);
   const [knowCount, setKnowCount] = useState(0);
@@ -96,8 +97,23 @@ export default function StudyFlashcardsScreen() {
   const gradesRef = useRef<Grade[]>([]);
   const savedRef = useRef(false);
   const studiedCountRef = useRef(0);
-  const fadeAnim = useRef(new Animated.Value(1)).current;
-  const backAnim = useRef(new Animated.Value(0)).current;
+  const spin = useSharedValue(0); // 0 = front showing, 1 = back showing
+
+  const frontAnimatedStyle = useAnimatedStyle(() => {
+    const rotateY = interpolate(spin.value, [0, 1], [0, 180]);
+    return {
+      transform: [{ perspective: 1000 }, { rotateY: `${rotateY}deg` }],
+      backfaceVisibility: 'hidden' as const,
+    };
+  });
+
+  const backAnimatedStyle = useAnimatedStyle(() => {
+    const rotateY = interpolate(spin.value, [0, 1], [180, 360]);
+    return {
+      transform: [{ perspective: 1000 }, { rotateY: `${rotateY}deg` }],
+      backfaceVisibility: 'hidden' as const,
+    };
+  });
 
   // ── Data loading ──────────────────────────────────────────────────────
 
@@ -137,22 +153,31 @@ export default function StudyFlashcardsScreen() {
   // ── Card flip ─────────────────────────────────────────────────────────
 
   const flipCard = useCallback(() => {
-    if (flipped || transitioning) return;
+    if (transitioning) return;
     setTransitioning(true);
-    Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 0, duration: 200, useNativeDriver: true }),
-      Animated.timing(backAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
-    ]).start(() => {
-      setFlipped(true);
-      setTransitioning(false);
-    });
-  }, [flipped, transitioning, fadeAnim, backAnim]);
+    if (!flipped) {
+      spin.value = withSpring(1, { damping: 20, stiffness: 200 }, (finished) => {
+        if (finished) {
+          runOnJS(setFlipped)(true);
+          runOnJS(setHasFlipped)(true);
+          runOnJS(setTransitioning)(false);
+        }
+      });
+    } else {
+      spin.value = withSpring(0, { damping: 20, stiffness: 200 }, (finished) => {
+        if (finished) {
+          runOnJS(setFlipped)(false);
+          runOnJS(setTransitioning)(false);
+        }
+      });
+    }
+  }, [flipped, transitioning, spin]);
 
   // ── Grading ────────────────────────────────────────────────────────────
 
   const gradeCard = useCallback(
     (correct: boolean) => {
-      if (!flipped || transitioning) return;
+      if (!hasFlipped || transitioning) return;
       const card = deckRef.current[currentIndex];
       if (!card) return;
 
@@ -186,16 +211,16 @@ export default function StudyFlashcardsScreen() {
         return;
       }
 
-      // Reset animations for next card
-      fadeAnim.setValue(1);
-      backAnim.setValue(0);
+      // Reset animation for next card
+      spin.value = 0;
       setFlipped(false);
+      setHasFlipped(false);
       setCurrentIndex(nextIndex);
 
       // Small delay so state settles before re-enabling
       setTimeout(() => setTransitioning(false), 100);
     },
-    [flipped, transitioning, currentIndex, fadeAnim, backAnim],
+    [flipped, transitioning, currentIndex, spin],
   );
 
   // ── Save & finish ─────────────────────────────────────────────────────
@@ -292,7 +317,7 @@ export default function StudyFlashcardsScreen() {
               <Text style={styles.statLabel}>Know</Text>
             </View>
             <View style={styles.statBox}>
-              <Text style={[styles.statValue, { color: ORANGE }]}>{weak}</Text>
+              <Text style={[styles.statValue, { color: RED }]}>{weak}</Text>
               <Text style={styles.statLabel}>Still Learning</Text>
             </View>
           </View>
@@ -341,7 +366,7 @@ export default function StudyFlashcardsScreen() {
           <View style={styles.pillRow}>
             <View style={styles.pillOrange}>
               <Text style={styles.pillOrangeText}>{learningCount}</Text>
-              <Text style={styles.pillOrangeLabel}>Still learning</Text>
+              <Text style={styles.pillOrangeLabel}>Didn't get it</Text>
             </View>
             <View style={styles.pillGreen}>
               <Text style={styles.pillGreenText}>{knowCount}</Text>
@@ -361,16 +386,13 @@ export default function StudyFlashcardsScreen() {
       {/* Card area — fills remaining space between header and buttons */}
       <View style={styles.cardWrapper}>
         <TouchableOpacity
-          activeOpacity={0.9}
+          activeOpacity={0.95}
           onPress={flipCard}
-          disabled={flipped}
-          style={styles.card}
+          disabled={transitioning}
+          style={styles.cardContainer}
         >
-          {/* Front */}
-          <Animated.View
-            style={[styles.cardFace, { opacity: fadeAnim }]}
-            pointerEvents={flipped ? 'none' : 'auto'}
-          >
+          {/* Front face */}
+          <Animated.View style={[styles.card, styles.cardFront, frontAnimatedStyle]}>
             <View style={styles.cardLabelRow}>
               <Text style={styles.cardSideLabel}>FRONT</Text>
               <View style={styles.cardLabelDivider} />
@@ -380,11 +402,8 @@ export default function StudyFlashcardsScreen() {
             </ScrollView>
           </Animated.View>
 
-          {/* Back */}
-          <Animated.View
-            style={[styles.cardFace, styles.cardFaceAbsolute, { opacity: backAnim }]}
-            pointerEvents={flipped ? 'auto' : 'none'}
-          >
+          {/* Back face */}
+          <Animated.View style={[styles.card, styles.cardBack, backAnimatedStyle]}>
             <View style={styles.cardLabelRow}>
               <Text style={styles.cardSideLabel}>BACK</Text>
               <View style={styles.cardLabelDivider} />
@@ -400,27 +419,27 @@ export default function StudyFlashcardsScreen() {
         </TouchableOpacity>
 
         {/* Tap hint — below card, only when not flipped */}
-        {!flipped && (
-          <Text style={styles.tapHint}>Tap card to reveal answer</Text>
-        )}
+        <Text style={styles.tapHint}>
+          {flipped ? 'Tap card to show question' : 'Tap card to reveal answer'}
+        </Text>
       </View>
 
       {/* Grading buttons */}
       <View style={styles.gradeRow}>
         <TouchableOpacity
-          style={[styles.gradeButton, styles.gradeWrong, (!flipped || transitioning) && styles.gradeDisabled]}
+          style={[styles.gradeButton, styles.gradeWrong, !hasFlipped && styles.gradeDisabled]}
           onPress={() => gradeCard(false)}
-          disabled={!flipped || transitioning}
+          disabled={!hasFlipped}
           activeOpacity={0.8}
         >
           <X size={ms(20)} color="#FFFFFF" weight="bold" />
-          <Text style={styles.gradeButtonText}>Still learning</Text>
+          <Text style={styles.gradeButtonText}>Didn't get it</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.gradeButton, styles.gradeCorrect, (!flipped || transitioning) && styles.gradeDisabled]}
+          style={[styles.gradeButton, styles.gradeCorrect, !hasFlipped && styles.gradeDisabled]}
           onPress={() => gradeCard(true)}
-          disabled={!flipped || transitioning}
+          disabled={!hasFlipped}
           activeOpacity={0.8}
         >
           <Check size={ms(20)} color="#FFFFFF" weight="bold" />
@@ -466,7 +485,7 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
     pillOrange: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: ORANGE_DIM,
+      backgroundColor: RED_DIM,
       paddingHorizontal: Spacing.sm,
       paddingVertical: 2,
       borderRadius: BorderRadius.full,
@@ -474,12 +493,12 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
     },
     pillOrangeText: {
       ...Typography.captionSmall,
-      color: ORANGE,
+      color: RED,
       fontFamily: FontFamily.bold,
     },
     pillOrangeLabel: {
       ...Typography.captionSmall,
-      color: ORANGE,
+      color: RED,
     },
     pillGreen: {
       flexDirection: 'row',
@@ -523,14 +542,16 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
       paddingTop: Spacing.md,
       paddingBottom: Spacing.sm,
     },
-    card: {
+    cardContainer: {
       flex: 1,
       maxWidth: '92%',
       width: '100%',
       alignSelf: 'center',
+    },
+    card: {
+      flex: 1,
       backgroundColor: colors.card,
       borderRadius: BorderRadius.xxl,
-      overflow: 'hidden',
       paddingTop: Spacing.xl,
       paddingBottom: Spacing.lg,
       paddingHorizontal: Spacing.lg,
@@ -540,19 +561,15 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
       shadowRadius: 16,
       elevation: 8,
     },
-    cardFace: {
-      flex: 1,
-      width: '100%',
+    cardFront: {
+      // Default position (relative) — takes up space
     },
-    cardFaceAbsolute: {
+    cardBack: {
       position: 'absolute',
       top: 0,
       left: 0,
       right: 0,
       bottom: 0,
-      paddingTop: Spacing.xl,
-      paddingBottom: Spacing.lg,
-      paddingHorizontal: Spacing.lg,
     },
     cardLabelRow: {
       marginBottom: Spacing.smd,
@@ -613,7 +630,7 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
       elevation: 3,
     },
     gradeWrong: {
-      backgroundColor: ORANGE,
+      backgroundColor: RED,
     },
     gradeCorrect: {
       backgroundColor: GREEN,
