@@ -3,6 +3,7 @@ import {
   View,
   Text,
   TouchableOpacity,
+  ScrollView,
   StyleSheet,
   ActivityIndicator,
   Animated,
@@ -16,6 +17,13 @@ import { Flashcard } from '@/src/types/database';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 import * as db from '@/src/services/supabaseService';
+
+// ── Constants ─────────────────────────────────────────────────────────────────
+
+const ORANGE = '#F59E0B';
+const GREEN = '#22C55E';
+const ORANGE_DIM = 'rgba(245, 158, 11, 0.20)';
+const GREEN_DIM = 'rgba(34, 197, 94, 0.20)';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -43,7 +51,7 @@ function buildDeck(cards: Flashcard[]): Flashcard[] {
   const expanded: Flashcard[] = [];
   for (const c of cards) {
     expanded.push(c);
-    if (c.confidence <= 1) expanded.push(c); // duplicate unseen + weak cards
+    if (c.confidence === 1) expanded.push(c); // duplicate weak cards only (not unseen)
   }
   return fisherYatesShuffle(expanded);
 }
@@ -81,6 +89,8 @@ export default function StudyFlashcardsScreen() {
   const [flipped, setFlipped] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [knowCount, setKnowCount] = useState(0);
+  const [learningCount, setLearningCount] = useState(0);
 
   const deckRef = useRef<Flashcard[]>([]);
   const gradesRef = useRef<Grade[]>([]);
@@ -148,6 +158,13 @@ export default function StudyFlashcardsScreen() {
 
       setTransitioning(true);
       studiedCountRef.current++;
+
+      // Update running counters
+      if (correct) {
+        setKnowCount((prev) => prev + 1);
+      } else {
+        setLearningCount((prev) => prev + 1);
+      }
 
       const existingGrade = gradesRef.current.find(g => g.id === card.id);
       const newTimesStudied = existingGrade ? existingGrade.times_studied + 1 : card.times_studied + 1;
@@ -262,7 +279,7 @@ export default function StudyFlashcardsScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.summaryContainer}>
-          <Cards size={ms(48)} color={colors.accent} weight="fill" />
+          <Cards size={ms(56)} color={colors.accent} weight="fill" />
           <Text style={styles.summaryTitle}>Session Complete</Text>
 
           <View style={styles.statsRow}>
@@ -271,12 +288,12 @@ export default function StudyFlashcardsScreen() {
               <Text style={styles.statLabel}>Total</Text>
             </View>
             <View style={styles.statBox}>
-              <Text style={[styles.statValue, { color: colors.green }]}>{correct}</Text>
-              <Text style={styles.statLabel}>Correct</Text>
+              <Text style={[styles.statValue, { color: GREEN }]}>{correct}</Text>
+              <Text style={styles.statLabel}>Know</Text>
             </View>
             <View style={styles.statBox}>
-              <Text style={[styles.statValue, { color: colors.red }]}>{weak}</Text>
-              <Text style={styles.statLabel}>Weak</Text>
+              <Text style={[styles.statValue, { color: ORANGE }]}>{weak}</Text>
+              <Text style={styles.statLabel}>Still Learning</Text>
             </View>
           </View>
 
@@ -312,14 +329,28 @@ export default function StudyFlashcardsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header with back + progress */}
+      {/* Header with back + progress counter + pills */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={goBack} hitSlop={12}>
+        <TouchableOpacity onPress={goBack} hitSlop={12} style={styles.headerBackBtn}>
           <ArrowLeft size={ms(22)} color={colors.primaryText} />
         </TouchableOpacity>
-        <Text style={styles.progressLabel}>
-          Card {currentIndex + 1} of {deck.length}
-        </Text>
+        <View style={styles.headerCenter}>
+          <Text style={styles.progressLabel}>
+            {currentIndex + 1} / {deck.length}
+          </Text>
+          <View style={styles.pillRow}>
+            <View style={styles.pillOrange}>
+              <Text style={styles.pillOrangeText}>{learningCount}</Text>
+              <Text style={styles.pillOrangeLabel}>Still learning</Text>
+            </View>
+            <View style={styles.pillGreen}>
+              <Text style={styles.pillGreenText}>{knowCount}</Text>
+              <Text style={styles.pillGreenLabel}>Know</Text>
+            </View>
+          </View>
+        </View>
+        {/* Spacer to balance the back button */}
+        <View style={{ width: ms(22) }} />
       </View>
 
       {/* Progress bar */}
@@ -327,7 +358,7 @@ export default function StudyFlashcardsScreen() {
         <View style={[styles.progressBarFill, { width: `${progress * 100}%` }]} />
       </View>
 
-      {/* Flashcard */}
+      {/* Card area — fills remaining space between header and buttons */}
       <View style={styles.cardWrapper}>
         <TouchableOpacity
           activeOpacity={0.9}
@@ -340,8 +371,13 @@ export default function StudyFlashcardsScreen() {
             style={[styles.cardFace, { opacity: fadeAnim }]}
             pointerEvents={flipped ? 'none' : 'auto'}
           >
-            <Text style={styles.cardSideLabel}>FRONT</Text>
-            <Text style={styles.cardText}>{card.front}</Text>
+            <View style={styles.cardLabelRow}>
+              <Text style={styles.cardSideLabel}>FRONT</Text>
+              <View style={styles.cardLabelDivider} />
+            </View>
+            <ScrollView contentContainerStyle={styles.cardScrollContent} showsVerticalScrollIndicator={false}>
+              <Text style={styles.cardText}>{card.front}</Text>
+            </ScrollView>
           </Animated.View>
 
           {/* Back */}
@@ -349,14 +385,21 @@ export default function StudyFlashcardsScreen() {
             style={[styles.cardFace, styles.cardFaceAbsolute, { opacity: backAnim }]}
             pointerEvents={flipped ? 'auto' : 'none'}
           >
-            <Text style={styles.cardSideLabel}>BACK</Text>
-            {showNoAnswer ? (
-              <Text style={styles.noAnswerText}>No answer added</Text>
-            ) : (
-              <Text style={styles.cardText}>{backText}</Text>
-            )}
+            <View style={styles.cardLabelRow}>
+              <Text style={styles.cardSideLabel}>BACK</Text>
+              <View style={styles.cardLabelDivider} />
+            </View>
+            <ScrollView contentContainerStyle={styles.cardScrollContent} showsVerticalScrollIndicator={false}>
+              {showNoAnswer ? (
+                <Text style={styles.noAnswerText}>No answer added</Text>
+              ) : (
+                <Text style={styles.cardText}>{backText}</Text>
+              )}
+            </ScrollView>
           </Animated.View>
         </TouchableOpacity>
+
+        {/* Tap hint — below card, only when not flipped */}
         {!flipped && (
           <Text style={styles.tapHint}>Tap card to reveal answer</Text>
         )}
@@ -365,23 +408,23 @@ export default function StudyFlashcardsScreen() {
       {/* Grading buttons */}
       <View style={styles.gradeRow}>
         <TouchableOpacity
-          style={[styles.gradeButton, styles.gradeWrong]}
+          style={[styles.gradeButton, styles.gradeWrong, (!flipped || transitioning) && styles.gradeDisabled]}
           onPress={() => gradeCard(false)}
           disabled={!flipped || transitioning}
           activeOpacity={0.8}
         >
-          <X size={ms(22)} color="#FFFFFF" weight="bold" />
-          <Text style={styles.gradeButtonText}>Didn't get it</Text>
+          <X size={ms(20)} color="#FFFFFF" weight="bold" />
+          <Text style={styles.gradeButtonText}>Still learning</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.gradeButton, styles.gradeCorrect]}
+          style={[styles.gradeButton, styles.gradeCorrect, (!flipped || transitioning) && styles.gradeDisabled]}
           onPress={() => gradeCard(true)}
           disabled={!flipped || transitioning}
           activeOpacity={0.8}
         >
-          <Check size={ms(22)} color="#FFFFFF" weight="bold" />
-          <Text style={styles.gradeButtonText}>Got it</Text>
+          <Check size={ms(20)} color="#FFFFFF" weight="bold" />
+          <Text style={styles.gradeButtonText}>Know</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -403,11 +446,58 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
       alignItems: 'center',
       paddingHorizontal: Spacing.md,
       paddingTop: Spacing.sm,
-      gap: Spacing.smd,
+    },
+    headerBackBtn: {
+      padding: Spacing.xs,
+    },
+    headerCenter: {
+      flex: 1,
+      alignItems: 'center',
     },
     progressLabel: {
-      ...Typography.caption,
-      color: colors.secondaryText,
+      ...Typography.bodyLead,
+      color: colors.primaryText,
+    },
+    pillRow: {
+      flexDirection: 'row',
+      gap: Spacing.sm,
+      marginTop: Spacing.xs,
+    },
+    pillOrange: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: ORANGE_DIM,
+      paddingHorizontal: Spacing.sm,
+      paddingVertical: 2,
+      borderRadius: BorderRadius.full,
+      gap: 4,
+    },
+    pillOrangeText: {
+      ...Typography.captionSmall,
+      color: ORANGE,
+      fontFamily: FontFamily.bold,
+    },
+    pillOrangeLabel: {
+      ...Typography.captionSmall,
+      color: ORANGE,
+    },
+    pillGreen: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: GREEN_DIM,
+      paddingHorizontal: Spacing.sm,
+      paddingVertical: 2,
+      borderRadius: BorderRadius.full,
+      gap: 4,
+    },
+    pillGreenText: {
+      ...Typography.captionSmall,
+      color: GREEN,
+      fontFamily: FontFamily.bold,
+    },
+    pillGreenLabel: {
+      ...Typography.captionSmall,
+      color: GREEN,
     },
 
     // ── Progress bar ──
@@ -427,30 +517,32 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
 
     // ── Card ──
     cardWrapper: {
-      alignItems: 'center',
-      justifyContent: 'center',
       flex: 1,
+      alignItems: 'center',
       paddingHorizontal: Spacing.md,
+      paddingTop: Spacing.md,
+      paddingBottom: Spacing.sm,
     },
     card: {
-      width: '90%',
-      aspectRatio: 3 / 2,
+      flex: 1,
+      maxWidth: '92%',
+      width: '100%',
+      alignSelf: 'center',
       backgroundColor: colors.card,
       borderRadius: BorderRadius.xxl,
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: Spacing.xl,
+      overflow: 'hidden',
+      paddingTop: Spacing.xl,
+      paddingBottom: Spacing.lg,
+      paddingHorizontal: Spacing.lg,
       shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.15,
-      shadowRadius: 12,
-      elevation: 6,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.12,
+      shadowRadius: 16,
+      elevation: 8,
     },
     cardFace: {
-      justifyContent: 'center',
-      alignItems: 'center',
+      flex: 1,
       width: '100%',
-      height: '100%',
     },
     cardFaceAbsolute: {
       position: 'absolute',
@@ -458,27 +550,37 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
       left: 0,
       right: 0,
       bottom: 0,
-      padding: Spacing.lg,
+      paddingTop: Spacing.xl,
+      paddingBottom: Spacing.lg,
+      paddingHorizontal: Spacing.lg,
+    },
+    cardLabelRow: {
+      marginBottom: Spacing.smd,
     },
     cardSideLabel: {
       ...Typography.overline,
       color: colors.gray,
-      position: 'absolute',
-      top: Spacing.md,
-      paddingBottom: Spacing.xs,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.track,
+      marginBottom: Spacing.xs,
+    },
+    cardLabelDivider: {
+      height: 1,
+      backgroundColor: colors.border,
+    },
+    cardScrollContent: {
+      flexGrow: 1,
+      alignItems: 'flex-start',
     },
     cardText: {
-      ...Typography.h2,
+      ...Typography.bodyLead,
       color: colors.primaryText,
-      textAlign: 'center',
+      textAlign: 'left',
+      lineHeight: 24,
     },
     noAnswerText: {
       ...Typography.body,
       color: colors.gray,
       fontStyle: 'italic',
-      textAlign: 'center',
+      textAlign: 'left',
     },
 
     // ── Tap hint ──
@@ -486,14 +588,14 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
       ...Typography.captionSmall,
       color: colors.gray,
       textAlign: 'center',
-      marginTop: Spacing.md,
+      marginTop: Spacing.sm,
     },
 
     // ── Grading ──
     gradeRow: {
       flexDirection: 'row',
       paddingHorizontal: Spacing.md,
-      paddingBottom: bottomInset + 16,
+      paddingBottom: bottomInset + 12,
       gap: Spacing.smd,
     },
     gradeButton: {
@@ -511,10 +613,13 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
       elevation: 3,
     },
     gradeWrong: {
-      backgroundColor: colors.destructiveRed,
+      backgroundColor: ORANGE,
     },
     gradeCorrect: {
-      backgroundColor: colors.successGreen,
+      backgroundColor: GREEN,
+    },
+    gradeDisabled: {
+      opacity: 0.4,
     },
     gradeButtonText: {
       ...Typography.bodyLead,
