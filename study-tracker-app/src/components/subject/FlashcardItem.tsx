@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Text, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
-import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
+import { Typography, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { Flashcard } from '@/src/types/database';
 
 interface FlashcardItemProps {
@@ -11,17 +11,16 @@ interface FlashcardItemProps {
   onDelete: (id: string) => void;
 }
 
-function getConfidenceLabel(confidence: 0 | 1 | 2): string {
-  if (confidence === 2) return 'Known';
-  if (confidence === 1) return 'Learning';
-  return 'New';
-}
-
-function getConfidenceColor(confidence: 0 | 1 | 2, colors: { green: string; red: string; secondaryText: string }): string {
-  if (confidence === 2) return colors.green;
-  if (confidence === 1) return colors.red;
-  return colors.secondaryText;
-}
+const getConfidenceStyle = (confidence: number, colors: ThemeColors) => {
+  switch (confidence) {
+    case 1:
+      return { bg: 'rgba(239, 68, 68, 0.15)', text: '#EF4444', label: 'Review' };
+    case 2:
+      return { bg: 'rgba(34, 197, 94, 0.15)', text: '#22C55E', label: 'Known' };
+    default:
+      return { bg: 'rgba(156, 163, 175, 0.15)', text: colors.gray, label: 'New' };
+  }
+};
 
 export const FlashcardItem = React.memo(function FlashcardItem({
   flashcard, onEdit, onDelete,
@@ -30,16 +29,7 @@ export const FlashcardItem = React.memo(function FlashcardItem({
   const { alert } = useAlert();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const confidenceColor = getConfidenceColor(flashcard.confidence, colors);
-  const confidenceLabel = getConfidenceLabel(flashcard.confidence);
-
-  const showManageSheet = () => {
-    alert('Manage Flashcard', undefined, [
-      { text: 'Edit Flashcard', onPress: () => onEdit(flashcard) },
-      { text: 'Delete Flashcard', style: 'destructive', onPress: confirmDelete },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
-  };
+  const confidence = getConfidenceStyle(flashcard.confidence, colors);
 
   const confirmDelete = () => {
     alert(
@@ -52,34 +42,45 @@ export const FlashcardItem = React.memo(function FlashcardItem({
     );
   };
 
+  const showManageSheet = () => {
+    alert('Manage Flashcard', undefined, [
+      { text: 'Edit Flashcard', onPress: () => onEdit(flashcard) },
+      { text: 'Delete Flashcard', style: 'destructive', onPress: confirmDelete },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
   return (
     <TouchableOpacity
       style={styles.container}
-      activeOpacity={0.7}
+      activeOpacity={0.6}
       onPress={() => onEdit(flashcard)}
       onLongPress={showManageSheet}
       delayLongPress={400}
     >
-      {/* Front text */}
-      <Text style={styles.frontText} numberOfLines={2}>{flashcard.front}</Text>
-
-      {/* Divider */}
-      <View style={styles.divider} />
-
-      {/* Back text */}
-      <Text style={styles.backText} numberOfLines={2}>{flashcard.back}</Text>
-
-      {/* Bottom row: confidence badge + studied count */}
-      <View style={styles.bottomRow}>
-        <View style={[styles.confidenceBadge, { backgroundColor: confidenceColor + '20' }]}>
-          <Text style={[styles.confidenceBadgeText, { color: confidenceColor }]}>
-            {confidenceLabel}
-          </Text>
-        </View>
-        <Text style={styles.studiedText}>
-          Studied {flashcard.times_studied} time{flashcard.times_studied !== 1 ? 's' : ''}
+      {/* Confidence pill */}
+      <View style={[styles.confidencePill, { backgroundColor: confidence.bg }]}>
+        <Text style={[styles.confidenceText, { color: confidence.text }]}>
+          {confidence.label}
         </Text>
       </View>
+
+      {/* Text area */}
+      <View style={styles.textContainer}>
+        <Text style={styles.frontText} numberOfLines={1}>
+          {flashcard.front}
+        </Text>
+        <Text style={styles.backPreview} numberOfLines={1}>
+          {flashcard.back}
+        </Text>
+      </View>
+
+      {/* Study count */}
+      {flashcard.times_studied > 0 && (
+        <Text style={styles.studyCount}>
+          {'\u00D7'}{flashcard.times_studied}
+        </Text>
+      )}
     </TouchableOpacity>
   );
 }, (prev, next) =>
@@ -93,42 +94,44 @@ export const FlashcardItem = React.memo(function FlashcardItem({
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
-      backgroundColor: colors.card,
-      borderRadius: BorderRadius.lg,
-      padding: Spacing.md,
-      marginBottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 14,
+      paddingHorizontal: Spacing.md,
+      backgroundColor: 'transparent',
+    },
+    confidencePill: {
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+      marginRight: Spacing.smd,
+      minWidth: 48,
+      alignItems: 'center',
+    },
+    confidenceText: {
+      fontSize: 11,
+      fontFamily: FontFamily.semiBold,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    textContainer: {
+      flex: 1,
+      minWidth: 0,
     },
     frontText: {
-      fontSize: 15,
+      ...Typography.bodySmall,
       fontFamily: FontFamily.semiBold,
       color: colors.primaryText,
     },
-    divider: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: colors.border,
-      marginVertical: Spacing.sm,
-    },
-    backText: {
-      ...Typography.bodySmall,
-      color: colors.secondaryText,
-    },
-    bottomRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginTop: Spacing.sm,
-    },
-    confidenceBadge: {
-      paddingHorizontal: Spacing.sm,
-      paddingVertical: 3,
-      borderRadius: BorderRadius.full,
-    },
-    confidenceBadgeText: {
-      ...Typography.captionSmall,
-      fontFamily: FontFamily.semiBold,
-    },
-    studiedText: {
+    backPreview: {
       ...Typography.captionSmall,
       color: colors.secondaryText,
+      opacity: 0.6,
+      marginTop: 2,
+    },
+    studyCount: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+      marginLeft: Spacing.sm,
     },
   });
