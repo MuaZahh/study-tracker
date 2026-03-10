@@ -11,14 +11,13 @@ interface ChapterListProps {
   chapters: Chapter[];
   studySessions: StudySession[];
   onToggle: (id: string) => void;
-  onPress: (chapter: Chapter) => void;
   onLog: (chapter: Chapter) => void;
   onFlashcards: (chapter: Chapter) => void;
   onEdit: (chapter: Chapter) => void;
   onDelete: (id: string) => void;
 }
 
-export function ChapterList({ chapters, studySessions, onToggle, onPress, onLog, onFlashcards, onEdit, onDelete }: ChapterListProps) {
+export function ChapterList({ chapters, studySessions, onToggle, onLog, onFlashcards, onEdit, onDelete }: ChapterListProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -35,15 +34,15 @@ export function ChapterList({ chapters, studySessions, onToggle, onPress, onLog,
       <ChapterItem
         chapter={item}
         isLogged={loggedChapterIds.has(item.id)}
+        flashcardCount={0}
         onToggle={onToggle}
-        onPress={onPress}
         onLog={onLog}
         onFlashcards={onFlashcards}
         onEdit={onEdit}
         onDelete={onDelete}
       />
     ),
-    [loggedChapterIds, onToggle, onPress, onLog, onFlashcards, onEdit, onDelete]
+    [loggedChapterIds, onToggle, onLog, onFlashcards, onEdit, onDelete]
   );
 
   const keyExtractor = useCallback((item: Chapter) => item.id, []);

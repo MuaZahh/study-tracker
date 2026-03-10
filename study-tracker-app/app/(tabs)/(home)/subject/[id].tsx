@@ -400,11 +400,7 @@ export default function SubjectDetailScreen() {
     refreshFlashcardCount();
   }, [refreshFlashcardCount]);
 
-  // ── Chapter tap handlers (logged vs not-logged) ────────────────────────
-
-  const handleChapterPress = useCallback((_chapter: Chapter) => {
-    // No-op — use the dedicated flashcard/log buttons on each row
-  }, []);
+  // ── Chapter tap handlers ────────────────────────────────────────────────
 
   const handleChapterLog = useCallback((chapter: Chapter) => {
     setLogChapter(chapter);
@@ -730,7 +726,6 @@ export default function SubjectDetailScreen() {
                 chapters={chapters}
                 studySessions={studySessions}
                 onToggle={handleToggleChapter}
-                onPress={handleChapterPress}
                 onLog={handleChapterLog}
                 onFlashcards={handleChapterFlashcards}
                 onEdit={handleEditChapter}
