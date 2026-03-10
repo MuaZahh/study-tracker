@@ -7,7 +7,7 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withSpring, interpolate, runOnJS, cancelAnimation } from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, interpolate, cancelAnimation } from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter, useSegments } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Cards, X, Check } from 'phosphor-react-native';
@@ -88,7 +88,6 @@ export default function StudyFlashcardsScreen() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [hasFlipped, setHasFlipped] = useState(false); // true after first flip — shows grade buttons
-  const [transitioning, setTransitioning] = useState(false);
   const [finished, setFinished] = useState(false);
   const [knowCount, setKnowCount] = useState(0);
   const [learningCount, setLearningCount] = useState(0);
@@ -98,6 +97,7 @@ export default function StudyFlashcardsScreen() {
   const savedRef = useRef(false);
   const studiedCountRef = useRef(0);
   const spin = useSharedValue(0); // 0 = front showing, 1 = back showing
+  const progressAnim = useSharedValue(0); // animated progress bar width (0 to 1)
 
   const frontAnimatedStyle = useAnimatedStyle(() => {
     const rotateY = interpolate(spin.value, [0, 1], [0, 180]);
@@ -115,6 +115,19 @@ export default function StudyFlashcardsScreen() {
     };
   });
 
+  // Animated progress bar
+  const progressBarStyle = useAnimatedStyle(() => ({
+    width: `${progressAnim.value * 100}%`,
+  }));
+
+  // Hint text fades in sync with the flip — no JS thread delay
+  const frontHintStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(spin.value, [0, 0.3, 0.5], [1, 0, 0]),
+  }));
+  const backHintStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(spin.value, [0.5, 0.7, 1], [0, 0, 1]),
+  }));
+
   // ── Data loading ──────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -128,6 +141,7 @@ export default function StudyFlashcardsScreen() {
         const shuffled = buildDeck(cards);
         deckRef.current = shuffled;
         setDeck(shuffled);
+        progressAnim.value = 1 / shuffled.length; // initial progress
       } catch (err) {
         console.warn('[study-flashcards] fetch failed:', err);
         if (!cancelled) setLoadError(true);
@@ -158,35 +172,24 @@ export default function StudyFlashcardsScreen() {
   // ── Card flip ─────────────────────────────────────────────────────────
 
   const flipCard = useCallback(() => {
-    if (transitioning) return;
-    setTransitioning(true);
     if (!flipped) {
-      spin.value = withSpring(1, { damping: 20, stiffness: 200 }, (finished) => {
-        if (finished) {
-          runOnJS(setFlipped)(true);
-          runOnJS(setHasFlipped)(true);
-        }
-        runOnJS(setTransitioning)(false); // always reset, even if interrupted
-      });
+      setHasFlipped(true);
+      setFlipped(true);
+      spin.value = withSpring(1, { damping: 70, stiffness: 400 });
     } else {
-      spin.value = withSpring(0, { damping: 20, stiffness: 200 }, (finished) => {
-        if (finished) {
-          runOnJS(setFlipped)(false);
-        }
-        runOnJS(setTransitioning)(false); // always reset, even if interrupted
-      });
+      setFlipped(false);
+      spin.value = withSpring(0, { damping: 70, stiffness: 400 });
     }
-  }, [flipped, transitioning, spin]);
+  }, [flipped, spin]);
 
   // ── Grading ────────────────────────────────────────────────────────────
 
   const gradeCard = useCallback(
     (correct: boolean) => {
-      if (!hasFlipped || transitioning) return;
+      if (!hasFlipped) return;
       const card = deckRef.current[currentIndex];
       if (!card) return;
 
-      setTransitioning(true);
       studiedCountRef.current++;
 
       // Update running counters
@@ -212,20 +215,19 @@ export default function StudyFlashcardsScreen() {
 
       if (nextIndex >= deckRef.current.length) {
         setFinished(true);
-        setTransitioning(false);
         return;
       }
 
-      // Reset animation for next card
+      // Animate progress bar to next position
+      progressAnim.value = withTiming((nextIndex + 1) / deckRef.current.length, { duration: 300 });
+
+      // Reset card animation for next card — instant snap
       spin.value = 0;
       setFlipped(false);
       setHasFlipped(false);
       setCurrentIndex(nextIndex);
-
-      // Small delay so state settles before re-enabling
-      setTimeout(() => setTransitioning(false), 100);
     },
-    [hasFlipped, transitioning, currentIndex, spin],
+    [hasFlipped, currentIndex, spin],
   );
 
   // ── Save & finish ─────────────────────────────────────────────────────
@@ -353,7 +355,6 @@ export default function StudyFlashcardsScreen() {
   // ── Main study view ───────────────────────────────────────────────────
 
   const card = deck[currentIndex];
-  const progress = (currentIndex + 1) / deck.length;
   const backText = card.back?.trim() ? card.back : '';
   const showNoAnswer = !backText;
 
@@ -383,9 +384,9 @@ export default function StudyFlashcardsScreen() {
         <View style={{ width: ms(22) }} />
       </View>
 
-      {/* Progress bar */}
+      {/* Progress bar — animated */}
       <View style={styles.progressBarTrack}>
-        <View style={[styles.progressBarFill, { width: `${progress * 100}%` }]} />
+        <Animated.View style={[styles.progressBarFill, progressBarStyle]} />
       </View>
 
       {/* Card area — fills remaining space between header and buttons */}
@@ -393,7 +394,7 @@ export default function StudyFlashcardsScreen() {
         <TouchableOpacity
           activeOpacity={0.95}
           onPress={flipCard}
-          disabled={transitioning}
+          disabled={false}
           style={styles.cardContainer}
         >
           {/* Front face */}
@@ -423,10 +424,15 @@ export default function StudyFlashcardsScreen() {
           </Animated.View>
         </TouchableOpacity>
 
-        {/* Tap hint — below card, only when not flipped */}
-        <Text style={styles.tapHint}>
-          {flipped ? 'Tap card to show question' : 'Tap card to reveal answer'}
-        </Text>
+        {/* Tap hints — fade in sync with the card flip */}
+        <View style={styles.tapHintContainer}>
+          <Animated.Text style={[styles.tapHint, styles.tapHintAbsolute, frontHintStyle]}>
+            Tap card to reveal answer
+          </Animated.Text>
+          <Animated.Text style={[styles.tapHint, styles.tapHintAbsolute, backHintStyle]}>
+            Tap card to show question
+          </Animated.Text>
+        </View>
       </View>
 
       {/* Grading buttons */}
@@ -606,11 +612,19 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
     },
 
     // ── Tap hint ──
+    tapHintContainer: {
+      height: 20,
+      marginTop: Spacing.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     tapHint: {
       ...Typography.captionSmall,
       color: colors.gray,
       textAlign: 'center',
-      marginTop: Spacing.sm,
+    },
+    tapHintAbsolute: {
+      position: 'absolute',
     },
 
     // ── Grading ──

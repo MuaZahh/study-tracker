@@ -10,6 +10,7 @@ import { sh } from '@/src/constants/responsive';
 interface ChapterListProps {
   chapters: Chapter[];
   studySessions: StudySession[];
+  flashcardCountMap: Map<string, number>;
   onToggle: (id: string) => void;
   onLog: (chapter: Chapter) => void;
   onFlashcards: (chapter: Chapter) => void;
@@ -17,7 +18,7 @@ interface ChapterListProps {
   onDelete: (id: string) => void;
 }
 
-export function ChapterList({ chapters, studySessions, onToggle, onLog, onFlashcards, onEdit, onDelete }: ChapterListProps) {
+export function ChapterList({ chapters, studySessions, flashcardCountMap, onToggle, onLog, onFlashcards, onEdit, onDelete }: ChapterListProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -34,7 +35,7 @@ export function ChapterList({ chapters, studySessions, onToggle, onLog, onFlashc
       <ChapterItem
         chapter={item}
         isLogged={loggedChapterIds.has(item.id)}
-        flashcardCount={0}
+        flashcardCount={flashcardCountMap.get(item.id) ?? 0}
         onToggle={onToggle}
         onLog={onLog}
         onFlashcards={onFlashcards}
@@ -42,7 +43,7 @@ export function ChapterList({ chapters, studySessions, onToggle, onLog, onFlashc
         onDelete={onDelete}
       />
     ),
-    [loggedChapterIds, onToggle, onLog, onFlashcards, onEdit, onDelete]
+    [loggedChapterIds, flashcardCountMap, onToggle, onLog, onFlashcards, onEdit, onDelete]
   );
 
   const keyExtractor = useCallback((item: Chapter) => item.id, []);

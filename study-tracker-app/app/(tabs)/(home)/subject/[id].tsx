@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, Pre
 import { useLocalSearchParams, useRouter, useSegments } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {CaretLeft, BookOpen, FileText, Lightbulb, X, ArrowLeft, Cards} from 'phosphor-react-native';
+import {CaretLeft, BookOpen, FileText, Lightbulb, X, Cards} from 'phosphor-react-native';
 import { ChapterList } from '@/src/components/subject/ChapterList';
 import { AddChapterModal } from '@/src/components/subject/AddChapterModal';
 import { PastPapersTab } from '@/src/components/subject/PastPapersTab';
@@ -150,16 +150,25 @@ export default function SubjectDetailScreen() {
   // Read flashcard count from boot cache — available instantly, no API call needed
   const cachedCount = cacheGet<number>(`flashcardCount:${id}`);
   const [flashcardCount, setFlashcardCount] = useState(cachedCount?.data ?? 0);
+  const [chapterFlashcardCounts, setChapterFlashcardCounts] = useState<Map<string, number>>(new Map());
 
   // ── Flashcard count for Study Flashcards button ─────────────────────────
   const refreshFlashcardCount = useCallback(() => {
     if (!id) return;
     db.countFlashcardsBySubject(id).then((count) => {
       setFlashcardCount(count);
-      cacheSet(`flashcardCount:${id}`, count); // keep boot cache in sync
+      cacheSet(`flashcardCount:${id}`, count);
     }).catch((err) =>
       console.warn('[subject] flashcard count failed:', err)
     );
+    // Also fetch per-chapter counts
+    db.fetchFlashcardsBySubject(id).then((cards) => {
+      const counts = new Map<string, number>();
+      for (const c of cards) {
+        counts.set(c.chapter_id, (counts.get(c.chapter_id) ?? 0) + 1);
+      }
+      setChapterFlashcardCounts(counts);
+    }).catch(() => {});
   }, [id]);
 
   // ── Fetch data ─────────────────────────────────────────────────────────
@@ -680,15 +689,6 @@ export default function SubjectDetailScreen() {
         {activeTab === 'chapters' && (
           selectedChapterForFlashcards ? (
             <View style={{ flex: 1 }}>
-              {/* Chapter flashcards header */}
-              <View style={styles.flashcardsHeader}>
-                <TouchableOpacity onPress={handleBackFromFlashcards} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <ArrowLeft size={22} color={colors.primaryText} />
-                </TouchableOpacity>
-                <Text style={styles.flashcardsHeaderTitle} numberOfLines={1}>
-                  {selectedChapterForFlashcards.name}
-                </Text>
-              </View>
               {loadingFlashcards ? (
                 <View style={styles.loadingContainer}>
                   <ActivityIndicator size="large" color={colors.accent} />
@@ -696,6 +696,8 @@ export default function SubjectDetailScreen() {
               ) : (
                 <FlashcardList
                   flashcards={flashcards}
+                  chapterName={selectedChapterForFlashcards.name}
+                  onBack={handleBackFromFlashcards}
                   onAdd={() => { setEditingFlashcard(null); setShowAddFlashcard(true); }}
                   onImport={() => setShowImportFlashcards(true)}
                   onEdit={(f) => { setEditingFlashcard(f); setShowAddFlashcard(true); }}
@@ -725,6 +727,7 @@ export default function SubjectDetailScreen() {
               <ChapterList
                 chapters={chapters}
                 studySessions={studySessions}
+                flashcardCountMap={chapterFlashcardCounts}
                 onToggle={handleToggleChapter}
                 onLog={handleChapterLog}
                 onFlashcards={handleChapterFlashcards}
@@ -1037,20 +1040,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     popupChipText: {
       ...Typography.caption,
-    },
-    // Flashcards header
-    flashcardsHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: Spacing.md,
-      paddingTop: Spacing.md,
-      paddingBottom: Spacing.sm,
-      gap: Spacing.sm,
-    },
-    flashcardsHeaderTitle: {
-      ...Typography.h3,
-      color: colors.primaryText,
-      flex: 1,
     },
     studyFlashcardsBtn: {
       flexDirection: 'row',

@@ -10,7 +10,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
+import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { Flashcard } from '@/src/types/database';
 
 const MAX_CHARS = 1000;
@@ -59,16 +59,19 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onClose
       >
         <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={handleClose} />
         <View style={styles.sheet}>
+          {/* Handle bar */}
           <View style={styles.handle} />
 
+          {/* Title */}
           <Text style={styles.title}>
             {isEditing ? 'Edit Flashcard' : 'Add Flashcard'}
           </Text>
 
-          <Text style={styles.label}>Front (Question)</Text>
+          {/* Front input area */}
+          <Text style={styles.overlineLabel}>FRONT</Text>
           <TextInput
             style={styles.input}
-            placeholder="Enter the question"
+            placeholder="Type the question or term..."
             placeholderTextColor={colors.grayDark}
             value={front}
             onChangeText={setFront}
@@ -77,12 +80,16 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onClose
             textAlignVertical="top"
             autoFocus
           />
-          <Text style={styles.charCount}>{front.length}/{MAX_CHARS}</Text>
+          <Text style={styles.charCount}>{front.length} / {MAX_CHARS}</Text>
 
-          <Text style={styles.label}>Back (Answer)</Text>
+          {/* Divider */}
+          <View style={styles.divider} />
+
+          {/* Back input area */}
+          <Text style={styles.overlineLabel}>BACK</Text>
           <TextInput
             style={styles.input}
-            placeholder="Enter the answer"
+            placeholder="Type the answer or definition..."
             placeholderTextColor={colors.grayDark}
             value={back}
             onChangeText={setBack}
@@ -90,8 +97,9 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onClose
             multiline
             textAlignVertical="top"
           />
-          <Text style={styles.charCount}>{back.length}/{MAX_CHARS}</Text>
+          <Text style={styles.charCount}>{back.length} / {MAX_CHARS}</Text>
 
+          {/* Save button */}
           <TouchableOpacity
             style={[styles.submitButton, !canSubmit && styles.submitButtonDisabled]}
             onPress={handleSubmit}
@@ -99,7 +107,7 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onClose
             disabled={!canSubmit}
           >
             <Text style={styles.submitButtonText}>
-              {isEditing ? 'Save' : 'Add Flashcard'}
+              {isEditing ? 'Save Changes' : 'Save Flashcard'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -135,10 +143,11 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
       marginBottom: Spacing.lg,
     },
-    label: {
-      ...Typography.bodySmall,
+    overlineLabel: {
+      ...Typography.overline,
       color: colors.gray,
-      marginBottom: 6,
+      letterSpacing: 1.5,
+      marginBottom: Spacing.xs,
     },
     input: {
       backgroundColor: colors.card2,
@@ -153,14 +162,19 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.grayDark,
       textAlign: 'right',
       marginTop: 4,
-      marginBottom: Spacing.md,
+      marginBottom: Spacing.sm,
+    },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.border,
+      marginVertical: Spacing.sm,
     },
     submitButton: {
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.md,
       paddingVertical: 14,
       alignItems: 'center',
-      marginBottom: Spacing.sm,
+      marginTop: Spacing.sm,
     },
     submitButtonDisabled: {
       opacity: 0.3,
