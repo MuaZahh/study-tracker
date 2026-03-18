@@ -4,19 +4,19 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import {CaretLeft} from 'phosphor-react-native';
+import { CaretLeft } from 'phosphor-react-native';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
-import { ms } from '@/src/constants/responsive';
+import { ms, sh } from '@/src/constants/responsive';
 
 export default function ChangePasswordScreen() {
   const insets = useSafeAreaInsets();
@@ -53,10 +53,16 @@ export default function ChangePasswordScreen() {
     setLoading(true);
     try {
       await updatePassword(newPassword);
+      setNewPassword('');
+      setConfirmPassword('');
       alert('Success', 'Password updated successfully.');
       router.back();
     } catch (error: any) {
-      alert('Error', error.message ?? 'Failed to update password.');
+      const msg = error instanceof Error ? error.message : String(error);
+      const userMsg = msg.includes('Password should be') || msg.includes('at least')
+        ? 'Password does not meet requirements.'
+        : 'Failed to update password. Please try again.';
+      alert('Error', userMsg);
     } finally {
       setLoading(false);
     }
@@ -65,43 +71,61 @@ export default function ChangePasswordScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { paddingTop: insets.top }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <CaretLeft size={24} color={colors.primaryText} />
         </TouchableOpacity>
-        <Text style={styles.title}>Change Password</Text>
+        <Text style={styles.headerTitle}>Change Password</Text>
         <View style={styles.backButton} />
       </View>
 
-      {/* Form */}
-      <View style={styles.form}>
-        <Text style={styles.label}>New Password</Text>
-        <TextInput
-          style={styles.input}
-          value={newPassword}
-          onChangeText={setNewPassword}
-          placeholder="At least 8 characters"
-          placeholderTextColor={colors.secondaryText}
-          secureTextEntry
-          autoCorrect={false}
-          autoCapitalize="none"
-        />
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        overScrollMode="never"
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* New password */}
+        <Text style={styles.sectionLabel}>NEW PASSWORD</Text>
+        <View style={styles.card}>
+          <View style={styles.fieldRow}>
+            <TextInput
+              style={styles.input}
+              value={newPassword}
+              onChangeText={setNewPassword}
+              placeholder="Enter new password"
+              placeholderTextColor={colors.gray}
+              secureTextEntry
+              autoCorrect={false}
+              autoCapitalize="none"
+            />
+          </View>
+        </View>
+        <Text style={styles.hint}>At least 8 characters, one uppercase, one number</Text>
 
-        <Text style={styles.label}>Confirm New Password</Text>
-        <TextInput
-          style={styles.input}
-          value={confirmPassword}
-          onChangeText={setConfirmPassword}
-          placeholder="Confirm new password"
-          placeholderTextColor={colors.secondaryText}
-          secureTextEntry
-          autoCorrect={false}
-          autoCapitalize="none"
-        />
+        {/* Confirm password */}
+        <Text style={styles.sectionLabel}>CONFIRM PASSWORD</Text>
+        <View style={styles.card}>
+          <View style={styles.fieldRow}>
+            <TextInput
+              style={styles.input}
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              placeholder="Re-enter new password"
+              placeholderTextColor={colors.gray}
+              secureTextEntry
+              autoCorrect={false}
+              autoCapitalize="none"
+            />
+          </View>
+        </View>
 
+        {/* Update button */}
         <TouchableOpacity
           style={[styles.updateButton, loading && styles.updateButtonDisabled]}
           onPress={handleUpdate}
@@ -114,7 +138,7 @@ export default function ChangePasswordScreen() {
             <Text style={styles.updateButtonText}>Update Password</Text>
           )}
         </TouchableOpacity>
-      </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -138,37 +162,55 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    title: {
+    headerTitle: {
       ...Typography.h2,
       color: colors.primaryText,
       textAlign: 'center',
       flex: 1,
     },
-    form: {
-      paddingHorizontal: Spacing.md,
-      paddingTop: Spacing.lg,
+    scrollView: {
+      flex: 1,
     },
-    label: {
-      ...Typography.bodySmall,
-      color: colors.primaryText,
+    scrollContent: {
+      paddingHorizontal: Spacing.md,
+      paddingBottom: sh(120),
+    },
+
+    // Section labels
+    sectionLabel: {
+      ...Typography.overline,
+      color: colors.gray,
+      marginTop: Spacing.lg,
       marginBottom: Spacing.xs,
     },
-    input: {
+
+    // Card-grouped fields
+    card: {
       backgroundColor: colors.card,
-      borderRadius: BorderRadius.sm,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: Spacing.md,
+      borderRadius: BorderRadius.md,
+    },
+    fieldRow: {
+      paddingHorizontal: Spacing.md,
+      paddingVertical: Spacing.smd,
+    },
+    input: {
       ...Typography.body,
       color: colors.primaryText,
-      marginBottom: Spacing.lg,
+      padding: 0,
     },
+    hint: {
+      ...Typography.captionSmall,
+      color: colors.gray,
+      marginTop: Spacing.xs,
+    },
+
+    // Update button
     updateButton: {
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.md,
       paddingVertical: Spacing.md,
       alignItems: 'center',
-      marginTop: Spacing.sm,
+      marginTop: Spacing.xl,
     },
     updateButtonDisabled: {
       opacity: 0.6,

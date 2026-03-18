@@ -1,36 +1,74 @@
-import React, { useState, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useCallback, useRef, Component, type ReactNode, type ErrorInfo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   User, Question, CaretRight, Download, Upload,
-  BookOpen, ShieldSlash, Wrench, Check,
+  BookOpen, Wrench, Sparkle, CalendarBlank, ChartLineUp,
 } from 'phosphor-react-native';
 import { useFAB } from '@/src/components/common/FABContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { perf } from '@/src/lib/perf';
-import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
-import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors, Shadows } from '@/src/constants/theme';
+import { useBoot } from '@/src/lib/BootContext';
+import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { sh } from '@/src/constants/responsive';
 import { exportAllData, pickAndReadFile, importData } from '@/src/services/dataTransferService';
 import Constants from 'expo-constants';
 
 const APP_VERSION = Constants.expoConfig?.version || '1.0.0';
 
-export default function SettingsScreen() {
+// ── Error Boundary — catches silent render crashes ──────────────────────────
+class SettingsErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('[SettingsScreen] RENDER CRASH:', error.message, info.componentStack);
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: '#0B0E14' }}>
+          <Text style={{ color: '#EF4444', fontSize: 16, fontWeight: '700', marginBottom: 8 }}>Settings crashed</Text>
+          <Text style={{ color: '#9CA3AF', fontSize: 13, textAlign: 'center' }}>{this.state.error.message}</Text>
+          <TouchableOpacity
+            onPress={() => this.setState({ error: null })}
+            style={{ marginTop: 16, paddingVertical: 10, paddingHorizontal: 20, backgroundColor: '#1D2430', borderRadius: 8 }}
+          >
+            <Text style={{ color: '#FFFFFF', fontSize: 14 }}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export default function SettingsScreenWithBoundary() {
+  return (
+    <SettingsErrorBoundary>
+      <SettingsScreenInner />
+    </SettingsErrorBoundary>
+  );
+}
+
+function SettingsScreenInner() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { colors } = useTheme();
   const { setFABAction } = useFAB();
   const { refreshSubjects } = useSubjects();
+  const { reboot } = useBoot();
   const { alert } = useAlert();
-  const { isAdFree, purchaseRemoveAds, restorePurchases, devToggleAdFree } = useSubscription();
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [purchasing, setPurchasing] = useState(false);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const lastNavTime = useRef(0);
 
@@ -47,32 +85,6 @@ export default function SettingsScreen() {
       setFABAction(null);
     }, [setFABAction])
   );
-
-  const handlePurchaseRemoveAds = async () => {
-    setPurchasing(true);
-    try {
-      await purchaseRemoveAds();
-      alert('Success', 'Ads have been removed. Enjoy an ad-free experience!');
-    } catch (error: any) {
-      if (!error?.userCancelled) {
-        alert('Purchase Failed', 'Something went wrong. Please try again.');
-      }
-    } finally {
-      setPurchasing(false);
-    }
-  };
-
-  const handleRestorePurchases = async () => {
-    setPurchasing(true);
-    try {
-      const restored = await restorePurchases();
-      alert('Restored', restored ? 'Your ad-free purchase has been restored.' : 'No previous purchases found.');
-    } catch {
-      alert('Restore Failed', 'Could not restore purchases. Please try again.');
-    } finally {
-      setPurchasing(false);
-    }
-  };
 
   const handleExport = async () => {
     setExporting(true);
@@ -103,6 +115,7 @@ export default function SettingsScreen() {
               setImporting(false);
               if (result.success) {
                 await refreshSubjects();
+                reboot();
                 alert('Success', 'Your data has been imported successfully.');
               } else {
                 alert('Import Failed', result.error ?? 'Something went wrong.');
@@ -126,46 +139,56 @@ export default function SettingsScreen() {
         bounces={false}
         overScrollMode="never"
       >
-        <Text style={styles.pageTitle}>Gear</Text>
+        <Text style={styles.pageTitle}>Settings</Text>
 
-        {/* ── Account ── */}
+        {/* ── Account section ── */}
         <Text style={styles.sectionLabel}>ACCOUNT</Text>
         <View style={styles.card}>
           <TouchableOpacity
             style={styles.row}
             onPress={() => guardedNav(() => router.push('/(tabs)/settings/account'))}
             activeOpacity={0.6}
+            testID="settings.row.account"
           >
             <View style={styles.rowLeft}>
-              <View style={[styles.iconCircle, { backgroundColor: colors.accent + '14' }]}>
-                <User size={18} color={colors.accent} />
-              </View>
+              <User size={22} color={colors.secondaryText} />
               <Text style={styles.rowLabel}>Account</Text>
             </View>
-            <CaretRight size={18} color={colors.gray} />
+            <CaretRight size={16} color={colors.grayDark} />
           </TouchableOpacity>
-        </View>
 
-        {/* ── Appearance ── */}
-        {/* ── Subjects ── */}
-        <Text style={styles.sectionLabel}>SUBJECTS</Text>
-        <View style={styles.card}>
+          <View style={styles.divider} />
+
           <TouchableOpacity
             style={styles.row}
             onPress={() => guardedNav(() => router.push('/(tabs)/settings/manage-subjects'))}
             activeOpacity={0.6}
+            testID="settings.row.manage-subjects"
           >
             <View style={styles.rowLeft}>
-              <View style={[styles.iconCircle, { backgroundColor: colors.accent + '14' }]}>
-                <BookOpen size={18} color={colors.accent} />
-              </View>
+              <BookOpen size={22} color={colors.secondaryText} />
               <Text style={styles.rowLabel}>Manage Subjects</Text>
             </View>
-            <CaretRight size={18} color={colors.gray} />
+            <CaretRight size={16} color={colors.grayDark} />
+          </TouchableOpacity>
+
+          <View style={styles.divider} />
+
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => guardedNav(() => router.push('/(tabs)/settings/credits'))}
+            activeOpacity={0.6}
+            testID="settings.row.credits"
+          >
+            <View style={styles.rowLeft}>
+              <Sparkle size={22} color={colors.secondaryText} />
+              <Text style={styles.rowLabel}>Credits & Purchases</Text>
+            </View>
+            <CaretRight size={16} color={colors.grayDark} />
           </TouchableOpacity>
         </View>
 
-        {/* ── Data ── */}
+        {/* ── Data section ── */}
         <Text style={styles.sectionLabel}>DATA</Text>
         <View style={styles.card}>
           <TouchableOpacity
@@ -173,17 +196,16 @@ export default function SettingsScreen() {
             onPress={handleExport}
             disabled={exporting || importing}
             activeOpacity={0.6}
+            testID="settings.row.export"
           >
             <View style={styles.rowLeft}>
-              <View style={[styles.iconCircle, { backgroundColor: colors.accent + '14' }]}>
-                <Download size={18} color={colors.accent} />
-              </View>
+              <Download size={22} color={colors.secondaryText} />
               <Text style={styles.rowLabel}>Export Data</Text>
             </View>
             {exporting ? (
               <ActivityIndicator size="small" color={colors.gray} />
             ) : (
-              <CaretRight size={18} color={colors.gray} />
+              <CaretRight size={16} color={colors.grayDark} />
             )}
           </TouchableOpacity>
 
@@ -194,95 +216,71 @@ export default function SettingsScreen() {
             onPress={handleImport}
             disabled={exporting || importing}
             activeOpacity={0.6}
+            testID="settings.row.import"
           >
             <View style={styles.rowLeft}>
-              <View style={[styles.iconCircle, { backgroundColor: colors.accent + '14' }]}>
-                <Upload size={18} color={colors.accent} />
-              </View>
+              <Upload size={22} color={colors.secondaryText} />
               <Text style={styles.rowLabel}>Import Data</Text>
             </View>
             {importing ? (
               <ActivityIndicator size="small" color={colors.gray} />
             ) : (
-              <CaretRight size={18} color={colors.gray} />
+              <CaretRight size={16} color={colors.grayDark} />
             )}
           </TouchableOpacity>
         </View>
 
-        {/* ── Support ── */}
+        {/* ── Tools section ── */}
+        <Text style={styles.sectionLabel}>TOOLS</Text>
+        <View style={styles.card}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => guardedNav(() => router.push('/(tabs)/settings/todays-plan'))}
+            activeOpacity={0.6}
+            testID="settings.row.todays-plan"
+          >
+            <View style={styles.rowLeft}>
+              <CalendarBlank size={22} color={colors.secondaryText} />
+              <Text style={styles.rowLabel}>Today's Plan</Text>
+            </View>
+            <CaretRight size={16} color={colors.grayDark} />
+          </TouchableOpacity>
+
+          <View style={styles.divider} />
+
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => guardedNav(() => router.push('/(tabs)/settings/insights-dashboard'))}
+            activeOpacity={0.6}
+            testID="settings.row.insights"
+          >
+            <View style={styles.rowLeft}>
+              <ChartLineUp size={22} color={colors.secondaryText} />
+              <Text style={styles.rowLabel}>Study Insights</Text>
+            </View>
+            <CaretRight size={16} color={colors.grayDark} />
+          </TouchableOpacity>
+        </View>
+
+        {/* ── Support section ── */}
         <Text style={styles.sectionLabel}>SUPPORT</Text>
         <View style={styles.card}>
           <TouchableOpacity
             style={styles.row}
             onPress={() => guardedNav(() => router.push('/(tabs)/settings/help-feedback'))}
             activeOpacity={0.6}
+            testID="settings.row.help"
           >
             <View style={styles.rowLeft}>
-              <View style={[styles.iconCircle, { backgroundColor: colors.accent + '14' }]}>
-                <Question size={18} color={colors.accent} />
-              </View>
+              <Question size={22} color={colors.secondaryText} />
               <Text style={styles.rowLabel}>Help & Feedback</Text>
             </View>
-            <CaretRight size={18} color={colors.gray} />
+            <CaretRight size={16} color={colors.grayDark} />
           </TouchableOpacity>
         </View>
 
-        {/* ── Remove Ads ── */}
-        {isAdFree ? (
-          <>
-            <Text style={styles.sectionLabel}>SUBSCRIPTION</Text>
-            <View style={[styles.card, styles.adFreeCard]}>
-              <View style={styles.rowLeft}>
-                <View style={[styles.iconCircle, { backgroundColor: colors.greenDim }]}>
-                  <ShieldSlash size={18} color={colors.green} />
-                </View>
-                <View>
-                  <Text style={styles.rowLabel}>Ad-Free</Text>
-                  <Text style={styles.rowHint}>Enjoying an ad-free experience</Text>
-                </View>
-              </View>
-              <Check size={18} color={colors.green} />
-            </View>
-          </>
-        ) : (
-          <>
-            <Text style={styles.sectionLabel}>SUBSCRIPTION</Text>
-            <View style={styles.card}>
-              <TouchableOpacity
-                style={styles.row}
-                onPress={handlePurchaseRemoveAds}
-                disabled={purchasing}
-                activeOpacity={0.6}
-              >
-                <View style={styles.rowLeft}>
-                  <View style={[styles.iconCircle, { backgroundColor: colors.accentDim }]}>
-                    <ShieldSlash size={18} color={colors.accent} />
-                  </View>
-                  <View>
-                    <Text style={styles.rowLabel}>Remove Ads</Text>
-                    <Text style={styles.rowHint}>One-time purchase — $1.99</Text>
-                  </View>
-                </View>
-                {purchasing ? (
-                  <ActivityIndicator size="small" color={colors.gray} />
-                ) : (
-                  <CaretRight size={18} color={colors.gray} />
-                )}
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.restoreButton}
-                onPress={handleRestorePurchases}
-                disabled={purchasing}
-                activeOpacity={0.6}
-              >
-                <Text style={styles.restoreText}>Restore Purchases</Text>
-              </TouchableOpacity>
-            </View>
-          </>
-        )}
-
         {/* ── Dev Tools ── */}
-        {__DEV__ && devToggleAdFree && (
+        {__DEV__ && (
           <>
             <Text style={styles.sectionLabel}>DEV TOOLS</Text>
             <View style={styles.card}>
@@ -292,27 +290,10 @@ export default function SettingsScreen() {
                 activeOpacity={0.6}
               >
                 <View style={styles.rowLeft}>
-                  <View style={[styles.iconCircle, { backgroundColor: colors.orangeDim }]}>
-                    <Wrench size={18} color={colors.orange} />
-                  </View>
+                  <Wrench size={22} color={colors.secondaryText} />
                   <Text style={styles.rowLabel}>Performance</Text>
                 </View>
-                <CaretRight size={18} color={colors.gray} />
-              </TouchableOpacity>
-
-              <View style={styles.divider} />
-
-              <TouchableOpacity
-                style={styles.row}
-                onPress={devToggleAdFree}
-                activeOpacity={0.6}
-              >
-                <View style={styles.rowLeft}>
-                  <View style={[styles.iconCircle, { backgroundColor: colors.accentDim }]}>
-                    <ShieldSlash size={18} color={colors.accent} />
-                  </View>
-                  <Text style={styles.rowLabel}>Toggle Ad-Free ({isAdFree ? 'ON' : 'OFF'})</Text>
-                </View>
+                <CaretRight size={16} color={colors.grayDark} />
               </TouchableOpacity>
             </View>
           </>
@@ -320,7 +301,7 @@ export default function SettingsScreen() {
 
         {/* ── Footer ── */}
         <View style={styles.footer}>
-          <Text style={styles.versionText}>Study Tracker v{APP_VERSION}</Text>
+          <Text style={styles.versionText}>Recall v{APP_VERSION}</Text>
         </View>
       </ScrollView>
     </View>
@@ -341,37 +322,27 @@ const createStyles = (colors: ThemeColors) =>
       paddingBottom: sh(120),
     },
     pageTitle: {
-      ...Typography.h2,
+      ...Typography.h1,
       color: colors.primaryText,
       marginTop: Spacing.md,
-      marginBottom: Spacing.mld,
+      marginBottom: Spacing.sm,
     },
 
     // Section labels
     sectionLabel: {
       ...Typography.overline,
       color: colors.gray,
-      marginTop: Spacing.mld,
-      marginBottom: Spacing.sm,
-      paddingHorizontal: Spacing.xs,
+      marginTop: Spacing.lg,
+      marginBottom: Spacing.xs,
     },
 
     // Grouped card
     card: {
       backgroundColor: colors.card,
-      borderRadius: BorderRadius.lg,
-      overflow: 'hidden',
-      ...Shadows.card,
-    },
-    adFreeCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.smd,
+      borderRadius: BorderRadius.md,
     },
 
-    // Row inside card
+    // Rows inside cards
     row: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -379,55 +350,27 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: Spacing.md,
       paddingVertical: Spacing.smd,
     },
-    rowNoPad: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: Spacing.md,
-      paddingTop: Spacing.smd,
-      paddingBottom: Spacing.sm,
-    },
     rowLeft: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Spacing.smd,
+      flex: 1,
     },
     rowLabel: {
       ...Typography.body,
       color: colors.primaryText,
     },
     rowHint: {
-      ...Typography.caption,
+      ...Typography.captionSmall,
       color: colors.gray,
       marginTop: 1,
     },
 
-    // Icon circle
-    iconCircle: {
-      width: 36,
-      height: 36,
-      borderRadius: 10,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-
-    // Divider between rows
+    // Inset divider inside cards
     divider: {
       height: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,
-      marginLeft: Spacing.md + 36 + Spacing.smd,
-    },
-
-    // Theme picker
-    // Restore purchases
-    restoreButton: {
-      alignItems: 'center',
-      paddingVertical: Spacing.sm,
-      paddingBottom: Spacing.smd,
-    },
-    restoreText: {
-      ...Typography.caption,
-      color: colors.accent,
+      marginHorizontal: Spacing.md,
     },
 
     // Footer
@@ -438,7 +381,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     versionText: {
       ...Typography.captionSmall,
-      color: colors.gray,
-      opacity: 0.6,
+      color: colors.grayDark,
     },
   });

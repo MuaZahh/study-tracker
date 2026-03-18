@@ -1,21 +1,22 @@
 import React, { useMemo, useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native';
-import Svg, { Circle as SvgCircle, Path } from 'react-native-svg';
+import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing } from 'react-native';
+import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import {
   Clock,
+  CaretRight,
 } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, ThemeColors, Shadows, Spacing, BorderRadius, FontFamily } from '@/src/constants/theme';
-import { sw, ms } from '@/src/constants/responsive';
+import { sw, sh, ms } from '@/src/constants/responsive';
 import { resolveSubjectAccent } from '@/src/constants/subjectColors';
 import { resolveIcon } from '@/src/constants/icons';
 import { Subject } from '@/src/types/database';
 
 // Progress ring constants — bigger ring, icon inside
-const RING_SIZE = ms(80, 0.3);
+const RING_SIZE = ms(100, 0.3);
 const RING_CX = RING_SIZE / 2;
 const RING_CY = RING_SIZE / 2;
-const RING_STROKE = 6;
+const RING_STROKE = 5;
 const RING_R = Math.round((RING_SIZE - RING_STROKE) / 2 * 0.85);
 const CIRCUMFERENCE = 2 * Math.PI * RING_R;
 
@@ -83,7 +84,8 @@ export const SubjectCard = React.memo(function SubjectCard({
       animVal.setValue(lastShownTarget.current);
       Animated.timing(animVal, {
         toValue: targetOffset,
-        duration: targetOffset === lastShownTarget.current ? 0 : 600,
+        duration: targetOffset === lastShownTarget.current ? 0 : 400,
+        easing: Easing.bezier(0.23, 1, 0.32, 1),
         useNativeDriver: false,
       }).start(() => {
         lastShownTarget.current = targetOffset;
@@ -92,7 +94,8 @@ export const SubjectCard = React.memo(function SubjectCard({
       // Data changed while screen is already visible — animate the delta
       Animated.timing(animVal, {
         toValue: targetOffset,
-        duration: 600,
+        duration: 400,
+        easing: Easing.bezier(0.23, 1, 0.32, 1),
         useNativeDriver: false,
       }).start(() => {
         lastShownTarget.current = targetOffset;
@@ -113,15 +116,12 @@ export const SubjectCard = React.memo(function SubjectCard({
           {Icon && <Icon size={16} color={subjectColor.accent} />}
         </View>
         <View style={styles.textArea}>
-          <Text style={styles.name} numberOfLines={1}>{subject.name}</Text>
+          <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail">{subject.name}</Text>
           {subject.syllabus_year && (
             <Text style={styles.code}>{subject.syllabus_year}</Text>
           )}
         </View>
-        {/* Chevron */}
-        <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-          <Path d="M9 18L15 12L9 6" stroke={colors.grayDark} strokeLinecap="round" strokeLinejoin="round" />
-        </Svg>
+        <CaretRight size={16} color={colors.grayDark} />
       </View>
 
       {/* Inner stats card */}
@@ -155,7 +155,9 @@ export const SubjectCard = React.memo(function SubjectCard({
               )}
             </Svg>
             <View style={styles.ringCenter}>
-              <Icon size={18} color={subjectColor.accent} />
+              <Text style={[styles.ringPercent, { color: chaptersCompleted === chaptersTotal && chaptersTotal > 0 ? subjectColor.accent : subjectColor.accent + '60' }]}>
+                {chaptersTotal > 0 ? Math.round((chaptersCompleted / chaptersTotal) * 100) : 0}%
+              </Text>
             </View>
           </View>
 
@@ -226,6 +228,10 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    ringPercent: {
+      fontSize: ms(22, 0.3),
+      fontFamily: FontFamily.bold,
+    },
     statsColumn: {
       flex: 1,
       gap: sw(10),
@@ -241,12 +247,12 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.gray,
     },
     statValue: {
-      fontSize: ms(18, 0.3),
+      fontSize: ms(21, 0.3),
       fontFamily: FontFamily.bold,
       color: colors.primaryText,
     },
     statDim: {
-      fontSize: ms(14, 0.3),
+      fontSize: ms(16, 0.3),
       fontFamily: FontFamily.medium,
       color: colors.gray,
     },
@@ -276,9 +282,8 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
     },
     code: {
-      fontSize: ms(13, 0.3),
-      fontFamily: FontFamily.medium,
-      color: colors.gray,
-      marginTop: 2,
+      ...Typography.caption,
+      color: colors.secondaryText,
+      marginTop: sh(2),
     },
   });

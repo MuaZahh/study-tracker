@@ -10,6 +10,7 @@ export interface Subject {
   tier_id?: string | null;
   curriculum_subject_id?: string | null;
   syllabus_year?: string | null;
+  exam_date: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -49,7 +50,8 @@ export interface Profile {
   id: string;
   full_name: string;
   onboarded: boolean;
-  is_ad_free: boolean;
+  ai_credits: number;
+  has_insights: boolean;
   timezone_offset: string | null;
   created_at: string;
   updated_at: string;
@@ -69,6 +71,8 @@ export interface StudySession {
   chapter_name: string;
   study_date: string;    // YYYY-MM-DD
   revisions: Revision[];
+  /** Running total of completed revisions purged from old weeks */
+  purgedCompletedCount?: number;
   created_at: string;
 }
 
@@ -91,7 +95,36 @@ export interface Flashcard {
   back: string;
   confidence: 0 | 1 | 2;  // 0=unseen, 1=weak, 2=strong
   times_studied: number;
+  correct_count: number;
+  wrong_count: number;
   last_studied_at: string | null;
+  source?: 'manual' | 'ai' | 'import';
+  created_at: string;
+}
+
+export interface PlanTask {
+  id: string;
+  type: 'study_chapter' | 'past_paper' | 'review_flashcards';
+  subjectId: string;
+  subjectName: string;
+  chapterId?: string;
+  chapterName?: string;
+  title: string;
+  reason: string;
+  estimatedMinutes: number;
+  priority: 'urgent' | 'important' | 'maintenance';
+  completed: boolean;
+  coachingNote?: string;
+  studyTechnique?: string;
+}
+
+export interface StudyPlan {
+  id: string;
+  user_id: string;
+  plan_date: string;
+  tasks: PlanTask[];
+  ai_enhanced: boolean;
+  daily_message: string | null;
   created_at: string;
 }
 

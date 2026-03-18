@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback } from 'react';
-import { View, Text, FlatList, StyleSheet } from 'react-native';
+import { View, Text, FlatList, StyleSheet, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import {FileText} from 'phosphor-react-native';
 import { PastPaperItem } from './PastPaperItem';
 import { PastPaper } from '@/src/types/database';
@@ -13,9 +13,10 @@ interface PastPapersTabProps {
   onDelete: (id: string) => void;
   onAddNote?: (paper: PastPaper) => void;
   onViewNotes?: (paper: PastPaper) => void;
+  onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }
 
-export function PastPapersTab({ pastPapers, onEdit, onDelete, onAddNote, onViewNotes }: PastPapersTabProps) {
+export function PastPapersTab({ pastPapers, onEdit, onDelete, onAddNote, onViewNotes, onScroll }: PastPapersTabProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -46,9 +47,12 @@ export function PastPapersTab({ pastPapers, onEdit, onDelete, onAddNote, onViewN
       contentContainerStyle={styles.list}
       showsVerticalScrollIndicator={false}
       bounces={false}
+      overScrollMode="never"
       removeClippedSubviews={true}
       maxToRenderPerBatch={10}
       windowSize={5}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
     />
   );
 }

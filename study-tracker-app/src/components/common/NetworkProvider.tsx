@@ -4,6 +4,7 @@ import NetInfo from '@react-native-community/netinfo';
 import {WifiSlash, ArrowClockwise} from 'phosphor-react-native';
 import { useTheme } from './ThemeContext';
 import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { ms } from '@/src/constants/responsive';
 
 interface NetworkContextValue {
   isConnected: boolean;
@@ -151,9 +152,9 @@ const createStyles = (colors: ThemeColors) =>
       maxWidth: 340,
     },
     iconCircle: {
-      width: 72,
-      height: 72,
-      borderRadius: 36,
+      width: ms(72, 0.3),
+      height: ms(72, 0.3),
+      borderRadius: ms(36, 0.3),
       backgroundColor: colors.redDim,
       alignItems: 'center',
       justifyContent: 'center',
@@ -169,7 +170,7 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.body,
       color: colors.secondaryText,
       textAlign: 'center',
-      lineHeight: 22,
+      lineHeight: ms(22, 0.3),
       marginBottom: Spacing.md,
     },
     retryFailedText: {

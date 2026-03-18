@@ -1,24 +1,74 @@
 import React, { useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, Share, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import {CaretLeft, Envelope, Star, ArrowSquareOut, Question} from 'phosphor-react-native';
+import { CaretLeft, Envelope, Star, ShareNetwork, ArrowSquareOut, Question } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors, Shadows } from '@/src/constants/theme';
+import { useAlert } from '@/src/components/common/AlertContext';
+import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms, sh } from '@/src/constants/responsive';
+
+const FAQ_ITEMS = [
+  {
+    question: 'How does Spaced Repetition work?',
+    answer: 'When you create a study session, the app automatically schedules revisions at increasing intervals (e.g., 1 day, 3 days, 1 week, 2 weeks) to help you combat the forgetting curve.',
+  },
+  {
+    question: 'Can I export my data?',
+    answer: 'Yes! Go to Settings → Export Data to save a backup of all your subjects, chapters, study sessions, past papers, and flashcards as a JSON file.',
+  },
+  {
+    question: 'What are flashcards for?',
+    answer: 'Flashcards let you create quick-review cards for key concepts within each subject. Tap to flip between the question and answer sides.',
+  },
+  {
+    question: 'How do difficult chapters work?',
+    answer: 'When logging a past paper, you can mark chapters you struggled with. The app tracks these across papers to highlight your weakest areas and prioritize revision.',
+  },
+];
 
 export default function HelpFeedbackScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { colors } = useTheme();
+  const { alert } = useAlert();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const handleSendFeedback = () => {
-    Linking.openURL('mailto:support@studytracker.com?subject=Study%20Tracker%20Feedback');
+  const handleSendFeedback = async () => {
+    try {
+      const url = 'mailto:recall.hotline@gmail.com?subject=Recall%20Feedback';
+      const supported = await Linking.canOpenURL(url);
+      if (!supported) {
+        alert('No Email App', 'Please install an email app or email us at recall.hotline@gmail.com.');
+        return;
+      }
+      await Linking.openURL(url);
+    } catch {
+      alert('Error', 'Could not open email client. Please email recall.hotline@gmail.com directly.');
+    }
   };
 
-  const handleRateApp = () => {
-    alert('Rate the App functionality will link to the App Store!');
+  const handleRateApp = async () => {
+    try {
+      // TODO: Replace with actual App Store link
+      const storeUrl = Platform.select({
+        ios: 'https://apps.apple.com/app/id000000000',
+        default: 'https://play.google.com/store/apps/details?id=com.studytracker',
+      });
+      await Linking.openURL(storeUrl!);
+    } catch {
+      alert('Error', 'Could not open the app store.');
+    }
+  };
+
+  const handleShareApp = async () => {
+    try {
+      await Share.share({
+        message: 'Check out Recall — it helps you study smarter with spaced repetition and past paper tracking!',
+      });
+    } catch {
+      // User dismissed share dialog — not a real error
+    }
   };
 
   return (
@@ -28,7 +78,7 @@ export default function HelpFeedbackScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <CaretLeft size={24} color={colors.primaryText} />
         </TouchableOpacity>
-        <Text style={styles.title}>Help & Feedback</Text>
+        <Text style={styles.headerTitle}>Help & Feedback</Text>
         <View style={styles.backButton} />
       </View>
 
@@ -37,52 +87,61 @@ export default function HelpFeedbackScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         bounces={false}
+        overScrollMode="never"
       >
-        {/* Quick Guide */}
-        <Text style={styles.sectionTitle}>HOW TO USE</Text>
+        {/* Getting Started guide */}
+        <Text style={styles.sectionLabel}>HOW TO USE</Text>
         <View style={styles.guideCard}>
           <Text style={styles.guideTitle}>Getting Started</Text>
-          <Text style={styles.guideText}>
-            • Add subjects and their chapters.{'\n'}
-            • Create study sessions with spaced repetition.{'\n'}
-            • Log your past papers and select difficult chapters.{'\n'}
-            • Check the Insights tab for performance metrics and smart recommendations.
-          </Text>
+          <Text style={styles.guideStep}>1. Add your subjects and their chapters</Text>
+          <Text style={styles.guideStep}>2. Create study sessions — revisions are auto-scheduled</Text>
+          <Text style={styles.guideStep}>3. Log past papers and mark difficult chapters</Text>
+          <Text style={styles.guideStep}>4. Use flashcards for quick concept review</Text>
+          <Text style={styles.guideStep}>5. Check Insights for performance recommendations</Text>
         </View>
 
-        {/* Contact & Support */}
-        <Text style={styles.sectionTitle}>SUPPORT</Text>
+        {/* FAQ */}
+        <Text style={styles.sectionLabel}>FAQ</Text>
+        {FAQ_ITEMS.map((faq, index) => (
+          <View key={index} style={styles.faqCard}>
+            <View style={styles.faqHeader}>
+              <Question size={16} color={colors.accent} />
+              <Text style={styles.faqQuestion}>{faq.question}</Text>
+            </View>
+            <Text style={styles.faqAnswer}>{faq.answer}</Text>
+          </View>
+        ))}
+
+        {/* Feedback */}
+        <Text style={styles.sectionLabel}>FEEDBACK</Text>
         <View style={styles.card}>
           <TouchableOpacity style={styles.row} onPress={handleSendFeedback} activeOpacity={0.6}>
             <View style={styles.rowLeft}>
-              <Envelope size={20} color={colors.primaryText} />
+              <Envelope size={18} color={colors.secondaryText} />
               <Text style={styles.rowLabel}>Send Feedback</Text>
             </View>
-            <ArrowSquareOut size={18} color={colors.secondaryText} />
+            <ArrowSquareOut size={16} color={colors.grayDark} />
           </TouchableOpacity>
 
           <View style={styles.divider} />
 
           <TouchableOpacity style={styles.row} onPress={handleRateApp} activeOpacity={0.6}>
             <View style={styles.rowLeft}>
-              <Star size={20} color={colors.primaryText} />
-              <Text style={styles.rowLabel}>Rate the App</Text>
+              <Star size={18} color={colors.secondaryText} />
+              <Text style={styles.rowLabel}>Rate on App Store</Text>
             </View>
-            <ArrowSquareOut size={18} color={colors.secondaryText} />
+            <ArrowSquareOut size={16} color={colors.grayDark} />
           </TouchableOpacity>
-        </View>
 
-        {/* FAQ */}
-        <Text style={styles.sectionTitle}>FAQ</Text>
+          <View style={styles.divider} />
 
-        <View style={styles.faqCard}>
-          <View style={styles.faqHeader}>
-            <Question size={18} color={colors.accent} />
-            <Text style={styles.faqQuestion}>How does Spaced Repetition work?</Text>
-          </View>
-          <Text style={styles.faqAnswer}>
-            When you create a study session, the app automatically schedules revisions at increasing intervals (e.g., 1 day, 3 days, 1 week, 2 weeks) to help you combat the forgetting curve.
-          </Text>
+          <TouchableOpacity style={styles.row} onPress={handleShareApp} activeOpacity={0.6}>
+            <View style={styles.rowLeft}>
+              <ShareNetwork size={18} color={colors.secondaryText} />
+              <Text style={styles.rowLabel}>Share App</Text>
+            </View>
+            <ArrowSquareOut size={16} color={colors.grayDark} />
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </View>
@@ -108,7 +167,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    title: {
+    headerTitle: {
       ...Typography.h2,
       color: colors.primaryText,
       textAlign: 'center',
@@ -118,21 +177,23 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
     },
     scrollContent: {
-      padding: Spacing.md,
-      paddingBottom: sh(100),
+      paddingHorizontal: Spacing.md,
+      paddingBottom: sh(120),
     },
-    sectionTitle: {
+
+    // Section labels — matches settings index pattern
+    sectionLabel: {
       ...Typography.overline,
       color: colors.gray,
       marginTop: Spacing.lg,
-      marginBottom: Spacing.sm,
-      paddingHorizontal: Spacing.xs,
+      marginBottom: Spacing.xs,
     },
+
+    // Getting Started guide
     guideCard: {
       backgroundColor: colors.card,
       borderRadius: BorderRadius.md,
       padding: Spacing.md,
-      ...Shadows.card,
     },
     guideTitle: {
       ...Typography.bodySmall,
@@ -140,42 +201,19 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
       marginBottom: Spacing.sm,
     },
-    guideText: {
-      ...Typography.body,
+    guideStep: {
+      ...Typography.bodySmall,
       color: colors.secondaryText,
-      lineHeight: ms(24),
+      lineHeight: ms(22, 0.3),
+      paddingVertical: sh(3),
     },
-    card: {
-      backgroundColor: colors.card,
-      borderRadius: BorderRadius.md,
-      ...Shadows.card,
-    },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.md,
-    },
-    rowLeft: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Spacing.sm,
-    },
-    rowLabel: {
-      ...Typography.body,
-      color: colors.primaryText,
-    },
-    divider: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: colors.border,
-      marginHorizontal: Spacing.md,
-    },
+
+    // FAQ cards
     faqCard: {
       backgroundColor: colors.card,
       borderRadius: BorderRadius.md,
       padding: Spacing.md,
-      ...Shadows.card,
+      marginBottom: Spacing.sm,
     },
     faqHeader: {
       flexDirection: 'row',
@@ -187,10 +225,40 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.bodySmall,
       fontFamily: FontFamily.semiBold,
       color: colors.primaryText,
+      flex: 1,
     },
     faqAnswer: {
       ...Typography.bodySmall,
       color: colors.secondaryText,
-      lineHeight: ms(20),
+      lineHeight: ms(20, 0.3),
+      paddingLeft: Spacing.lg,
+    },
+
+    // Grouped card for links
+    card: {
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.md,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: Spacing.md,
+      paddingVertical: Spacing.smd,
+    },
+    rowLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.smd,
+      flex: 1,
+    },
+    rowLabel: {
+      ...Typography.body,
+      color: colors.primaryText,
+    },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.border,
+      marginHorizontal: Spacing.md,
     },
   });

@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import {Lightbulb, CaretDown, CaretRight} from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Typography, Spacing, BorderRadius, Shadows, ThemeColors } from '@/src/constants/theme';
+import { Typography, FontFamily, Spacing, BorderRadius, Shadows, ThemeColors } from '@/src/constants/theme';
+import { ms } from '@/src/constants/responsive';
 
 export interface Recommendation {
     id: string;
@@ -116,13 +117,14 @@ const createStyles = (colors: ThemeColors) =>
             flex: 1,
         },
         recTitle: {
-            ...Typography.bodyBold,
+            ...Typography.body,
+            fontFamily: FontFamily.semiBold,
             color: colors.primaryText,
             marginBottom: 4,
         },
         recReason: {
             ...Typography.bodySmall,
             color: colors.secondaryText,
-            lineHeight: 20,
+            lineHeight: ms(20, 0.3),
         },
     });

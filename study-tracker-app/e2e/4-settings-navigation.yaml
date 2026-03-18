@@ -1,0 +1,44 @@
+appId: com.muazah.studytrackerapp
+name: "Settings Navigation"
+tags:
+  - requires-auth
+---
+
+# Navigate to Settings tab
+- tapOn:
+    id: "tab.settings"
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 5000
+
+# Verify all sections visible
+- assertVisible: "ACCOUNT"
+- assertVisible: "DATA"
+- assertVisible: "SUPPORT"
+- takeScreenshot: "settings-screen"
+
+# Navigate to Account
+- tapOn:
+    id: "settings.row.account"
+- extendedWaitUntil:
+    visible: "PROFILE"
+    timeout: 5000
+- assertVisible: "Edit Profile"
+- assertVisible: "Change Password"
+- takeScreenshot: "account-screen"
+
+# Go back to settings via the back arrow (top-left area)
+- tapOn:
+    point: "10%,6%"
+- extendedWaitUntil:
+    visible: "SUPPORT"
+    timeout: 5000
+
+# Navigate to Help & Feedback
+- tapOn:
+    id: "settings.row.help"
+- extendedWaitUntil:
+    visible: "HOW TO USE"
+    timeout: 5000
+- assertVisible: "FAQ"
+- takeScreenshot: "help-feedback-screen"

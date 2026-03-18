@@ -77,7 +77,12 @@
       "mcp__studio-design-mcp__search_mobbin_screens",
       "WebFetch(domain:bytescale.mobbin.com)",
       "Bash(cd /Users/zaheemnazoordeen/study-tracker/study-tracker-app && sed -i '' 's/\\(!flipped || transitioning\\) && styles.gradeDisabled/\\(!hasFlipped || transitioning\\) \\\\&\\\\& styles.gradeDisabled/g; s/disabled={!flipped || transitioning}/disabled={!hasFlipped || transitioning}/g' app/\\\\\\(tabs\\\\\\)/\\\\\\(home\\\\\\)/study-flashcards.tsx && echo \"done\")",
-      "WebFetch(domain:docs.swmansion.com)"
+      "WebFetch(domain:docs.swmansion.com)",
+      "Bash(wc -l src/**/*.ts src/**/*.tsx src/**/**/*.ts src/**/**/*.tsx src/**/**/**/*.ts src/**/**/**/*.tsx 2>/dev/null | tail -1)",
+      "Bash(wc -l app/**/*.tsx app/**/**/*.tsx app/**/**/**/*.tsx 2>/dev/null | tail -1)",
+      "Bash(find /Users/zaheemnazoordeen/study-tracker/study-tracker-app/docs -name \"*.md\" 2>/dev/null | sort)",
+      "Bash(find /Users/zaheemnazoordeen/study-tracker -maxdepth 2 -name \"*.md\" -not -path \"*/node_modules/*\" -not -path \"*/docs/*\" 2>/dev/null | sort)",
+      "Bash(wc -l /Users/zaheemnazoordeen/study-tracker/study-tracker-app/app/\\\\\\(tabs\\\\\\)/settings/manage-subjects.tsx)"
     ],
     "deny": [],
     "ask": []

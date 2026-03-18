@@ -53,33 +53,18 @@ export function cacheHas(key: string): boolean {
   return store.has(key);
 }
 
-/** Returns the age of a cache entry in ms, or Infinity if not cached. */
-export function cacheAge(key: string): number {
-  const entry = store.get(key);
-  if (!entry) return Infinity;
-  return Date.now() - entry.fetchedAt;
-}
-
 export function cacheClearAll(): void {
   store.clear();
 }
 
-export function cacheInvalidatePrefix(prefix: string): void {
-  for (const key of store.keys()) {
-    if (key.startsWith(prefix)) store.delete(key);
-  }
-}
-
-// ── Optimistic cache updater (mutate in-place + notify listeners) ────────
+// ── Optimistic cache updater (replace entry + notify listeners) ──────────
 
 export function cacheUpdate<T>(key: string, updater: (prev: T) => T): void {
   const entry = store.get(key) as CacheEntry<T> | undefined;
   if (!entry) {
-    console.log(`[CACHE] cacheUpdate("${key}"): NO ENTRY FOUND, skipping update!`);
     return;
   }
-  entry.data = updater(entry.data);
-  console.log(`[CACHE] cacheUpdate("${key}"): updated, notifying ${listeners.size} listeners`);
+  store.set(key, { data: updater(entry.data), fetchedAt: entry.fetchedAt });
   // Keep the original fetchedAt — the data is still "fresh" since we know the update
   notify(key);
 }

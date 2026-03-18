@@ -1,16 +1,17 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Modal,
   View,
   Text,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
+  ScrollView,
   StyleSheet,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
+import { sh } from '@/src/constants/responsive';
 import { Chapter } from '@/src/types/database';
 
 interface AddChapterModalProps {
@@ -44,79 +45,51 @@ export function AddChapterModal({ visible, editingChapter, onSubmit, onClose }: 
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={handleClose} />
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
+    <BottomSheet visible={visible} onClose={handleClose}>
+      <KeyboardAvoidingView behavior="padding">
+        <Text style={styles.title}>
+          {isEditing ? 'Edit Chapter' : 'Add Chapter'}
+        </Text>
 
-          <Text style={styles.title}>
-            {isEditing ? 'Edit Chapter' : 'Add Chapter'}
+        <Text style={styles.label}>CHAPTER NAME</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="e.g. Kinematics"
+          placeholderTextColor={colors.grayDark}
+          value={name}
+          onChangeText={setName}
+          maxLength={50}
+          autoFocus
+          returnKeyType="done"
+          onSubmitEditing={handleSubmit}
+        />
+
+        <TouchableOpacity
+          style={[styles.submitButton, !name.trim() && styles.submitButtonDisabled]}
+          onPress={handleSubmit}
+          activeOpacity={0.8}
+          disabled={!name.trim()}
+        >
+          <Text style={styles.submitButtonText}>
+            {isEditing ? 'Save' : 'Add Chapter'}
           </Text>
-
-          <Text style={styles.label}>Chapter Name</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="e.g. Kinematics"
-            placeholderTextColor={colors.grayDark}
-            value={name}
-            onChangeText={setName}
-            maxLength={50}
-            autoFocus
-            returnKeyType="done"
-            onSubmitEditing={handleSubmit}
-          />
-
-          <TouchableOpacity
-            style={[styles.submitButton, !name.trim() && styles.submitButtonDisabled]}
-            onPress={handleSubmit}
-            activeOpacity={0.8}
-            disabled={!name.trim()}
-          >
-            <Text style={styles.submitButtonText}>
-              {isEditing ? 'Save' : 'Add Chapter'}
-            </Text>
-          </TouchableOpacity>
-        </View>
+        </TouchableOpacity>
       </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      justifyContent: 'flex-end',
-      backgroundColor: colors.overlay,
-    },
-    sheet: {
-      backgroundColor: colors.card,
-      borderTopLeftRadius: BorderRadius.xxl,
-      borderTopRightRadius: BorderRadius.xxl,
-      padding: Spacing.lg,
-      paddingBottom: Spacing.xxl,
-    },
-    handle: {
-      width: 40,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.track,
-      alignSelf: 'center',
-      marginBottom: Spacing.lg,
-    },
     title: {
       ...Typography.h3,
       color: colors.primaryText,
       marginBottom: Spacing.lg,
     },
     label: {
-      ...Typography.bodySmall,
+      ...Typography.overline,
       color: colors.gray,
-      marginBottom: 6,
+      marginBottom: Spacing.xs,
     },
     input: {
       backgroundColor: colors.card2,
@@ -129,7 +102,7 @@ const createStyles = (colors: ThemeColors) =>
     submitButton: {
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.md,
-      paddingVertical: 14,
+      paddingVertical: sh(14),
       alignItems: 'center',
       marginBottom: Spacing.sm,
     },

@@ -1,6 +1,5 @@
 import React, { useMemo, useEffect } from 'react';
 import {
-  Modal,
   View,
   Text,
   TouchableOpacity,
@@ -8,6 +7,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
 import { PastPaper, PastPaperNote } from '@/src/types/database';
 
@@ -42,73 +42,43 @@ export function PastPaperNotesListModal({
   }, [visible, notes.length, onClose]);
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
-      <View style={styles.overlay}>
-        <View style={styles.sheet}>
-          {/* Handle */}
-          <View style={styles.handle} />
+    <BottomSheet visible={visible} onClose={onClose}>
+      <Text style={styles.title}>Notes</Text>
 
-          <Text style={styles.title}>Notes</Text>
-
-          {notes.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>No notes yet</Text>
-            </View>
-          ) : (
-            <FlatList
-              data={notes}
-              keyExtractor={(item) => item.id}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={styles.noteRow}
-                  onPress={() => onSelectNote(item)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.noteTitle} numberOfLines={1}>
-                    {item.title || 'Untitled Note'}
-                  </Text>
-                  <Text style={styles.notePreview} numberOfLines={1}>
-                    {item.body}
-                  </Text>
-                  <Text style={styles.noteDate}>{formatDate(item.updated_at)}</Text>
-                </TouchableOpacity>
-              )}
-              showsVerticalScrollIndicator={false}
-            />
-          )}
-
-          <TouchableOpacity onPress={onClose} activeOpacity={0.7}>
-            <Text style={styles.cancelText}>Close</Text>
-          </TouchableOpacity>
+      {notes.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyText}>No notes yet</Text>
         </View>
-      </View>
-    </Modal>
+      ) : (
+        <FlatList
+          data={notes}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              style={styles.noteRow}
+              onPress={() => onSelectNote(item)}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.noteTitle} numberOfLines={1}>
+                {item.title || 'Untitled Note'}
+              </Text>
+              <Text style={styles.notePreview} numberOfLines={1}>
+                {item.body}
+              </Text>
+              <Text style={styles.noteDate}>{formatDate(item.updated_at)}</Text>
+            </TouchableOpacity>
+          )}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+          overScrollMode="never"
+        />
+      )}
+    </BottomSheet>
   );
 }
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      justifyContent: 'flex-end',
-      backgroundColor: colors.overlay,
-    },
-    sheet: {
-      backgroundColor: colors.card,
-      borderTopLeftRadius: BorderRadius.xxl,
-      borderTopRightRadius: BorderRadius.xxl,
-      padding: Spacing.lg,
-      paddingBottom: Spacing.xxl,
-      maxHeight: '70%',
-    },
-    handle: {
-      width: 40,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.track,
-      alignSelf: 'center',
-      marginBottom: Spacing.lg,
-    },
     title: {
       ...Typography.h3,
       color: colors.primaryText,
@@ -139,14 +109,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
     },
     emptyText: {
-      ...Typography.body,
+      ...Typography.bodySmall,
       color: colors.secondaryText,
-    },
-    cancelText: {
-      ...Typography.body,
-      color: colors.gray,
-      textAlign: 'center',
-      paddingVertical: Spacing.sm,
-      marginTop: Spacing.sm,
     },
   });

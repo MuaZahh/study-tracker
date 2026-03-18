@@ -1,5 +1,6 @@
 import { Link, Stack } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
+import { Typography, FontFamily } from '@/src/constants/theme';
 
 export default function NotFoundScreen() {
   return (
@@ -24,14 +25,14 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontWeight: 'bold',
+    fontFamily: FontFamily.bold,
   },
   link: {
     marginTop: 15,
     paddingVertical: 15,
   },
   linkText: {
-    fontSize: 14,
+    ...Typography.bodySmall,
     color: '#2e78b7',
   },
 });

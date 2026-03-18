@@ -2,14 +2,13 @@ import React, { useState, useMemo, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import {CaretRight, ArrowLeft} from 'phosphor-react-native';
+import {CaretRight, CaretLeft} from 'phosphor-react-native';
 import { useOnboarding, SelectedTier } from '@/src/components/onboarding/OnboardingContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { CURRICULUMS } from '@/src/data/onboarding/curriculums';
-import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { Typography, Spacing, BorderRadius, FontFamily, ThemeColors } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 
-import StepProgressBar from '@/src/components/onboarding/StepProgressBar';
 
 export default function Step1BoardsScreen() {
     const router = useRouter();
@@ -52,12 +51,10 @@ export default function Step1BoardsScreen() {
     };
 
     return (
-        <SafeAreaView style={styles.container}>
-            <StepProgressBar currentStep={1} />
-
+        <SafeAreaView style={styles.container} edges={['bottom']}>
             <View style={styles.header}>
                 <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
-                    <ArrowLeft size={24} color={colors.primaryText} />
+                    <CaretLeft size={24} color={colors.primaryText} />
                 </TouchableOpacity>
                 <Text style={styles.title}>What are you studying?</Text>
                 <Text style={styles.subtitle}>Select all the exam boards and levels you're taking.</Text>
@@ -95,8 +92,8 @@ export default function Step1BoardsScreen() {
 
             <View style={styles.footer}>
                 <View style={styles.skipSection}>
-                    <Text style={styles.skipNote}>You can always add subjects later in Gear</Text>
-                    <TouchableOpacity onPress={handleSkip} activeOpacity={0.7}>
+                    <Text style={styles.skipNote}>You can always add subjects later in Settings</Text>
+                    <TouchableOpacity onPress={handleSkip} activeOpacity={0.7} testID="onboarding-step1.button.skip">
                         <Text style={styles.skipText}>Skip for now</Text>
                     </TouchableOpacity>
                 </View>
@@ -105,6 +102,7 @@ export default function Step1BoardsScreen() {
                     onPress={handleNext}
                     disabled={selectedTiers.length === 0}
                     activeOpacity={0.8}
+                    testID="onboarding-step1.button.continue"
                 >
                     <Text style={styles.buttonText}>Continue</Text>
                     <CaretRight size={20} color={colors.accentText} />
@@ -153,8 +151,8 @@ const createStyles = (colors: ThemeColors) =>
             borderColor: colors.border,
         },
         boardName: {
-            fontSize: 13,
-            fontWeight: '600',
+            ...Typography.caption,
+            fontFamily: FontFamily.semiBold,
             textTransform: 'uppercase',
             letterSpacing: 0.5,
             color: colors.secondaryText,
@@ -183,29 +181,29 @@ const createStyles = (colors: ThemeColors) =>
             borderColor: colors.accent,
         },
         tierLabel: {
-            fontSize: 15,
-            fontWeight: '600',
+            ...Typography.body,
+            fontFamily: FontFamily.semiBold,
             color: colors.primaryText,
         },
         tierLabelActive: {
             color: colors.accentText,
         },
         tierCount: {
-            backgroundColor: 'rgba(255,255,255,0.06)',
+            backgroundColor: colors.accentDim,
             paddingHorizontal: 8,
-            paddingVertical: 2,
-            borderRadius: 999,
+            paddingVertical: 3,
+            borderRadius: BorderRadius.full,
         },
         tierCountActive: {
-            backgroundColor: 'rgba(0,0,0,0.1)',
+            backgroundColor: colors.accentText + '40',
         },
         tierCountText: {
-            fontSize: 12,
-            fontWeight: '500',
-            color: colors.secondaryText,
+            ...Typography.captionSmall,
+            fontFamily: FontFamily.semiBold,
+            color: colors.gray,
         },
         tierCountTextActive: {
-            color: 'rgba(0,0,0,0.5)',
+            color: colors.accentText + '99',
         },
         footer: {
             paddingHorizontal: Spacing.lg,
@@ -235,14 +233,14 @@ const createStyles = (colors: ThemeColors) =>
             marginBottom: Spacing.md,
         },
         skipNote: {
-            ...Typography.caption,
-            color: colors.secondaryText,
+            ...Typography.captionSmall,
+            color: colors.gray,
             textAlign: 'center',
             marginBottom: 8,
         },
         skipText: {
             ...Typography.bodySmallBold,
-            color: colors.secondaryText,
+            color: colors.primaryText,
             textAlign: 'center',
         },
     });

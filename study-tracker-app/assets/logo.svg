@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 180" width="420" height="180">
+  <defs>
+    <linearGradient id="bulbGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <radialGradient id="glowAura" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#FBBF24" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- "reca" in bold -->
+  <text x="28" y="105" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif"
+        font-size="72" font-weight="900" letter-spacing="-2" fill="#FFFFFF">reca</text>
+
+  <!-- Lightbulb replacing first "l" — positioned where the first l would sit -->
+  <g transform="translate(253, 42)">
+    <!-- Soft glow behind bulb -->
+    <circle cx="11" cy="28" r="28" fill="url(#glowAura)"/>
+
+    <!-- Bulb glass — rounded top -->
+    <path d="M11,4 C-2,4 -6,14 -6,24 C-6,30 -2,36 2,40 L4,46 L18,46 L20,40
+             C24,36 28,30 28,24 C28,14 24,4 11,4 Z"
+          fill="url(#bulbGlow)"/>
+
+    <!-- Bulb highlight -->
+    <path d="M6,12 C4,16 4,22 6,26"
+          fill="none" stroke="#ffffff" stroke-width="2" opacity="0.5" stroke-linecap="round"/>
+
+    <!-- Bulb base/screw -->
+    <rect x="4" y="46" width="14" height="4" rx="1.5" fill="#D4D4D8"/>
+    <rect x="5" y="50" width="12" height="3" rx="1.5" fill="#A1A1AA"/>
+    <rect x="6" y="53" width="10" height="3" rx="1.5" fill="#78788C"/>
+    <!-- Base tip -->
+    <path d="M8,56 L14,56 L11,60 Z" fill="#6B7280"/>
+  </g>
+
+  <!-- Second "l" — normal letter -->
+  <text x="276" y="105" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif"
+        font-size="72" font-weight="900" letter-spacing="-2" fill="#FFFFFF">l</text>
+
+  <!-- "STUDY SMARTER" subtitle -->
+  <text x="32" y="136" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif"
+        font-size="18" font-weight="500" letter-spacing="6" fill="#6B7280">STUDY SMARTER</text>
+</svg>

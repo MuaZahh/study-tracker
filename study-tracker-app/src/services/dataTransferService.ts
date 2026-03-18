@@ -108,7 +108,7 @@ export async function exportAllData(): Promise<void> {
   };
 
   const json = JSON.stringify(exportData, null, 2);
-  const fileName = `study-tracker-backup-${todayLocal()}.json`;
+  const fileName = `recall-backup-${todayLocal()}.json`;
   const filePath = `${FileSystem.cacheDirectory}${fileName}`;
 
   await FileSystem.writeAsStringAsync(filePath, json, {
@@ -134,6 +134,23 @@ const MAX_SESSIONS_PER_SUBJECT = 5000;
 function sanitizeString(value: unknown, maxLength = MAX_NAME_LENGTH): string {
   if (typeof value !== 'string') return '';
   return value.trim().slice(0, maxLength);
+}
+
+/** Validate and return a YYYY-MM-DD date string, or empty string if invalid. */
+function sanitizeDate(value: unknown): string {
+  const s = typeof value === 'string' ? value.trim().slice(0, 10) : '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+}
+
+/** Sanitize a single revision object from untrusted input. */
+function sanitizeRevision(r: unknown): { id: string; date: string; cycle: string; completed: boolean } | null {
+  if (!r || typeof r !== 'object') return null;
+  const rev = r as Record<string, unknown>;
+  const id = typeof rev.id === 'string' ? rev.id.trim().slice(0, 40) : '';
+  const date = typeof rev.date === 'string' ? rev.date.trim().slice(0, 10) : '';
+  const cycle = typeof rev.cycle === 'string' ? rev.cycle.trim().slice(0, 30) : '';
+  if (!id || !date) return null;
+  return { id, date, cycle, completed: !!rev.completed };
 }
 
 function validateImportData(data: unknown): data is ExportData {
@@ -195,16 +212,19 @@ export async function importData(jsonString: string): Promise<{ success: boolean
   }
 
   if (!validateImportData(data)) {
-    return { success: false, error: 'Invalid backup format. Make sure this is a Study Tracker export file.' };
+    return { success: false, error: 'Invalid backup format. Make sure this is a Recall export file.' };
   }
 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: 'Not authenticated' };
 
   try {
-    // Delete all existing subjects (cascades to chapters, past_papers, study_sessions)
-    const { error: deleteError } = await supabase.from('subjects').delete().eq('user_id', user.id);
-    if (deleteError) throw new Error(`Delete subjects: ${deleteError.message} (${deleteError.code})`);
+    // Fetch existing subject IDs before modifying anything — used for safe cleanup after inserts succeed
+    const { data: existingSubjects } = await supabase
+      .from('subjects')
+      .select('id')
+      .eq('user_id', user.id);
+    const existingIds = existingSubjects?.map((s) => s.id) ?? [];
 
     // Import each subject with its children
     for (let si = 0; si < data.subjects.length; si++) {
@@ -301,6 +321,12 @@ export async function importData(jsonString: string): Promise<{ success: boolean
         );
         const newChapterId = chapterIdx >= 0 ? chapterIdMap[chapterIdx] : chapterIdMap[0];
 
+        const studyDate = sanitizeDate(session.study_date);
+        if (!studyDate) {
+          if (i > 0 && i % 5 === 0) await delay(200);
+          continue;
+        }
+
         await retryInsert(() =>
           supabase
             .from('study_sessions')
@@ -308,8 +334,10 @@ export async function importData(jsonString: string): Promise<{ success: boolean
               subject_id: newSubject.id,
               chapter_id: newChapterId || chapterIdMap[0],
               chapter_name: sanitizeString(session.chapter_name, 50),
-              study_date: sanitizeString(session.study_date, 10),
-              revisions: Array.isArray(session.revisions) ? session.revisions : [],
+              study_date: studyDate,
+              revisions: Array.isArray(session.revisions)
+                ? session.revisions.map(sanitizeRevision).filter((r): r is NonNullable<typeof r> => r !== null)
+                : [],
             })
             .then(({ error }) => {
               if (error) throw new Error(`Create session "${session.chapter_name}": ${error.message} (${error.code})`);
@@ -319,6 +347,15 @@ export async function importData(jsonString: string): Promise<{ success: boolean
         // Small delay every 5 inserts to avoid rate limiting
         if (i > 0 && i % 5 === 0) await delay(200);
       }
+    }
+
+    // All inserts succeeded — now safe to remove the old subjects (cascade deletes their children)
+    if (existingIds.length > 0) {
+      const { error: deleteError } = await supabase
+        .from('subjects')
+        .delete()
+        .in('id', existingIds);
+      if (deleteError) throw new Error(`Delete old subjects: ${deleteError.message} (${deleteError.code})`);
     }
 
     return { success: true };
@@ -352,9 +389,12 @@ async function importFirestoreBackup(raw: Record<string, unknown>): Promise<{ su
   }
 
   try {
-    // Delete all existing subjects (cascades to chapters, past_papers, study_sessions)
-    const { error: deleteError } = await supabase.from('subjects').delete().eq('user_id', user.id);
-    if (deleteError) throw new Error(`Delete subjects: ${deleteError.message}`);
+    // Fetch existing subject IDs before modifying anything — used for safe cleanup after inserts succeed
+    const { data: existingSubjects } = await supabase
+      .from('subjects')
+      .select('id')
+      .eq('user_id', user.id);
+    const existingIds = existingSubjects?.map((s) => s.id) ?? [];
 
     for (let si = 0; si < backupData.subjects.length; si++) {
       const bs = backupData.subjects[si];
@@ -414,13 +454,21 @@ async function importFirestoreBackup(raw: Record<string, unknown>): Promise<{ su
         const chapterId = chapterNameToId.get(chapterName) || '';
         if (!chapterId) continue; // skip if chapter wasn't found
 
+        const firestoreStudyDate = sanitizeDate(ss.studyDate);
+        if (!firestoreStudyDate) {
+          if (i > 0 && i % 5 === 0) await delay(200);
+          continue;
+        }
+
         const revisions = Array.isArray(ss.revisions)
-          ? ss.revisions.map((r: any) => ({
-              id: String(r.id || ''),
-              date: String(r.date || ''),
-              cycle: String(r.cycle || '').replace(' (30 days)', ''),
-              completed: !!r.completed,
-            }))
+          ? (ss.revisions as unknown[])
+              .map((r: unknown) => {
+                const sanitized = sanitizeRevision(r);
+                if (!sanitized) return null;
+                // Strip Firestore-specific cycle suffix if present
+                return { ...sanitized, cycle: sanitized.cycle.replace(' (30 days)', '') };
+              })
+              .filter((r): r is { id: string; date: string; cycle: string; completed: boolean } => r !== null)
           : [];
 
         await retryInsert(() =>
@@ -430,7 +478,7 @@ async function importFirestoreBackup(raw: Record<string, unknown>): Promise<{ su
               subject_id: newSubject.id,
               chapter_id: chapterId,
               chapter_name: chapterName,
-              study_date: String(ss.studyDate || ''),
+              study_date: firestoreStudyDate,
               revisions,
             })
             .then(({ error }) => {
@@ -485,6 +533,15 @@ async function importFirestoreBackup(raw: Record<string, unknown>): Promise<{ su
           }
         }
       }
+    }
+
+    // All inserts succeeded — now safe to remove the old subjects (cascade deletes their children)
+    if (existingIds.length > 0) {
+      const { error: deleteError } = await supabase
+        .from('subjects')
+        .delete()
+        .in('id', existingIds);
+      if (deleteError) throw new Error(`Delete old subjects: ${deleteError.message}`);
     }
 
     return { success: true };

@@ -1,0 +1,23 @@
+appId: com.muazah.studytrackerapp
+name: "Timer Start and Stop"
+tags:
+  - requires-auth
+---
+
+# Navigate to Timer tab
+- tapOn:
+    id: "tab.timer"
+- extendedWaitUntil:
+    visible: "Start"
+    timeout: 5000
+
+# Start timer
+- tapOn: "Start"
+
+# Wait a moment
+- waitForAnimationToEnd
+
+# Stop timer
+- tapOn: "Stop"
+
+- takeScreenshot: "timer-stopped"

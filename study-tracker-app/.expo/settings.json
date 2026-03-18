@@ -1,3 +1,6 @@
 {
-  "urlRandomness": "cJJCENE"
+  "urlRandomness": "cJJCENE",
+  "dev": true,
+  "minify": false,
+  "https": false
 }

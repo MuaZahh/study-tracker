@@ -8,11 +8,11 @@ export default function SubjectsLayout() {
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: colors.offWhite },
-        animation: 'default',
+        animation: 'slide_from_right',
       }}
     >
-      <Stack.Screen name="index" />
-      <Stack.Screen name="subject/[id]" />
+      <Stack.Screen name="index" options={{ animation: 'none' }} />
+      <Stack.Screen name="subject/[id]" getId={() => String(Date.now())} />
       <Stack.Screen name="study-flashcards" />
     </Stack>
   );

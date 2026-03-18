@@ -1,21 +1,20 @@
 import React, { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import {
-  Modal,
   View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   FlatList,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Typography, BorderRadius, Spacing, ThemeColors, Shadows, FontFamily } from '@/src/constants/theme';
+import { BottomSheet } from '@/src/components/common/BottomSheet';
+import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
+import { sw, sh, ms } from '@/src/constants/responsive';
 import { SUBJECT_COLORS, FROSTED_GLASS, PICKER_COLORS } from '@/src/constants/subjectColors';
 import { ICON_MAP, ICON_NAMES, resolveIcon } from '@/src/constants/icons';
 import { resolveSubjectAccent } from '@/src/constants/subjectColors';
@@ -107,9 +106,9 @@ const IconCell = memo(function IconCell({
 });
 
 const iconCellStyle: any = {
-  width: 40,
-  height: 40,
-  borderRadius: 10,
+  width: ms(40, 0.3),
+  height: ms(40, 0.3),
+  borderRadius: ms(10, 0.2),
   alignItems: 'center',
   justifyContent: 'center',
   borderWidth: 1.5,
@@ -131,7 +130,6 @@ interface EditSubjectModalProps {
 
 export function EditSubjectModal({ visible, subject, onSave, onClose }: EditSubjectModalProps) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [name, setName] = useState('');
@@ -156,7 +154,7 @@ export function EditSubjectModal({ visible, subject, onSave, onClose }: EditSubj
         setCustomHex(SUBJECT_COLORS[subject.color_index].accent);
         setHuePosition((hexToHue(SUBJECT_COLORS[subject.color_index].accent) / 360) * 100);
       } else {
-        // Hash-based fallback — find matching index or treat as custom
+        // Hash-based fallback -- find matching index or treat as custom
         const resolved = resolveSubjectAccent(subject);
         const matchIdx = SUBJECT_COLORS.findIndex(c => c.accent === resolved.accent);
         if (matchIdx >= 0) {
@@ -227,192 +225,173 @@ export function EditSubjectModal({ visible, subject, onSave, onClose }: EditSubj
   if (!subject) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView bounces={false} horizontal={false} keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingTop: insets.top }}>
-          <TouchableOpacity style={{ flex: 1, minHeight: 40 }} activeOpacity={1} onPress={handleClose} />
-          <View style={styles.sheet}>
-            <View style={styles.handle} />
-
-            {/* Preview */}
-            <View style={styles.previewSection}>
-              <View style={[styles.previewCircle, { backgroundColor: selectedColor.bg }]}>
-                <SelectedIconComponent size={22} color={selectedColor.accent} />
-              </View>
-              <Text style={styles.previewName}>{name || 'Subject Name'}</Text>
+    <BottomSheet visible={visible} onClose={handleClose}>
+      <KeyboardAvoidingView behavior="padding">
+        <ScrollView
+          bounces={false}
+          overScrollMode="never"
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Preview */}
+          <View style={styles.previewSection}>
+            <View style={[styles.previewCircle, { backgroundColor: selectedColor.bg }]}>
+              <SelectedIconComponent size={22} color={selectedColor.accent} />
             </View>
-
-            <Text style={styles.title}>Edit Subject</Text>
-
-            {/* Name input */}
-            <Text style={styles.fieldLabel}>Subject Name</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. Mathematics"
-              placeholderTextColor={colors.grayDark}
-              value={name}
-              onChangeText={setName}
-              maxLength={50}
-              returnKeyType="done"
-            />
-
-            {/* Icon picker */}
-            <Text style={styles.fieldLabel}>Icon</Text>
-            <FlatList
-              horizontal
-              data={ICON_NAMES}
-              keyExtractor={iconKeyExtractor}
-              renderItem={renderIconItem}
-              showsHorizontalScrollIndicator={false}
-              style={styles.iconScrollView}
-              contentContainerStyle={styles.iconScrollContent}
-              initialNumToRender={10}
-              maxToRenderPerBatch={15}
-              windowSize={5}
-              removeClippedSubviews
-              getItemLayout={(_, index) => ({ length: 48, offset: 48 * index, index })}
-            />
-
-            {/* Color picker */}
-            <Text style={styles.fieldLabel}>Color</Text>
-            <View style={styles.colorRow}>
-              {PICKER_COLORS.map((c) => {
-                const realIndex = SUBJECT_COLORS.indexOf(c);
-                const isSel = selectedColorIndex === realIndex;
-                return (
-                  <TouchableOpacity
-                    key={realIndex}
-                    style={[styles.colorSwatch, { backgroundColor: c.accent }]}
-                    onPress={() => {
-                      setSelectedColorIndex(realIndex);
-                      setCustomHex(c.accent);
-                      setHuePosition((hexToHue(c.accent) / 360) * 100);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    {isSel && (
-                      <View style={styles.colorCheck}>
-                        <Svg width={12} height={12} viewBox="0 0 24 24">
-                          <SvgCircle cx={12} cy={12} r={4} fill="#FFFFFF" />
-                        </Svg>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-              <View
-                style={[
-                  styles.colorSwatch,
-                  isCustom && isValidHex(customHex)
-                    ? { backgroundColor: normalizeHex(customHex) }
-                    : styles.customColorSwatch,
-                ]}
-              >
-                {isCustom && isValidHex(customHex) && (
-                  <View style={styles.colorCheck}>
-                    <Svg width={12} height={12} viewBox="0 0 24 24">
-                      <SvgCircle cx={12} cy={12} r={4} fill="#FFFFFF" />
-                    </Svg>
-                  </View>
-                )}
-              </View>
-            </View>
-
-            {/* Hue bar */}
-            <View style={styles.hueBarContainer}>
-              <LinearGradient
-                colors={HUE_GRADIENT_COLORS}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.hueBar}
-                onLayout={(e) => setHueBarWidth(e.nativeEvent.layout.width)}
-              >
-                <View
-                  style={styles.hueTouchArea}
-                  onStartShouldSetResponder={() => true}
-                  onMoveShouldSetResponder={() => true}
-                  onResponderGrant={(e) => handleHueTouch(e.nativeEvent.locationX)}
-                  onResponderMove={(e) => handleHueTouch(e.nativeEvent.locationX)}
-                />
-              </LinearGradient>
-              <View style={[styles.hueThumb, { left: `${huePosition}%`, backgroundColor: isValidHex(customHex) ? normalizeHex(customHex) : '#FFF' }]} />
-            </View>
-
-            {/* Hex input */}
-            <View style={styles.hexInputRow}>
-              <View style={[styles.hexPreview, { backgroundColor: isValidHex(customHex) ? normalizeHex(customHex) : colors.card2 }]} />
-              <TextInput
-                style={styles.hexInput}
-                placeholder="#60A5FA"
-                placeholderTextColor={colors.grayDark}
-                value={customHex}
-                onChangeText={(text) => {
-                  setCustomHex(text);
-                  setSelectedColorIndex(-1);
-                }}
-                maxLength={9}
-                autoCapitalize="characters"
-                autoCorrect={false}
-              />
-            </View>
-
-            {/* Submit */}
-            <TouchableOpacity
-              style={[styles.submitButton, { backgroundColor: selectedColor.accent }, !name.trim() && styles.submitButtonDisabled]}
-              onPress={handleSubmit}
-              activeOpacity={0.8}
-              disabled={!name.trim()}
-            >
-              <Text style={[styles.submitButtonText, { color: '#FFFFFF' }]}>Save Changes</Text>
-            </TouchableOpacity>
+            <Text style={[styles.previewName, !name && styles.previewNamePlaceholder]}>{name || 'Subject Name'}</Text>
           </View>
+
+          <Text style={styles.title}>Edit Subject</Text>
+
+          {/* Name input */}
+          <Text style={styles.fieldLabel}>SUBJECT NAME</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="e.g. Mathematics"
+            placeholderTextColor={colors.grayDark}
+            value={name}
+            onChangeText={setName}
+            maxLength={50}
+            returnKeyType="done"
+          />
+
+          {/* Icon picker */}
+          <Text style={styles.fieldLabel}>ICON</Text>
+          <FlatList
+            horizontal
+            data={ICON_NAMES}
+            keyExtractor={iconKeyExtractor}
+            renderItem={renderIconItem}
+            showsHorizontalScrollIndicator={false}
+            bounces={false}
+            overScrollMode="never"
+            style={styles.iconScrollView}
+            contentContainerStyle={styles.iconScrollContent}
+            initialNumToRender={10}
+            maxToRenderPerBatch={15}
+            windowSize={5}
+            removeClippedSubviews
+            getItemLayout={(_, index) => ({ length: 48, offset: 48 * index, index })}
+          />
+
+          {/* Color picker */}
+          <Text style={styles.fieldLabel}>COLOR</Text>
+          <View style={styles.colorRow}>
+            {PICKER_COLORS.map((c) => {
+              const realIndex = SUBJECT_COLORS.indexOf(c);
+              const isSel = selectedColorIndex === realIndex;
+              return (
+                <TouchableOpacity
+                  key={realIndex}
+                  style={[styles.colorSwatch, { backgroundColor: c.accent }]}
+                  onPress={() => {
+                    setSelectedColorIndex(realIndex);
+                    setCustomHex(c.accent);
+                    setHuePosition((hexToHue(c.accent) / 360) * 100);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  {isSel && (
+                    <View style={styles.colorCheck}>
+                      <Svg width={12} height={12} viewBox="0 0 24 24">
+                        <SvgCircle cx={12} cy={12} r={4} fill="#FFFFFF" />
+                      </Svg>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+            <View
+              style={[
+                styles.colorSwatch,
+                isCustom && isValidHex(customHex)
+                  ? { backgroundColor: normalizeHex(customHex) }
+                  : styles.customColorSwatch,
+              ]}
+            >
+              {isCustom && isValidHex(customHex) && (
+                <View style={styles.colorCheck}>
+                  <Svg width={12} height={12} viewBox="0 0 24 24">
+                    <SvgCircle cx={12} cy={12} r={4} fill="#FFFFFF" />
+                  </Svg>
+                </View>
+              )}
+            </View>
+          </View>
+
+          {/* Hue bar */}
+          <View style={styles.hueBarContainer}>
+            <LinearGradient
+              colors={HUE_GRADIENT_COLORS}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.hueBar}
+              onLayout={(e) => setHueBarWidth(e.nativeEvent.layout.width)}
+            >
+              <View
+                style={styles.hueTouchArea}
+                onStartShouldSetResponder={() => true}
+                onMoveShouldSetResponder={() => true}
+                onResponderGrant={(e) => handleHueTouch(e.nativeEvent.locationX)}
+                onResponderMove={(e) => handleHueTouch(e.nativeEvent.locationX)}
+              />
+            </LinearGradient>
+            <View style={[styles.hueThumb, { left: `${huePosition}%`, backgroundColor: isValidHex(customHex) ? normalizeHex(customHex) : '#FFF' }]} />
+          </View>
+
+          {/* Hex input */}
+          <View style={styles.hexInputRow}>
+            <View style={[styles.hexPreview, { backgroundColor: isValidHex(customHex) ? normalizeHex(customHex) : colors.card2 }]} />
+            <TextInput
+              style={styles.hexInput}
+              placeholder="#60A5FA"
+              placeholderTextColor={colors.grayDark}
+              value={customHex}
+              onChangeText={(text) => {
+                setCustomHex(text);
+                setSelectedColorIndex(-1);
+              }}
+              maxLength={9}
+              autoCapitalize="characters"
+              autoCorrect={false}
+            />
+          </View>
+
+          {/* Submit */}
+          <TouchableOpacity
+            style={[styles.submitButton, !name.trim() && styles.submitButtonDisabled]}
+            onPress={handleSubmit}
+            activeOpacity={0.8}
+            disabled={!name.trim()}
+          >
+            <Text style={styles.submitButtonText}>Save Changes</Text>
+          </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      justifyContent: 'flex-end',
-      backgroundColor: colors.overlay,
-    },
-    sheet: {
-      backgroundColor: colors.card,
-      borderTopLeftRadius: BorderRadius.xl,
-      borderTopRightRadius: BorderRadius.xl,
-      padding: Spacing.lg,
-      paddingBottom: Spacing.xxl,
-      overflow: 'hidden',
-    },
-    handle: {
-      width: 40,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.track,
-      alignSelf: 'center',
-      marginBottom: Spacing.lg,
-    },
     previewSection: {
       alignItems: 'center',
       marginBottom: Spacing.lg,
     },
     previewCircle: {
-      width: 72,
-      height: 72,
-      borderRadius: 36,
+      width: ms(72, 0.3),
+      height: ms(72, 0.3),
+      borderRadius: ms(36, 0.2),
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: Spacing.sm,
     },
     previewName: {
-      ...Typography.h3,
+      ...Typography.h2,
       color: colors.primaryText,
+    },
+    previewNamePlaceholder: {
+      color: colors.secondaryText,
     },
     title: {
       ...Typography.h3,
@@ -420,9 +399,9 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.mld,
     },
     fieldLabel: {
-      ...Typography.caption,
+      ...Typography.overline,
       color: colors.gray,
-      marginBottom: 6,
+      marginBottom: Spacing.xs,
     },
     input: {
       backgroundColor: colors.card2,
@@ -435,12 +414,12 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.md,
     },
     iconScrollView: {
-      maxHeight: 44,
+      maxHeight: sh(48),
       marginBottom: Spacing.md,
     },
     iconScrollContent: {
-      gap: 8,
-      paddingRight: Spacing.sm,
+      gap: sw(8),
+      paddingHorizontal: Spacing.sm,
     },
     colorRow: {
       flexDirection: 'row',
@@ -449,9 +428,9 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: 2,
     },
     colorSwatch: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
+      width: ms(34, 0.3),
+      height: ms(34, 0.3),
+      borderRadius: ms(17, 0.2),
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -475,20 +454,20 @@ const createStyles = (colors: ThemeColors) =>
       overflow: 'hidden',
     },
     hueBar: {
-      height: 24,
-      borderRadius: 12,
+      height: sh(24),
+      borderRadius: ms(12, 0.2),
     },
     hueTouchArea: {
       ...StyleSheet.absoluteFillObject,
     },
     hueThumb: {
       position: 'absolute',
-      width: 28,
-      height: 28,
-      borderRadius: 14,
+      width: ms(28, 0.3),
+      height: ms(28, 0.3),
+      borderRadius: ms(14, 0.2),
       borderWidth: 3,
       borderColor: '#FFFFFF',
-      marginLeft: -14,
+      marginLeft: ms(-14, 0.3),
       top: 2,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 2 },
@@ -503,9 +482,9 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.lg,
     },
     hexPreview: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
+      width: ms(32, 0.3),
+      height: ms(32, 0.3),
+      borderRadius: ms(16, 0.2),
     },
     hexInput: {
       flex: 1,
@@ -518,15 +497,16 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
     },
     submitButton: {
-      borderRadius: BorderRadius.md,
+      backgroundColor: colors.accent,
+      borderRadius: BorderRadius.full,
       paddingVertical: Spacing.md,
       alignItems: 'center',
-      ...Shadows.glow,
     },
     submitButtonDisabled: {
-      opacity: 0.3,
+      opacity: 0.4,
     },
     submitButtonText: {
-      ...Typography.bodyLead,
+      ...Typography.button,
+      color: colors.accentText,
     },
   });

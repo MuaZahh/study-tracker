@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, LayoutChangeEvent } from 'react-native';
+import { CaretDown, CaretUp } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
-import { FileText, PlusCircle } from 'phosphor-react-native';
+import { ms, sh } from '@/src/constants/responsive';
+import { FileText, PlusCircle, PencilSimple, Trash } from 'phosphor-react-native';
 import { PastPaper, SESSION_LABELS } from '@/src/types/database';
-
-const MAX_VISIBLE_PILLS = 1;
 
 interface PastPaperItemProps {
   paper: PastPaper;
@@ -16,32 +16,59 @@ interface PastPaperItemProps {
   onViewNotes?: (paper: PastPaper) => void;
 }
 
-function getScoreStyle(score: number): { bg: string; text: string; label: string } {
-  if (score >= 75) return { bg: 'rgba(34,197,94,0.15)', text: '#22C55E', label: `${score}%` };
-  if (score >= 50) return { bg: 'rgba(245,158,11,0.15)', text: '#F59E0B', label: `${score}%` };
-  return { bg: 'rgba(239,68,68,0.15)', text: '#EF4444', label: `${score}%` };
+function getScoreColor(score: number, colors: ThemeColors): string {
+  if (score >= 75) return colors.green;
+  if (score >= 50) return colors.orange;
+  return colors.red;
 }
 
 export const PastPaperItem = React.memo(function PastPaperItem({ paper, onEdit, onDelete, onAddNote, onViewNotes }: PastPaperItemProps) {
   const { colors } = useTheme();
   const { alert } = useAlert();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [expanded, setExpanded] = useState(false);
 
   const sessionLabel = SESSION_LABELS[paper.session];
-  const title = `Paper ${paper.paperNumber} \u2014 ${sessionLabel}`;
   const header = `Paper ${paper.paperNumber} | ${sessionLabel} ${paper.year}`;
-  const scoreStyle = getScoreStyle(paper.score);
+  const scoreColor = getScoreColor(paper.score, colors);
 
   const notes = paper.notes ?? [];
   const chapters = paper.difficultChapters;
-  const hasOverflow = chapters.length > MAX_VISIBLE_PILLS;
-  const visibleChapters = expanded ? chapters : chapters.slice(0, MAX_VISIBLE_PILLS);
+
+  // Expandable difficult chapters — compare hidden full-height vs clamped height
+  const [chaptersExpanded, setChaptersExpanded] = useState(false);
+  const [chaptersTruncated, setChaptersTruncated] = useState(false);
+  const fullHeight = React.useRef(0);
+  const clampedHeight = React.useRef(0);
+  const truncationLocked = React.useRef(false);
+
+  const checkTruncation = () => {
+    // Once we know it's truncated, lock it — expanding changes the clamped
+    // height to match full height, but the text is still truncatable.
+    if (truncationLocked.current) return;
+    if (fullHeight.current > 0 && clampedHeight.current > 0) {
+      const isTruncated = fullHeight.current > clampedHeight.current + 2;
+      if (isTruncated) truncationLocked.current = true;
+      setChaptersTruncated(isTruncated);
+    }
+  };
+
+  const onFullLayout = (e: LayoutChangeEvent) => {
+    fullHeight.current = e.nativeEvent.layout.height;
+    checkTruncation();
+  };
+
+  const onClampedLayout = (e: LayoutChangeEvent) => {
+    // Only measure clamped height when not expanded
+    if (!chaptersExpanded) {
+      clampedHeight.current = e.nativeEvent.layout.height;
+      checkTruncation();
+    }
+  };
 
   const showManageSheet = () => {
     alert('Manage Past Paper', undefined, [
-      { text: 'Edit Past Paper', onPress: () => onEdit(paper) },
-      { text: 'Delete Past Paper', style: 'destructive', onPress: confirmDelete },
+      { text: 'Edit Past Paper', icon: PencilSimple, onPress: () => onEdit(paper) },
+      { text: 'Delete Past Paper', icon: Trash, style: 'destructive', onPress: confirmDelete },
       { text: 'Cancel', style: 'cancel' },
     ]);
   };
@@ -57,15 +84,6 @@ export const PastPaperItem = React.memo(function PastPaperItem({ paper, onEdit, 
     );
   };
 
-  // Build metadata items for the second row
-  const metaItems: string[] = [];
-  if (chapters.length > 0) {
-    metaItems.push(`${chapters.length} difficult chapter${chapters.length !== 1 ? 's' : ''}`);
-  }
-  if (notes.length > 0) {
-    metaItems.push(`${notes.length} note${notes.length !== 1 ? 's' : ''}`);
-  }
-
   return (
     <TouchableOpacity
       style={styles.card}
@@ -73,68 +91,70 @@ export const PastPaperItem = React.memo(function PastPaperItem({ paper, onEdit, 
       onLongPress={showManageSheet}
       delayLongPress={400}
     >
-      {/* Top row: title + score badge */}
-      <View style={styles.topRow}>
-        <Text style={styles.title} numberOfLines={1}>{title}</Text>
-        <View style={[styles.scoreBadge, { backgroundColor: scoreStyle.bg }]}>
-          <Text style={[styles.scoreBadgeText, { color: scoreStyle.text }]}>{scoreStyle.label}</Text>
-        </View>
+      {/* Zone 1: Context overline — session + year */}
+      <Text style={styles.overline}>{sessionLabel} {paper.year}</Text>
+
+      {/* Zone 2: Title + hero score */}
+      <View style={styles.heroRow}>
+        <Text style={styles.title}>Paper {paper.paperNumber}</Text>
+        <Text style={[styles.score, { color: scoreColor }]}>{paper.score}%</Text>
       </View>
 
-      {/* Second row: year + metadata */}
-      <View style={styles.metaRow}>
-        <Text style={styles.yearText}>{paper.year}</Text>
-        {metaItems.map((item, i) => (
-          <React.Fragment key={item}>
-            <Text style={styles.metaDot}>{'\u00B7'}</Text>
-            <Text style={styles.metaText}>{item}</Text>
-          </React.Fragment>
-        ))}
-      </View>
-
-      {/* Difficult chapters pills */}
+      {/* Zone 3: Difficult chapters (if any) — tap to expand if truncated */}
       {chapters.length > 0 && (
-        <View style={styles.difficultRow}>
-          <Text style={styles.difficultLabel}>Difficult:</Text>
-          <View style={styles.pillsWrap}>
-            {visibleChapters.map((ch) => (
-              <View key={ch.id} style={styles.pill}>
-                <Text style={styles.pillText} numberOfLines={1}>{ch.name}</Text>
-              </View>
-            ))}
-            {hasOverflow && (
-              <TouchableOpacity
-                style={styles.pill}
-                onPress={() => setExpanded((prev) => !prev)}
-                activeOpacity={0.6}
-              >
-                <Text style={styles.pillText}>{expanded ? 'Show less' : `+${chapters.length - MAX_VISIBLE_PILLS}`}</Text>
-              </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.chaptersSection}
+          activeOpacity={chaptersTruncated ? 0.6 : 1}
+          onPress={chaptersTruncated ? () => setChaptersExpanded((prev) => !prev) : undefined}
+          disabled={!chaptersTruncated}
+        >
+          <View style={styles.chaptersHeaderRow}>
+            <Text style={styles.chaptersLabel}>Difficult</Text>
+            {chaptersTruncated && (
+              chaptersExpanded
+                ? <CaretUp size={12} color={colors.gray} />
+                : <CaretDown size={12} color={colors.gray} />
             )}
           </View>
-        </View>
+          {/* Hidden full-height text for measurement */}
+          <Text
+            style={[styles.chaptersText, styles.hiddenMeasure]}
+            onLayout={onFullLayout}
+          >
+            {chapters.map((ch) => ch.name).join('  ·  ')}
+          </Text>
+          {/* Visible clamped text */}
+          <Text
+            style={styles.chaptersText}
+            numberOfLines={chaptersExpanded ? undefined : 2}
+            ellipsizeMode="tail"
+            onLayout={onClampedLayout}
+          >
+            {chapters.map((ch) => ch.name).join('  ·  ')}
+          </Text>
+        </TouchableOpacity>
       )}
 
-      {/* Notes row */}
-      <View style={styles.notesRow}>
-        <View style={styles.notesLabelRow}>
-          <Text style={styles.notesLabel}>My Notes</Text>
-          {notes.length > 0 && (
-            <View style={styles.countBadge}>
-              <Text style={styles.countBadgeText}>{notes.length}</Text>
-            </View>
-          )}
-        </View>
-        <View style={styles.noteIcons}>
-          {notes.length > 0 && (
-            <TouchableOpacity onPress={() => onViewNotes?.(paper)} activeOpacity={0.6} style={styles.iconHit}>
-              <FileText size={16} color={colors.accent} />
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity onPress={() => onAddNote?.(paper)} activeOpacity={0.6} style={styles.iconHit}>
-            <PlusCircle size={16} color={colors.accent} />
+      {/* Zone 4: Action footer — notes */}
+      <View style={styles.actionRow}>
+        {notes.length > 0 && (
+          <TouchableOpacity
+            onPress={() => onViewNotes?.(paper)}
+            activeOpacity={0.6}
+            style={styles.actionButton}
+          >
+            <FileText size={15} color={colors.accent} />
+            <Text style={styles.actionLabel}>Notes</Text>
           </TouchableOpacity>
-        </View>
+        )}
+        <TouchableOpacity
+          onPress={() => onAddNote?.(paper)}
+          activeOpacity={0.6}
+          style={styles.actionButton}
+        >
+          <PlusCircle size={15} color={colors.gray} />
+          <Text style={styles.actionLabelDim}>Add Note</Text>
+        </TouchableOpacity>
       </View>
     </TouchableOpacity>
   );
@@ -155,113 +175,83 @@ const createStyles = (colors: ThemeColors) =>
     card: {
       backgroundColor: colors.card,
       borderRadius: BorderRadius.lg,
-      paddingVertical: 14,
-      paddingHorizontal: Spacing.md,
-      marginBottom: 10,
+      padding: Spacing.md,
+      marginBottom: sh(10),
     },
-    topRow: {
+
+    // Zone 1: Context
+    overline: {
+      ...Typography.overline,
+      color: colors.gray,
+      marginBottom: Spacing.sm,
+    },
+
+    // Zone 2: Hero
+    heroRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: 6,
+      alignItems: 'baseline',
+      marginBottom: Spacing.smd,
     },
     title: {
-      ...Typography.bodySmall,
-      fontFamily: FontFamily.semiBold,
+      ...Typography.h3,
       color: colors.primaryText,
-      flex: 1,
-      marginRight: 12,
     },
-    scoreBadge: {
-      paddingHorizontal: 10,
-      paddingVertical: 3,
-      borderRadius: 6,
-      flexShrink: 0,
+    score: {
+      fontSize: ms(28, 0.3),
+      fontFamily: FontFamily.extraBold,
+      letterSpacing: -1,
     },
-    scoreBadgeText: {
-      ...Typography.captionSmall,
-      fontFamily: FontFamily.semiBold,
+
+    // Zone 3: Chapters
+    chaptersSection: {
+      marginBottom: Spacing.smd,
+      flexShrink: 1,
     },
-    metaRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginBottom: 10,
-    },
-    yearText: {
-      ...Typography.captionSmall,
-      fontFamily: FontFamily.bold,
-      color: colors.secondaryText,
-    },
-    metaDot: {
-      ...Typography.captionSmall,
-      color: colors.secondaryText,
-      marginHorizontal: 6,
-    },
-    metaText: {
-      ...Typography.captionSmall,
-      color: colors.secondaryText,
-    },
-    difficultRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      marginBottom: 4,
-    },
-    difficultLabel: {
-      ...Typography.overline,
-      color: colors.grayDark,
-      marginRight: 6,
-      marginTop: 3,
-    },
-    pillsWrap: {
-      flex: 1,
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 4,
-    },
-    pill: {
-      backgroundColor: colors.redDim,
-      borderRadius: 999,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-    },
-    pillText: {
-      ...Typography.caption,
-      fontSize: 10,
-      color: colors.red,
-    },
-    notesRow: {
+    chaptersHeaderRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginTop: 12,
-      paddingTop: 12,
-      borderTopWidth: 1,
-      borderTopColor: 'rgba(255,255,255,0.04)',
+      marginBottom: 4,
     },
-    notesLabelRow: {
-      flexDirection: 'row' as const,
+    chaptersLabel: {
+      ...Typography.overline,
+      color: colors.red,
+    },
+    chaptersText: {
+      ...Typography.bodySmall,
+      color: colors.secondaryText,
+      lineHeight: ms(20, 0.3),
+    },
+    hiddenMeasure: {
+      position: 'absolute',
+      opacity: 0,
+      left: 0,
+      right: 0,
+    },
+
+    // Zone 4: Actions
+    actionRow: {
+      flexDirection: 'row',
+      gap: Spacing.lg,
+      paddingTop: Spacing.smd,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+    },
+    actionButton: {
+      flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
+      paddingVertical: Spacing.xs,
     },
-    notesLabel: {
-      ...Typography.caption,
+    actionLabel: {
+      ...Typography.captionSmall,
+      fontFamily: FontFamily.semiBold,
+      color: colors.accent,
+    },
+    actionLabelDim: {
+      ...Typography.captionSmall,
+      fontFamily: FontFamily.medium,
       color: colors.gray,
-    },
-    countBadge: {
-      backgroundColor: colors.card2,
-      borderRadius: 999,
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-    },
-    countBadgeText: {
-      ...Typography.caption,
-      color: colors.primaryText,
-    },
-    noteIcons: {
-      flexDirection: 'row' as const,
-      gap: 16,
-    },
-    iconHit: {
-      padding: 4,
     },
   });

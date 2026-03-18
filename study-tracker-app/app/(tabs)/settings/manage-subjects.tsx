@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
     View,
     Text,
@@ -10,41 +10,96 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import {ArrowLeft, CaretDown, CaretUp, Check, BookOpen, MagnifyingGlass} from 'phosphor-react-native';
+import {
+    CaretLeft,
+    CaretRight,
+    Check,
+    MagnifyingGlass,
+    Plus,
+    Minus,
+    Warning,
+} from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useAlert } from '@/src/components/common/AlertContext';
-import { CURRICULUMS, getSubject } from '@/src/data/onboarding/curriculums';
+import { CURRICULUMS, getBoard, getTier, getSubject } from '@/src/data/onboarding/curriculums';
 import { OnboardingSubjectPayload, applySubjectChanges, backfillCurriculumMetadata } from '@/src/services/supabaseService';
-import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
-import { sh } from '@/src/constants/responsive';
+import { Typography, Spacing, BorderRadius, FontFamily, ThemeColors } from '@/src/constants/theme';
+import { sw, sh, ms } from '@/src/constants/responsive';
+import StepProgressBar from '@/src/components/onboarding/StepProgressBar';
+import { ManageSubjectsSkeleton } from '@/src/components/common/Skeleton';
 
-interface Selection {
+// ── Types ──────────────────────────────────────────────────────────────────
+
+interface SelectedTier {
+    boardId: string;
+    tierId: string;
+}
+
+interface SelectedSubject {
     boardId: string;
     tierId: string;
     subjectId: string;
 }
 
-function buildSections() {
-    const sections: { boardId: string; tierId: string; boardName: string; tierName: string; subjects: any[] }[] = [];
-    for (const board of CURRICULUMS) {
-        for (const tier of board.tiers) {
-            sections.push({
-                boardId: board.id,
-                tierId: tier.id,
-                boardName: board.shortName || board.name,
-                tierName: tier.name,
-                subjects: tier.subjects,
-            });
-        }
+type Step = 'boards' | 'subjects' | 'review';
+
+const WARNING_COLOR = '#F59E0B';
+
+const STEP_LABELS = ['Boards', 'Subjects', 'Review'];
+
+function stepToNumber(step: Step): number {
+    switch (step) {
+        case 'boards': return 1;
+        case 'subjects': return 2;
+        case 'review': return 3;
     }
-    return sections;
 }
+
+// ── Helpers ────────────────────────────────────────────────────────────────
 
 function parseSubjectName(name: string) {
     const m = name.match(/\((\d+)\)\s*$/);
-    return { displayName: m ? name.replace(/\s*\(\d+\)\s*$/, '') : name, code: m?.[1] ?? null };
+    return {
+        displayName: m ? name.replace(/\s*\(\d+\)\s*$/, '') : name,
+        code: m ? m[1] : null,
+    };
 }
+
+/** Build the set of curriculum keys from the user's current DB subjects. */
+function buildExistingSubjects(subjects: { board_id?: string | null; tier_id?: string | null; curriculum_subject_id?: string | null }[]): SelectedSubject[] {
+    const result: SelectedSubject[] = [];
+    for (const s of subjects) {
+        if (s.board_id && s.tier_id && s.curriculum_subject_id) {
+            result.push({ boardId: s.board_id, tierId: s.tier_id, subjectId: s.curriculum_subject_id });
+        }
+    }
+    return result;
+}
+
+/** Derive which tiers are in use from a list of selected subjects. */
+function deriveTiersFromSubjects(subjects: SelectedSubject[]): SelectedTier[] {
+    const seen = new Set<string>();
+    const tiers: SelectedTier[] = [];
+    for (const s of subjects) {
+        const key = `${s.boardId}|${s.tierId}`;
+        if (!seen.has(key)) {
+            seen.add(key);
+            tiers.push({ boardId: s.boardId, tierId: s.tierId });
+        }
+    }
+    return tiers;
+}
+
+function subjectKey(s: SelectedSubject): string {
+    return `${s.boardId}|${s.tierId}|${s.subjectId}`;
+}
+
+function tierKey(t: SelectedTier): string {
+    return `${t.boardId}|${t.tierId}`;
+}
+
+// ── Main Component ─────────────────────────────────────────────────────────
 
 export default function ManageSubjectsScreen() {
     const insets = useSafeAreaInsets();
@@ -53,28 +108,32 @@ export default function ManageSubjectsScreen() {
     const { subjects: contextSubjects, refreshSubjects } = useSubjects();
     const { alert } = useAlert();
     const styles = useMemo(() => createStyles(colors), [colors]);
+    const mountedRef = useRef(true);
 
-    const allSections = useMemo(() => buildSections(), []);
-
+    // ── Loading state ──────────────────────────────────────────────────────
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [existingKeys, setExistingKeys] = useState<Set<string>>(new Set());
-    const [selectedSubjects, setSelectedSubjects] = useState<Selection[]>([]);
-    const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+    const [step, setStep] = useState<Step>('boards');
+
+    // ── Selection state (initialized from DB after backfill) ───────────────
+    const [initialSubjects, setInitialSubjects] = useState<SelectedSubject[]>([]);
+    const [selectedTiers, setSelectedTiers] = useState<SelectedTier[]>([]);
+    const [selectedSubjects, setSelectedSubjects] = useState<SelectedSubject[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
-    const mountedRef = useRef(true);
+    const [activeTier, setActiveTier] = useState('all');
 
     useEffect(() => {
         return () => { mountedRef.current = false; };
     }, []);
 
+    // Backfill metadata, then seed selection state from DB subjects
     useEffect(() => {
         (async () => {
             try {
-                await backfillCurriculumMetadata(contextSubjects);
-                if (!mountedRef.current) return;
-                // After backfill, refresh to get updated metadata
-                await refreshSubjects();
+                await Promise.all([
+                    backfillCurriculumMetadata(contextSubjects),
+                    refreshSubjects(),
+                ]);
             } catch (error) {
                 console.error('Failed to backfill metadata:', error);
             } finally {
@@ -83,55 +142,139 @@ export default function ManageSubjectsScreen() {
         })();
     }, []);
 
-    // Build existing keys from context subjects (updates reactively after refresh)
+    // Once loading finishes, seed initial + current selections from context
     useEffect(() => {
-        const keys = new Set<string>();
-        for (const s of contextSubjects) {
-            if (s.board_id && s.tier_id && s.curriculum_subject_id) {
-                keys.add(`${s.board_id}|${s.tier_id}|${s.curriculum_subject_id}`);
+        if (loading) return;
+        const existing = buildExistingSubjects(contextSubjects);
+        const tiers = deriveTiersFromSubjects(existing);
+        setInitialSubjects(existing);
+        setSelectedSubjects(existing);
+        setSelectedTiers(tiers);
+    }, [loading, contextSubjects]);
+
+    // ── Tier helpers ───────────────────────────────────────────────────────
+
+    const isTierSelected = useCallback((boardId: string, tierId: string) =>
+        selectedTiers.some(t => t.boardId === boardId && t.tierId === tierId),
+    [selectedTiers]);
+
+    const toggleTier = useCallback((boardId: string, tierId: string) => {
+        setSelectedTiers(prev => {
+            const exists = prev.some(t => t.boardId === boardId && t.tierId === tierId);
+            if (exists) {
+                // Remove tier — subjects stay in selectedSubjects so re-selecting restores them
+                return prev.filter(t => !(t.boardId === boardId && t.tierId === tierId));
             }
-        }
-        setExistingKeys(keys);
-    }, [contextSubjects]);
+            return [...prev, { boardId, tierId }];
+        });
+    }, []);
 
-    const isSearching = searchQuery.trim().length > 0;
+    /** Count how many subjects are currently selected for a given tier. */
+    const selectedCountForTier = useCallback((boardId: string, tierId: string) =>
+        selectedSubjects.filter(s => s.boardId === boardId && s.tierId === tierId).length,
+    [selectedSubjects]);
 
-    const sections = useMemo(() => {
-        const q = searchQuery.trim().toLowerCase();
-        return allSections
-            .map(section => ({
-                ...section,
-                subjects: section.subjects.filter((subject: any) => {
-                    if (existingKeys.has(`${section.boardId}|${section.tierId}|${subject.id}`)) return false;
-                    if (q && !subject.name.toLowerCase().includes(q)) return false;
-                    return true;
-                }),
-            }))
-            .filter(section => section.subjects.length > 0);
-    }, [allSections, existingKeys, searchQuery]);
+    // ── Subject helpers ────────────────────────────────────────────────────
 
-    const toggleSection = (sectionId: string) => {
-        setExpandedSections(prev => ({ ...prev, [sectionId]: !prev[sectionId] }));
-    };
+    const selectedSubjectKeys = useMemo(
+        () => new Set(selectedSubjects.map(subjectKey)),
+        [selectedSubjects],
+    );
+    const initialSubjectKeys = useMemo(
+        () => new Set(initialSubjects.map(subjectKey)),
+        [initialSubjects],
+    );
 
-    const toggleSubject = (boardId: string, tierId: string, subjectId: string) => {
+    const isSubjectSelected = useCallback((boardId: string, tierId: string, subjectId: string) =>
+        selectedSubjectKeys.has(`${boardId}|${tierId}|${subjectId}`),
+    [selectedSubjectKeys]);
+
+    const toggleSubject = useCallback((boardId: string, tierId: string, subjectId: string) => {
         setSelectedSubjects(prev => {
-            const exists = prev.find(s => s.boardId === boardId && s.tierId === tierId && s.subjectId === subjectId);
-            if (exists) return prev.filter(s => !(s.boardId === boardId && s.tierId === tierId && s.subjectId === subjectId));
+            const key = `${boardId}|${tierId}|${subjectId}`;
+            const exists = prev.some(s => subjectKey(s) === key);
+            if (exists) return prev.filter(s => subjectKey(s) !== key);
             return [...prev, { boardId, tierId, subjectId }];
         });
-    };
+    }, []);
 
-    const isSelected = (boardId: string, tierId: string, subjectId: string) =>
-        selectedSubjects.some(s => s.boardId === boardId && s.tierId === tierId && s.subjectId === subjectId);
+    // ── Sections for step 2 ────────────────────────────────────────────────
 
-    const selectedInSection = (boardId: string, tierId: string) =>
-        selectedSubjects.filter(s => s.boardId === boardId && s.tierId === tierId).length;
+    const allSections = useMemo(() => {
+        const sections: { boardName: string; tierName: string; boardId: string; tierId: string; subjects: any[] }[] = [];
+        for (const t of selectedTiers) {
+            const board = getBoard(t.boardId);
+            const tier = getTier(t.boardId, t.tierId);
+            if (board && tier) {
+                sections.push({
+                    boardName: board.shortName || board.name,
+                    tierName: tier.name,
+                    boardId: board.id,
+                    tierId: tier.id,
+                    subjects: tier.subjects,
+                });
+            }
+        }
+        return sections;
+    }, [selectedTiers]);
+
+    const filteredSections = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return allSections
+            .filter(s => activeTier === 'all' || s.tierId === activeTier)
+            .map(section => ({
+                ...section,
+                subjects: q
+                    ? section.subjects.filter((s: any) => s.name.toLowerCase().includes(q))
+                    : section.subjects,
+            }))
+            .filter(section => section.subjects.length > 0);
+    }, [allSections, activeTier, searchQuery]);
+
+    // ── Diff computation for review step ───────────────────────────────────
+
+    const selectedTierKeys = useMemo(
+        () => new Set(selectedTiers.map(tierKey)),
+        [selectedTiers],
+    );
+
+    const { toAdd, toRemove, unchangedCount } = useMemo(() => {
+        const added: SelectedSubject[] = [];
+        const removed: SelectedSubject[] = [];
+        let unchanged = 0;
+
+        // Only count subjects from SELECTED tiers as "kept"
+        // Subjects from deselected tiers are ignored (implicitly removed)
+        for (const s of selectedSubjects) {
+            if (!selectedTierKeys.has(`${s.boardId}|${s.tierId}`)) continue; // tier deselected — skip
+            if (!initialSubjectKeys.has(subjectKey(s))) {
+                added.push(s);
+            } else {
+                unchanged++;
+            }
+        }
+
+        // Removed = initial subjects that are either:
+        // 1. In a deselected tier (implicit removal)
+        // 2. In a selected tier but unchecked by the user
+        for (const s of initialSubjects) {
+            const tierActive = selectedTierKeys.has(`${s.boardId}|${s.tierId}`);
+            if (!tierActive || !selectedSubjectKeys.has(subjectKey(s))) {
+                removed.push(s);
+            }
+        }
+
+        return { toAdd: added, toRemove: removed, unchangedCount: unchanged };
+    }, [selectedSubjects, initialSubjects, selectedSubjectKeys, initialSubjectKeys, selectedTierKeys]);
+
+    const hasChanges = toAdd.length > 0 || toRemove.length > 0;
+
+    // ── Save ───────────────────────────────────────────────────────────────
 
     const doSave = async () => {
         setSaving(true);
         try {
-            const addPayloads: OnboardingSubjectPayload[] = selectedSubjects.map(s => {
+            const addPayloads: OnboardingSubjectPayload[] = toAdd.map(s => {
                 const subject = getSubject(s.boardId, s.tierId, s.subjectId);
                 return {
                     boardId: s.boardId,
@@ -143,7 +286,20 @@ export default function ManageSubjectsScreen() {
                 };
             });
 
-            await applySubjectChanges(addPayloads, [], contextSubjects.length);
+            // Find DB ids for subjects being removed
+            const removeIds = toRemove
+                .map(r => {
+                    const match = contextSubjects.find(
+                        cs => cs.board_id === r.boardId && cs.tier_id === r.tierId && cs.curriculum_subject_id === r.subjectId
+                    );
+                    return match?.id;
+                })
+                .filter((id): id is string => id != null);
+
+            // Compute next sort order from subjects that will remain
+            const remainingCount = contextSubjects.length - removeIds.length;
+
+            await applySubjectChanges(addPayloads, removeIds, remainingCount);
             await refreshSubjects();
             router.back();
         } catch (error) {
@@ -154,164 +310,459 @@ export default function ManageSubjectsScreen() {
         }
     };
 
+    // ── Navigation ─────────────────────────────────────────────────────────
+
+    const handleBack = () => {
+        switch (step) {
+            case 'boards': router.back(); break;
+            case 'subjects': setStep('boards'); setSearchQuery(''); setActiveTier('all'); break;
+            case 'review': setStep('subjects'); break;
+        }
+    };
+
+    // ── Loading screen ─────────────────────────────────────────────────────
+
     if (loading) {
         return (
             <View style={[styles.container, { paddingTop: insets.top }]}>
-                <View style={styles.header}>
-                    <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-                        <ArrowLeft size={24} color={colors.primaryText} />
-                    </TouchableOpacity>
-                    <Text style={styles.title}>Add Subjects</Text>
-                </View>
-                <View style={styles.loadingContainer}>
-                    <ActivityIndicator size="large" color={colors.accent} />
-                </View>
+                <ManageSubjectsSkeleton />
             </View>
         );
     }
 
-    const allAdded = sections.length === 0;
+    // ── Render ─────────────────────────────────────────────────────────────
 
     return (
         <View style={[styles.container, { paddingTop: insets.top }]}>
+            <StepProgressBar currentStep={stepToNumber(step)} steps={STEP_LABELS} />
+
+            {step === 'boards' && (
+                <BoardsStep
+                    colors={colors}
+                    styles={styles}
+                    selectedTiers={selectedTiers}
+                    isTierSelected={isTierSelected}
+                    toggleTier={toggleTier}
+                    selectedCountForTier={selectedCountForTier}
+                    onBack={handleBack}
+                    onNext={() => setStep('subjects')}
+                    insets={insets}
+                />
+            )}
+
+            {step === 'subjects' && (
+                <SubjectsStep
+                    colors={colors}
+                    styles={styles}
+                    allSections={allSections}
+                    filteredSections={filteredSections}
+                    searchQuery={searchQuery}
+                    setSearchQuery={setSearchQuery}
+                    activeTier={activeTier}
+                    setActiveTier={setActiveTier}
+                    isSubjectSelected={isSubjectSelected}
+                    toggleSubject={toggleSubject}
+                    initialSubjectKeys={initialSubjectKeys}
+                    selectedSubjects={selectedSubjects}
+                    onBack={handleBack}
+                    onNext={() => setStep('review')}
+                    insets={insets}
+                />
+            )}
+
+            {step === 'review' && (
+                <ReviewStep
+                    colors={colors}
+                    styles={styles}
+                    toAdd={toAdd}
+                    toRemove={toRemove}
+                    unchangedCount={unchangedCount}
+                    hasChanges={hasChanges}
+                    saving={saving}
+                    onBack={handleBack}
+                    onSave={doSave}
+                    insets={insets}
+                />
+            )}
+        </View>
+    );
+}
+
+// ── Step 1: Boards ─────────────────────────────────────────────────────────
+
+function BoardsStep({
+    colors, styles, selectedTiers, isTierSelected, toggleTier, selectedCountForTier, onBack, onNext, insets,
+}: {
+    colors: ThemeColors;
+    styles: ReturnType<typeof createStyles>;
+    selectedTiers: SelectedTier[];
+    isTierSelected: (boardId: string, tierId: string) => boolean;
+    toggleTier: (boardId: string, tierId: string) => void;
+    selectedCountForTier: (boardId: string, tierId: string) => number;
+    onBack: () => void;
+    onNext: () => void;
+    insets: { bottom: number };
+}) {
+    return (
+        <>
             <View style={styles.header}>
-                <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-                    <ArrowLeft size={24} color={colors.primaryText} />
+                <TouchableOpacity style={styles.backButton} onPress={onBack} activeOpacity={0.7}>
+                    <CaretLeft size={24} color={colors.primaryText} />
                 </TouchableOpacity>
-                <Text style={styles.title}>Add Subjects</Text>
-                <Text style={styles.subtitle}>
-                    {allAdded
-                        ? "You've added all available subjects."
-                        : 'Choose new subjects to track.'}
-                </Text>
+                <Text style={styles.title}>What are you studying?</Text>
+                <Text style={styles.subtitle}>Select the exam boards and levels you're taking.</Text>
+            </View>
+
+            <ScrollView style={styles.body} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+                {CURRICULUMS.map(board => (
+                    <View key={board.id} style={styles.boardCard}>
+                        <Text style={styles.boardName}>{board.name}</Text>
+                        <View style={styles.tierGrid}>
+                            {board.tiers.map(tier => {
+                                const active = isTierSelected(board.id, tier.id);
+                                const selCount = selectedCountForTier(board.id, tier.id);
+                                return (
+                                    <TouchableOpacity
+                                        key={tier.id}
+                                        style={[styles.tierPill, active && styles.tierPillActive]}
+                                        onPress={() => toggleTier(board.id, tier.id)}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Text style={[styles.tierLabel, active && styles.tierLabelActive]}>
+                                            {tier.name}
+                                        </Text>
+                                        <View style={[styles.tierCount, active && styles.tierCountActive]}>
+                                            <Text style={[styles.tierCountText, active && styles.tierCountTextActive]}>
+                                                {tier.subjects.length}
+                                            </Text>
+                                        </View>
+                                        {selCount > 0 && (
+                                            <View style={styles.existingBadge}>
+                                                <Text style={styles.existingBadgeText}>
+                                                    {selCount} selected
+                                                </Text>
+                                            </View>
+                                        )}
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+                    </View>
+                ))}
+            </ScrollView>
+
+            <View style={[styles.footer, { paddingBottom: insets.bottom + 80 }]}>
+                <TouchableOpacity
+                    style={[styles.button, selectedTiers.length === 0 && styles.buttonDisabled]}
+                    onPress={onNext}
+                    disabled={selectedTiers.length === 0}
+                    activeOpacity={0.8}
+                >
+                    <Text style={styles.buttonText}>Continue</Text>
+                    <CaretRight size={20} color={colors.accentText} />
+                </TouchableOpacity>
+            </View>
+        </>
+    );
+}
+
+// ── Step 2: Subjects ───────────────────────────────────────────────────────
+
+function SubjectsStep({
+    colors, styles, allSections, filteredSections, searchQuery, setSearchQuery,
+    activeTier, setActiveTier, isSubjectSelected, toggleSubject,
+    initialSubjectKeys, selectedSubjects, onBack, onNext, insets,
+}: {
+    colors: ThemeColors;
+    styles: ReturnType<typeof createStyles>;
+    allSections: { boardName: string; tierName: string; boardId: string; tierId: string; subjects: any[] }[];
+    filteredSections: { boardName: string; tierName: string; boardId: string; tierId: string; subjects: any[] }[];
+    searchQuery: string;
+    setSearchQuery: (q: string) => void;
+    activeTier: string;
+    setActiveTier: (t: string) => void;
+    isSubjectSelected: (boardId: string, tierId: string, subjectId: string) => boolean;
+    toggleSubject: (boardId: string, tierId: string, subjectId: string) => void;
+    initialSubjectKeys: Set<string>;
+    selectedSubjects: SelectedSubject[];
+    onBack: () => void;
+    onNext: () => void;
+    insets: { bottom: number };
+}) {
+    const showTierTabs = allSections.length > 1;
+
+    return (
+        <>
+            <View style={styles.header}>
+                <TouchableOpacity style={styles.backButton} onPress={onBack} activeOpacity={0.7}>
+                    <CaretLeft size={24} color={colors.primaryText} />
+                </TouchableOpacity>
+                <Text style={styles.title}>Pick your subjects</Text>
+                <Text style={styles.subtitle}>Tick subjects to add, untick to remove.</Text>
             </View>
 
             <View style={styles.searchContainer}>
-                <MagnifyingGlass size={18} color={colors.secondaryText} />
+                <MagnifyingGlass size={16} color={colors.secondaryText} />
                 <TextInput
                     style={styles.searchInput}
                     value={searchQuery}
                     onChangeText={setSearchQuery}
-                    placeholder="MagnifyingGlass subjects..."
+                    placeholder="Search subjects..."
                     placeholderTextColor={colors.secondaryText}
                     autoCorrect={false}
                     autoCapitalize="none"
                 />
             </View>
 
-            {allAdded ? (
-                <View style={styles.emptyState}>
-                    <View style={styles.emptyIconCircle}>
-                        <BookOpen size={32} color={colors.secondaryText} />
-                    </View>
-                    <Text style={styles.emptyTitle}>All caught up</Text>
-                    <Text style={styles.emptyText}>
-                        Every available subject has been added.
-                    </Text>
-                </View>
-            ) : (
+            {showTierTabs && (
                 <ScrollView
-                    style={styles.sectionsScroll}
-                    contentContainerStyle={styles.sectionsContent}
-                    showsVerticalScrollIndicator={false}
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.tierTabsScroll}
+                    contentContainerStyle={styles.tierTabsContent}
                     bounces={false}
+                    overScrollMode="never"
                 >
-                    {sections.map(section => {
-                        const sectionId = `${section.boardId}-${section.tierId}`;
-                        const isExpanded = isSearching || expandedSections[sectionId] === true;
-                        const count = section.subjects.length;
-                        const selCount = selectedInSection(section.boardId, section.tierId);
-
-                        return (
-                            <View key={sectionId} style={styles.sectionCard}>
-                                <TouchableOpacity
-                                    style={styles.sectionHeader}
-                                    onPress={() => toggleSection(sectionId)}
-                                    activeOpacity={0.6}
-                                >
-                                    <View style={styles.sectionHeaderLeft}>
-                                        <Text style={styles.sectionTitle}>{section.boardName} {section.tierName}</Text>
-                                        <View style={styles.sectionBadges}>
-                                            <View style={styles.countBadge}>
-                                                <Text style={styles.countBadgeText}>{count}</Text>
-                                            </View>
-                                            {selCount > 0 && (
-                                                <View style={[styles.countBadge, styles.selectedBadge]}>
-                                                    <Text style={styles.selectedBadgeText}>{selCount} picked</Text>
-                                                </View>
-                                            )}
-                                        </View>
-                                    </View>
-                                    {isExpanded
-                                        ? <CaretUp size={18} color={colors.secondaryText} />
-                                        : <CaretDown size={18} color={colors.secondaryText} />}
-                                </TouchableOpacity>
-
-                                {isExpanded && (
-                                    <ScrollView
-                                        style={styles.subjectList}
-                                        nestedScrollEnabled
-                                        showsVerticalScrollIndicator
-                                        bounces={false}
-                                    >
-                                        {section.subjects.map((subject: any) => {
-                                            const active = isSelected(section.boardId, section.tierId, subject.id);
-                                            const { displayName, code } = parseSubjectName(subject.name);
-                                            return (
-                                                <TouchableOpacity
-                                                    key={subject.id}
-                                                    style={[
-                                                        styles.subjectRow,
-                                                        active && styles.subjectRowActive,
-                                                    ]}
-                                                    onPress={() => toggleSubject(section.boardId, section.tierId, subject.id)}
-                                                    activeOpacity={0.6}
-                                                >
-                                                    <View style={styles.subjectInfo}>
-                                                        <Text style={styles.subjectName}>{displayName}</Text>
-                                                        {(code || subject.syllabusYear) && (
-                                                            <Text style={styles.subjectMeta}>
-                                                                {[code, subject.syllabusYear && `Syllabus ${subject.syllabusYear}`].filter(Boolean).join(' · ')}
-                                                            </Text>
-                                                        )}
-                                                    </View>
-                                                    {active && (
-                                                        <View style={styles.checkCircle}>
-                                                            <Check size={12} color={colors.accentText} />
-                                                        </View>
-                                                    )}
-                                                </TouchableOpacity>
-                                            );
-                                        })}
-                                    </ScrollView>
-                                )}
-                            </View>
-                        );
-                    })}
+                    <TouchableOpacity
+                        style={[styles.tierTab, activeTier === 'all' && styles.tierTabActive]}
+                        onPress={() => setActiveTier('all')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.tierTabText, activeTier === 'all' && styles.tierTabTextActive]}>All</Text>
+                    </TouchableOpacity>
+                    {allSections.map(section => (
+                        <TouchableOpacity
+                            key={section.tierId}
+                            style={[styles.tierTab, activeTier === section.tierId && styles.tierTabActive]}
+                            onPress={() => setActiveTier(section.tierId)}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={[styles.tierTabText, activeTier === section.tierId && styles.tierTabTextActive]}>
+                                {section.tierName}
+                            </Text>
+                        </TouchableOpacity>
+                    ))}
                 </ScrollView>
             )}
 
+            <ScrollView
+                style={styles.subjectsScroll}
+                contentContainerStyle={styles.subjectsContent}
+                showsVerticalScrollIndicator={false}
+                bounces={false}
+                overScrollMode="never"
+            >
+                {filteredSections.length === 0 ? (
+                    <Text style={styles.emptyText}>No subjects found</Text>
+                ) : (
+                    filteredSections.map(section => (
+                        <View key={`${section.boardId}-${section.tierId}`}>
+                            {activeTier === 'all' && (
+                                <Text style={styles.sectionLabel}>{section.tierName}</Text>
+                            )}
+                            <View style={styles.listCard}>
+                                {section.subjects.map((subject: any, i: number) => {
+                                    const active = isSubjectSelected(section.boardId, section.tierId, subject.id);
+                                    const wasExisting = initialSubjectKeys.has(`${section.boardId}|${section.tierId}|${subject.id}`);
+                                    const isBeingRemoved = wasExisting && !active;
+                                    const { displayName, code } = parseSubjectName(subject.name);
+                                    const isLast = i === section.subjects.length - 1;
+
+                                    return (
+                                        <TouchableOpacity
+                                            key={subject.id}
+                                            style={[
+                                                styles.row,
+                                                active && styles.rowActive,
+                                                isBeingRemoved && styles.rowRemoving,
+                                                !isLast && styles.rowBorder,
+                                            ]}
+                                            onPress={() => toggleSubject(section.boardId, section.tierId, subject.id)}
+                                            activeOpacity={0.6}
+                                        >
+                                            <View style={[
+                                                styles.checkbox,
+                                                active && styles.checkboxSelected,
+                                                isBeingRemoved && styles.checkboxRemoving,
+                                            ]}>
+                                                {active && <Check size={11} color={colors.offWhite} />}
+                                            </View>
+                                            <Text
+                                                style={[
+                                                    styles.rowName,
+                                                    active && styles.rowNameSelected,
+                                                    isBeingRemoved && styles.rowNameRemoving,
+                                                ]}
+                                                numberOfLines={1}
+                                            >
+                                                {displayName}
+                                            </Text>
+                                            {wasExisting && active && (
+                                                <View style={styles.existingTag}>
+                                                    <Text style={styles.existingTagText}>existing</Text>
+                                                </View>
+                                            )}
+                                            {code && (
+                                                <Text style={styles.rowCode}>{code}</Text>
+                                            )}
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+                        </View>
+                    ))
+                )}
+            </ScrollView>
+
             <View style={[styles.footer, { paddingBottom: insets.bottom + 80 }]}>
                 <TouchableOpacity
-                    style={[styles.button, selectedSubjects.length === 0 && styles.buttonDisabled]}
-                    onPress={doSave}
-                    disabled={selectedSubjects.length === 0 || saving}
+                    style={styles.button}
+                    onPress={onNext}
+                    activeOpacity={0.8}
+                >
+                    <Text style={styles.buttonText}>
+                        Review Changes
+                    </Text>
+                    <CaretRight size={20} color={colors.accentText} />
+                </TouchableOpacity>
+            </View>
+        </>
+    );
+}
+
+// ── Step 3: Review ─────────────────────────────────────────────────────────
+
+function ReviewStep({
+    colors, styles, toAdd, toRemove, unchangedCount, hasChanges, saving, onBack, onSave, insets,
+}: {
+    colors: ThemeColors;
+    styles: ReturnType<typeof createStyles>;
+    toAdd: SelectedSubject[];
+    toRemove: SelectedSubject[];
+    unchangedCount: number;
+    hasChanges: boolean;
+    saving: boolean;
+    onBack: () => void;
+    onSave: () => void;
+    insets: { bottom: number };
+}) {
+    const getDisplayName = (s: SelectedSubject) => {
+        const subject = getSubject(s.boardId, s.tierId, s.subjectId);
+        if (!subject) return s.subjectId;
+        const { displayName } = parseSubjectName(subject.name);
+        return displayName;
+    };
+
+    const getTierLabel = (s: SelectedSubject) => {
+        const board = getBoard(s.boardId);
+        const tier = getTier(s.boardId, s.tierId);
+        return `${board?.shortName || board?.name || s.boardId} ${tier?.name || s.tierId}`;
+    };
+
+    return (
+        <>
+            <View style={styles.header}>
+                <TouchableOpacity style={styles.backButton} onPress={onBack} activeOpacity={0.7}>
+                    <CaretLeft size={24} color={colors.primaryText} />
+                </TouchableOpacity>
+                <Text style={styles.title}>Review Changes</Text>
+                <Text style={styles.subtitle}>
+                    {hasChanges
+                        ? 'Confirm the changes to your subjects.'
+                        : 'No changes detected. Go back to edit.'}
+                </Text>
+            </View>
+
+            <ScrollView
+                style={styles.body}
+                contentContainerStyle={styles.reviewContent}
+                showsVerticalScrollIndicator={false}
+                bounces={false}
+                overScrollMode="never"
+            >
+                {/* Added */}
+                {toAdd.length > 0 && (
+                    <View style={styles.reviewSection}>
+                        <View style={styles.reviewSectionHeader}>
+                            <Plus size={16} color={colors.successGreen} />
+                            <Text style={[styles.reviewSectionTitle, { color: colors.successGreen }]}>
+                                Adding ({toAdd.length})
+                            </Text>
+                        </View>
+                        <View style={styles.reviewCard}>
+                            {toAdd.map((s, i) => (
+                                <View
+                                    key={subjectKey(s)}
+                                    style={[styles.reviewRow, i < toAdd.length - 1 && styles.rowBorder]}
+                                >
+                                    <Text style={styles.reviewRowName}>{getDisplayName(s)}</Text>
+                                    <Text style={styles.reviewRowTier}>{getTierLabel(s)}</Text>
+                                </View>
+                            ))}
+                        </View>
+                    </View>
+                )}
+
+                {/* Removed */}
+                {toRemove.length > 0 && (
+                    <View style={styles.reviewSection}>
+                        <View style={styles.reviewSectionHeader}>
+                            <Minus size={16} color={colors.destructiveRed} />
+                            <Text style={[styles.reviewSectionTitle, { color: colors.destructiveRed }]}>
+                                Removing ({toRemove.length})
+                            </Text>
+                        </View>
+                        <View style={[styles.reviewCard, styles.reviewCardDanger]}>
+                            {toRemove.map((s, i) => (
+                                <View
+                                    key={subjectKey(s)}
+                                    style={[styles.reviewRow, i < toRemove.length - 1 && styles.rowBorder]}
+                                >
+                                    <Text style={[styles.reviewRowName, styles.reviewRowNameRemoved]}>{getDisplayName(s)}</Text>
+                                    <Text style={styles.reviewRowTier}>{getTierLabel(s)}</Text>
+                                </View>
+                            ))}
+                        </View>
+                        <View style={styles.warningBox}>
+                            <Warning size={16} color={WARNING_COLOR} />
+                            <Text style={styles.warningText}>
+                                Removing a subject deletes all its chapters, flashcards, past papers, and study sessions.
+                            </Text>
+                        </View>
+                    </View>
+                )}
+
+                {/* Unchanged */}
+                {unchangedCount > 0 && (
+                    <View style={styles.reviewSection}>
+                        <Text style={styles.unchangedText}>
+                            {unchangedCount} subject{unchangedCount !== 1 ? 's' : ''} unchanged
+                        </Text>
+                    </View>
+                )}
+            </ScrollView>
+
+            <View style={[styles.footer, { paddingBottom: insets.bottom + 80 }]}>
+                <TouchableOpacity
+                    style={[styles.button, !hasChanges && styles.buttonDisabled]}
+                    onPress={onSave}
+                    disabled={!hasChanges || saving}
                     activeOpacity={0.8}
                 >
                     {saving ? (
                         <ActivityIndicator color={colors.accentText} size="small" />
                     ) : (
                         <Text style={styles.buttonText}>
-                            {selectedSubjects.length > 0
-                                ? `Add ${selectedSubjects.length} Subject${selectedSubjects.length !== 1 ? 's' : ''}`
-                                : 'Add Subjects'}
+                            {hasChanges ? 'Confirm Changes' : 'No Changes'}
                         </Text>
                     )}
                 </TouchableOpacity>
             </View>
-        </View>
+        </>
     );
 }
+
+// ── Styles ─────────────────────────────────────────────────────────────────
 
 const createStyles = (colors: ThemeColors) =>
     StyleSheet.create({
@@ -321,11 +772,11 @@ const createStyles = (colors: ThemeColors) =>
         },
         header: {
             paddingHorizontal: Spacing.lg,
-            paddingTop: Spacing.sm,
-            paddingBottom: Spacing.md,
+            paddingTop: Spacing.xs,
+            paddingBottom: Spacing.sm,
         },
         backButton: {
-            marginBottom: Spacing.md,
+            marginBottom: Spacing.sm,
             alignSelf: 'flex-start',
             padding: Spacing.xs,
             marginLeft: -Spacing.xs,
@@ -338,161 +789,305 @@ const createStyles = (colors: ThemeColors) =>
         subtitle: {
             ...Typography.body,
             color: colors.secondaryText,
-            lineHeight: 22,
-        },
-        searchContainer: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: colors.card,
-            borderRadius: BorderRadius.sm,
-            borderWidth: 1,
-            borderColor: colors.border,
-            marginHorizontal: Spacing.lg,
-            marginBottom: Spacing.sm,
-            paddingHorizontal: Spacing.md,
-            gap: Spacing.sm,
-        },
-        searchInput: {
-            flex: 1,
-            paddingVertical: Spacing.sm + 2,
-            ...Typography.body,
-            color: colors.primaryText,
+            lineHeight: ms(22, 0.3),
         },
         loadingContainer: {
             flex: 1,
             alignItems: 'center',
             justifyContent: 'center',
         },
-        emptyState: {
+
+        // ── Step 1: Boards ────────────────────────────────────────────────
+        body: {
             flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: Spacing.xl,
-            paddingBottom: sh(100),
+            paddingHorizontal: Spacing.lg,
         },
-        emptyIconCircle: {
-            width: 72,
-            height: 72,
-            borderRadius: 36,
-            backgroundColor: `${colors.border}40`,
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: Spacing.lg,
+        boardCard: {
+            backgroundColor: colors.card,
+            borderRadius: ms(16),
+            padding: sw(16),
+            borderWidth: 1,
+            borderColor: colors.border,
+            marginBottom: sh(16),
         },
-        emptyTitle: {
-            ...Typography.h3,
+        boardName: {
+            ...Typography.overline,
+            color: colors.secondaryText,
+            marginBottom: 14,
+        },
+        tierGrid: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: sw(8),
+        },
+        tierPill: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: sw(6),
+            paddingVertical: sh(10),
+            paddingHorizontal: sw(14),
+            backgroundColor: colors.card2,
+            borderWidth: 1.5,
+            borderColor: colors.border,
+            borderRadius: ms(12),
+            minWidth: sw(90),
+            justifyContent: 'center',
+        },
+        tierPillActive: {
+            backgroundColor: colors.accent,
+            borderColor: colors.accent,
+        },
+        tierLabel: {
+            ...Typography.body,
+            fontFamily: FontFamily.semiBold,
             color: colors.primaryText,
-            marginBottom: Spacing.xs,
+        },
+        tierLabelActive: {
+            color: colors.accentText,
+        },
+        tierCount: {
+            backgroundColor: 'rgba(255,255,255,0.06)',
+            paddingHorizontal: 8,
+            paddingVertical: 2,
+            borderRadius: BorderRadius.full,
+        },
+        tierCountActive: {
+            backgroundColor: 'rgba(0,0,0,0.1)',
+        },
+        tierCountText: {
+            ...Typography.captionSmall,
+            color: colors.secondaryText,
+        },
+        tierCountTextActive: {
+            color: 'rgba(0,0,0,0.5)',
+        },
+        existingBadge: {
+            backgroundColor: 'rgba(0,0,0,0.55)',
+            paddingHorizontal: 6,
+            paddingVertical: 2,
+            borderRadius: BorderRadius.full,
+        },
+        existingBadgeText: {
+            ...Typography.overline,
+            color: '#FFFFFF',
+        },
+
+        // ── Step 2: Subjects ──────────────────────────────────────────────
+        searchContainer: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: colors.card2,
+            borderRadius: BorderRadius.sm,
+            marginHorizontal: Spacing.lg,
+            paddingHorizontal: sw(14),
+            height: sh(42),
+            gap: sw(10),
+        },
+        searchInput: {
+            flex: 1,
+            ...Typography.bodySmall,
+            color: colors.primaryText,
+            paddingVertical: 0,
+        },
+        tierTabsScroll: {
+            flexGrow: 0,
+        },
+        tierTabsContent: {
+            paddingHorizontal: Spacing.lg,
+            paddingVertical: 10,
+            gap: 8,
+        },
+        tierTab: {
+            paddingHorizontal: sw(14),
+            paddingVertical: sh(6),
+            borderRadius: BorderRadius.full,
+            backgroundColor: colors.card2,
+            borderWidth: 1.5,
+            borderColor: 'transparent',
+        },
+        tierTabActive: {
+            backgroundColor: 'transparent',
+            borderColor: colors.accent,
+        },
+        tierTabText: {
+            ...Typography.caption,
+            color: colors.secondaryText,
+        },
+        tierTabTextActive: {
+            color: colors.primaryText,
+        },
+        subjectsScroll: {
+            flex: 1,
+        },
+        subjectsContent: {
+            paddingHorizontal: Spacing.lg,
+            paddingBottom: Spacing.sm,
+        },
+        sectionLabel: {
+            ...Typography.overline,
+            color: colors.gray,
+            paddingTop: 10,
+            paddingBottom: 6,
+        },
+        listCard: {
+            backgroundColor: colors.card,
+            borderRadius: BorderRadius.md,
+            borderWidth: 1,
+            borderColor: colors.border,
+            overflow: 'hidden',
+            marginBottom: 4,
+        },
+        row: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingVertical: sh(12),
+            paddingHorizontal: sw(14),
+            gap: sw(12),
+        },
+        rowActive: {
+            backgroundColor: `${colors.accent}10`,
+        },
+        rowRemoving: {
+            backgroundColor: `${colors.destructiveRed}08`,
+        },
+        rowBorder: {
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: colors.border,
+        },
+        checkbox: {
+            width: ms(20, 0.3),
+            height: ms(20, 0.3),
+            borderRadius: ms(6),
+            borderWidth: 1.5,
+            borderColor: colors.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+        checkboxSelected: {
+            backgroundColor: colors.primaryText,
+            borderColor: colors.primaryText,
+        },
+        checkboxRemoving: {
+            borderColor: colors.destructiveRed,
+            backgroundColor: 'transparent',
+        },
+        rowName: {
+            flex: 1,
+            ...Typography.bodySmall,
+            color: colors.primaryText,
+        },
+        rowNameSelected: {
+            fontFamily: FontFamily.semiBold,
+        },
+        rowNameRemoving: {
+            color: colors.secondaryText,
+            textDecorationLine: 'line-through',
+        },
+        rowCode: {
+            ...Typography.captionSmall,
+            color: colors.secondaryText,
+        },
+        existingTag: {
+            backgroundColor: `${colors.accent}20`,
+            paddingHorizontal: 6,
+            paddingVertical: 1,
+            borderRadius: 4,
+        },
+        existingTagText: {
+            ...Typography.overline,
+            color: colors.accent,
         },
         emptyText: {
-            ...Typography.body,
-            color: colors.secondaryText,
+            ...Typography.bodySmall,
             textAlign: 'center',
+            paddingVertical: 40,
+            color: colors.secondaryText,
         },
-        sectionsScroll: {
-            flex: 1,
+
+        // ── Step 3: Review ────────────────────────────────────────────────
+        reviewContent: {
+            paddingBottom: Spacing.lg,
+            gap: sh(20),
         },
-        sectionsContent: {
-            paddingHorizontal: Spacing.lg,
-            paddingTop: Spacing.xs,
-            paddingBottom: Spacing.sm,
-            gap: Spacing.sm,
+        reviewSection: {
+            gap: sh(8),
         },
-        sectionCard: {
+        reviewSectionHeader: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: sw(6),
+        },
+        reviewSectionTitle: {
+            ...Typography.bodySmall,
+            fontFamily: FontFamily.semiBold,
+            color: colors.primaryText,
+        },
+        reviewCard: {
             backgroundColor: colors.card,
             borderRadius: BorderRadius.md,
             borderWidth: 1,
             borderColor: colors.border,
             overflow: 'hidden',
         },
-        sectionHeader: {
+        reviewCardDanger: {
+            borderColor: `${colors.destructiveRed}40`,
+        },
+        reviewRow: {
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            paddingVertical: Spacing.md,
-            paddingHorizontal: Spacing.md,
+            paddingVertical: sh(12),
+            paddingHorizontal: sw(14),
         },
-        sectionHeaderLeft: {
+        reviewRowName: {
+            ...Typography.bodySmall,
+            color: colors.primaryText,
             flex: 1,
-            marginRight: Spacing.sm,
         },
-        sectionTitle: {
-            ...Typography.bodyBold,
-            color: colors.primaryText,
-            marginBottom: 4,
+        reviewRowNameRemoved: {
+            textDecorationLine: 'line-through',
+            color: colors.destructiveRed,
         },
-        sectionBadges: {
-            flexDirection: 'row',
-            gap: 6,
-        },
-        countBadge: {
-            backgroundColor: colors.border,
-            borderRadius: 999,
-            paddingHorizontal: 8,
-            paddingVertical: 2,
-        },
-        countBadgeText: {
-            ...Typography.caption,
-            color: colors.primaryText,
-        },
-        selectedBadge: {
-            backgroundColor: `${colors.accent}20`,
-        },
-        selectedBadgeText: {
-            ...Typography.caption,
-            color: colors.accent,
-        },
-        subjectList: {
-            maxHeight: 300,
-            borderTopWidth: 1,
-            borderTopColor: colors.border,
-        },
-        subjectRow: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            paddingVertical: 14,
-            paddingHorizontal: Spacing.md,
-            borderBottomWidth: 1,
-            borderBottomColor: colors.border,
-        },
-        subjectRowActive: {
-            backgroundColor: `${colors.accent}14`,
-            borderLeftWidth: 3,
-            borderLeftColor: colors.accent,
-        },
-        subjectInfo: {
-            flex: 1,
-            marginRight: Spacing.md,
-        },
-        subjectName: {
-            ...Typography.body,
-            color: colors.primaryText,
-        },
-        subjectMeta: {
-            ...Typography.caption,
+        reviewRowTier: {
+            ...Typography.captionSmall,
             color: colors.secondaryText,
-            marginTop: 2,
         },
-        checkCircle: {
-            width: 20,
-            height: 20,
-            borderRadius: 10,
-            backgroundColor: colors.accent,
-            alignItems: 'center',
-            justifyContent: 'center',
+        warningBox: {
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: sw(8),
+            backgroundColor: '#F59E0B15',
+            borderRadius: BorderRadius.sm,
+            padding: Spacing.md,
         },
+        warningText: {
+            flex: 1,
+            ...Typography.caption,
+            color: WARNING_COLOR,
+        },
+        unchangedText: {
+            ...Typography.body,
+            color: colors.secondaryText,
+            textAlign: 'center',
+            paddingVertical: Spacing.md,
+        },
+
+        // ── Shared ────────────────────────────────────────────────────────
         footer: {
             paddingHorizontal: Spacing.lg,
-            paddingTop: Spacing.sm,
-            paddingBottom: Spacing.lg,
+            paddingVertical: Spacing.md,
             backgroundColor: colors.offWhite,
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
         },
         button: {
             backgroundColor: colors.accent,
             borderRadius: BorderRadius.md,
-            height: 56,
+            height: sh(56),
+            flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
+            gap: Spacing.xs,
         },
         buttonDisabled: {
             opacity: 0.35,

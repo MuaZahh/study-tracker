@@ -8,7 +8,7 @@ import {CaretLeft, Trash, Copy, Clock, Lightning} from 'phosphor-react-native';
 import { perf, PerfEntry } from '@/src/lib/perf';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
-import { ms } from '@/src/constants/responsive';
+import { sw, sh, ms } from '@/src/constants/responsive';
 
 const CATEGORY_COLORS: Record<string, string> = {
     nav: '#2F7CF6',
@@ -130,6 +130,8 @@ export default function PerformanceScreen() {
                 data={[null, ...categories]}
                 keyExtractor={(item) => item ?? 'all'}
                 showsHorizontalScrollIndicator={false}
+                bounces={false}
+                overScrollMode="never"
                 contentContainerStyle={styles.chipRow}
                 renderItem={({ item: cat }) => {
                     const isActive = cat === filter;
@@ -160,6 +162,8 @@ export default function PerformanceScreen() {
                 data={filteredEntries}
                 keyExtractor={(item) => String(item.id)}
                 renderItem={renderEntry}
+                bounces={false}
+                overScrollMode="never"
                 contentContainerStyle={styles.listContent}
                 ListEmptyComponent={
                     <View style={styles.emptyContainer}>
@@ -183,12 +187,12 @@ const createStyles = (colors: ThemeColors) =>
         header: {
             flexDirection: 'row',
             alignItems: 'center',
-            paddingHorizontal: Spacing.sm,
+            paddingHorizontal: Spacing.md,
             paddingVertical: Spacing.sm,
         },
         backBtn: {
-            width: 40,
-            height: 40,
+            width: ms(44),
+            height: ms(44),
             alignItems: 'center',
             justifyContent: 'center',
         },
@@ -199,11 +203,11 @@ const createStyles = (colors: ThemeColors) =>
         },
         headerActions: {
             flexDirection: 'row',
-            gap: 4,
+            gap: sw(4),
         },
         headerBtn: {
-            width: 40,
-            height: 40,
+            width: ms(40, 0.3),
+            height: ms(40, 0.3),
             alignItems: 'center',
             justifyContent: 'center',
         },
@@ -216,7 +220,7 @@ const createStyles = (colors: ThemeColors) =>
         summaryItem: {
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 4,
+            gap: sw(4),
         },
         summaryVal: {
             ...Typography.caption,
@@ -225,11 +229,11 @@ const createStyles = (colors: ThemeColors) =>
         chipRow: {
             paddingHorizontal: Spacing.md,
             paddingBottom: Spacing.sm,
-            gap: 6,
+            gap: sw(6),
         },
         chip: {
-            paddingHorizontal: 12,
-            paddingVertical: 6,
+            paddingHorizontal: sw(12),
+            paddingVertical: sh(6),
             borderRadius: BorderRadius.full,
             borderWidth: 1,
             borderColor: colors.border,
@@ -241,18 +245,18 @@ const createStyles = (colors: ThemeColors) =>
         },
         listContent: {
             paddingHorizontal: Spacing.md,
-            paddingBottom: 120,
+            paddingBottom: sh(120),
         },
         entry: {
             backgroundColor: colors.card,
             borderRadius: BorderRadius.sm,
             padding: Spacing.sm + 2,
-            marginBottom: 6,
+            marginBottom: sh(6),
         },
         entryHeader: {
             flexDirection: 'row',
             justifyContent: 'space-between',
-            marginBottom: 2,
+            marginBottom: sh(2),
         },
         entryCat: {
             ...Typography.overline,
@@ -268,8 +272,8 @@ const createStyles = (colors: ThemeColors) =>
         durationBadge: {
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 4,
-            marginTop: 2,
+            gap: sw(4),
+            marginTop: sh(2),
         },
         durationText: {
             ...Typography.captionSmall,
@@ -278,12 +282,12 @@ const createStyles = (colors: ThemeColors) =>
         entryDetail: {
             ...Typography.caption,
             color: colors.secondaryText,
-            marginTop: 2,
+            marginTop: sh(2),
         },
         emptyContainer: {
             alignItems: 'center',
             justifyContent: 'center',
-            paddingTop: 60,
+            paddingTop: sh(60),
         },
         emptyText: {
             ...Typography.body,
@@ -292,6 +296,6 @@ const createStyles = (colors: ThemeColors) =>
         emptySubtext: {
             ...Typography.caption,
             color: colors.secondaryText,
-            marginTop: 4,
+            marginTop: sh(4),
         },
     });

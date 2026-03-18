@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { Text, View, StyleSheet, ActivityIndicator, ScrollView, useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
+import { Text, View, StyleSheet, ScrollView, TouchableOpacity, useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
@@ -8,7 +8,7 @@ import { ScreenBackground } from '@/src/components/common/ScreenBackground';
 import { CalendarStrip } from '@/src/components/home/CalendarStrip';
 import { RevisionCard, RevisionCardHeader, type RevisionItem } from '@/src/components/home/RevisionCard';
 import { WeeklyAnalyticsCard } from '@/src/components/home/WeeklyAnalyticsCard';
-import { InsightCard } from '@/src/components/home/InsightCard';
+// TodaysPlanCard + InsightsDashboardCard moved to Settings
 import { AddSubjectModal } from '@/src/components/home/AddSubjectModal';
 import { EditSubjectModal } from '@/src/components/home/ManageSubjectModal';
 import type { EditSubjectUpdates } from '@/src/components/home/ManageSubjectModal';
@@ -16,17 +16,18 @@ import { useFAB } from '@/src/components/common/FABContext';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useBoot } from '@/src/lib/BootContext';
-import { Typography, FontFamily, ThemeColors } from '@/src/constants/theme';
+import { Typography, ThemeColors, BorderRadius } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 import { resolveSubjectAccent } from '@/src/constants/subjectColors';
 import type { Subject, StudySession } from '@/src/types/database';
 import { cacheInvalidate, cacheHas, cacheGet, cacheSet, cacheUpdate, onCacheUpdate } from '@/src/lib/dataCache';
 import type { HomeData } from '@/src/lib/bootPreloader';
-import type { CrossSubjectInsight } from '@/src/lib/crossSubjectInsights';
+// CrossSubjectInsight type no longer needed on home screen
 import type { TimerSession } from '@/src/types/database';
 import { todayLocal } from '@/src/lib/dates';
 import * as db from '@/src/services/supabaseService';
 import { perf } from '@/src/lib/perf';
+import { HomeSkeleton } from '@/src/components/common/Skeleton';
 
 const PAGER_PAGES = ['revisions', 'analytics'] as const;
 
@@ -60,7 +61,7 @@ export default function HomeScreen() {
   const [allSessions, setAllSessions] = useState<StudySession[]>([]);
   const [weeklyStats, setWeeklyStats] = useState({ revisionsCompleted: 0, revisionsTotal: 0, daysActive: 0, studyTimeSeconds: 0 });
   const [streak, setStreak] = useState(0);
-  const [activeInsight, setActiveInsight] = useState<CrossSubjectInsight | null>(null);
+  // activeInsight removed — InsightsDashboardCard replaces InsightCard
 
   // Build revisions for a given date from allSessions
   const buildRevisionsForDate = useCallback((sessions: StudySession[], date: string): RevisionItem[] => {
@@ -99,7 +100,7 @@ export default function HomeScreen() {
     setTodayRevisions(bootData.todayRevisions);
     setWeeklyStats(bootData.weeklyStats);
     setStreak(bootData.streak);
-    setActiveInsight(bootData.activeInsight);
+    // activeInsight no longer needed — InsightsDashboardCard replaces InsightCard
   }, [bootData]);
 
   // Revisions for the selected date
@@ -114,7 +115,6 @@ export default function HomeScreen() {
       setTodayRevisions([]);
       setWeeklyStats({ revisionsCompleted: 0, revisionsTotal: 0, daysActive: 0, studyTimeSeconds: 0 });
       setStreak(0);
-      setActiveInsight(null);
     }
   }, [subjects, subjectsLoading]);
 
@@ -382,6 +382,7 @@ export default function HomeScreen() {
     try {
       await addSubject(name, iconName, colorIndex, customColor);
       setModalVisible(false);
+      reboot();
     } catch (error) {
       console.error('Failed to add subject:', error);
     }
@@ -403,7 +404,7 @@ export default function HomeScreen() {
     setEditingSubject(null);
   };
 
-  const isLoading = !bootReady || (subjectsLoading && subjects.length === 0);
+  const isLoading = !bootReady || subjectsLoading || (subjects.length > 0 && !bootData);
 
   const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const offsetX = e.nativeEvent.contentOffset.x;
@@ -416,9 +417,7 @@ export default function HomeScreen() {
     <ScreenBackground>
       <SafeAreaView style={styles.container} edges={['top']}>
         {isLoading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={colors.accent} />
-          </View>
+          <HomeSkeleton />
         ) : (
           <ScrollView
             ref={scrollRef}
@@ -477,31 +476,22 @@ export default function HomeScreen() {
               </View>
             </ScrollView>
 
-            {/* Pagination dots */}
+            {/* Pagination dots — tappable */}
             <View style={styles.dotsRow}>
               {PAGER_PAGES.map((_, i) => (
-                <View
+                <TouchableOpacity
                   key={i}
-                  style={currentPage === i ? styles.dotActive : styles.dotInactive}
-                />
+                  onPress={() => {
+                    pagerRef.current?.scrollTo({ x: i * snapInterval, animated: true });
+                    setCurrentPage(i);
+                  }}
+                  hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+                  activeOpacity={0.7}
+                >
+                  <View style={currentPage === i ? styles.dotActive : styles.dotInactive} />
+                </TouchableOpacity>
               ))}
             </View>
-
-            {/* Insights */}
-            <InsightCard
-              insight={activeInsight}
-              onPress={() => {
-                if (!activeInsight) return;
-                if (activeInsight.actionType === 'navigate_subject' || activeInsight.actionType === 'navigate_insights') {
-                  const subjectId = activeInsight.actionPayload?.subjectId;
-                  if (subjectId) router.push(`/(tabs)/(home)/subject/${subjectId}`);
-                } else if (activeInsight.actionType === 'show_revisions') {
-                  setCurrentPage(0);
-                  pagerRef.current?.scrollTo({ x: 0, animated: true });
-                  scrollRef.current?.scrollTo({ y: 0, animated: true });
-                }
-              }}
-            />
 
             {/* Bottom spacer for tab bar */}
             <View style={{ height: sh(120) }} />
@@ -550,8 +540,8 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: sw(4),
-      backgroundColor: colors.offWhite,
-      borderRadius: ms(14),
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.md,
       paddingVertical: sh(6),
       paddingHorizontal: sw(10),
     },
@@ -563,6 +553,7 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
+      backgroundColor: colors.offWhite,
     },
     sectionHeader: {
       marginBottom: sh(14),
@@ -580,14 +571,14 @@ const createStyles = (colors: ThemeColors) =>
     dotActive: {
       width: ms(7),
       height: ms(7),
-      borderRadius: ms(3.5),
+      borderRadius: BorderRadius.full,
       backgroundColor: colors.accent,
     },
     dotInactive: {
       width: ms(7),
       height: ms(7),
-      borderRadius: ms(3.5),
+      borderRadius: BorderRadius.full,
       borderWidth: 1.5,
-      borderColor: colors.grayDark,
+      borderColor: colors.secondaryText,
     },
   });

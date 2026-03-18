@@ -4,19 +4,29 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import {CaretLeft} from 'phosphor-react-native';
+import { CaretLeft } from 'phosphor-react-native';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
-import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
-import { ms } from '@/src/constants/responsive';
+import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { ms, sh } from '@/src/constants/responsive';
+
+function toUserMessage(error: unknown): string {
+  const msg = error instanceof Error ? error.message : String(error);
+  if (msg.includes('Invalid login credentials')) return 'Incorrect email or password.';
+  if (msg.includes('Email not confirmed')) return 'Please verify your email before signing in.';
+  if (msg.includes('User already registered')) return 'An account with this email already exists.';
+  if (msg.includes('Password should be')) return 'Password does not meet requirements.';
+  if (msg.includes('row-level security')) return 'Something went wrong. Please try again.';
+  return 'Something went wrong. Please try again.';
+}
 
 export default function EditProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -40,7 +50,7 @@ export default function EditProfileScreen() {
       alert('Saved', 'Profile updated successfully.');
       router.back();
     } catch (error: any) {
-      alert('Error', error.message ?? 'Failed to update profile.');
+      alert('Error', toUserMessage(error));
     } finally {
       setLoading(false);
     }
@@ -49,37 +59,51 @@ export default function EditProfileScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { paddingTop: insets.top }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <CaretLeft size={24} color={colors.primaryText} />
         </TouchableOpacity>
-        <Text style={styles.title}>Edit Profile</Text>
+        <Text style={styles.headerTitle}>Edit Profile</Text>
         <View style={styles.backButton} />
       </View>
 
-      {/* Form */}
-      <View style={styles.form}>
-        <Text style={styles.label}>Name</Text>
-        <TextInput
-          style={styles.input}
-          value={name}
-          onChangeText={setName}
-          maxLength={30}
-          placeholder="Enter your name"
-          placeholderTextColor={colors.secondaryText}
-        />
-        <Text style={styles.charCount}>{name.length}/30</Text>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        overScrollMode="never"
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Name field */}
+        <Text style={styles.sectionLabel}>NAME</Text>
+        <View style={styles.card}>
+          <View style={styles.fieldRow}>
+            <TextInput
+              style={styles.input}
+              value={name}
+              onChangeText={setName}
+              maxLength={30}
+              placeholder="Enter your name"
+              placeholderTextColor={colors.gray}
+            />
+          </View>
+        </View>
+        <Text style={styles.hint}>{name.length}/30 characters</Text>
 
-        <Text style={styles.label}>Email</Text>
-        <TextInput
-          style={[styles.input, styles.inputDisabled]}
-          value={user?.email ?? ''}
-          editable={false}
-        />
+        {/* Email field (read-only) */}
+        <Text style={styles.sectionLabel}>EMAIL</Text>
+        <View style={styles.card}>
+          <View style={styles.fieldRow}>
+            <Text style={styles.readOnlyValue}>{user?.email ?? ''}</Text>
+          </View>
+        </View>
+        <Text style={styles.hint}>Email cannot be changed</Text>
 
+        {/* Save button */}
         <TouchableOpacity
           style={[styles.saveButton, loading && styles.saveButtonDisabled]}
           onPress={handleSave}
@@ -92,7 +116,7 @@ export default function EditProfileScreen() {
             <Text style={styles.saveButtonText}>Save</Text>
           )}
         </TouchableOpacity>
-      </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -116,46 +140,59 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    title: {
+    headerTitle: {
       ...Typography.h2,
       color: colors.primaryText,
       textAlign: 'center',
       flex: 1,
     },
-    form: {
-      paddingHorizontal: Spacing.md,
-      paddingTop: Spacing.lg,
+    scrollView: {
+      flex: 1,
     },
-    label: {
-      ...Typography.bodySmall,
-      color: colors.primaryText,
+    scrollContent: {
+      paddingHorizontal: Spacing.md,
+      paddingBottom: sh(120),
+    },
+
+    // Section labels
+    sectionLabel: {
+      ...Typography.overline,
+      color: colors.gray,
+      marginTop: Spacing.lg,
       marginBottom: Spacing.xs,
+    },
+
+    // Card-grouped fields
+    card: {
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.md,
+    },
+    fieldRow: {
+      paddingHorizontal: Spacing.md,
+      paddingVertical: Spacing.smd,
     },
     input: {
-      backgroundColor: colors.card,
-      borderRadius: BorderRadius.sm,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: Spacing.md,
       ...Typography.body,
       color: colors.primaryText,
-      marginBottom: Spacing.xs,
+      padding: 0,
     },
-    charCount: {
-      ...Typography.caption,
+    readOnlyValue: {
+      ...Typography.body,
       color: colors.secondaryText,
-      textAlign: 'right',
-      marginBottom: Spacing.sm,
     },
-    inputDisabled: {
-      opacity: 0.5,
+    hint: {
+      ...Typography.captionSmall,
+      color: colors.gray,
+      marginTop: Spacing.xs,
     },
+
+    // Save button
     saveButton: {
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.md,
       paddingVertical: Spacing.md,
       alignItems: 'center',
-      marginTop: Spacing.sm,
+      marginTop: Spacing.xl,
     },
     saveButtonDisabled: {
       opacity: 0.6,

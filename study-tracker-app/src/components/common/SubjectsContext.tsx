@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef, ReactNode } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { SecureStorage } from '@/src/lib/secureStorage';
 import { Subject } from '@/src/types/database';
 import { supabase } from '@/src/lib/supabase';
 import * as db from '@/src/services/supabaseService';
@@ -26,7 +26,7 @@ const SubjectsContext = createContext<SubjectsContextType>({
 export const useSubjects = () => useContext(SubjectsContext);
 
 function persistSubjects(data: Subject[]) {
-  AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => { });
+  SecureStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => { });
 }
 
 export function SubjectsProvider({ children }: { children: ReactNode }) {
@@ -34,18 +34,21 @@ export function SubjectsProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const hasFetchedRef = useRef(false);
 
-  // Restore from AsyncStorage on mount (instant, no network)
+  // Restore from SecureStorage on mount (instant, no network)
   useEffect(() => {
     perf.start('subjects:asyncStorage');
-    AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
+    SecureStorage.getItem(STORAGE_KEY).then((raw) => {
       perf.end('subjects:asyncStorage');
       if (raw) {
         try {
           const cached = JSON.parse(raw) as Subject[];
           setSubjects(cached);
-          setLoading(false);
         } catch { }
       }
+      // Always unblock loading — even with no cache, boot preloader can proceed
+      setLoading(false);
+    }).catch(() => {
+      setLoading(false);
     });
   }, []);
 
@@ -56,7 +59,14 @@ export function SubjectsProvider({ children }: { children: ReactNode }) {
       setSubjects((prev) => {
         const isSame =
           prev.length === data.length &&
-          prev.every((s, i) => s.id === data[i].id && s.name === data[i].name && s.sort_order === data[i].sort_order);
+          prev.every((s, i) =>
+            s.id === data[i].id &&
+            s.name === data[i].name &&
+            s.sort_order === data[i].sort_order &&
+            s.icon_name === data[i].icon_name &&
+            s.color_index === data[i].color_index &&
+            s.custom_color === data[i].custom_color
+          );
         if (isSame) return prev;
         persistSubjects(data);
         return data;

@@ -1,160 +1,253 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  ReactNode,
+} from 'react';
 import { Platform } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import Purchases from 'react-native-purchases';
-import { supabase } from '@/src/lib/supabase';
+import Constants from 'expo-constants';
 import { useAuth } from './AuthContext';
+import { supabase } from '@/src/lib/supabase';
 
-// TODO: Replace with your real RevenueCat API keys
-const REVENUECAT_IOS_KEY = 'appl_XXXXX';
-const REVENUECAT_ANDROID_KEY = 'test_sRkLHblfqwWPYjTlgDouONxIhoo';
+const FREE_GENERATION_LIMIT = 5;
 
-const AD_FREE_STORAGE_KEY = 'subscription:adFree';
-const ENTITLEMENT_ID = 'ad_free';
+const IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? '';
+const ANDROID_KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY ?? '';
 
-// Skip RevenueCat if keys are placeholders or test keys (avoids native crashes in release builds)
-const RC_API_KEY = Platform.OS === 'ios' ? REVENUECAT_IOS_KEY : REVENUECAT_ANDROID_KEY;
-const RC_ENABLED = !RC_API_KEY.includes('XXXXX') && !RC_API_KEY.startsWith('test_');
+const PRODUCT_IDS = {
+  credits50: 'ai_credits_50',
+  credits100: 'ai_credits_100',
+  insights: 'unlock_insights',
+} as const;
+
+type CreditPack = '50' | '100';
 
 interface SubscriptionContextType {
-  isAdFree: boolean;
-  purchaseRemoveAds: () => Promise<void>;
-  restorePurchases: () => Promise<boolean>;
-  devToggleAdFree?: () => void;
+  aiCredits: number;
+  hasInsights: boolean;
+  freeGenerationsUsed: number;
+  freeGenerationsRemaining: number;
+  purchaseCredits: (pack: CreditPack) => Promise<void>;
+  purchaseInsights: () => Promise<void>;
+  restorePurchases: () => Promise<void>;
+  refreshCredits: () => Promise<void>;
 }
 
 const SubscriptionContext = createContext<SubscriptionContextType>({
-  isAdFree: false,
-  purchaseRemoveAds: async () => {},
-  restorePurchases: async () => false,
+  aiCredits: 0,
+  hasInsights: false,
+  freeGenerationsUsed: 0,
+  freeGenerationsRemaining: FREE_GENERATION_LIMIT,
+  purchaseCredits: async () => {},
+  purchaseInsights: async () => {},
+  restorePurchases: async () => {},
+  refreshCredits: async () => {},
 });
 
-export function SubscriptionProvider({ children }: { children: React.ReactNode }) {
+export const useSubscription = () => useContext(SubscriptionContext);
+
+/**
+ * Try to import and configure RevenueCat.
+ * Returns null if the SDK is unavailable (e.g. Expo Go).
+ */
+async function getRevenueCat() {
+  try {
+    const Purchases = (await import('react-native-purchases')).default;
+    return Purchases;
+  } catch {
+    return null;
+  }
+}
+
+async function configureRevenueCat(userId: string): Promise<void> {
+  // Skip RevenueCat entirely in Expo Go — native store is not available
+  const isExpoGo = Constants.appOwnership === 'expo';
+  if (isExpoGo) return;
+
+  const Purchases = await getRevenueCat();
+  if (!Purchases) return;
+
+  try {
+    const apiKey = Platform.OS === 'ios' ? IOS_KEY : ANDROID_KEY;
+    if (!apiKey) return;
+    Purchases.configure({ apiKey });
+    await Purchases.logIn(userId);
+  } catch (err) {
+    if (__DEV__) console.warn('[Subscription] RevenueCat configure failed:', err);
+  }
+}
+
+export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const [isAdFree, setIsAdFree] = useState(false);
-  const configuredRef = useRef(false);
+  const [aiCredits, setAiCredits] = useState(0);
+  const [hasInsights, setHasInsights] = useState(false);
+  const [freeGenerationsUsed, setFreeGenerationsUsed] = useState(0);
 
-  // Check if user has the ad_free entitlement and return the result
-  const checkEntitlements = useCallback(async (): Promise<boolean> => {
-    if (!RC_ENABLED) return false;
+  const freeGenerationsRemaining = Math.max(
+    0,
+    FREE_GENERATION_LIMIT - freeGenerationsUsed,
+  );
+
+  // Fetch profile credits & insights from Supabase
+  const fetchProfile = useCallback(async () => {
+    if (!user) return;
     try {
-      const customerInfo = await Purchases.getCustomerInfo();
-      const entitlement = customerInfo.entitlements.active[ENTITLEMENT_ID];
-      const hasEntitlement = !!entitlement;
-      setIsAdFree(hasEntitlement);
-      AsyncStorage.setItem(AD_FREE_STORAGE_KEY, JSON.stringify(hasEntitlement)).catch(() => {});
-
-      // Sync to Supabase if user has the entitlement
-      if (hasEntitlement && user) {
-        supabase.from('profiles').update({ is_ad_free: true }).eq('id', user.id).then();
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('ai_credits, has_insights')
+        .eq('id', user.id)
+        .single();
+      if (error) {
+        if (__DEV__) console.warn('[Subscription] fetchProfile error:', error.message);
+        return;
       }
-      return hasEntitlement;
-    } catch {
-      return false;
+      if (data) {
+        setAiCredits(data.ai_credits ?? 0);
+        setHasInsights(data.has_insights ?? false);
+      }
+    } catch (err) {
+      if (__DEV__) console.warn('[Subscription] fetchProfile failed:', err);
     }
   }, [user]);
 
-  // On mount: restore from AsyncStorage (instant), then configure RevenueCat once
+  // Count free generations this month
+  const fetchFreeGenerations = useCallback(async () => {
+    if (!user) return;
+    try {
+      const now = new Date();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+      const { count, error } = await supabase
+        .from('ai_generations')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .gte('created_at', monthStart);
+      if (error) {
+        if (__DEV__) console.warn('[Subscription] fetchFreeGenerations error:', error.message);
+        return;
+      }
+      setFreeGenerationsUsed(count ?? 0);
+    } catch (err) {
+      if (__DEV__) console.warn('[Subscription] fetchFreeGenerations failed:', err);
+    }
+  }, [user]);
+
+  // Initialize RevenueCat + fetch data on mount
   useEffect(() => {
-    let cancelled = false;
+    if (!user) return;
+    configureRevenueCat(user.id);
+    fetchProfile();
+    fetchFreeGenerations();
+  }, [user, fetchProfile, fetchFreeGenerations]);
 
-    const init = async () => {
-      // 1. Restore from local cache
+  const refreshCredits = useCallback(async () => {
+    await Promise.all([fetchProfile(), fetchFreeGenerations()]);
+  }, [fetchProfile, fetchFreeGenerations]);
+
+  const purchaseCredits = useCallback(
+    async (pack: CreditPack) => {
+      const Purchases = await getRevenueCat();
+      if (!Purchases) {
+        throw new Error('Purchases unavailable in Expo Go');
+      }
+      const productId =
+        pack === '50' ? PRODUCT_IDS.credits50 : PRODUCT_IDS.credits100;
       try {
-        const cached = await AsyncStorage.getItem(AD_FREE_STORAGE_KEY);
-        if (cached !== null && !cancelled) {
-          setIsAdFree(JSON.parse(cached));
-        }
-      } catch {}
-
-      // 2. Initialize RevenueCat — configure only once, then use logIn for user changes
-      if (RC_ENABLED) {
-        try {
-          if (!configuredRef.current) {
-            await Purchases.configure({ apiKey: RC_API_KEY, appUserID: user?.id });
-            configuredRef.current = true;
-          } else if (user?.id) {
-            await Purchases.logIn(user.id);
+        await Purchases.purchaseProduct(productId);
+        const creditAmount = pack === '50' ? 50 : 100;
+        // Update Supabase profile after successful purchase
+        if (user) {
+          const { error } = await supabase
+            .from('profiles')
+            .update({ ai_credits: aiCredits + creditAmount })
+            .eq('id', user.id);
+          if (error) {
+            if (__DEV__) console.warn('[Subscription] update credits error:', error.message);
           }
-        } catch {}
+        }
+        setAiCredits((prev) => prev + creditAmount);
+      } catch (err: any) {
+        // User cancelled — not an error
+        if (err?.userCancelled) return;
+        throw err;
       }
+    },
+    [user, aiCredits],
+  );
 
-      // 3. Check entitlements from RevenueCat, fall back to Supabase
-      if (!cancelled) {
-        const hasEntitlement = await checkEntitlements();
-
-        // If RevenueCat says no (e.g. different Google account), check Supabase
-        if (!hasEntitlement && user) {
-          try {
-            const { data } = await supabase
-              .from('profiles')
-              .select('is_ad_free')
-              .eq('id', user.id)
-              .single();
-            if (data?.is_ad_free && !cancelled) {
-              setIsAdFree(true);
-              AsyncStorage.setItem(AD_FREE_STORAGE_KEY, JSON.stringify(true)).catch(() => {});
-            }
-          } catch {}
+  const purchaseInsights = useCallback(async () => {
+    const Purchases = await getRevenueCat();
+    if (!Purchases) {
+      throw new Error('Purchases unavailable in Expo Go');
+    }
+    try {
+      await Purchases.purchaseProduct(PRODUCT_IDS.insights);
+      if (user) {
+        const { error } = await supabase
+          .from('profiles')
+          .update({ has_insights: true })
+          .eq('id', user.id);
+        if (error) {
+          if (__DEV__) console.warn('[Subscription] update insights error:', error.message);
         }
       }
-    };
+      setHasInsights(true);
+    } catch (err: any) {
+      if (err?.userCancelled) return;
+      throw err;
+    }
+  }, [user]);
 
-    if (user) {
-      init();
-    } else {
-      setIsAdFree(false);
-      AsyncStorage.removeItem(AD_FREE_STORAGE_KEY).catch(() => {});
-      // Log out from RevenueCat so the next user starts fresh
-      if (RC_ENABLED && configuredRef.current) {
-        Purchases.logOut().catch(() => {});
+  const restorePurchases = useCallback(async () => {
+    const Purchases = await getRevenueCat();
+    if (!Purchases) {
+      throw new Error('Purchases unavailable in Expo Go');
+    }
+    try {
+      const customerInfo = await Purchases.restorePurchases();
+      const entitlements = customerInfo?.entitlements?.active ?? {};
+      // Sync any restored entitlements back to Supabase
+      if (user) {
+        const updates: Record<string, unknown> = {};
+        if (entitlements['insights']) {
+          updates['has_insights'] = true;
+          setHasInsights(true);
+        }
+        if (Object.keys(updates).length > 0) {
+          await supabase.from('profiles').update(updates).eq('id', user.id);
+        }
       }
+      // Refresh credits from server to pick up any credit packs
+      await fetchProfile();
+    } catch (err: any) {
+      if (err?.userCancelled) return;
+      throw err;
     }
-
-    return () => { cancelled = true; };
-  }, [user, checkEntitlements]);
-
-  const purchaseRemoveAds = useCallback(async () => {
-    if (!RC_ENABLED) throw new Error('Purchases not configured');
-    const offerings = await Purchases.getOfferings();
-    const pkg = offerings.current?.availablePackages[0];
-    if (!pkg) throw new Error('No package available');
-
-    await Purchases.purchasePackage(pkg);
-
-    // Verify the entitlement is actually active after purchase
-    await checkEntitlements();
-
-    // Sync to Supabase
-    if (user) {
-      supabase.from('profiles').update({ is_ad_free: true }).eq('id', user.id).then();
-    }
-  }, [user, checkEntitlements]);
-
-  const restorePurchases = useCallback(async (): Promise<boolean> => {
-    if (!RC_ENABLED) return false;
-    await Purchases.restorePurchases();
-    const result = await checkEntitlements();
-    return result;
-  }, [checkEntitlements]);
-
-  // Dev-only toggle to simulate ad-free state without a real purchase
-  const devToggleAdFree = useCallback(() => {
-    setIsAdFree((prev) => {
-      const next = !prev;
-      AsyncStorage.setItem(AD_FREE_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
-      return next;
-    });
-  }, []);
+  }, [user, fetchProfile]);
 
   const value = useMemo(
     () => ({
-      isAdFree,
-      purchaseRemoveAds,
+      aiCredits,
+      hasInsights,
+      freeGenerationsUsed,
+      freeGenerationsRemaining,
+      purchaseCredits,
+      purchaseInsights,
       restorePurchases,
-      ...(__DEV__ ? { devToggleAdFree } : {}),
+      refreshCredits,
     }),
-    [isAdFree, purchaseRemoveAds, restorePurchases, devToggleAdFree]
+    [
+      aiCredits,
+      hasInsights,
+      freeGenerationsUsed,
+      freeGenerationsRemaining,
+      purchaseCredits,
+      purchaseInsights,
+      restorePurchases,
+      refreshCredits,
+    ],
   );
 
   return (
@@ -162,8 +255,4 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       {children}
     </SubscriptionContext.Provider>
   );
-}
-
-export function useSubscription() {
-  return useContext(SubscriptionContext);
 }

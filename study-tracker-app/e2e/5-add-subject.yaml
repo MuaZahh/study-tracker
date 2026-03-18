@@ -1,0 +1,31 @@
+appId: com.muazah.studytrackerapp
+name: "Add Subject from Subjects Tab"
+tags:
+  - requires-auth
+---
+
+# Navigate to Subjects tab
+- tapOn:
+    id: "tab.subjects"
+- extendedWaitUntil:
+    visible: "Subjects"
+    timeout: 5000
+
+# Tap the + button
+- tapOn:
+    id: "subjects.button.add"
+
+# Fill in subject name
+- inputText: "Mathematics"
+
+# Dismiss keyboard
+- tapOn: "New Subject"
+
+# Save
+- tapOn: "Add Subject"
+
+# Verify subject appears
+- extendedWaitUntil:
+    visible: "Mathematics"
+    timeout: 5000
+- takeScreenshot: "subject-added"

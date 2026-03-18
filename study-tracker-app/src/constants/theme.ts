@@ -1,3 +1,5 @@
+import { ms, rs } from './responsive';
+
 export const FontFamily = {
   regular: "Outfit_400Regular",
   medium: "Outfit_500Medium",
@@ -30,6 +32,10 @@ export const DarkColors = {
   green: "#10B981",
   red: "#EF4444",
   orange: "#F59E0B",
+  purple: '#8B5CF6',
+  purpleDim: '#8B5CF61A',
+  yellow: "#EAB308",
+  yellowGreen: "#22C55E",
   greenDim: "rgba(16, 185, 129, 0.15)",
   redDim: "rgba(239, 68, 68, 0.15)",
   orangeDim: "rgba(245, 158, 11, 0.15)",
@@ -44,90 +50,69 @@ export const DarkColors = {
   ],
 };
 
-// Map everything to the dark theme as the default V2 design system
-export const Colors = DarkColors;
-
 export type ThemeColors = typeof DarkColors;
 export type ThemeMode = 'light' | 'dark' | 'zen-forest' | 'midnight-mocha' | 'deep-space' | 'lavender-mist';
 
-export interface ThemeDefinition {
-  key: ThemeMode;
-  label: string;
-  colors: ThemeColors;
-  isDark: boolean;
-  accent: string;
-}
-
-export const THEMES: ThemeDefinition[] = [
-  {
-    key: "dark",
-    label: "Dark (V2)",
-    colors: DarkColors,
-    isDark: true,
-    accent: "#FFFFFF",
-  },
-];
-
 export const Typography = {
   display: {
-    fontSize: 48,
+    fontSize: ms(48, 0.3),
     fontFamily: FontFamily.extraBold,
-    letterSpacing: -0.02 * 48,
+    letterSpacing: -0.02 * ms(48, 0.3),
   },
   h1: {
-    fontSize: 32,
+    fontSize: ms(32, 0.3),
     fontFamily: FontFamily.extraBold,
-    letterSpacing: -0.02 * 32,
+    letterSpacing: -0.02 * ms(32, 0.3),
   },
   h2: {
-    fontSize: 24,
+    fontSize: ms(24, 0.3),
     fontFamily: FontFamily.extraBold,
-    letterSpacing: -0.01 * 24,
+    letterSpacing: -0.01 * ms(24, 0.3),
   },
-  h3: { fontSize: 18, fontFamily: FontFamily.bold, letterSpacing: 0 },
-  bodyLead: { fontSize: 16, fontFamily: FontFamily.semiBold, letterSpacing: 0 },
-  body: { fontSize: 15, fontFamily: FontFamily.medium, letterSpacing: 0 },
-  bodySmall: { fontSize: 14, fontFamily: FontFamily.regular, letterSpacing: 0 },
-  caption: { fontSize: 13, fontFamily: FontFamily.semiBold, letterSpacing: 0 },
+  h3: { fontSize: ms(18, 0.3), fontFamily: FontFamily.bold, letterSpacing: 0 },
+  bodyLead: { fontSize: ms(16, 0.3), fontFamily: FontFamily.semiBold, letterSpacing: 0 },
+  body: { fontSize: ms(15, 0.3), fontFamily: FontFamily.medium, letterSpacing: 0 },
+  bodySmall: { fontSize: ms(14, 0.3), fontFamily: FontFamily.regular, letterSpacing: 0 },
+  caption: { fontSize: ms(13, 0.3), fontFamily: FontFamily.semiBold, letterSpacing: 0 },
   captionSmall: {
-    fontSize: 12,
+    fontSize: ms(12, 0.3),
     fontFamily: FontFamily.medium,
-    letterSpacing: 0.01 * 12,
+    letterSpacing: 0.01 * ms(12, 0.3),
   },
   overline: {
-    fontSize: 11,
+    fontSize: ms(11, 0.3),
     fontFamily: FontFamily.bold,
     textTransform: "uppercase" as const,
-    letterSpacing: 0.05 * 11,
+    letterSpacing: 0.05 * ms(11, 0.3),
   },
   // Legacy mappings to prevent immediate crashes, but subagents should refactor these away
-  bodyBold: { fontSize: 15, fontFamily: FontFamily.semiBold },
-  bodySmallBold: { fontSize: 13, fontFamily: FontFamily.semiBold },
-  button: { fontSize: 16, fontFamily: FontFamily.semiBold },
-  tabLabel: { fontSize: 12, fontFamily: FontFamily.medium },
-} as const;
+  bodyBold: { fontSize: ms(15, 0.3), fontFamily: FontFamily.semiBold },
+  bodySmallBold: { fontSize: ms(13, 0.3), fontFamily: FontFamily.semiBold },
+  button: { fontSize: ms(16, 0.3), fontFamily: FontFamily.semiBold },
+  tabLabel: { fontSize: ms(12, 0.3), fontFamily: FontFamily.medium },
+};
 
 export const Spacing = {
-  xs: 4,
-  sm: 8,
-  smd: 12,
-  md: 16,
-  mld: 20,
-  lg: 24,
-  xl: 32,
-  "2xl": 40,
-  xxl: 48,
-  "3xl": 64,
-} as const;
+  xs: rs(4),
+  sm: rs(8),
+  smd: rs(12),
+  md: rs(16),
+  mld: rs(20),
+  lg: rs(24),
+  xl: rs(32),
+  "2xl": rs(40),
+  xxl: rs(48),
+  "3xl": rs(64),
+};
 
 export const BorderRadius = {
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  xxl: 24,
+  sm: ms(8, 0.2),
+  md: ms(12, 0.2),
+  lg: ms(16, 0.2),
+  xl: ms(20, 0.2),
+  xxl: ms(24, 0.2),
   full: 9999,
-} as const;
+};
 
 export const Shadows = {
   card: {

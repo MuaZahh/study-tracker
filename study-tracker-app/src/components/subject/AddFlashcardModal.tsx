@@ -1,16 +1,17 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Modal,
   View,
   Text,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
+  ScrollView,
   StyleSheet,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
+import { sh, ms } from '@/src/constants/responsive';
 import { Flashcard } from '@/src/types/database';
 
 const MAX_CHARS = 1000;
@@ -52,16 +53,14 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onClose
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={handleClose} />
-        <View style={styles.sheet}>
-          {/* Handle bar */}
-          <View style={styles.handle} />
-
+    <BottomSheet visible={visible} onClose={handleClose}>
+      <KeyboardAvoidingView behavior="padding">
+        <ScrollView
+          bounces={false}
+          overScrollMode="never"
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           {/* Title */}
           <Text style={styles.title}>
             {isEditing ? 'Edit Flashcard' : 'Add Flashcard'}
@@ -110,34 +109,14 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onClose
               {isEditing ? 'Save Changes' : 'Save Flashcard'}
             </Text>
           </TouchableOpacity>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      justifyContent: 'flex-end',
-      backgroundColor: colors.overlay,
-    },
-    sheet: {
-      backgroundColor: colors.card,
-      borderTopLeftRadius: BorderRadius.xxl,
-      borderTopRightRadius: BorderRadius.xxl,
-      padding: Spacing.lg,
-      paddingBottom: Spacing.xxl,
-    },
-    handle: {
-      width: 40,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.track,
-      alignSelf: 'center',
-      marginBottom: Spacing.lg,
-    },
     title: {
       ...Typography.h3,
       color: colors.primaryText,
@@ -146,7 +125,6 @@ const createStyles = (colors: ThemeColors) =>
     overlineLabel: {
       ...Typography.overline,
       color: colors.gray,
-      letterSpacing: 1.5,
       marginBottom: Spacing.xs,
     },
     input: {
@@ -172,7 +150,7 @@ const createStyles = (colors: ThemeColors) =>
     submitButton: {
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.md,
-      paddingVertical: 14,
+      paddingVertical: sh(14),
       alignItems: 'center',
       marginTop: Spacing.sm,
     },

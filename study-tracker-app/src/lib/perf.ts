@@ -102,7 +102,7 @@ export const perf = {
   /** Export all entries as a copyable string. */
   toText(): string {
     const lines = [
-      `=== Study Tracker Performance Log ===`,
+      `=== Recall Performance Log ===`,
       `Exported: ${new Date().toISOString()}`,
       `Uptime: ${perf.uptime()}s`,
       `Entries: ${_entries.length}`,

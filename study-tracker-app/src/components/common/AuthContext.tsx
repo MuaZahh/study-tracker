@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/src/lib/supabase';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { SecureStorage } from '@/src/lib/secureStorage';
 import * as authService from '@/src/services/supabaseService';
 import { cacheClearAll } from '@/src/lib/dataCache';
 import { perf } from '@/src/lib/perf';
@@ -48,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const profileFetchedRef = useRef(false);
 
   const cacheOnboarded = useCallback(async (val: boolean) => {
-    try { await AsyncStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(val)); } catch (err) {
+    try { await SecureStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(val)); } catch (err) {
       console.warn('[AuthContext] cacheOnboarded write failed:', err);
     }
   }, []);
@@ -57,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const fetchProfile = useCallback(async (userId: string) => {
     // Read cache first — unblocks UI immediately without waiting for network
     try {
-      const cached = await AsyncStorage.getItem(PROFILE_CACHE_KEY);
+      const cached = await SecureStorage.getItem(PROFILE_CACHE_KEY);
       if (cached !== null) {
         setOnboarded(JSON.parse(cached));
       }
@@ -97,30 +97,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(s);
       setUser(s?.user ?? null);
 
-      // Always unblock loading immediately — never await anything here.
-      // fetchProfile runs in background and updates onboarded reactively.
-      setLoading(false);
-
       if (s?.user) {
         if (!profileFetchedRef.current) {
           profileFetchedRef.current = true;
+          // fetchProfile reads cache → sets onboarded → calls setLoading(false).
+          // Loading stays true until onboarded is known, so _layout.tsx routing
+          // never evaluates with stale onboarded=false for a returning user.
           fetchProfile(s.user.id).catch((err) =>
             console.error('[AuthContext] fetchProfile threw unexpectedly:', err)
           );
         }
       } else {
-        // No session — clear state
+        // No session — clear state and unblock immediately
         profileFetchedRef.current = false;
         setOnboarded(false);
+        setLoading(false);
         cacheOnboarded(false).catch((err) =>
           console.warn('[AuthContext] cacheOnboarded(false) failed:', err)
         );
       }
 
-      // Token refresh failed — wipe local data
-      if (event === 'TOKEN_REFRESHED' && !s) {
+      // Token refresh failed, signed out, or initial session invalid — wipe stale local data
+      if (
+        (event === 'TOKEN_REFRESHED' && !s) ||
+        event === 'SIGNED_OUT' ||
+        (event === 'INITIAL_SESSION' && !s)
+      ) {
         cacheClearAll();
-        AsyncStorage.clear().catch(() => { });
+        SecureStorage.clear().catch(() => { });
       }
     });
 
@@ -148,7 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authService.signOut();
       cacheClearAll();
-      await AsyncStorage.clear();
+      await SecureStorage.clear();
     } catch (err) {
       console.warn('[AuthContext] signOut cleanup failed:', err);
     }
@@ -167,13 +171,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const handleDeleteAccount = useCallback(async () => {
     await authService.deleteAccount();
+    // Sign out first — clears Supabase session tokens from storage
+    await supabase.auth.signOut().catch(() => { });
+    // Then clear app-level caches
     cacheClearAll();
-    await AsyncStorage.clear();
+    await SecureStorage.clear();
     setSession(null);
     setUser(null);
     setOnboarded(false);
     profileFetchedRef.current = false;
-    await supabase.auth.signOut().catch(() => { });
   }, []);
 
   const value = useMemo(

@@ -1,12 +1,13 @@
 import React, { useMemo, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Animated } from 'react-native';
-import Svg, { Circle as SvgCircle, Path, Rect } from 'react-native-svg';
+import { View, Text, StyleSheet, Animated, Pressable, Easing } from 'react-native';
+import Svg, { Circle as SvgCircle } from 'react-native-svg';
+import { Clock, CalendarBlank, BookOpen } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { FontFamily, ThemeColors, Shadows, Typography } from '@/src/constants/theme';
+import { FontFamily, ThemeColors, Shadows, Typography, BorderRadius } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 
 // Progress ring constants
-const RING_SIZE = ms(60, 0.3);
+const RING_SIZE = ms(80, 0.3);
 const RING_CX = RING_SIZE / 2;
 const RING_CY = RING_SIZE / 2;
 const RING_R = Math.round(RING_SIZE * 0.4);
@@ -20,25 +21,6 @@ interface WeeklyAnalyticsCardProps {
   isVisible?: boolean;
 }
 
-function ClockIcon({ color }: { color: string }) {
-  return (
-    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
-      <SvgCircle cx={12} cy={12} r={10} stroke={color} strokeWidth={1.5} />
-      <Path d="M12 6v6l4 2" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
-function CalendarIcon({ color }: { color: string }) {
-  return (
-    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
-      <Rect x={3} y={4} width={18} height={18} rx={2} stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M16 2v4" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M8 2v4" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M3 10h18" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
 
 function formatStudyTime(seconds: number): string {
   if (seconds === 0) return '0m';
@@ -78,7 +60,8 @@ export function WeeklyAnalyticsCard({ revisionsCompleted, revisionsTotal, daysAc
       animVal.setValue(lastShownTarget.current);
       Animated.timing(animVal, {
         toValue: targetOffset,
-        duration: targetOffset === lastShownTarget.current ? 0 : 700,
+        duration: targetOffset === lastShownTarget.current ? 0 : 500,
+        easing: Easing.bezier(0.23, 1, 0.32, 1),
         useNativeDriver: false,
       }).start(() => {
         lastShownTarget.current = targetOffset;
@@ -88,55 +71,46 @@ export function WeeklyAnalyticsCard({ revisionsCompleted, revisionsTotal, daysAc
   }, [isVisible, revisionsCompleted, revisionsTotal]);
 
   return (
-    <View>
+    <Pressable>
       {/* Top card — Revisions progress ring */}
       <View style={styles.topCard}>
         <View style={styles.topCardRow}>
-          <Svg width={RING_SIZE} height={RING_SIZE} viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}>
-            <SvgCircle
-              cx={RING_CX}
-              cy={RING_CY}
-              r={RING_R}
-              fill="none"
-              stroke={colors.track}
-              strokeWidth={4}
-            />
-            {revisionsTotal > 0 && (
+          <View style={{ width: RING_SIZE, height: RING_SIZE }}>
+            <Svg width={RING_SIZE} height={RING_SIZE} viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}>
               <SvgCircle
                 cx={RING_CX}
                 cy={RING_CY}
                 r={RING_R}
                 fill="none"
-                stroke={colors.green}
-                strokeWidth={4}
-                strokeLinecap="round"
-                strokeDasharray={CIRCUMFERENCE}
-                strokeDashoffset={dashOffset}
-                rotation={-90}
-                origin={`${RING_CX}, ${RING_CY}`}
+                stroke={colors.track}
+                strokeWidth={5}
               />
-            )}
-            {/* Center book icon */}
-            <Path
-              d="M22 23h4a2.5 2.5 0 012.5 2.5v9a1.8 1.8 0 00-1.8-1.8H22z"
-              stroke={colors.primaryText}
-              strokeWidth={1.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
-            <Path
-              d="M38 23h-4a2.5 2.5 0 00-2.5 2.5v9a1.8 1.8 0 011.8-1.8H38z"
-              stroke={colors.primaryText}
-              strokeWidth={1.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
-          </Svg>
-          <View>
+              {revisionsTotal > 0 && (
+                <SvgCircle
+                  cx={RING_CX}
+                  cy={RING_CY}
+                  r={RING_R}
+                  fill="none"
+                  stroke={colors.green}
+                  strokeWidth={5}
+                  strokeLinecap="round"
+                  strokeDasharray={CIRCUMFERENCE}
+                  strokeDashoffset={dashOffset}
+                  rotation={-90}
+                  origin={`${RING_CX}, ${RING_CY}`}
+                />
+              )}
+            </Svg>
+            {/* Center percentage overlaid on ring */}
+            <View style={styles.ringIconOverlay}>
+              <Text style={styles.ringPercent}>
+                {revisionsTotal > 0 ? Math.round((revisionsCompleted / revisionsTotal) * 100) : 0}%
+              </Text>
+            </View>
+          </View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.topCardTitle}>Revisions</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: sh(4) }}>
               <Text style={styles.topCardSubHighlight}>{revisionsCompleted}</Text>
               <Text style={styles.topCardSub}> / {revisionsTotal} completed</Text>
             </View>
@@ -150,7 +124,7 @@ export function WeeklyAnalyticsCard({ revisionsCompleted, revisionsTotal, daysAc
         {/* Study Time */}
         <View style={styles.halfCard}>
           <View style={styles.halfCardHeader}>
-            <ClockIcon color={colors.gray} />
+            <Clock size={12} color={colors.secondaryText} weight="regular" />
             <Text style={styles.halfCardLabel}>Study Time</Text>
           </View>
           <Text style={styles.halfCardValue}>{studyTimeSeconds > 0 ? formatStudyTime(studyTimeSeconds) : '0m'}</Text>
@@ -160,14 +134,14 @@ export function WeeklyAnalyticsCard({ revisionsCompleted, revisionsTotal, daysAc
         {/* Days Active */}
         <View style={styles.halfCard}>
           <View style={styles.halfCardHeader}>
-            <CalendarIcon color={colors.green} />
+            <CalendarBlank size={12} color={colors.green} weight="regular" />
             <Text style={styles.halfCardLabel}>Days Active</Text>
           </View>
           <Text style={styles.halfCardValue}>{daysActive}<Text style={styles.halfCardValueSub}> / 7</Text></Text>
           <Text style={styles.halfCardWeek}>this week</Text>
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -175,7 +149,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     topCard: {
       backgroundColor: colors.card,
-      borderRadius: ms(18),
+      borderRadius: BorderRadius.lg,
       padding: sw(14),
       marginBottom: sh(6),
       ...Shadows.card,
@@ -183,16 +157,29 @@ const createStyles = (colors: ThemeColors) =>
     topCardRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: sw(12),
+      gap: sw(16),
+    },
+    ringIconOverlay: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    ringPercent: {
+      ...Typography.bodyLead,
+      fontFamily: FontFamily.bold,
+      color: colors.primaryText,
     },
     topCardTitle: {
       ...Typography.bodyLead,
       color: colors.primaryText,
     },
     topCardSub: {
-      fontSize: ms(14, 0.3),
-      fontFamily: FontFamily.medium,
-      color: colors.gray,
+      ...Typography.bodySmall,
+      color: colors.secondaryText,
     },
     topCardSubHighlight: {
       ...Typography.h2,
@@ -200,8 +187,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     topCardWeek: {
       ...Typography.captionSmall,
-      color: colors.gray,
-      marginTop: 4,
+      color: colors.secondaryText,
+      marginTop: sh(4),
     },
     bottomRow: {
       flexDirection: 'row',
@@ -210,7 +197,7 @@ const createStyles = (colors: ThemeColors) =>
     halfCard: {
       flex: 1,
       backgroundColor: colors.card,
-      borderRadius: ms(18),
+      borderRadius: BorderRadius.lg,
       padding: sw(12),
       ...Shadows.card,
     },
@@ -222,7 +209,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     halfCardLabel: {
       ...Typography.captionSmall,
-      color: colors.gray,
+      color: colors.secondaryText,
     },
     halfCardValue: {
       ...Typography.h2,
@@ -230,11 +217,11 @@ const createStyles = (colors: ThemeColors) =>
     },
     halfCardValueSub: {
       ...Typography.bodySmall,
-      color: colors.gray,
+      color: colors.secondaryText,
     },
     halfCardWeek: {
       ...Typography.captionSmall,
-      color: colors.gray,
-      marginTop: 3,
+      color: colors.secondaryText,
+      marginTop: sh(3),
     },
   });

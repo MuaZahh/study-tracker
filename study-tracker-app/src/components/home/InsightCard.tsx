@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Svg, { Path, Circle as SvgCircle } from 'react-native-svg';
+import { CaretRight } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { FontFamily, ThemeColors, Shadows, Typography } from '@/src/constants/theme';
+import { FontFamily, ThemeColors, Shadows, Typography, BorderRadius } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 import type { CrossSubjectInsight, InsightPriority } from '@/src/lib/crossSubjectInsights';
 
@@ -55,13 +56,6 @@ function TrophyIcon({ color }: { color: string }) {
   );
 }
 
-function ChevronRight({ color }: { color: string }) {
-  return (
-    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-      <Path d="M9 18L15 12L9 6" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
 
 function PriorityIcon({ priority, color }: { priority: InsightPriority; color: string }) {
   switch (priority) {
@@ -76,7 +70,7 @@ function getPriorityColor(priority: InsightPriority, colors: ThemeColors): strin
   switch (priority) {
     case 'critical': return colors.destructiveRed;
     case 'warning': return colors.orange;
-    case 'info': return colors.focusBlue;
+    case 'info': return colors.purple;
     case 'positive': return colors.green;
   }
 }
@@ -84,7 +78,7 @@ function getPriorityColor(priority: InsightPriority, colors: ThemeColors): strin
 export function InsightCard({ insight, onPress }: InsightCardProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const iconColor = insight ? getPriorityColor(insight.priority, colors) : colors.focusBlue;
+  const iconColor = insight ? getPriorityColor(insight.priority, colors) : colors.purple;
 
   if (!insight) {
     return (
@@ -116,7 +110,7 @@ export function InsightCard({ insight, onPress }: InsightCardProps) {
           <Text style={styles.title} numberOfLines={1}>{insight.title}</Text>
           <Text style={styles.subtitle} numberOfLines={1}>{insight.subtitle}</Text>
         </View>
-        {hasAction && <ChevronRight color={colors.grayDark} />}
+        {hasAction && <CaretRight size={16} color={colors.grayDark} />}
       </TouchableOpacity>
     </View>
   );
@@ -126,7 +120,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     sectionTitle: {
       ...Typography.h3,
-      color: colors.primaryText,
+      color: colors.purple,
       marginTop: sh(24),
       marginBottom: sh(12),
     },
@@ -135,7 +129,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       gap: sw(12),
       backgroundColor: colors.card,
-      borderRadius: ms(16),
+      borderRadius: BorderRadius.lg,
       paddingVertical: sh(14),
       paddingHorizontal: sw(14),
       ...Shadows.card,
@@ -143,7 +137,7 @@ const createStyles = (colors: ThemeColors) =>
     iconBox: {
       width: ms(34, 0.3),
       height: ms(34, 0.3),
-      borderRadius: ms(10),
+      borderRadius: BorderRadius.sm,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -151,28 +145,27 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
     },
     title: {
-      fontSize: ms(14, 0.3),
+      ...Typography.bodySmall,
       fontFamily: FontFamily.semiBold,
       color: colors.primaryText,
     },
     subtitle: {
-      fontSize: ms(13, 0.3),
-      fontFamily: FontFamily.medium,
+      ...Typography.caption,
       color: colors.secondaryText,
-      marginTop: 2,
+      marginTop: sh(2),
     },
     emptyContainer: {
       alignItems: 'center',
       paddingVertical: sh(20),
     },
     emptyText: {
-      ...Typography.caption,
-      color: colors.gray,
+      ...Typography.h3,
+      color: colors.secondaryText,
     },
     emptySubtext: {
-      ...Typography.captionSmall,
-      color: colors.gray,
-      marginTop: 4,
+      ...Typography.bodySmall,
+      color: colors.secondaryText,
+      marginTop: sh(4),
       opacity: 0.7,
     },
   });

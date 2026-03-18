@@ -1,9 +1,9 @@
 import React, { useMemo, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Animated, Easing } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import {BookOpen} from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { FontFamily, ThemeColors, Shadows, Typography } from '@/src/constants/theme';
+import { FontFamily, ThemeColors, Shadows, Typography, BorderRadius } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 
 export interface RevisionItem {
@@ -48,7 +48,8 @@ function ProgressBar({ completedCount, totalCount, trackColor, greenColor }: {
     fillAnim.setValue(lastShown.current);
     Animated.timing(fillAnim, {
       toValue: progress,
-      duration: progress === lastShown.current ? 0 : 400,
+      duration: progress === lastShown.current ? 0 : 250,
+      easing: Easing.bezier(0.23, 1, 0.32, 1),
       useNativeDriver: true,
     }).start(() => {
       lastShown.current = progress;
@@ -56,7 +57,7 @@ function ProgressBar({ completedCount, totalCount, trackColor, greenColor }: {
   }, [completedCount, totalCount]);
 
   return (
-    <View style={{ height: 5, borderRadius: 2.5, backgroundColor: trackColor, overflow: 'hidden' }}>
+    <View style={{ height: sh(5), borderRadius: ms(2.5, 0.2), backgroundColor: trackColor, overflow: 'hidden' }}>
       <Animated.View
         style={{
           position: 'absolute',
@@ -65,7 +66,7 @@ function ProgressBar({ completedCount, totalCount, trackColor, greenColor }: {
           bottom: 0,
           right: 0,
           backgroundColor: greenColor,
-          borderRadius: 2.5,
+          borderRadius: ms(2.5, 0.2),
           transformOrigin: 'left',
           transform: [{ scaleX: fillAnim }],
         }}
@@ -126,8 +127,7 @@ export function RevisionCard({ items, onToggle, flashcardCount = 0, onStudyFlash
   if (items.length === 0) {
     return (
       <View style={styles.emptyContainer}>
-        <Text style={styles.emptyText}>{isToday ? 'No revisions due today' : 'No revisions on this day'}</Text>
-        <Text style={styles.emptySubtext}>{isToday ? "You're all caught up!" : 'Select another date'}</Text>
+        <Text style={styles.emptyText}>No revisions on this day</Text>
       </View>
     );
   }
@@ -147,7 +147,7 @@ export function RevisionCard({ items, onToggle, flashcardCount = 0, onStudyFlash
             <View style={styles.textSection}>
               <Text
                 style={[styles.itemTitle, item.completed && styles.titleCompleted]}
-                numberOfLines={1}
+                numberOfLines={2}
               >
                 {item.title}
               </Text>
@@ -156,7 +156,7 @@ export function RevisionCard({ items, onToggle, flashcardCount = 0, onStudyFlash
               </Text>
             </View>
             <View style={[styles.checkbox, item.completed && styles.checkboxChecked]}>
-              {item.completed && <CheckIcon color={colors.green} />}
+              {item.completed && <CheckIcon color="#fff" />}
             </View>
           </TouchableOpacity>
           {i < items.length - 1 && <View style={styles.divider} />}
@@ -191,14 +191,14 @@ const createStyles = (colors: ThemeColors) =>
     },
     sectionCount: {
       ...Typography.captionSmall,
-      color: colors.gray,
+      color: colors.secondaryText,
     },
     progressRow: {
       marginBottom: sh(14),
     },
     card: {
       backgroundColor: colors.card,
-      borderRadius: ms(18),
+      borderRadius: BorderRadius.lg,
       paddingVertical: sh(6),
       ...Shadows.card,
     },
@@ -215,7 +215,7 @@ const createStyles = (colors: ThemeColors) =>
     iconBox: {
       width: ms(34, 0.3),
       height: ms(34, 0.3),
-      borderRadius: ms(10),
+      borderRadius: BorderRadius.sm,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -224,31 +224,30 @@ const createStyles = (colors: ThemeColors) =>
       minWidth: 0,
     },
     itemTitle: {
-      fontSize: ms(14, 0.3),
+      ...Typography.bodySmall,
       fontFamily: FontFamily.semiBold,
       color: colors.primaryText,
     },
     titleCompleted: {
       textDecorationLine: 'line-through',
-      color: colors.gray,
+      color: colors.secondaryText,
     },
     itemSubtitle: {
-      fontSize: ms(13, 0.3),
-      fontFamily: FontFamily.medium,
+      ...Typography.caption,
       color: colors.secondaryText,
-      marginTop: 2,
+      marginTop: sh(2),
     },
     checkbox: {
       width: ms(22, 0.3),
       height: ms(22, 0.3),
       borderRadius: ms(6),
       borderWidth: 1.5,
-      borderColor: colors.grayDark,
+      borderColor: colors.border,
       alignItems: 'center',
       justifyContent: 'center',
     },
     checkboxChecked: {
-      backgroundColor: colors.greenDim,
+      backgroundColor: colors.green,
       borderColor: colors.green,
     },
     divider: {
@@ -264,14 +263,13 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: sh(24),
     },
     emptyText: {
-      ...Typography.caption,
-      color: colors.gray,
+      ...Typography.h3,
+      color: colors.secondaryText,
     },
     emptySubtext: {
-      ...Typography.captionSmall,
-      color: colors.gray,
-      marginTop: 4,
-      opacity: 0.7,
+      ...Typography.bodySmall,
+      color: colors.secondaryText,
+      marginTop: sh(4),
     },
     flashcardLink: {
       paddingHorizontal: sw(14),

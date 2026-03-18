@@ -2,7 +2,7 @@
 // Populates the in-memory cache for all subjects so every screen
 // renders instantly from cache with zero network calls.
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { SecureStorage } from '@/src/lib/secureStorage';
 import { cacheGet, cacheSet, cacheHas } from '@/src/lib/dataCache';
 import { resolveSubjectAccent } from '@/src/constants/subjectColors';
 import { todayLocal } from '@/src/lib/dates';
@@ -62,6 +62,91 @@ function computeStreak(allSessions: StudySession[]): number {
   return streak;
 }
 
+/** Get the Monday of the current week as YYYY-MM-DD. */
+function getCurrentWeekMonday(todayStr: string): string {
+  const today = new Date(todayStr + 'T00:00:00');
+  const dayOfWeek = today.getDay(); // 0=Sun, 1=Mon, ...
+  const mondayOffset = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - mondayOffset);
+  return monday.toISOString().slice(0, 10);
+}
+
+/**
+ * Strip old revisions from before the current week (Monday–Sunday).
+ * - Completed old revisions: count is rolled into `purgedCompletedCount`
+ * - Incomplete old revisions: discarded
+ * - Current week + future revisions: kept
+ * Display-only filter — call `purgeOldRevisionsFromDb` to persist.
+ */
+function stripOldRevisions(sessions: StudySession[], cutoffStr: string): StudySession[] {
+  return sessions.map((session) => {
+    const kept = session.revisions.filter((r) => r.date >= cutoffStr);
+    if (kept.length === session.revisions.length) return session;
+
+    // Count completed revisions being removed
+    const purgedCompleted = session.revisions.filter(
+      (r) => r.date < cutoffStr && r.completed,
+    ).length;
+
+    return {
+      ...session,
+      revisions: kept,
+      purgedCompletedCount: (session.purgedCompletedCount ?? 0) + purgedCompleted,
+    };
+  });
+}
+
+const PURGE_KEY = 'revision_purge_week';
+
+/**
+ * Purge old revision data from Supabase — runs once per week.
+ * Rolls up completed counts into purgedCompletedCount, then removes
+ * old revision entries from the JSONB arrays.
+ */
+async function purgeOldRevisionsFromDb(
+  sessions: StudySession[],
+  cutoffStr: string,
+): Promise<void> {
+  // Check if we already purged this week
+  const lastPurge = await SecureStorage.getItem(PURGE_KEY);
+  if (lastPurge === cutoffStr) return;
+
+  const updates: { id: string; revisions: StudySession['revisions']; purgedCompletedCount: number }[] = [];
+
+  for (const session of sessions) {
+    const kept = session.revisions.filter((r) => r.date >= cutoffStr);
+    if (kept.length === session.revisions.length) continue;
+
+    const purgedCompleted = session.revisions.filter(
+      (r) => r.date < cutoffStr && r.completed,
+    ).length;
+
+    updates.push({
+      id: session.id,
+      revisions: kept,
+      purgedCompletedCount: (session.purgedCompletedCount ?? 0) + purgedCompleted,
+    });
+  }
+
+  if (updates.length === 0) {
+    await SecureStorage.setItem(PURGE_KEY, cutoffStr);
+    return;
+  }
+
+  // Batch update in chunks of 20 to avoid overwhelming the DB
+  for (let i = 0; i < updates.length; i += 20) {
+    const batch = updates.slice(i, i + 20);
+    await Promise.all(
+      batch.map((u) =>
+        db.updateStudySessionRevisions(u.id, u.revisions, u.purgedCompletedCount),
+      ),
+    );
+  }
+
+  await SecureStorage.setItem(PURGE_KEY, cutoffStr);
+}
+
 /**
  * Preload all subject data with BULK queries.
  * Only 3 Supabase calls total: chapters, sessions, timer_sessions.
@@ -108,6 +193,10 @@ export async function preloadAllSubjectData(subjects: Subject[], forceNetwork = 
       allTimerSessions.push(...(cacheGet<TimerSession[]>(`timerSessions:${s.id}`)!.data));
       allPastPapers.push(...(cacheGet<PastPaper[]>(`pastPapers:${s.id}`)!.data));
     }
+
+    // Clean up old incomplete revisions from cached data.
+    const cutoff = getCurrentWeekMonday(today);
+    allSessions = stripOldRevisions(allSessions, cutoff);
   } else {
     // 4 bulk Supabase calls — fetch ALL data for this user at once
     let flashcardCounts: Map<string, number>;
@@ -152,6 +241,14 @@ export async function preloadAllSubjectData(subjects: Subject[], forceNetwork = 
       cacheSet(`timerSessions:${s.id}`, timerBySubject.get(s.id)!);
       cacheSet(`pastPapers:${s.id}`, papersBySubject.get(s.id)!);
     }
+
+    // Purge old revisions: strip entries before this week's Monday,
+    // roll up completed counts into purgedCompletedCount, then persist to DB.
+    const cutoff = getCurrentWeekMonday(today);
+    purgeOldRevisionsFromDb(allSessions, cutoff).catch((err) =>
+      console.warn('[boot] revision purge failed:', err),
+    );
+    allSessions = stripOldRevisions(allSessions, cutoff);
   }
 
   // Group by subject for computation
@@ -219,7 +316,7 @@ export async function preloadAllSubjectData(subjects: Subject[], forceNetwork = 
     dueTodayTotal: totalDueToday,
   };
   cacheSet<HomeData>('homeData', homeData);
-  AsyncStorage.setItem(HOME_DATA_STORAGE_KEY, JSON.stringify(homeData)).catch(() => {});
+  SecureStorage.setItem(HOME_DATA_STORAGE_KEY, JSON.stringify(homeData)).catch(() => {});
 
   // Sort revisions: incomplete first, then by subject name
   revisionItems.sort((a, b) => {
@@ -262,7 +359,7 @@ export async function preloadAllSubjectData(subjects: Subject[], forceNetwork = 
   // Read rotation state and pick top insight
   let rotationState: InsightRotationState | null = null;
   try {
-    const raw = await AsyncStorage.getItem(INSIGHT_ROTATION_KEY);
+    const raw = await SecureStorage.getItem(INSIGHT_ROTATION_KEY);
     if (raw) rotationState = JSON.parse(raw);
   } catch {}
 
@@ -270,7 +367,7 @@ export async function preloadAllSubjectData(subjects: Subject[], forceNetwork = 
 
   // Save rotation state for next boot
   if (activeInsight) {
-    AsyncStorage.setItem(INSIGHT_ROTATION_KEY, JSON.stringify({
+    SecureStorage.setItem(INSIGHT_ROTATION_KEY, JSON.stringify({
       lastShownId: activeInsight.id,
       lastShownAt: new Date().toISOString(),
     })).catch(() => {});

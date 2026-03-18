@@ -35,5 +35,14 @@ export function ms(size: number, factor: number = 0.5): number {
   return Math.round(size + (widthScale - 1) * size * factor);
 }
 
+/**
+ * Responsive spacing — moderate scale with low factor (0.3).
+ * Use for: spacing tokens, padding, margins, gaps.
+ * Gentler than sw() to prevent layout from feeling too cramped/loose.
+ */
+export function rs(size: number): number {
+  return Math.round(size + (widthScale - 1) * size * 0.3);
+}
+
 // Export raw dimensions for direct use
 export { SCREEN_WIDTH, SCREEN_HEIGHT };

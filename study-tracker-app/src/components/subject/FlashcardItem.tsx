@@ -1,8 +1,11 @@
 import React, { useMemo } from 'react';
-import { Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
-import { Typography, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
+import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
+import { ms, sh } from '@/src/constants/responsive';
+import { PencilSimple, Trash } from 'phosphor-react-native';
 import { Flashcard } from '@/src/types/database';
 
 interface FlashcardItemProps {
@@ -11,16 +14,13 @@ interface FlashcardItemProps {
   onDelete: (id: string) => void;
 }
 
-const getConfidenceStyle = (confidence: number, colors: ThemeColors) => {
-  switch (confidence) {
-    case 1:
-      return { bg: 'rgba(239, 68, 68, 0.15)', text: '#EF4444', label: 'Review' };
-    case 2:
-      return { bg: 'rgba(34, 197, 94, 0.15)', text: '#22C55E', label: 'Known' };
-    default:
-      return { bg: 'rgba(156, 163, 175, 0.15)', text: colors.gray, label: 'New' };
-  }
-};
+// Ring constants
+const RING_SIZE = ms(36, 0.3);
+const RING_CX = RING_SIZE / 2;
+const RING_CY = RING_SIZE / 2;
+const RING_STROKE = 3;
+const RING_R = (RING_SIZE - RING_STROKE) / 2;
+const CIRCUMFERENCE = 2 * Math.PI * RING_R;
 
 export const FlashcardItem = React.memo(function FlashcardItem({
   flashcard, onEdit, onDelete,
@@ -29,7 +29,22 @@ export const FlashcardItem = React.memo(function FlashcardItem({
   const { alert } = useAlert();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const confidence = getConfidenceStyle(flashcard.confidence, colors);
+  // Two-tone ring: green = correct proportion, red = wrong proportion
+  const totalAttempts = flashcard.correct_count + flashcard.wrong_count;
+  const greenPortion = totalAttempts > 0 ? flashcard.correct_count / totalAttempts : 0;
+  const redPortion = totalAttempts > 0 ? flashcard.wrong_count / totalAttempts : 0;
+  const greenOffset = CIRCUMFERENCE * (1 - greenPortion);
+  const redOffset = CIRCUMFERENCE * (1 - redPortion);
+  // Red arc starts where green arc ends
+  const redRotation = -90 + (greenPortion * 360);
+
+  const showManageSheet = () => {
+    alert('Manage Flashcard', undefined, [
+      { text: 'Edit Flashcard', icon: PencilSimple, onPress: () => onEdit(flashcard) },
+      { text: 'Delete Flashcard', icon: Trash, style: 'destructive', onPress: confirmDelete },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
 
   const confirmDelete = () => {
     alert(
@@ -42,45 +57,56 @@ export const FlashcardItem = React.memo(function FlashcardItem({
     );
   };
 
-  const showManageSheet = () => {
-    alert('Manage Flashcard', undefined, [
-      { text: 'Edit Flashcard', onPress: () => onEdit(flashcard) },
-      { text: 'Delete Flashcard', style: 'destructive', onPress: confirmDelete },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
-  };
-
   return (
     <TouchableOpacity
       style={styles.container}
-      activeOpacity={0.6}
+      activeOpacity={0.7}
       onPress={() => onEdit(flashcard)}
       onLongPress={showManageSheet}
       delayLongPress={400}
     >
-      {/* Confidence pill */}
-      <View style={[styles.confidencePill, { backgroundColor: confidence.bg }]}>
-        <Text style={[styles.confidenceText, { color: confidence.text }]}>
-          {confidence.label}
-        </Text>
+      {/* Mini progress ring */}
+      <View style={styles.ringContainer}>
+        <Svg width={RING_SIZE} height={RING_SIZE} viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}>
+          {/* Track (gray background) */}
+          <SvgCircle
+            cx={RING_CX} cy={RING_CY} r={RING_R}
+            fill="none" stroke={colors.track} strokeWidth={RING_STROKE}
+          />
+          {/* Green arc (known) */}
+          {greenPortion > 0 && (
+            <SvgCircle
+              cx={RING_CX} cy={RING_CY} r={RING_R}
+              fill="none" stroke={colors.green} strokeWidth={RING_STROKE}
+              strokeLinecap="round"
+              strokeDasharray={CIRCUMFERENCE} strokeDashoffset={greenOffset}
+              rotation={-90} origin={`${RING_CX}, ${RING_CY}`}
+            />
+          )}
+          {/* Red arc (unknown) */}
+          {redPortion > 0 && (
+            <SvgCircle
+              cx={RING_CX} cy={RING_CY} r={RING_R}
+              fill="none" stroke={colors.red} strokeWidth={RING_STROKE}
+              strokeLinecap="round"
+              strokeDasharray={CIRCUMFERENCE} strokeDashoffset={redOffset}
+              rotation={redRotation} origin={`${RING_CX}, ${RING_CY}`}
+            />
+          )}
+        </Svg>
+        {/* Study count inside ring */}
+        <View style={styles.ringCenter}>
+          <Text style={[styles.ringText, { color: flashcard.times_studied > 0 ? colors.primaryText : colors.gray }]}>
+            {flashcard.times_studied > 0 ? flashcard.times_studied : '–'}
+          </Text>
+        </View>
       </View>
 
-      {/* Text area */}
+      {/* Text content */}
       <View style={styles.textContainer}>
-        <Text style={styles.frontText} numberOfLines={1}>
-          {flashcard.front}
-        </Text>
-        <Text style={styles.backPreview} numberOfLines={1}>
-          {flashcard.back}
-        </Text>
+        <Text style={styles.frontText} numberOfLines={2}>{flashcard.front}</Text>
+        <Text style={styles.backText} numberOfLines={1}>{flashcard.back}</Text>
       </View>
-
-      {/* Study count */}
-      {flashcard.times_studied > 0 && (
-        <Text style={styles.studyCount}>
-          {'\u00D7'}{flashcard.times_studied}
-        </Text>
-      )}
     </TouchableOpacity>
   );
 }, (prev, next) =>
@@ -88,7 +114,9 @@ export const FlashcardItem = React.memo(function FlashcardItem({
   prev.flashcard.front === next.flashcard.front &&
   prev.flashcard.back === next.flashcard.back &&
   prev.flashcard.confidence === next.flashcard.confidence &&
-  prev.flashcard.times_studied === next.flashcard.times_studied
+  prev.flashcard.times_studied === next.flashcard.times_studied &&
+  prev.flashcard.correct_count === next.flashcard.correct_count &&
+  prev.flashcard.wrong_count === next.flashcard.wrong_count
 );
 
 const createStyles = (colors: ThemeColors) =>
@@ -96,42 +124,41 @@ const createStyles = (colors: ThemeColors) =>
     container: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: 14,
-      paddingHorizontal: Spacing.md,
-      backgroundColor: 'transparent',
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.lg,
+      padding: Spacing.md,
+      marginBottom: sh(10),
     },
-    confidencePill: {
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: 6,
+    ringContainer: {
+      width: RING_SIZE,
+      height: RING_SIZE,
       marginRight: Spacing.smd,
-      minWidth: 48,
-      alignItems: 'center',
     },
-    confidenceText: {
-      fontSize: 11,
+    ringCenter: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    ringText: {
+      ...Typography.overline,
       fontFamily: FontFamily.semiBold,
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
     },
     textContainer: {
       flex: 1,
       minWidth: 0,
     },
     frontText: {
-      ...Typography.bodySmall,
+      ...Typography.body,
       fontFamily: FontFamily.semiBold,
       color: colors.primaryText,
     },
-    backPreview: {
-      ...Typography.captionSmall,
+    backText: {
+      ...Typography.caption,
       color: colors.secondaryText,
-      opacity: 0.6,
-      marginTop: 2,
-    },
-    studyCount: {
-      ...Typography.captionSmall,
-      color: colors.secondaryText,
-      marginLeft: Spacing.sm,
+      marginTop: 3,
     },
   });

@@ -1,0 +1,25 @@
+appId: com.muazah.studytrackerapp
+name: "Email Sign-In Flow"
+---
+
+# Already on Sign In screen
+- assertVisible: "Welcome"
+- tapOn:
+    id: "sign-in.input.email"
+- inputText: "testuser123@test.com"
+- tapOn:
+    id: "sign-in.input.password"
+- inputText: "TestPass123"
+
+# Dismiss keyboard by tapping title
+- tapOn: "Welcome"
+
+- tapOn:
+    id: "sign-in.button.submit"
+
+# Wait for home screen
+- extendedWaitUntil:
+    visible:
+      id: "tab.settings"
+    timeout: 10000
+- takeScreenshot: "home-after-signin"

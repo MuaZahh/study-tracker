@@ -1,23 +1,31 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import {CaretLeft} from 'phosphor-react-native';
+import { CaretLeft, Envelope } from 'phosphor-react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { supabase, getRedirectUrl } from '@/src/lib/supabase';
+import * as db from '@/src/services/supabaseService';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
-import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
+
+function toUserMessage(error: unknown): string {
+  const msg = error instanceof Error ? error.message : String(error);
+  if (msg.includes('Invalid login credentials')) return 'Incorrect email or password.';
+  if (msg.includes('Email not confirmed')) return 'Please verify your email before signing in.';
+  if (msg.includes('User already registered')) return 'An account with this email already exists.';
+  if (msg.includes('Password should be')) return 'Password does not meet requirements.';
+  return 'Something went wrong. Please try again.';
+}
 
 export default function ForgotPasswordScreen() {
   const insets = useSafeAreaInsets();
@@ -27,25 +35,31 @@ export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const lastSubmitTime = useRef<number>(0);
 
   // Reset sent state when navigating back to this screen
   useFocusEffect(useCallback(() => { setSent(false); }, []));
 
   const handleSendReset = async () => {
+    if (Date.now() - lastSubmitTime.current < 5000) return;
+    lastSubmitTime.current = Date.now();
+
     if (!email.trim()) {
       alert('Error', 'Please enter your email address.');
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      alert('Invalid Email', 'Please enter a valid email address.');
+      return;
+    }
     setLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: getRedirectUrl('reset-password'),
-      });
-      if (error) throw error;
+      await db.resetPasswordForEmail(email.trim());
       setSent(true);
     } catch (error: any) {
-      alert('Error', error.message ?? 'Failed to send reset link.');
+      alert('Error', toUserMessage(error));
     } finally {
       setLoading(false);
     }
@@ -54,7 +68,7 @@ export default function ForgotPasswordScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { paddingTop: insets.top }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       {/* Header with back arrow */}
       <View style={styles.header}>
@@ -74,23 +88,33 @@ export default function ForgotPasswordScreen() {
 
       {!sent && (
         <View style={styles.form}>
-          <Text style={styles.label}>Email</Text>
-          <TextInput
-            style={styles.input}
-            value={email}
-            onChangeText={setEmail}
-            placeholder="Enter your email"
-            placeholderTextColor={colors.secondaryText}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
+          <Text style={styles.label}>EMAIL</Text>
+          <View style={[
+            styles.inputWrapper,
+            focusedField === 'email' && styles.inputWrapperFocused,
+          ]}>
+            <Envelope size={18} color={colors.secondaryText} />
+            <TextInput
+              style={styles.input}
+              value={email}
+              onChangeText={setEmail}
+              onFocus={() => setFocusedField('email')}
+              onBlur={() => setFocusedField(null)}
+              placeholder="Enter your email"
+              placeholderTextColor={colors.secondaryText}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              testID="forgot-password.input.email"
+            />
+          </View>
 
           <TouchableOpacity
             style={[styles.button, loading && styles.buttonDisabled]}
             onPress={handleSendReset}
             activeOpacity={0.8}
             disabled={loading}
+            testID="forgot-password.button.submit"
           >
             {loading ? (
               <ActivityIndicator color={colors.accentText} />
@@ -144,31 +168,43 @@ const createStyles = (colors: ThemeColors) =>
       gap: 0,
     },
     label: {
-      ...Typography.bodySmall,
-      color: colors.primaryText,
+      ...Typography.overline,
+      color: colors.secondaryText,
       marginBottom: Spacing.xs,
     },
+    inputWrapper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.lg,
+      paddingHorizontal: Spacing.md,
+      gap: Spacing.smd,
+      borderWidth: 1.5,
+      borderColor: 'transparent',
+      marginBottom: Spacing.lg,
+    },
+    inputWrapperFocused: {
+      borderWidth: 1.5,
+      borderColor: colors.accent + '4D',
+    },
     input: {
-      backgroundColor: colors.card,
-      borderRadius: BorderRadius.sm,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: Spacing.md,
+      flex: 1,
+      paddingVertical: Spacing.md,
       ...Typography.body,
       color: colors.primaryText,
-      marginBottom: Spacing.lg,
     },
     button: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.full,
       paddingVertical: Spacing.md,
       alignItems: 'center',
       marginTop: Spacing.sm,
     },
     buttonDisabled: {
-      opacity: 0.6,
+      opacity: 0.4,
     },
     buttonText: {
       ...Typography.button,
+      color: colors.accentText,
     },
   });

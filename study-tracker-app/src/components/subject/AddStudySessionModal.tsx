@@ -1,19 +1,18 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  Modal,
   View,
   Text,
   TouchableOpacity,
-  KeyboardAvoidingView,
   Platform,
   StyleSheet,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import {Calendar} from 'phosphor-react-native';
+import { Calendar } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
+import { sh, ms } from '@/src/constants/responsive';
 import { Chapter } from '@/src/types/database';
-import { useThrottledPress } from '@/src/lib/useThrottledPress';
 
 interface AddStudySessionModalProps {
   visible: boolean;
@@ -59,95 +58,65 @@ export function AddStudySessionModal({
     }
   }, [visible]);
 
-  const handleSubmit = useThrottledPress(useCallback(() => {
+  const handleSubmit = useCallback(() => {
     if (!chapter) return;
     onSubmit(chapter.id, chapter.name, toDateString(studyDate));
-  }, [chapter, onSubmit, studyDate]));
+  }, [chapter, onSubmit, studyDate]);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <BottomSheet visible={visible} onClose={onClose}>
+      <Text style={styles.title}>Log Study Session</Text>
+
+      <Text style={styles.label}>WHEN DID YOU STUDY THIS CHAPTER?</Text>
+
+      <TouchableOpacity
+        style={styles.dateCard}
+        onPress={() => setShowDatePicker(!showDatePicker)}
+        activeOpacity={0.7}
       >
-        <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={onClose} />
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
+        <Calendar size={20} color={colors.focusBlue} />
+        <Text style={styles.dateLarge}>{formatDateLarge(studyDate)}</Text>
+        {isToday(studyDate) && <Text style={styles.dateHint}>Today</Text>}
+      </TouchableOpacity>
 
-          <Text style={styles.title}>Log Study Session</Text>
+      {showDatePicker && (
+        <DateTimePicker
+          value={studyDate}
+          mode="date"
+          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          onChange={(_event, date) => {
+            if (Platform.OS === 'android') {
+              setShowDatePicker(false);
+            }
+            if (date) setStudyDate(date);
+          }}
+          themeVariant={isDark ? 'dark' : 'light'}
+        />
+      )}
 
-          <Text style={styles.label}>When did you study this chapter?</Text>
-
-          <TouchableOpacity
-            style={styles.dateCard}
-            onPress={() => setShowDatePicker(!showDatePicker)}
-            activeOpacity={0.7}
-          >
-            <Calendar size={20} color={colors.focusBlue} />
-            <Text style={styles.dateLarge}>{formatDateLarge(studyDate)}</Text>
-            {isToday(studyDate) && <Text style={styles.dateHint}>Today</Text>}
-          </TouchableOpacity>
-
-          {showDatePicker && (
-            <DateTimePicker
-              value={studyDate}
-              mode="date"
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              onChange={(_event, date) => {
-                if (Platform.OS === 'android') {
-                  setShowDatePicker(false);
-                }
-                if (date) setStudyDate(date);
-              }}
-              themeVariant={isDark ? 'dark' : 'light'}
-            />
-          )}
-
-          <TouchableOpacity
-            style={[styles.submitButton, !chapter && styles.submitButtonDisabled]}
-            onPress={handleSubmit}
-            activeOpacity={0.8}
-            disabled={!chapter}
-          >
-            <Text style={styles.submitButtonText}>Log Session</Text>
-          </TouchableOpacity>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      <TouchableOpacity
+        style={[styles.submitButton, !chapter && styles.submitButtonDisabled]}
+        onPress={handleSubmit}
+        activeOpacity={0.8}
+        disabled={!chapter}
+      >
+        <Text style={styles.submitButtonText}>Log Session</Text>
+      </TouchableOpacity>
+    </BottomSheet>
   );
 }
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      justifyContent: 'flex-end',
-      backgroundColor: colors.overlay,
-    },
-    sheet: {
-      backgroundColor: colors.card,
-      borderTopLeftRadius: BorderRadius.xxl,
-      borderTopRightRadius: BorderRadius.xxl,
-      padding: Spacing.lg,
-      paddingBottom: Spacing.xxl,
-    },
-    handle: {
-      width: 40,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.track,
-      alignSelf: 'center',
-      marginBottom: Spacing.lg,
-    },
     title: {
       ...Typography.h3,
       color: colors.primaryText,
       marginBottom: Spacing.lg,
     },
     label: {
-      ...Typography.bodySmall,
+      ...Typography.overline,
       color: colors.gray,
-      marginBottom: Spacing.md,
+      marginBottom: Spacing.xs,
     },
     dateCard: {
       backgroundColor: colors.card2,
@@ -169,7 +138,7 @@ const createStyles = (colors: ThemeColors) =>
     submitButton: {
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.md,
-      paddingVertical: 14,
+      paddingVertical: sh(14),
       alignItems: 'center',
       marginBottom: Spacing.sm,
     },

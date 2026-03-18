@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  Modal,
   View,
   Text,
   TouchableOpacity,
@@ -10,7 +9,9 @@ import {
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
+import { sh } from '@/src/constants/responsive';
 import { parseFlashcardCsv, ParseResult } from '@/src/lib/flashcardCsvImport';
 import { createFlashcardsBulk } from '@/src/services/supabaseService';
 
@@ -176,10 +177,6 @@ export function ImportFlashcardsModal({
             >
               <Text style={styles.submitButtonText}>Import</Text>
             </TouchableOpacity>
-
-            <TouchableOpacity style={styles.cancelButton} onPress={onClose} activeOpacity={0.8}>
-              <Text style={styles.cancelButtonText}>Cancel</Text>
-            </TouchableOpacity>
           </>
         );
       }
@@ -200,53 +197,20 @@ export function ImportFlashcardsModal({
             <TouchableOpacity style={styles.submitButton} onPress={pickAndParse} activeOpacity={0.8}>
               <Text style={styles.submitButtonText}>Try Again</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.cancelButton} onPress={onClose} activeOpacity={0.8}>
-              <Text style={styles.cancelButtonText}>Close</Text>
-            </TouchableOpacity>
           </>
         );
     }
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={onClose}>
-        <View />
-      </TouchableOpacity>
-      <View style={styles.sheetWrapper}>
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
-          {renderContent()}
-        </View>
-      </View>
-    </Modal>
+    <BottomSheet visible={visible} onClose={onClose}>
+      {renderContent()}
+    </BottomSheet>
   );
 }
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: colors.overlay,
-    },
-    sheetWrapper: {
-      backgroundColor: colors.overlay,
-    },
-    sheet: {
-      backgroundColor: colors.card,
-      borderTopLeftRadius: BorderRadius.xxl,
-      borderTopRightRadius: BorderRadius.xxl,
-      padding: Spacing.lg,
-      paddingBottom: Spacing.xxl,
-    },
-    handle: {
-      width: 40,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.track,
-      alignSelf: 'center',
-      marginBottom: Spacing.lg,
-    },
     title: {
       ...Typography.h3,
       color: colors.primaryText,
@@ -285,7 +249,7 @@ const createStyles = (colors: ThemeColors) =>
     submitButton: {
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.md,
-      paddingVertical: 14,
+      paddingVertical: sh(14),
       alignItems: 'center',
       marginBottom: Spacing.sm,
     },
@@ -295,14 +259,5 @@ const createStyles = (colors: ThemeColors) =>
     submitButtonText: {
       ...Typography.button,
       color: colors.accentText,
-    },
-    cancelButton: {
-      borderRadius: BorderRadius.md,
-      paddingVertical: 14,
-      alignItems: 'center',
-    },
-    cancelButtonText: {
-      ...Typography.button,
-      color: colors.secondaryText,
     },
   });

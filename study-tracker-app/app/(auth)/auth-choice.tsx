@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,8 +13,8 @@ import GoogleLogo from '@/src/components/common/GoogleLogo';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
-import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
-import { sw, ms } from '@/src/constants/responsive';
+import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { ms } from '@/src/constants/responsive';
 import * as db from '@/src/services/supabaseService';
 
 export default function AuthChoiceScreen() {
@@ -23,25 +23,27 @@ export default function AuthChoiceScreen() {
   const { alert } = useAlert();
   const { reset, updateData } = useOnboarding();
   const [googleLoading, setGoogleLoading] = useState(false);
+  const lastGoogleTime = useRef<number>(0);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const handleGoogleSignUp = async () => {
+    if (Date.now() - lastGoogleTime.current < 2000) return;
+    lastGoogleTime.current = Date.now();
     if (googleLoading) return;
     setGoogleLoading(true);
     try {
       const result = await db.signInWithGoogle();
       if (!result) return; // user cancelled
       if (result.isExistingUser) {
-        // Already onboarded — go straight to home
         router.replace('/(tabs)' as any);
         return;
       }
-      // New user — proceed through onboarding
+      // New user — session active, onboarded=false keeps us in auth group
       reset();
       updateData({ isGoogleAuth: true });
       router.push('/(auth)/onboarding/step1-boards');
-    } catch (err: any) {
-      alert('Google Sign-Up Failed', err.message ?? 'Something went wrong.');
+    } catch {
+      alert('Google Sign-Up Failed', 'Something went wrong. Please try again.');
     } finally {
       setGoogleLoading(false);
     }
@@ -62,17 +64,18 @@ export default function AuthChoiceScreen() {
         <View style={styles.options}>
           {/* Google */}
           <TouchableOpacity
-            style={[styles.option, googleLoading && styles.optionDisabled]}
+            style={[styles.googleButton, googleLoading && styles.buttonDisabled]}
             onPress={handleGoogleSignUp}
             activeOpacity={0.85}
             disabled={googleLoading}
+            testID="auth-choice.button.google"
           >
             {googleLoading ? (
               <ActivityIndicator size="small" color={colors.primaryText} />
             ) : (
               <GoogleLogo />
             )}
-            <Text style={styles.optionText}>Continue with Google</Text>
+            <Text style={styles.googleButtonText}>Continue with Google</Text>
           </TouchableOpacity>
 
           {/* Divider */}
@@ -84,19 +87,20 @@ export default function AuthChoiceScreen() {
 
           {/* Email */}
           <TouchableOpacity
-            style={[styles.option, styles.optionEmail]}
+            style={styles.emailButton}
             onPress={handleEmailSignUp}
             activeOpacity={0.85}
+            testID="auth-choice.button.email"
           >
             <Envelope size={20} color={colors.accentText} />
-            <Text style={[styles.optionText, styles.optionEmailText]}>Continue with Email</Text>
+            <Text style={styles.emailButtonText}>Continue with Email</Text>
           </TouchableOpacity>
         </View>
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>
             Already have an account?{' '}
-            <Text style={styles.footerLink} onPress={() => router.replace('/(auth)/sign-in')}>
+            <Text style={styles.footerLink} onPress={() => router.replace('/(auth)/sign-in')} testID="auth-choice.link.sign-in">
               Sign In
             </Text>
           </Text>
@@ -114,7 +118,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     content: {
       flex: 1,
-      paddingHorizontal: sw(24),
+      paddingHorizontal: Spacing.lg,
       justifyContent: 'space-between',
       paddingBottom: Spacing.xl,
     },
@@ -131,30 +135,36 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.secondaryText,
     },
     options: {},
-    option: {
+    googleButton: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: Spacing.sm,
       backgroundColor: colors.card2,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.full,
       paddingVertical: Spacing.md + 4,
-      borderWidth: 1,
-      borderColor: colors.border,
       minHeight: ms(56),
     },
-    optionDisabled: {
-      opacity: 0.6,
+    buttonDisabled: {
+      opacity: 0.4,
     },
-    optionEmail: {
-      backgroundColor: colors.accent,
-      borderColor: colors.accent,
-    },
-    optionText: {
-      ...Typography.button,
+    googleButtonText: {
+      ...Typography.body,
+      fontFamily: FontFamily.semiBold,
       color: colors.primaryText,
     },
-    optionEmailText: {
+    emailButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: Spacing.sm,
+      backgroundColor: colors.accent,
+      borderRadius: BorderRadius.full,
+      paddingVertical: Spacing.md + 4,
+      minHeight: ms(56),
+    },
+    emailButtonText: {
+      ...Typography.button,
       color: colors.accentText,
     },
     divider: {
@@ -169,7 +179,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.border,
     },
     dividerText: {
-      ...Typography.caption,
+      ...Typography.captionSmall,
       color: colors.secondaryText,
     },
     footer: {
@@ -180,7 +190,8 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.secondaryText,
     },
     footerLink: {
-      ...Typography.bodyBold,
-      color: colors.accent,
+      ...Typography.body,
+      fontFamily: FontFamily.semiBold,
+      color: colors.primaryText,
     },
   });

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, ReactNode } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { SecureStorage } from '@/src/lib/secureStorage';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { preloadAllSubjectData, type BootResult, type HomeData } from '@/src/lib/bootPreloader';
@@ -33,7 +33,7 @@ export function BootProvider({ children }: { children: ReactNode }) {
   // Try to restore homeData from AsyncStorage for instant first paint
   useEffect(() => {
     if (bootReady || !session) return;
-    AsyncStorage.getItem(HOME_DATA_STORAGE_KEY).then((raw) => {
+    SecureStorage.getItem(HOME_DATA_STORAGE_KEY).then((raw) => {
       if (!raw || bootReady) return;
       try {
         const stored = JSON.parse(raw) as HomeData;
@@ -48,7 +48,7 @@ export function BootProvider({ children }: { children: ReactNode }) {
         });
       } catch (err) {
         console.warn('[BootContext] corrupted homeData cache — clearing:', err);
-        AsyncStorage.removeItem(HOME_DATA_STORAGE_KEY).catch(() => {});
+        SecureStorage.removeItem(HOME_DATA_STORAGE_KEY).catch(() => {});
       }
     });
   }, [session]);

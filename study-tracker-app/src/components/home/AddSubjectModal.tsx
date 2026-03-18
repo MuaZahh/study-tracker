@@ -1,21 +1,20 @@
 import React, { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import {
-  Modal,
   View,
   Text,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   FlatList,
   StyleSheet,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Typography, BorderRadius, Spacing, ThemeColors, Shadows, FontFamily } from '@/src/constants/theme';
+import { BottomSheet } from '@/src/components/common/BottomSheet';
+import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
+import { sw, sh, ms } from '@/src/constants/responsive';
 import { SUBJECT_COLORS, FROSTED_GLASS, PICKER_COLORS, DEFAULT_COLOR_INDEX } from '@/src/constants/subjectColors';
 import { ICON_MAP, ICON_NAMES, detectIconName, resolveIcon } from '@/src/constants/icons';
 
@@ -94,9 +93,9 @@ const IconCell = memo(function IconCell({
 
 // Static style for icon cell (outside StyleSheet to avoid theme dependency in memo)
 const iconCellStyle: any = {
-  width: 40,
-  height: 40,
-  borderRadius: 10,
+  width: ms(40, 0.3),
+  height: ms(40, 0.3),
+  borderRadius: ms(10, 0.2),
   alignItems: 'center',
   justifyContent: 'center',
   borderWidth: 1.5,
@@ -110,7 +109,6 @@ interface AddSubjectModalProps {
 
 export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalProps) {
   const [name, setName] = useState('');
-  const [code, setCode] = useState('');
   const [selectedColorIndex, setSelectedColorIndex] = useState(0);
   const [customHex, setCustomHex] = useState('');
   const [huePosition, setHuePosition] = useState(50);
@@ -118,13 +116,11 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
   const [submitting, setSubmitting] = useState(false);
   const [selectedIconName, setSelectedIconName] = useState('');
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   useEffect(() => {
     if (visible) {
       setName('');
-      setCode('');
       setSelectedColorIndex(DEFAULT_COLOR_INDEX);
       setCustomHex(SUBJECT_COLORS[DEFAULT_COLOR_INDEX].accent);
       setHuePosition((hexToHue(SUBJECT_COLORS[DEFAULT_COLOR_INDEX].accent) / 360) * 100);
@@ -161,7 +157,7 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
     onSubmit(
       trimmed,
       selectedIconName,
-      code.trim() || undefined,
+      undefined,
       isCustom ? undefined : selectedColorIndex,
       isCustom ? normalizeHex(customHex) : undefined,
     );
@@ -169,7 +165,6 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
 
   const handleClose = () => {
     setName('');
-    setCode('');
     onClose();
   };
 
@@ -198,27 +193,26 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
   const iconKeyExtractor = useCallback((item: string) => item, []);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView bounces={false} horizontal={false} keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingTop: insets.top }}>
-        <TouchableOpacity style={{ flex: 1, minHeight: 40 }} activeOpacity={1} onPress={handleClose} />
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
+    <BottomSheet visible={visible} onClose={handleClose}>
+      <KeyboardAvoidingView behavior="padding">
+        <ScrollView
+          bounces={false}
+          overScrollMode="never"
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           {/* Preview */}
           <View style={styles.previewSection}>
             <View style={[styles.previewCircle, { backgroundColor: selectedColor.bg }]}>
               {selectedIconName !== '' && <SelectedIconComponent size={22} color={selectedColor.accent} />}
             </View>
-            <Text style={styles.previewName}>{name || 'Subject Name'}</Text>
+            <Text style={[styles.previewName, !name && styles.previewNamePlaceholder]}>{name || 'Subject Name'}</Text>
           </View>
 
           <Text style={styles.title}>New Subject</Text>
 
           {/* Name input */}
-          <Text style={styles.fieldLabel}>Subject Name</Text>
+          <Text style={styles.fieldLabel}>SUBJECT NAME</Text>
           <TextInput
             style={styles.input}
             placeholder="e.g. Mathematics"
@@ -230,26 +224,16 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
             returnKeyType="next"
           />
 
-          {/* Code input */}
-          <Text style={styles.fieldLabel}>Syllabus Code <Text style={styles.optionalTag}>optional</Text></Text>
-          <TextInput
-            style={styles.input}
-            placeholder="e.g. 9709"
-            placeholderTextColor={colors.grayDark}
-            value={code}
-            onChangeText={setCode}
-            maxLength={20}
-            returnKeyType="done"
-          />
-
           {/* Icon picker */}
-          <Text style={styles.fieldLabel}>Icon</Text>
+          <Text style={styles.fieldLabel}>ICON</Text>
           <FlatList
             horizontal
             data={ICON_NAMES}
             keyExtractor={iconKeyExtractor}
             renderItem={renderIconItem}
             showsHorizontalScrollIndicator={false}
+            bounces={false}
+            overScrollMode="never"
             style={styles.iconScrollView}
             contentContainerStyle={styles.iconScrollContent}
             initialNumToRender={10}
@@ -260,7 +244,7 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
           />
 
           {/* Color picker */}
-          <Text style={styles.fieldLabel}>Color</Text>
+          <Text style={styles.fieldLabel}>COLOR</Text>
           <View style={styles.colorRow}>
             {PICKER_COLORS.map((c) => {
               const realIndex = SUBJECT_COLORS.indexOf(c);
@@ -345,18 +329,16 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
 
           {/* Submit */}
           <TouchableOpacity
-            style={[styles.submitButton, { backgroundColor: selectedColor.accent }, !name.trim() && styles.submitButtonDisabled]}
+            style={[styles.submitButton, (!name.trim() || !selectedIconName || submitting) && styles.submitButtonDisabled]}
             onPress={handleSubmit}
             activeOpacity={0.8}
             disabled={!name.trim() || !selectedIconName || submitting}
           >
-            <Text style={[styles.submitButtonText, { color: '#FFFFFF' }]}>Add Subject</Text>
+            <Text style={styles.submitButtonText}>Add Subject</Text>
           </TouchableOpacity>
-
-        </View>
         </ScrollView>
       </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheet>
   );
 }
 
@@ -375,42 +357,24 @@ function normalizeHex(hex: string): string {
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      justifyContent: 'flex-end',
-      backgroundColor: colors.overlay,
-    },
-    sheet: {
-      backgroundColor: colors.card,
-      borderTopLeftRadius: BorderRadius.xl,
-      borderTopRightRadius: BorderRadius.xl,
-      padding: Spacing.lg,
-      paddingBottom: Spacing.xxl,
-      overflow: 'hidden',
-    },
-    handle: {
-      width: 40,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.track,
-      alignSelf: 'center',
-      marginBottom: Spacing.lg,
-    },
     previewSection: {
       alignItems: 'center',
       marginBottom: Spacing.lg,
     },
     previewCircle: {
-      width: 72,
-      height: 72,
-      borderRadius: 36,
+      width: ms(72, 0.3),
+      height: ms(72, 0.3),
+      borderRadius: ms(36, 0.2),
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: Spacing.sm,
     },
     previewName: {
-      ...Typography.h3,
+      ...Typography.h2,
       color: colors.primaryText,
+    },
+    previewNamePlaceholder: {
+      color: colors.secondaryText,
     },
     title: {
       ...Typography.h3,
@@ -418,13 +382,9 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.mld,
     },
     fieldLabel: {
-      ...Typography.caption,
+      ...Typography.overline,
       color: colors.gray,
-      marginBottom: 6,
-    },
-    optionalTag: {
-      ...Typography.captionSmall,
-      color: colors.grayDark,
+      marginBottom: Spacing.xs,
     },
     input: {
       backgroundColor: colors.card2,
@@ -437,12 +397,12 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.md,
     },
     iconScrollView: {
-      maxHeight: 44,
+      maxHeight: sh(48),
       marginBottom: Spacing.md,
     },
     iconScrollContent: {
-      gap: 8,
-      paddingRight: Spacing.sm,
+      gap: sw(8),
+      paddingHorizontal: Spacing.sm,
     },
     colorRow: {
       flexDirection: 'row',
@@ -451,9 +411,9 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: 2,
     },
     colorSwatch: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
+      width: ms(34, 0.3),
+      height: ms(34, 0.3),
+      borderRadius: ms(17, 0.2),
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -477,20 +437,20 @@ const createStyles = (colors: ThemeColors) =>
       overflow: 'hidden',
     },
     hueBar: {
-      height: 24,
-      borderRadius: 12,
+      height: sh(24),
+      borderRadius: ms(12, 0.2),
     },
     hueTouchArea: {
       ...StyleSheet.absoluteFillObject,
     },
     hueThumb: {
       position: 'absolute',
-      width: 28,
-      height: 28,
-      borderRadius: 14,
+      width: ms(28, 0.3),
+      height: ms(28, 0.3),
+      borderRadius: ms(14, 0.2),
       borderWidth: 3,
       borderColor: '#FFFFFF',
-      marginLeft: -14,
+      marginLeft: ms(-14, 0.3),
       top: 2,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 2 },
@@ -505,9 +465,9 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.lg,
     },
     hexPreview: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
+      width: ms(32, 0.3),
+      height: ms(32, 0.3),
+      borderRadius: ms(16, 0.2),
     },
     hexInput: {
       flex: 1,
@@ -520,15 +480,16 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
     },
     submitButton: {
-      borderRadius: BorderRadius.md,
+      backgroundColor: colors.accent,
+      borderRadius: BorderRadius.full,
       paddingVertical: Spacing.md,
       alignItems: 'center',
-      ...Shadows.glow,
     },
     submitButtonDisabled: {
-      opacity: 0.3,
+      opacity: 0.4,
     },
     submitButtonText: {
-      ...Typography.bodyLead,
+      ...Typography.button,
+      color: colors.accentText,
     },
   });

@@ -8,14 +8,14 @@ export default function HomeLayout() {
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: colors.offWhite },
-        // Android default slide shows white gap between screens;
-        // use simple fade to avoid it while keeping slide on iOS
-        animation: 'default',
+        animation: 'slide_from_right',
       }}
     >
-      <Stack.Screen name="index" />
-      <Stack.Screen name="subject/[id]" />
+      <Stack.Screen name="index" options={{ animation: 'none' }} />
+      <Stack.Screen name="subject/[id]" getId={() => String(Date.now())} />
       <Stack.Screen name="study-flashcards" />
+      <Stack.Screen name="insights-dashboard" />
+      <Stack.Screen name="todays-plan" />
     </Stack>
   );
 }

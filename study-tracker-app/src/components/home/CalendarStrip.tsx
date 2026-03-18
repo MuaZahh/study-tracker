@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { FontFamily, ThemeColors, Typography } from '@/src/constants/theme';
+import { ThemeColors, Typography } from '@/src/constants/theme';
 import { formatLocalDate } from '@/src/lib/dates';
 import { sw } from '@/src/constants/responsive';
 
@@ -65,21 +65,17 @@ export function CalendarStrip({ selectedDate, onSelectDate }: CalendarStripProps
               </View>
             ) : (
               <View style={styles.circleWrapper}>
-                {Platform.OS === 'android' ? (
-                  <Svg width={CIRCLE_SIZE} height={CIRCLE_SIZE}>
-                    <SvgCircle
-                      cx={CIRCLE_SIZE / 2}
-                      cy={CIRCLE_SIZE / 2}
-                      r={CIRCLE_SIZE / 2 - 1}
-                      stroke={colors.grayDark}
-                      strokeWidth={1.5}
-                      strokeDasharray="5 4"
-                      fill="transparent"
-                    />
-                  </Svg>
-                ) : (
-                  <View style={styles.dashedCircle} />
-                )}
+                <Svg width={CIRCLE_SIZE} height={CIRCLE_SIZE} style={StyleSheet.absoluteFill}>
+                  <SvgCircle
+                    cx={CIRCLE_SIZE / 2}
+                    cy={CIRCLE_SIZE / 2}
+                    r={CIRCLE_SIZE / 2 - 1}
+                    stroke={colors.border}
+                    strokeWidth={1.5}
+                    strokeDasharray="5 4"
+                    fill="transparent"
+                  />
+                </Svg>
                 <Text style={styles.dateText}>{day.date}</Text>
               </View>
             )}
@@ -103,7 +99,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     },
     dayLabel: {
       ...Typography.overline,
-      color: colors.gray,
+      color: colors.secondaryText,
     },
     dayLabelToday: {
       color: colors.primaryText,
@@ -122,6 +118,8 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     },
     selectedCircle: {
       backgroundColor: colors.card2,
+      borderWidth: 1.5,
+      borderColor: colors.border,
     },
     selectedText: {
       color: colors.primaryText,
@@ -132,16 +130,9 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    dashedCircle: {
-      ...StyleSheet.absoluteFillObject,
-      borderRadius: CIRCLE_SIZE / 2,
-      borderWidth: 1.5,
-      borderColor: colors.grayDark,
-      borderStyle: 'dashed',
-    },
     dateText: {
       ...Typography.body,
-      color: colors.gray,
+      color: colors.secondaryText,
     },
     todayOutline: {
       ...StyleSheet.absoluteFillObject,

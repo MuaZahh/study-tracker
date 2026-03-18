@@ -1,20 +1,20 @@
-import React, { useState, useMemo, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import {CaretLeft, CaretRight, Pencil, Lock} from 'phosphor-react-native';
+import { CaretLeft, CaretRight, Pencil, Lock, SignOut, Trash } from 'phosphor-react-native';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
-import { ms } from '@/src/constants/responsive';
+import { ms, sh } from '@/src/constants/responsive';
 
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, signOut, deleteAccount } = useAuth();
   const [deleting, setDeleting] = useState(false);
-  const navigatingRef = useRef(false);
+  const lastNavTime = useRef(0);
   const { colors } = useTheme();
   const { alert } = useAlert();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -28,6 +28,13 @@ export default function AccountScreen() {
     return (parts[0]?.[0] ?? '?').toUpperCase();
   })();
 
+  const guardedNav = useCallback((cb: () => void) => {
+    const now = Date.now();
+    if (now - lastNavTime.current < 500) return;
+    lastNavTime.current = now;
+    cb();
+  }, []);
+
   const handleSignOut = () => {
     alert('Sign Out', 'Are you sure you want to sign out?', [
       { text: 'Cancel', style: 'cancel' },
@@ -37,8 +44,8 @@ export default function AccountScreen() {
         onPress: async () => {
           try {
             await signOut();
-          } catch (error: any) {
-            alert('Error', error.message ?? 'Failed to sign out.');
+          } catch {
+            alert('Error', 'Failed to sign out. Please try again.');
           }
         },
       },
@@ -55,9 +62,9 @@ export default function AccountScreen() {
           setDeleting(true);
           try {
             await deleteAccount();
-            setDeleting(false);
-          } catch (error: any) {
-            alert('Error', error.message ?? 'Failed to delete account.');
+          } catch {
+            alert('Error', 'Failed to delete account. Please try again.');
+          } finally {
             setDeleting(false);
           }
         },
@@ -72,82 +79,95 @@ export default function AccountScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <CaretLeft size={24} color={colors.primaryText} />
         </TouchableOpacity>
-        <Text style={styles.title}>Account</Text>
+        <Text style={styles.headerTitle}>Account</Text>
         <View style={styles.backButton} />
       </View>
 
-      {/* Profile info */}
-      <View style={styles.profileSection}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials}</Text>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        overScrollMode="never"
+      >
+        {/* Profile row — Spotify-style horizontal */}
+        <View style={styles.profileRow}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initials}</Text>
+          </View>
+          <View style={styles.profileInfo}>
+            <Text style={styles.name} numberOfLines={1}>{fullName}</Text>
+            <Text style={styles.email} numberOfLines={1}>{email}</Text>
+          </View>
         </View>
-        <Text style={styles.name}>{fullName}</Text>
-        <Text style={styles.email}>{email}</Text>
-      </View>
 
-      {/* Menu rows */}
-      <View style={styles.menuSection}>
-        <TouchableOpacity
-          style={styles.row}
-          onPress={() => {
-            if (navigatingRef.current) return;
-            navigatingRef.current = true;
-            router.push('/(tabs)/settings/edit-profile');
-            setTimeout(() => { navigatingRef.current = false; }, 1000);
-          }}
-          activeOpacity={0.6}
-        >
-          <View style={styles.rowLeft}>
-            <Pencil size={18} color={colors.primaryText} />
-            <Text style={styles.rowLabel}>Edit Profile</Text>
-          </View>
-          <CaretRight size={20} color={colors.secondaryText} />
-        </TouchableOpacity>
+        {/* Profile section */}
+        <Text style={styles.sectionLabel}>PROFILE</Text>
+        <View style={styles.card}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => guardedNav(() => router.push('/(tabs)/settings/edit-profile'))}
+            activeOpacity={0.6}
+            testID="account.row.edit-profile"
+          >
+            <View style={styles.rowLeft}>
+              <Pencil size={18} color={colors.secondaryText} />
+              <Text style={styles.rowLabel}>Edit Profile</Text>
+            </View>
+            <CaretRight size={16} color={colors.grayDark} />
+          </TouchableOpacity>
 
-        <View style={styles.divider} />
+          <View style={styles.divider} />
 
-        <TouchableOpacity
-          style={styles.row}
-          onPress={() => {
-            if (navigatingRef.current) return;
-            navigatingRef.current = true;
-            router.push('/(tabs)/settings/change-password');
-            setTimeout(() => { navigatingRef.current = false; }, 1000);
-          }}
-          activeOpacity={0.6}
-        >
-          <View style={styles.rowLeft}>
-            <Lock size={18} color={colors.primaryText} />
-            <Text style={styles.rowLabel}>Change Password</Text>
-          </View>
-          <CaretRight size={20} color={colors.secondaryText} />
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => guardedNav(() => router.push('/(tabs)/settings/change-password'))}
+            activeOpacity={0.6}
+            testID="account.row.change-password"
+          >
+            <View style={styles.rowLeft}>
+              <Lock size={18} color={colors.secondaryText} />
+              <Text style={styles.rowLabel}>Change Password</Text>
+            </View>
+            <CaretRight size={16} color={colors.grayDark} />
+          </TouchableOpacity>
+        </View>
 
-      <View style={styles.spacer} />
+        {/* Danger zone */}
+        <Text style={styles.sectionLabel}>DANGER ZONE</Text>
+        <View style={styles.card}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={handleSignOut}
+            activeOpacity={0.6}
+            testID="account.row.sign-out"
+          >
+            <View style={styles.rowLeft}>
+              <SignOut size={18} color={colors.destructiveRed} />
+              <Text style={styles.dangerLabel}>Sign Out</Text>
+            </View>
+          </TouchableOpacity>
 
-      {/* Sign Out */}
-      <TouchableOpacity
-        style={styles.signOutButton}
-        onPress={handleSignOut}
-        activeOpacity={0.7}
-      >
-        <Text style={styles.signOutText}>Sign Out</Text>
-      </TouchableOpacity>
+          <View style={styles.divider} />
 
-      {/* Delete Account */}
-      <TouchableOpacity
-        style={styles.deleteButton}
-        onPress={handleDeleteAccount}
-        activeOpacity={0.7}
-        disabled={deleting}
-      >
-        {deleting ? (
-          <ActivityIndicator color={colors.destructiveRed} />
-        ) : (
-          <Text style={styles.deleteText}>Delete Account</Text>
-        )}
-      </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={handleDeleteAccount}
+            activeOpacity={0.6}
+            disabled={deleting}
+            testID="account.row.delete-account"
+          >
+            <View style={styles.rowLeft}>
+              {deleting ? (
+                <ActivityIndicator size="small" color={colors.destructiveRed} />
+              ) : (
+                <Trash size={18} color={colors.destructiveRed} />
+              )}
+              <Text style={[styles.dangerLabel, deleting && { opacity: 0.5 }]}>Delete Account</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -171,88 +191,90 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    title: {
+    headerTitle: {
       ...Typography.h2,
       color: colors.primaryText,
       textAlign: 'center',
       flex: 1,
     },
-    profileSection: {
+    scrollView: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingHorizontal: Spacing.md,
+      paddingBottom: sh(120),
+    },
+
+    // Profile — horizontal row (Spotify pattern)
+    profileRow: {
+      flexDirection: 'row',
       alignItems: 'center',
+      gap: Spacing.md,
       paddingVertical: Spacing.lg,
     },
     avatar: {
-      width: ms(80),
-      height: ms(80),
-      borderRadius: ms(40),
+      width: ms(56),
+      height: ms(56),
+      borderRadius: ms(28),
       backgroundColor: colors.accent,
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: Spacing.sm,
     },
     avatarText: {
-      ...Typography.h2,
+      fontSize: ms(20, 0.3),
+      fontFamily: FontFamily.bold,
       color: '#FFF',
+    },
+    profileInfo: {
+      flex: 1,
     },
     name: {
       ...Typography.h3,
       color: colors.primaryText,
-      marginBottom: Spacing.xs,
     },
     email: {
       ...Typography.bodySmall,
       color: colors.secondaryText,
+      marginTop: 2,
     },
-    menuSection: {
+
+    // Section labels
+    sectionLabel: {
+      ...Typography.overline,
+      color: colors.gray,
+      marginTop: Spacing.lg,
+      marginBottom: Spacing.xs,
+    },
+
+    // Grouped card
+    card: {
       backgroundColor: colors.card,
       borderRadius: BorderRadius.md,
-      marginHorizontal: Spacing.md,
-      marginTop: Spacing.md,
     },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.md,
+      paddingVertical: Spacing.smd,
     },
     rowLeft: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Spacing.sm,
+      gap: Spacing.smd,
+      flex: 1,
     },
     rowLabel: {
       ...Typography.body,
       color: colors.primaryText,
     },
+    dangerLabel: {
+      ...Typography.body,
+      color: colors.destructiveRed,
+    },
     divider: {
-      height: 1,
+      height: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,
       marginHorizontal: Spacing.md,
-    },
-    spacer: {
-      flex: 1,
-    },
-    signOutButton: {
-      borderWidth: 1.5,
-      borderColor: colors.destructiveRed,
-      borderRadius: BorderRadius.md,
-      marginHorizontal: Spacing.md,
-      paddingVertical: Spacing.md,
-      alignItems: 'center',
-    },
-    signOutText: {
-      ...Typography.button,
-      color: colors.destructiveRed,
-    },
-    deleteButton: {
-      alignItems: 'center',
-      paddingVertical: Spacing.md,
-      marginTop: Spacing.md,
-      marginBottom: Spacing.lg,
-    },
-    deleteText: {
-      ...Typography.bodyLead,
-      color: colors.destructiveRed,
     },
   });

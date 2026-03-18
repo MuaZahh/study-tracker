@@ -1,9 +1,9 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
-import {Plus} from 'phosphor-react-native';
+import {Plus, PencilSimple, Trash} from 'phosphor-react-native';
 import { ScreenBackground } from '@/src/components/common/ScreenBackground';
 import { SubjectCard } from '@/src/components/subjects/SubjectCard';
 import { AddSubjectModal } from '@/src/components/home/AddSubjectModal';
@@ -13,12 +13,13 @@ import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { useBoot } from '@/src/lib/BootContext';
-import { Typography, FontFamily, ThemeColors, Shadows } from '@/src/constants/theme';
+import { Typography, FontFamily, ThemeColors, BorderRadius, Spacing } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 import type { Subject, Chapter } from '@/src/types/database';
 import { cacheGet, cacheHas, onCacheUpdate } from '@/src/lib/dataCache';
 import * as db from '@/src/services/supabaseService';
 import { useThrottledPress } from '@/src/lib/useThrottledPress';
+import { useFAB } from '@/src/components/common/FABContext';
 import type { HomeData } from '@/src/lib/bootPreloader';
 
 export default function SubjectsScreen() {
@@ -51,13 +52,17 @@ export default function SubjectsScreen() {
     return map;
   });
   const listRef = useRef<FlatList>(null);
+  const { setTabBarHidden } = useFAB();
+
+  const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    setTabBarHidden(e.nativeEvent.contentOffset.y > 10);
+  }, [setTabBarHidden]);
 
   // Hydrate from boot data when it arrives — prefer cache (may have optimistic updates)
   useEffect(() => {
     if (!bootData) return;
     const cached = cacheGet<HomeData>('homeData');
     const pm = new Map(cached ? cached.data.progressMap : bootData.homeData.progressMap);
-    console.log('[SUBJECTS] Hydrating from', cached ? 'cache' : 'bootData', '. progressMap:', JSON.stringify([...pm]));
     setChapterData(pm);
     const map = new Map<string, number>();
     for (const s of subjects) {
@@ -74,7 +79,6 @@ export default function SubjectsScreen() {
         const updated = cacheGet<HomeData>('homeData');
         if (updated) {
           const pm = new Map(updated.data.progressMap);
-          console.log('[SUBJECTS] onCacheUpdate(homeData). progressMap:', JSON.stringify([...pm]));
           setChapterData(pm);
         }
       }
@@ -106,7 +110,10 @@ export default function SubjectsScreen() {
       if (needsRefetch) {
         reboot();
       }
-      return () => setIsFocused(false);
+      return () => {
+        setIsFocused(false);
+        setTabBarHidden(false);
+      };
     }, [reboot])
   );
 
@@ -114,6 +121,7 @@ export default function SubjectsScreen() {
     try {
       await addSubject(name, iconName, colorIndex, customColor);
       setModalVisible(false);
+      reboot();
     } catch (error) {
       console.error('Failed to add subject:', error);
     }
@@ -121,9 +129,10 @@ export default function SubjectsScreen() {
 
   const handleManageSubject = useCallback((subject: Subject) => {
     alert('Manage Subject', undefined, [
-      { text: 'Edit Subject', onPress: () => setEditingSubject(subject) },
+      { text: 'Edit Subject', icon: PencilSimple, onPress: () => setEditingSubject(subject) },
       {
         text: 'Delete Subject',
+        icon: Trash,
         style: 'destructive',
         onPress: () => {
           alert(
@@ -135,7 +144,7 @@ export default function SubjectsScreen() {
                 text: 'Delete',
                 style: 'destructive',
                 onPress: async () => {
-                  try { await deleteSubject(subject.id); } catch (e) { console.error(e); }
+                  try { await deleteSubject(subject.id); reboot(); } catch (e) { console.error(e); }
                 },
               },
             ]
@@ -169,6 +178,19 @@ export default function SubjectsScreen() {
   return (
     <ScreenBackground>
       <SafeAreaView style={styles.container} edges={['top']}>
+        {/* Sticky header — stays visible while scrolling */}
+        <View style={styles.header}>
+          <Text style={styles.title}>Subjects</Text>
+          <TouchableOpacity
+            style={styles.addButton}
+            onPress={() => setModalVisible(true)}
+            activeOpacity={0.7}
+            testID="subjects.button.add"
+          >
+            <Plus size={20} color={colors.primaryText} />
+          </TouchableOpacity>
+        </View>
+
         <FlatList
           ref={listRef}
           data={subjects}
@@ -177,18 +199,8 @@ export default function SubjectsScreen() {
           showsVerticalScrollIndicator={false}
           bounces={false}
           overScrollMode="never"
-          ListHeaderComponent={
-            <View style={styles.header}>
-              <Text style={styles.title}>Subjects</Text>
-              <TouchableOpacity
-                style={styles.addButton}
-                onPress={() => setModalVisible(true)}
-                activeOpacity={0.7}
-              >
-                <Plus size={20} color={colors.primaryText} />
-              </TouchableOpacity>
-            </View>
-          }
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Text style={styles.emptyText}>No subjects yet</Text>
@@ -199,7 +211,6 @@ export default function SubjectsScreen() {
           ListFooterComponent={<View style={{ height: 120 }} />}
           renderItem={({ item }) => {
             const progress = chapterData.get(item.id) ?? { completed: 0, total: 0 };
-            console.log(`[SUBJECTS] Rendering "${item.name}" (${item.id}): ${progress.completed}/${progress.total}, hasEntry=${chapterData.has(item.id)}`);
             return (
               <SubjectCard
                 subject={item}
@@ -237,7 +248,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     listContent: {
       paddingHorizontal: sw(22),
-      paddingTop: sh(16),
     },
     listContentEmpty: {
       flexGrow: 1,
@@ -246,16 +256,18 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: sh(20),
+      paddingHorizontal: sw(22),
+      paddingTop: sh(16),
+      paddingBottom: sh(12),
     },
     title: {
-      ...Typography.h2,
+      ...Typography.h1,
       color: colors.primaryText,
     },
     addButton: {
-      width: ms(40, 0.3),
-      height: ms(40, 0.3),
-      borderRadius: ms(20, 0.3),
+      width: 40,
+      height: 40,
+      borderRadius: BorderRadius.full,
       backgroundColor: colors.card2,
       alignItems: 'center',
       justifyContent: 'center',
@@ -271,13 +283,12 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     emptyText: {
-      ...Typography.bodySmallBold,
-      color: colors.gray,
+      ...Typography.h3,
+      color: colors.secondaryText,
     },
     emptySubtext: {
-      ...Typography.caption,
-      color: colors.gray,
+      ...Typography.bodySmall,
+      color: colors.secondaryText,
       marginTop: 4,
-      opacity: 0.7,
     },
   });

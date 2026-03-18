@@ -1,17 +1,18 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Modal,
   View,
   Text,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
+  ScrollView,
   StyleSheet,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
-import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
+import { BottomSheet } from '@/src/components/common/BottomSheet';
+import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
+import { sh, ms } from '@/src/constants/responsive';
 import { PastPaper, PastPaperNote } from '@/src/types/database';
 
 interface PastPaperNoteModalProps {
@@ -79,171 +80,205 @@ export function PastPaperNoteModal({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.sheet}>
-          {/* Handle */}
-          <View style={styles.handle} />
+    <BottomSheet visible={visible} onClose={handleClose}>
+      <KeyboardAvoidingView behavior="padding">
+        {readOnly ? (
+          <>
+            {/* View mode header: just "Done" right-aligned */}
+            <View style={styles.headerRow}>
+              <View style={{ flex: 1 }} />
+              <TouchableOpacity onPress={handleClose} hitSlop={12}>
+                <Text style={styles.headerAction}>Done</Text>
+              </TouchableOpacity>
+            </View>
 
-          <Text style={styles.headerTitle}>
-            {readOnly ? 'View Note' : isEditing ? 'Edit Note' : 'Add Note'}
-          </Text>
-
-          {readOnly ? (
-            <>
+            {/* Content */}
+            <ScrollView
+              style={styles.scrollArea}
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+              overScrollMode="never"
+            >
               {!!title && <Text style={styles.viewTitle}>{title}</Text>}
               <Text style={styles.viewBody}>{body}</Text>
+            </ScrollView>
+
+            {/* Action row */}
+            <View style={styles.actionRow}>
               {note && onEdit && (
                 <TouchableOpacity
-                  style={styles.submitButton}
                   onPress={() => onEdit(note)}
-                  activeOpacity={0.8}
+                  style={styles.actionButton}
+                  activeOpacity={0.7}
                 >
-                  <Text style={styles.submitButtonText}>Edit Note</Text>
+                  <Text style={styles.actionText}>Edit</Text>
                 </TouchableOpacity>
               )}
               {note && (
-                <TouchableOpacity onPress={handleDelete} style={styles.deleteButton}>
-                  <Text style={styles.deleteText}>Delete Note</Text>
+                <TouchableOpacity
+                  onPress={handleDelete}
+                  style={styles.actionButton}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.deleteText}>Delete</Text>
                 </TouchableOpacity>
               )}
-            </>
-          ) : (
-            <>
-              {/* Title */}
-              <Text style={styles.label}>Title</Text>
+            </View>
+          </>
+        ) : (
+          <>
+            {/* Edit/Create mode header: title left, Save right */}
+            <View style={styles.headerRow}>
+              <Text style={styles.headerTitle}>
+                {isEditing ? 'Edit Note' : 'New Note'}
+              </Text>
+              <TouchableOpacity
+                onPress={handleSubmit}
+                disabled={!canSubmit}
+                hitSlop={12}
+              >
+                <Text style={[
+                  styles.headerSave,
+                  !canSubmit && styles.headerSaveDisabled,
+                ]}>
+                  Save
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Borderless inputs -- title flows into body */}
+            <ScrollView
+              style={styles.scrollArea}
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+              overScrollMode="never"
+              keyboardShouldPersistTaps="handled"
+            >
               <TextInput
-                style={styles.input}
-                placeholder="Title (optional)"
+                style={styles.titleInput}
+                placeholder="Title"
                 placeholderTextColor={colors.grayDark}
                 value={title}
                 onChangeText={setTitle}
+                returnKeyType="next"
               />
-
-              {/* Body */}
-              <Text style={styles.label}>Note</Text>
               <TextInput
-                style={[styles.input, styles.bodyInput]}
+                style={styles.bodyInput}
                 placeholder="Write your notes here..."
                 placeholderTextColor={colors.grayDark}
                 value={body}
                 onChangeText={setBody}
                 multiline
                 textAlignVertical="top"
+                autoFocus={!isEditing}
               />
+            </ScrollView>
 
-              {/* Save */}
+            {/* Delete only visible in edit mode, subtle at bottom */}
+            {isEditing && (
               <TouchableOpacity
-                style={[styles.submitButton, !canSubmit && styles.submitButtonDisabled]}
-                onPress={handleSubmit}
-                activeOpacity={0.8}
-                disabled={!canSubmit}
+                onPress={handleDelete}
+                style={styles.footerDelete}
+                activeOpacity={0.7}
               >
-                <Text style={styles.submitButtonText}>Save</Text>
+                <Text style={styles.deleteText}>Delete Note</Text>
               </TouchableOpacity>
-
-              {/* Delete (edit mode only) */}
-              {isEditing && (
-                <TouchableOpacity onPress={handleDelete} style={styles.deleteButton}>
-                  <Text style={styles.deleteText}>Delete Note</Text>
-                </TouchableOpacity>
-              )}
-            </>
-          )}
-
-          <TouchableOpacity onPress={handleClose} activeOpacity={0.7}>
-            <Text style={styles.cancelText}>Cancel</Text>
-          </TouchableOpacity>
-        </View>
+            )}
+          </>
+        )}
       </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      justifyContent: 'flex-end',
-      backgroundColor: colors.overlay,
+    // Header row -- shared between view and edit modes
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: Spacing.md,
     },
-    sheet: {
-      backgroundColor: colors.card,
-      borderTopLeftRadius: BorderRadius.xxl,
-      borderTopRightRadius: BorderRadius.xxl,
-      padding: Spacing.lg,
-      paddingBottom: Spacing.xxl,
-      maxHeight: '85%',
-    },
-    handle: {
-      width: 40,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.track,
-      alignSelf: 'center',
-      marginBottom: Spacing.lg,
+    headerAction: {
+      ...Typography.bodyLead,
+      color: colors.accent,
     },
     headerTitle: {
-      ...Typography.h3,
-      color: colors.primaryText,
-      marginBottom: Spacing.lg,
+      ...Typography.caption,
+      color: colors.secondaryText,
     },
+    headerSave: {
+      ...Typography.bodyLead,
+      color: colors.accent,
+    },
+    headerSaveDisabled: {
+      opacity: 0.3,
+    },
+
+    // Scrollable content area
+    scrollArea: {
+      maxHeight: sh(400),
+    },
+
+    // View mode
     viewTitle: {
-      ...Typography.h3,
+      ...Typography.h2,
       color: colors.primaryText,
       marginBottom: Spacing.sm,
     },
     viewBody: {
       ...Typography.body,
       color: colors.primaryText,
-      lineHeight: 22,
+      lineHeight: ms(24, 0.3),
     },
-    label: {
-      ...Typography.bodySmall,
-      color: colors.gray,
-      marginBottom: 6,
+
+    // View mode action row
+    actionRow: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: Spacing.xl,
+      marginTop: Spacing.lg,
+      paddingTop: Spacing.md,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
     },
-    input: {
-      backgroundColor: colors.card2,
-      borderRadius: BorderRadius.md,
-      padding: Spacing.md,
-      ...Typography.body,
+    actionButton: {
+      paddingVertical: Spacing.xs,
+      paddingHorizontal: Spacing.sm,
+    },
+    actionText: {
+      ...Typography.bodyLead,
+      color: colors.accent,
+    },
+
+    // Edit mode -- borderless inputs
+    titleInput: {
+      fontSize: ms(22, 0.3),
+      fontFamily: FontFamily.bold,
       color: colors.primaryText,
-      marginBottom: Spacing.md,
+      paddingVertical: Spacing.sm,
+      paddingHorizontal: 0,
     },
     bodyInput: {
-      minHeight: 120,
-    },
-    submitButton: {
-      backgroundColor: colors.accent,
-      borderRadius: BorderRadius.md,
-      paddingVertical: 14,
-      alignItems: 'center',
-      marginTop: Spacing.sm,
-      marginBottom: Spacing.sm,
-    },
-    submitButtonDisabled: {
-      opacity: 0.3,
-    },
-    submitButtonText: {
-      ...Typography.button,
-      color: colors.accentText,
-    },
-    deleteButton: {
-      alignItems: 'center',
+      ...Typography.body,
+      color: colors.primaryText,
+      lineHeight: ms(24, 0.3),
+      minHeight: sh(160),
       paddingVertical: Spacing.sm,
+      paddingHorizontal: 0,
     },
+
+    // Shared
     deleteText: {
-      ...Typography.bodyBold,
+      ...Typography.bodyLead,
       color: colors.destructiveRed,
     },
-    cancelText: {
-      ...Typography.body,
-      color: colors.gray,
-      textAlign: 'center',
-      paddingVertical: Spacing.sm,
+    footerDelete: {
+      alignItems: 'center',
+      paddingVertical: Spacing.smd,
+      marginTop: Spacing.sm,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
     },
   });

@@ -1,22 +1,30 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import {CaretLeft} from 'phosphor-react-native';
-import { supabase } from '@/src/lib/supabase';
+import { CaretLeft, Lock, Eye, EyeSlash } from 'phosphor-react-native';
+import * as db from '@/src/services/supabaseService';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
-import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
+
+function toUserMessage(error: unknown): string {
+  const msg = error instanceof Error ? error.message : String(error);
+  if (msg.includes('Invalid login credentials')) return 'Incorrect email or password.';
+  if (msg.includes('Email not confirmed')) return 'Please verify your email before signing in.';
+  if (msg.includes('User already registered')) return 'An account with this email already exists.';
+  if (msg.includes('Password should be')) return 'Password does not meet requirements.';
+  return 'Something went wrong. Please try again.';
+}
 
 export default function ResetPasswordScreen() {
   const insets = useSafeAreaInsets();
@@ -25,10 +33,17 @@ export default function ResetPasswordScreen() {
   const { alert } = useAlert();
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const lastSubmitTime = useRef<number>(0);
 
   const handleUpdate = async () => {
+    if (Date.now() - lastSubmitTime.current < 2000) return;
+    lastSubmitTime.current = Date.now();
+
     if (!newPassword || !confirmPassword) {
       alert('Error', 'Please fill in all fields.');
       return;
@@ -51,14 +66,12 @@ export default function ResetPasswordScreen() {
     }
     setLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) throw error;
-      await supabase.auth.signOut();
+      await db.resetPassword(newPassword);
       alert('Success', 'Password updated successfully. Please sign in with your new password.', [
         { text: 'OK', onPress: () => router.replace('/(auth)/sign-in') },
       ]);
     } catch (error: any) {
-      alert('Error', error.message ?? 'Failed to update password.');
+      alert('Error', toUserMessage(error));
     } finally {
       setLoading(false);
     }
@@ -67,7 +80,7 @@ export default function ResetPasswordScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { paddingTop: insets.top }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       {/* Header with back arrow */}
       <View style={styles.header}>
@@ -82,29 +95,68 @@ export default function ResetPasswordScreen() {
         <Text style={styles.subtitle}>Enter your new password below</Text>
 
         <View style={styles.form}>
-          <Text style={styles.label}>New Password</Text>
-          <TextInput
-            style={styles.input}
-            value={newPassword}
-            onChangeText={setNewPassword}
-            placeholder="At least 8 characters"
-            placeholderTextColor={colors.secondaryText}
-            secureTextEntry
-            autoCorrect={false}
-            autoCapitalize="none"
-          />
+          <Text style={styles.label}>NEW PASSWORD</Text>
+          <View style={[
+            styles.inputWrapper,
+            focusedField === 'newPassword' && styles.inputWrapperFocused,
+          ]}>
+            <Lock size={18} color={colors.secondaryText} />
+            <TextInput
+              style={styles.input}
+              value={newPassword}
+              onChangeText={setNewPassword}
+              onFocus={() => setFocusedField('newPassword')}
+              onBlur={() => setFocusedField(null)}
+              placeholder="At least 8 characters"
+              placeholderTextColor={colors.secondaryText}
+              secureTextEntry={!showNewPassword}
+              autoCorrect={false}
+              autoCapitalize="none"
+            />
+            <TouchableOpacity
+              onPress={() => setShowNewPassword(prev => !prev)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              {showNewPassword ? (
+                <EyeSlash size={18} color={colors.secondaryText} />
+              ) : (
+                <Eye size={18} color={colors.secondaryText} />
+              )}
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.passwordHint}>
+            8+ characters, one uppercase letter, one number.
+          </Text>
 
-          <Text style={styles.label}>Confirm Password</Text>
-          <TextInput
-            style={styles.input}
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-            placeholder="Confirm new password"
-            placeholderTextColor={colors.secondaryText}
-            secureTextEntry
-            autoCorrect={false}
-            autoCapitalize="none"
-          />
+          <Text style={[styles.label, { marginTop: Spacing.md }]}>CONFIRM PASSWORD</Text>
+          <View style={[
+            styles.inputWrapper,
+            focusedField === 'confirmPassword' && styles.inputWrapperFocused,
+          ]}>
+            <Lock size={18} color={colors.secondaryText} />
+            <TextInput
+              style={styles.input}
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              onFocus={() => setFocusedField('confirmPassword')}
+              onBlur={() => setFocusedField(null)}
+              placeholder="Confirm new password"
+              placeholderTextColor={colors.secondaryText}
+              secureTextEntry={!showConfirmPassword}
+              autoCorrect={false}
+              autoCapitalize="none"
+            />
+            <TouchableOpacity
+              onPress={() => setShowConfirmPassword(prev => !prev)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              {showConfirmPassword ? (
+                <EyeSlash size={18} color={colors.secondaryText} />
+              ) : (
+                <Eye size={18} color={colors.secondaryText} />
+              )}
+            </TouchableOpacity>
+          </View>
 
           <TouchableOpacity
             style={[styles.button, loading && styles.buttonDisabled]}
@@ -162,31 +214,47 @@ const createStyles = (colors: ThemeColors) =>
       gap: 0,
     },
     label: {
-      ...Typography.bodySmall,
-      color: colors.primaryText,
+      ...Typography.overline,
+      color: colors.secondaryText,
       marginBottom: Spacing.xs,
     },
+    inputWrapper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.lg,
+      paddingHorizontal: Spacing.md,
+      gap: Spacing.smd,
+      borderWidth: 1.5,
+      borderColor: 'transparent',
+    },
+    inputWrapperFocused: {
+      borderWidth: 1.5,
+      borderColor: colors.accent + '4D',
+    },
     input: {
-      backgroundColor: colors.card,
-      borderRadius: BorderRadius.sm,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: Spacing.md,
+      flex: 1,
+      paddingVertical: Spacing.md,
       ...Typography.body,
       color: colors.primaryText,
-      marginBottom: Spacing.lg,
+    },
+    passwordHint: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+      marginTop: 6,
     },
     button: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.full,
       paddingVertical: Spacing.md,
       alignItems: 'center',
-      marginTop: Spacing.sm,
+      marginTop: Spacing.lg,
     },
     buttonDisabled: {
-      opacity: 0.6,
+      opacity: 0.4,
     },
     buttonText: {
       ...Typography.button,
+      color: colors.accentText,
     },
   });

@@ -2,12 +2,11 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import {CaretRight, ArrowLeft} from 'phosphor-react-native';
+import {CaretRight, CaretLeft} from 'phosphor-react-native';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
-import StepProgressBar from '@/src/components/onboarding/StepProgressBar';
 
 const TIMEZONES = [
     { id: '+00:00', label: 'UK (GMT)' },
@@ -73,18 +72,16 @@ export default function Step3TimezoneScreen() {
         : TIMEZONES;
 
     return (
-        <SafeAreaView style={styles.container}>
-            <StepProgressBar currentStep={3} />
-
+        <SafeAreaView style={styles.container} edges={['bottom']}>
             <View style={styles.header}>
                 <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-                    <ArrowLeft size={24} color={colors.primaryText} />
+                    <CaretLeft size={24} color={colors.primaryText} />
                 </TouchableOpacity>
                 <Text style={styles.title}>Where are you based?</Text>
                 <Text style={styles.subtitle}>We reset your daily goals at midnight in your timezone.</Text>
             </View>
 
-            <ScrollView style={styles.content} contentContainerStyle={styles.contentInner} showsVerticalScrollIndicator={false} bounces={false} scrollEnabled={false}>
+            <ScrollView style={styles.content} contentContainerStyle={styles.contentInner} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never" scrollEnabled={false}>
                 {/* Auto-detected card */}
                 {detectedTzData && (
                     <TouchableOpacity
@@ -218,7 +215,7 @@ const createStyles = (colors: ThemeColors) =>
             top: -10,
             left: Spacing.md,
             backgroundColor: colors.accent,
-            borderRadius: 999,
+            borderRadius: BorderRadius.full,
             paddingVertical: 3,
             paddingHorizontal: 12,
         },

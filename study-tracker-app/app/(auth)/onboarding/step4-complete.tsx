@@ -1,6 +1,7 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import {Rocket} from 'phosphor-react-native';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useAuth } from '@/src/components/common/AuthContext';
@@ -9,18 +10,29 @@ import { completeOnboarding } from '@/src/services/supabaseService';
 import { supabase } from '@/src/lib/supabase';
 import { getSubject } from '@/src/data/onboarding/curriculums';
 import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
-import StepProgressBar from '@/src/components/onboarding/StepProgressBar';
+
+function toUserMessage(error: unknown): string {
+  const msg = error instanceof Error ? error.message : String(error);
+  if (msg.includes('Invalid login credentials')) return 'Incorrect email or password.';
+  if (msg.includes('Email not confirmed')) return 'Please verify your email before signing in.';
+  if (msg.includes('User already registered')) return 'An account with this email already exists.';
+  if (msg.includes('Password should be')) return 'Password does not meet requirements.';
+  if (msg.includes('row-level security')) return 'Something went wrong. Please try again.';
+  return 'Something went wrong. Please try again.';
+}
 
 type Status = 'saving' | 'done' | 'error';
 
 export default function Step4CompleteScreen() {
     const { data } = useOnboarding();
-    const { signUp, signIn, setOnboarded } = useAuth();
+    const { signUp, setOnboarded } = useAuth();
     const { colors } = useTheme();
+    const router = useRouter();
     const styles = useMemo(() => createStyles(colors), [colors]);
 
     const [status, setStatus] = useState<Status>('saving');
     const [errorMsg, setErrorMsg] = useState('');
+    const savingRef = useRef(false);
 
     // Compute summary stats from onboarding data
     const summaryStats = useMemo(() => {
@@ -47,13 +59,22 @@ export default function Step4CompleteScreen() {
     }, []);
 
     const saveOnboardingData = async () => {
+        if (savingRef.current) return;
+        savingRef.current = true;
         try {
             setStatus('saving');
 
-            const { data: { user: existingUser } } = await supabase.auth.getUser();
+            // If critical onboarding data is missing (e.g. app reloaded, state lost),
+            // redirect back to step 1 to restart the flow.
+            // Note: selectedSubjects CAN be empty (user tapped "skip for now").
+            if (!data.timezoneOffset) {
+                savingRef.current = false;
+                router.replace('/(auth)/onboarding/step1-boards');
+                return;
+            }
 
             // Only create an account for email sign-up (Google users are already authenticated)
-            if (!existingUser) {
+            if (!data.isGoogleAuth) {
                 const creds = data.credentials;
                 if (!creds) throw new Error('Missing sign-up credentials. Please go back and try again.');
                 try {
@@ -61,10 +82,9 @@ export default function Step4CompleteScreen() {
                 } catch (err: any) {
                     const msg = err?.message ?? '';
                     if (msg.toLowerCase().includes('already registered')) {
-                        await signIn(creds.email, creds.password);
-                    } else {
-                        throw err;
+                        throw new Error('An account with this email already exists. Please go back and sign in instead.');
                     }
+                    throw err;
                 }
             }
 
@@ -107,24 +127,24 @@ export default function Step4CompleteScreen() {
             setStatus('done');
         } catch (err: any) {
             console.error('Onboarding save error:', err);
-            setErrorMsg(err.message ?? 'Something went wrong. Please try again.');
+            setErrorMsg(toUserMessage(err));
             setStatus('error');
+            savingRef.current = false; // Allow retry
         }
     };
 
     const handleGoHome = () => {
+        // Setting onboarded=true triggers _layout.tsx to redirect to tabs
         setOnboarded(true);
     };
 
     return (
-        <SafeAreaView style={styles.container}>
-            <StepProgressBar currentStep={3} />
-
+        <SafeAreaView style={styles.container} edges={['bottom']}>
             <View style={styles.content}>
                 {status === 'saving' && (
                     <>
                         <ActivityIndicator size="large" color={colors.accent} />
-                        <Text style={styles.loadingText}>Setting up your study tracker...</Text>
+                        <Text style={styles.loadingText}>Setting up Recall...</Text>
                     </>
                 )}
 
@@ -187,6 +207,7 @@ export default function Step4CompleteScreen() {
                         style={styles.button}
                         onPress={handleGoHome}
                         activeOpacity={0.8}
+                        testID="onboarding-complete.button.start"
                     >
                         <Text style={styles.buttonText}>Let's crush it!</Text>
                     </TouchableOpacity>

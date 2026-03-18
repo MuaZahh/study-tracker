@@ -1,16 +1,17 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  Modal, FlatList, AppState,
+  FlatList, AppState,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Circle as SvgCircle, Path } from 'react-native-svg';
-import {Play, Pause, Square, SkipForward, CaretRight, BookOpen, Clock, ArrowLeft} from 'phosphor-react-native';
+import {Play, Pause, Square, SkipForward, CaretRight, BookOpen, Clock, MagnifyingGlass} from 'phosphor-react-native';
 import { ScreenBackground } from '@/src/components/common/ScreenBackground';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { FontFamily, ThemeColors, Shadows, BorderRadius, Typography } from '@/src/constants/theme';
+import { FontFamily, ThemeColors, Shadows, BorderRadius, Typography, Spacing } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 import { resolveSubjectAccent } from '@/src/constants/subjectColors';
 import { resolveIcon } from '@/src/constants/icons';
@@ -81,6 +82,7 @@ function formatRelativeDate(dateStr: string): string {
 export default function TimerScreen() {
   const { subjects } = useSubjects();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   // useBoot removed — no longer calling reboot() after timer save
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -108,6 +110,8 @@ export default function TimerScreen() {
 
   // Recent sessions
   const [recentSessions, setRecentSessions] = useState<(TimerSession & { subjectName: string; iconName: string; iconColor: string; iconBg: string })[]>([]);
+  const [recentModalVisible, setRecentModalVisible] = useState(false);
+  const [recentSearch, setRecentSearch] = useState('');
 
   const loadRecentSessions = useCallback(async () => {
     if (subjects.length === 0) return;
@@ -348,6 +352,16 @@ export default function TimerScreen() {
     setRunning(true);
   }, [focusMinutes]);
 
+  const filteredRecentSessions = useMemo(() => {
+    if (!recentSearch.trim()) return recentSessions;
+    const query = recentSearch.trim().toLowerCase();
+    return recentSessions.filter(
+      (s) =>
+        s.subjectName.toLowerCase().includes(query) ||
+        (s.name && s.name.toLowerCase().includes(query))
+    );
+  }, [recentSessions, recentSearch]);
+
   const isActive = phase !== 'idle';
 
   // Subject accent
@@ -401,12 +415,13 @@ export default function TimerScreen() {
                 <Svg width={RING_SIZE} height={RING_SIZE} viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}>
                   <SvgCircle
                     cx={RING_CX} cy={RING_CY} r={RING_R}
-                    fill="none" stroke={colors.track} opacity={0.5}
+                    fill="none" stroke={colors.track} strokeWidth={RING_STROKE} opacity={0.5}
                   />
                   {ringProgress > 0 && (
                     <SvgCircle
                       cx={RING_CX} cy={RING_CY} r={RING_R}
                       fill="none" stroke={ringColor}
+                      strokeWidth={RING_STROKE}
                       strokeLinecap="round"
                       strokeDasharray={CIRCUMFERENCE}
                       strokeDashoffset={ringOffset}
@@ -514,7 +529,7 @@ export default function TimerScreen() {
                 <Text style={styles.selectorPlaceholder}>Select a subject...</Text>
               )}
             </View>
-            <CaretRight size={18} color={colors.grayDark} />
+            <CaretRight size={16} color={colors.grayDark} />
           </TouchableOpacity>
 
           {/* Title input */}
@@ -585,14 +600,60 @@ export default function TimerScreen() {
             </Text>
           </TouchableOpacity>
 
-          {/* Recent sessions */}
+          {/* Recent sessions row — opens modal */}
           {recentSessions.length > 0 && (
-            <>
-              <Text style={styles.recentTitle}>Recent</Text>
-              {recentSessions.slice(0, 3).map((session) => {
-                const SessionIcon = resolveIcon(session.iconName);
-                return (
-                <View key={session.id} style={styles.recentCard}>
+            <TouchableOpacity
+              style={styles.recentRow}
+              onPress={() => { setRecentSearch(''); setRecentModalVisible(true); }}
+              activeOpacity={0.7}
+            >
+              <Clock size={18} color={colors.offWhite} />
+              <Text style={styles.recentRowText}>Recent Sessions</Text>
+              <View style={styles.recentRowRight}>
+                <View style={styles.recentBadge}>
+                  <Text style={styles.recentBadgeText}>{recentSessions.length}</Text>
+                </View>
+                <CaretRight size={16} color={colors.offWhite} />
+              </View>
+            </TouchableOpacity>
+          )}
+
+        </View>
+
+        {/* Recent Sessions Modal */}
+        <BottomSheet
+          visible={recentModalVisible}
+          onClose={() => setRecentModalVisible(false)}
+          paddingBottom={0}
+        >
+          <Text style={styles.sheetTitle}>Recent Sessions</Text>
+
+          {/* Search bar */}
+          <View style={styles.recentSearchWrap}>
+            <MagnifyingGlass size={16} color={colors.gray} />
+            <TextInput
+              style={styles.recentSearchInput}
+              placeholder="Search sessions..."
+              placeholderTextColor={colors.gray}
+              value={recentSearch}
+              onChangeText={setRecentSearch}
+              autoCorrect={false}
+            />
+          </View>
+
+          <FlatList
+            data={filteredRecentSessions}
+            keyExtractor={(item) => item.id}
+            bounces={false}
+            overScrollMode="never"
+            showsVerticalScrollIndicator={false}
+            style={styles.recentModalList}
+            contentContainerStyle={styles.recentModalListContent}
+            keyboardShouldPersistTaps="handled"
+            renderItem={({ item: session }) => {
+              const SessionIcon = resolveIcon(session.iconName);
+              return (
+                <View style={styles.recentCard}>
                   <View style={[styles.recentIcon, { backgroundColor: session.iconBg }]}>
                     {SessionIcon ? (
                       <SessionIcon size={15} color={session.iconColor} />
@@ -618,62 +679,57 @@ export default function TimerScreen() {
                     {formatDuration(session.duration_seconds)}
                   </Text>
                 </View>
-                );
-              })}
-            </>
-          )}
-
-        </View>
+              );
+            }}
+            ListEmptyComponent={
+              <View style={styles.recentEmpty}>
+                <Text style={styles.recentEmptyTitle}>No sessions found</Text>
+                <Text style={styles.recentEmptySub}>Try a different search term</Text>
+              </View>
+            }
+          />
+        </BottomSheet>
 
         {/* Subject Picker Modal */}
-        <Modal
+        <BottomSheet
           visible={pickerVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setPickerVisible(false)}
+          onClose={() => setPickerVisible(false)}
+          paddingBottom={Math.max(sh(40), insets.bottom + sh(16))}
         >
-          <TouchableOpacity
-            style={styles.overlay}
-            activeOpacity={1}
-            onPress={() => setPickerVisible(false)}
+          <Text style={styles.sheetTitle}>Select Subject</Text>
+          <FlatList
+            data={subjects}
+            keyExtractor={(item) => item.id}
+            style={{ maxHeight: 350 }}
+            bounces={false}
+            overScrollMode="never"
+            renderItem={({ item }) => {
+              const colorEntry = resolveSubjectAccent(item);
+              const Icon = resolveIcon(item.icon_name);
+              const isSelected = selectedSubject?.id === item.id;
+              return (
+                <TouchableOpacity
+                  style={[styles.sheetItem, isSelected && styles.sheetItemSelected]}
+                  onPress={() => {
+                    setSelectedSubject(item);
+                    setPickerVisible(false);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <View style={[styles.sheetItemIcon, { backgroundColor: colorEntry.accent + '1A' }]}>
+                    {Icon && <Icon size={18} color={colorEntry.accent} />}
+                  </View>
+                  <Text style={styles.sheetItemName}>{item.name}</Text>
+                  {isSelected && (
+                    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                      <Path d="M20 6L9 17L4 12" stroke={colors.green} strokeLinecap="round" strokeLinejoin="round" />
+                    </Svg>
+                  )}
+                </TouchableOpacity>
+              );
+            }}
           />
-          <View style={[styles.bottomSheet, { backgroundColor: colors.card }]}>
-            <View style={[styles.sheetHandle, { backgroundColor: colors.track }]} />
-            <Text style={styles.sheetTitle}>Select Subject</Text>
-            <FlatList
-              data={subjects}
-              keyExtractor={(item) => item.id}
-              style={{ maxHeight: 350 }}
-              bounces={false}
-              overScrollMode="never"
-              renderItem={({ item }) => {
-                const colorEntry = resolveSubjectAccent(item);
-                const Icon = resolveIcon(item.icon_name);
-                const isSelected = selectedSubject?.id === item.id;
-                return (
-                  <TouchableOpacity
-                    style={[styles.sheetItem, isSelected && styles.sheetItemSelected]}
-                    onPress={() => {
-                      setSelectedSubject(item);
-                      setPickerVisible(false);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <View style={[styles.sheetItemIcon, { backgroundColor: colorEntry.accent + '1A' }]}>
-                      {Icon && <Icon size={18} color={colorEntry.accent} />}
-                    </View>
-                    <Text style={styles.sheetItemName}>{item.name}</Text>
-                    {isSelected && (
-                      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                        <Path d="M20 6L9 17L4 12" stroke={colors.green} strokeLinecap="round" strokeLinejoin="round" />
-                      </Svg>
-                    )}
-                  </TouchableOpacity>
-                );
-              }}
-            />
-          </View>
-        </Modal>
+        </BottomSheet>
       </SafeAreaView>
     </ScreenBackground>
   );
@@ -723,44 +779,47 @@ function PomoSettingCard({ label, value, unit, onInc, onDec, colors }: {
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
-    scrollContent: { paddingHorizontal: sw(22), paddingTop: sh(16) },
+    scrollContent: { flex: 1, paddingHorizontal: sw(22), paddingTop: sh(16) },
 
     screenTitle: {
-      ...Typography.h2,
+      ...Typography.h1,
       color: colors.primaryText,
-      marginBottom: 18,
+      marginBottom: sh(18),
     },
 
     // ── Setup view ────────────────────────────────────────────────────────
 
     selectorCard: {
       backgroundColor: colors.card2,
-      borderRadius: BorderRadius.lg,
-      padding: sw(14),
+      borderRadius: BorderRadius.md,
+      paddingHorizontal: Spacing.md,
+      paddingVertical: Spacing.md,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: sw(12),
+      gap: Spacing.smd,
       marginBottom: sh(10),
     },
     selectorIcon: {
-      width: ms(36, 0.3), height: ms(36, 0.3), borderRadius: ms(10),
+      width: ms(28, 0.3), height: ms(28, 0.3), borderRadius: BorderRadius.sm,
       alignItems: 'center', justifyContent: 'center',
     },
     selectorText: { flex: 1, minWidth: 0 },
     selectorLabel: {
-      ...Typography.overline, color: colors.grayDark,
+      ...Typography.overline, color: colors.grayDark, fontSize: ms(9, 0.3),
     },
-    selectorName: { ...Typography.bodyBold, color: colors.primaryText, marginTop: 1 },
+    selectorName: { ...Typography.bodyBold, color: colors.primaryText },
     selectorPlaceholder: { ...Typography.body, color: colors.gray },
 
     inputCard: {
       backgroundColor: colors.card2,
-      borderRadius: BorderRadius.lg,
-      padding: sw(14),
+      borderRadius: BorderRadius.md,
+      paddingHorizontal: Spacing.md,
       marginBottom: sh(16),
     },
     inputField: {
-      ...Typography.bodySmall, color: colors.primaryText,
+      ...Typography.body,
+      color: colors.primaryText,
+      paddingVertical: Spacing.md,
     },
 
     modeToggle: {
@@ -773,7 +832,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     modeOption: {
       flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-      gap: sw(8), paddingVertical: sh(10), borderRadius: ms(12),
+      gap: sw(8), paddingVertical: sh(10), borderRadius: BorderRadius.md,
     },
     modeOptionActive: { backgroundColor: colors.card2 },
     modeText: { ...Typography.bodySmallBold, color: colors.gray },
@@ -810,16 +869,16 @@ const createStyles = (colors: ThemeColors) =>
     },
     focusHeader: {
       alignItems: 'center',
-      gap: 6,
-      paddingTop: 16,
+      gap: sw(6),
+      paddingTop: sh(16),
     },
     focusPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
-      paddingVertical: 6,
-      paddingHorizontal: 12,
-      borderRadius: 20,
+      gap: sw(6),
+      paddingVertical: sh(6),
+      paddingHorizontal: sw(12),
+      borderRadius: ms(20, 0.2),
     },
     focusPillText: {
       ...Typography.bodySmallBold,
@@ -846,19 +905,19 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.display, fontVariant: ['tabular-nums'] as any,
     },
     timerLabel: {
-      ...Typography.overline, color: colors.grayDark, marginTop: 4,
+      ...Typography.overline, color: colors.grayDark, marginTop: sh(4),
     },
 
     focusDotsArea: {
       alignItems: 'center',
-      marginTop: 16,
+      marginTop: sh(16),
     },
-    pomoDots: { flexDirection: 'row', gap: 8 },
-    pomoDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.track },
+    pomoDots: { flexDirection: 'row', gap: sw(8) },
+    pomoDot: { width: ms(8, 0.3), height: ms(8, 0.3), borderRadius: ms(4, 0.2), backgroundColor: colors.track },
     pomoDotCompleted: { backgroundColor: colors.green },
     pomoDotCurrent: { backgroundColor: colors.primaryText },
     pomoStatus: {
-      ...Typography.caption, color: colors.grayDark, marginTop: 8,
+      ...Typography.caption, color: colors.grayDark, marginTop: sh(8),
     },
 
     focusControls: {
@@ -874,49 +933,92 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.card2, alignItems: 'center', justifyContent: 'center',
     },
 
-    // ── Recent ──────────────────────────────────────────────────────────────
+    // ── Recent row (opens modal) ──────────────────────────────────────────
 
-    recentTitle: {
-      ...Typography.h3, color: colors.primaryText,
-      marginTop: 28, marginBottom: 12,
+    recentRow: {
+      backgroundColor: colors.accent,
+      borderRadius: BorderRadius.lg,
+      padding: sw(14),
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: sw(12),
+      marginTop: sh(8),
+    },
+    recentRowText: {
+      ...Typography.bodyBold, color: colors.offWhite, flex: 1,
+    },
+    recentRowRight: {
+      flexDirection: 'row', alignItems: 'center', gap: sw(8),
+    },
+    recentBadge: {
+      backgroundColor: 'rgba(0,0,0,0.1)',
+      borderRadius: BorderRadius.full,
+      paddingHorizontal: sw(8),
+      paddingVertical: sh(2),
+    },
+    recentBadgeText: {
+      ...Typography.captionSmall,
+      fontFamily: FontFamily.medium,
+      color: 'rgba(0,0,0,0.5)',
+    },
+
+    // ── Recent modal items ──────────────────────────────────────────────────
+
+    recentSearchWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.md,
+      paddingHorizontal: sw(12),
+      paddingVertical: sh(10),
+      marginBottom: sh(12),
+      gap: sw(8),
+    },
+    recentSearchInput: {
+      ...Typography.bodySmall, color: colors.primaryText, flex: 1, padding: 0,
+    },
+    recentModalList: {
+      maxHeight: sh(500),
+    },
+    recentModalListContent: {
+      paddingBottom: sh(40),
     },
     recentCard: {
-      backgroundColor: colors.card, borderRadius: BorderRadius.lg,
+      backgroundColor: colors.card2, borderRadius: BorderRadius.lg,
       padding: sw(14), flexDirection: 'row', alignItems: 'center', gap: sw(12),
-      marginBottom: sh(8), ...Shadows.card,
+      marginBottom: sh(8),
     },
     recentIcon: {
-      width: ms(36, 0.3), height: ms(36, 0.3), borderRadius: ms(10),
+      width: ms(36, 0.3), height: ms(36, 0.3), borderRadius: BorderRadius.sm,
       alignItems: 'center', justifyContent: 'center',
     },
     recentInfo: { flex: 1, minWidth: 0 },
     recentName: { ...Typography.caption, fontFamily: FontFamily.semiBold, color: colors.primaryText },
-    recentSub: { ...Typography.captionSmall, color: colors.gray, marginTop: 1 },
+    recentSub: { ...Typography.captionSmall, color: colors.gray, marginTop: sh(1) },
     recentDuration: { ...Typography.h3, color: colors.primaryText },
+    recentEmpty: {
+      alignItems: 'center', paddingVertical: sh(32),
+    },
+    recentEmptyTitle: {
+      ...Typography.h3, color: colors.secondaryText,
+    },
+    recentEmptySub: {
+      ...Typography.bodySmall, color: colors.secondaryText, marginTop: sh(4),
+    },
 
     // ── Bottom sheet ────────────────────────────────────────────────────────
 
-    overlay: {
-      flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
-    },
-    bottomSheet: {
-      borderTopLeftRadius: 20, borderTopRightRadius: 20,
-      paddingTop: 16, paddingBottom: 40,
-    },
-    sheetHandle: {
-      width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 16,
-    },
     sheetTitle: {
       ...Typography.h3, color: colors.primaryText,
-      paddingHorizontal: 20, marginBottom: 12,
+      marginBottom: sh(12),
     },
     sheetItem: {
       flexDirection: 'row', alignItems: 'center', gap: sw(12),
-      paddingVertical: sh(12), paddingHorizontal: sw(20),
+      paddingVertical: sh(12),
     },
     sheetItemSelected: { backgroundColor: 'rgba(255,255,255,0.05)' },
     sheetItemIcon: {
-      width: ms(36, 0.3), height: ms(36, 0.3), borderRadius: ms(10),
+      width: ms(36, 0.3), height: ms(36, 0.3), borderRadius: BorderRadius.sm,
       alignItems: 'center', justifyContent: 'center',
     },
     sheetItemName: { ...Typography.bodyBold, color: colors.primaryText, flex: 1 },

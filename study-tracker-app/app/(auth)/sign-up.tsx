@@ -4,20 +4,31 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
   StyleSheet,
+  ActivityIndicator,
 } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {User, Envelope, Lock, Eye, EyeSlash} from 'phosphor-react-native';
+import GoogleLogo from '@/src/components/common/GoogleLogo';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
-import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
-import StepProgressBar from '@/src/components/onboarding/StepProgressBar';
+import { checkEmailExists } from '@/src/services/supabaseService';
+import * as db from '@/src/services/supabaseService';
+import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { ms } from '@/src/constants/responsive';
 
+
+function toUserMessage(error: unknown): string {
+  const msg = error instanceof Error ? error.message : String(error);
+  if (msg.includes('Invalid login credentials')) return 'Incorrect email or password.';
+  if (msg.includes('Email not confirmed')) return 'Please verify your email before signing in.';
+  if (msg.includes('User already registered')) return 'An account with this email already exists.';
+  if (msg.includes('Password should be')) return 'Password does not meet requirements.';
+  return 'Something went wrong. Please try again.';
+}
 
 export default function SignUpScreen() {
   const router = useRouter();
@@ -29,14 +40,41 @@ export default function SignUpScreen() {
   const [emailTouched, setEmailTouched] = useState(false);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
   const navigatingRef = useRef(false);
+  const lastGoogleSignInTime = useRef<number>(0);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const isValidEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
   const emailError = emailTouched && email.length > 0 && !isValidEmail(email);
 
-  const handleSignUp = () => {
-    if (navigatingRef.current) return;
+  const handleGoogleSignIn = async () => {
+    if (Date.now() - lastGoogleSignInTime.current < 2000) return;
+    lastGoogleSignInTime.current = Date.now();
+    if (googleLoading) return;
+    setGoogleLoading(true);
+    try {
+      const result = await db.signInWithGoogle();
+      if (!result) return; // user cancelled
+      if (result.isExistingUser) {
+        router.replace('/(tabs)' as any);
+        return;
+      }
+      // New user or deleted-account re-signup — proceed through onboarding
+      reset();
+      updateData({ isGoogleAuth: true });
+      router.push('/(auth)/onboarding/step1-boards');
+    } catch (err: any) {
+      alert('Google Sign-In Failed', toUserMessage(err));
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleSignUp = async () => {
+    if (navigatingRef.current || checking) return;
     if (!fullName.trim() || !email.trim() || !password.trim()) {
       alert('Error', 'Please fill in all fields.');
       return;
@@ -58,6 +96,28 @@ export default function SignUpScreen() {
       return;
     }
 
+    // Check if email already exists (read-only RPC — no account created)
+    setChecking(true);
+    try {
+      const exists = await checkEmailExists(email.trim());
+      if (exists) {
+        alert(
+          'Email Already Registered',
+          'An account with this email already exists. Please sign in instead.',
+          [
+            { text: 'Sign In', onPress: () => router.replace('/(auth)/sign-in') },
+            { text: 'Cancel', style: 'cancel' },
+          ]
+        );
+        return;
+      }
+    } catch {
+      alert('Error', 'Could not verify email. Please check your connection and try again.');
+      return;
+    } finally {
+      setChecking(false);
+    }
+
     reset();
     updateData({
       credentials: {
@@ -73,117 +133,164 @@ export default function SignUpScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <KeyboardAwareScrollView
+        contentContainerStyle={styles.scrollContent}
+        bottomOffset={20}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        overScrollMode="never"
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          bounces={false}
-        >
-          <View style={styles.inner}>
-            <StepProgressBar currentStep={1} />
+        <Text style={styles.brand}>Recall</Text>
 
-            <View style={styles.heroSection}>
-              <Text style={styles.heading}>Create Account</Text>
-              <Text style={styles.subtitle}>
-                Let's get you set up and ready to crush your exams.
-              </Text>
+        <View style={styles.titleArea}>
+          <Text style={styles.heading}>Create Account</Text>
+          <Text style={styles.subtitle}>
+            Let's get you set up and ready to crush your exams.
+          </Text>
+        </View>
+
+        <View style={styles.formArea}>
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>FULL NAME</Text>
+            <View style={[
+              styles.inputWrapper,
+              focusedField === 'name' && !emailError && styles.inputWrapperFocused,
+            ]}>
+              <User size={18} color={colors.secondaryText} />
+              <TextInput
+                style={styles.input}
+                value={fullName}
+                onChangeText={setFullName}
+                maxLength={30}
+                placeholder="Enter your full name"
+                placeholderTextColor={colors.secondaryText}
+                autoCapitalize="words"
+                onFocus={() => setFocusedField('name')}
+                onBlur={() => setFocusedField(null)}
+                testID="sign-up.input.name"
+              />
             </View>
+            <Text style={styles.charCount}>{fullName.length}/30</Text>
+          </View>
 
-            <View style={styles.form}>
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>Full Name</Text>
-                <View style={styles.inputWrapper}>
-                  <User size={18} color={colors.secondaryText} />
-                  <TextInput
-                    style={styles.input}
-                    value={fullName}
-                    onChangeText={setFullName}
-                    maxLength={30}
-                    placeholder="Enter your full name"
-                    placeholderTextColor={colors.grayDark}
-                    autoCapitalize="words"
-                  />
-                </View>
-                <Text style={styles.charCount}>{fullName.length}/30</Text>
-              </View>
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>EMAIL</Text>
+            <View style={[
+              styles.inputWrapper,
+              emailError && styles.inputWrapperError,
+              focusedField === 'email' && !emailError && styles.inputWrapperFocused,
+            ]}>
+              <Envelope size={18} color={emailError ? colors.red : colors.secondaryText} />
+              <TextInput
+                style={styles.input}
+                value={email}
+                onChangeText={setEmail}
+                onFocus={() => setFocusedField('email')}
+                onBlur={() => { setFocusedField(null); setEmailTouched(true); }}
+                placeholder="you@example.com"
+                placeholderTextColor={colors.secondaryText}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                testID="sign-up.input.email"
+              />
+            </View>
+            {emailError && (
+              <Text style={styles.errorHint}>Please enter a valid email address.</Text>
+            )}
+          </View>
 
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>Email</Text>
-                <View style={[styles.inputWrapper, emailError && styles.inputWrapperError]}>
-                  <Envelope size={18} color={emailError ? colors.destructiveRed : colors.secondaryText} />
-                  <TextInput
-                    style={styles.input}
-                    value={email}
-                    onChangeText={setEmail}
-                    onBlur={() => setEmailTouched(true)}
-                    placeholder="you@example.com"
-                    placeholderTextColor={colors.grayDark}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                  />
-                </View>
-                {emailError && (
-                  <Text style={styles.errorHint}>Please enter a valid email address.</Text>
-                )}
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>Password</Text>
-                <View style={styles.inputWrapper}>
-                  <Lock size={18} color={colors.secondaryText} />
-                  <TextInput
-                    style={styles.input}
-                    value={password}
-                    onChangeText={setPassword}
-                    placeholder="At least 8 characters"
-                    placeholderTextColor={colors.grayDark}
-                    secureTextEntry={!showPassword}
-                    autoCorrect={false}
-                    autoCapitalize="none"
-                  />
-                  <TouchableOpacity
-                    onPress={() => setShowPassword(prev => !prev)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    {showPassword ? (
-                      <EyeSlash size={18} color={colors.secondaryText} />
-                    ) : (
-                      <Eye size={18} color={colors.secondaryText} />
-                    )}
-                  </TouchableOpacity>
-                </View>
-                <Text style={styles.passwordHint}>
-                  8+ characters, one uppercase letter, one number.
-                </Text>
-              </View>
-
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>PASSWORD</Text>
+            <View style={[
+              styles.inputWrapper,
+              focusedField === 'password' && styles.inputWrapperFocused,
+            ]}>
+              <Lock size={18} color={colors.secondaryText} />
+              <TextInput
+                style={styles.input}
+                value={password}
+                onChangeText={setPassword}
+                placeholder="At least 8 characters"
+                placeholderTextColor={colors.secondaryText}
+                secureTextEntry={!showPassword}
+                autoCorrect={false}
+                autoCapitalize="none"
+                onFocus={() => setFocusedField('password')}
+                onBlur={() => setFocusedField(null)}
+                testID="sign-up.input.password"
+              />
               <TouchableOpacity
-                style={styles.button}
-                onPress={handleSignUp}
-                activeOpacity={0.8}
+                onPress={() => setShowPassword(prev => !prev)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <Text style={styles.buttonText}>Continue</Text>
+                {showPassword ? (
+                  <EyeSlash size={18} color={colors.secondaryText} />
+                ) : (
+                  <Eye size={18} color={colors.secondaryText} />
+                )}
               </TouchableOpacity>
             </View>
-
-            <View style={styles.spacer} />
-
-            <View style={styles.switchRow}>
-              <Text style={styles.switchText}>
-                Already have an account?{' '}
-                <Text style={styles.switchLink} onPress={() => router.replace('/(auth)/sign-in')}>
-                  Sign In
-                </Text>
-              </Text>
-            </View>
+            <Text style={styles.passwordHint}>
+              8+ characters, one uppercase letter, one number.
+            </Text>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </View>
+
+        <View style={styles.bottomSection}>
+        <TouchableOpacity
+          style={[styles.button, (checking || googleLoading) && styles.buttonDisabled]}
+          onPress={handleSignUp}
+          activeOpacity={0.8}
+          disabled={checking || googleLoading}
+          testID="sign-up.button.submit"
+        >
+          {checking ? (
+            <ActivityIndicator color={colors.accentText} />
+          ) : (
+            <Text style={styles.buttonText}>Continue</Text>
+          )}
+        </TouchableOpacity>
+
+        {/* OR divider */}
+        <View style={styles.divider}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>or</Text>
+          <View style={styles.dividerLine} />
+        </View>
+
+        {/* Google button */}
+        <TouchableOpacity
+          style={[styles.googleButton, (googleLoading || checking) && styles.buttonDisabled]}
+          onPress={handleGoogleSignIn}
+          activeOpacity={0.85}
+          disabled={googleLoading || checking}
+          testID="sign-up.button.google"
+        >
+          {googleLoading ? (
+            <ActivityIndicator size="small" color={colors.secondaryText} />
+          ) : (
+            <>
+              <GoogleLogo />
+              <Text style={styles.googleButtonText}>Continue with Google</Text>
+            </>
+          )}
+        </TouchableOpacity>
+
+        </View>
+      </KeyboardAwareScrollView>
+
+      {/* Switch link — pinned to bottom */}
+      <View style={styles.switchRow}>
+        <Text style={styles.switchText}>Already have an account?{' '}</Text>
+        <TouchableOpacity
+          onPress={() => router.replace('/(auth)/sign-in')}
+          testID="sign-up.link.sign-in"
+          activeOpacity={0.7}
+        >
+          <Text style={styles.switchLink}>Sign In</Text>
+        </TouchableOpacity>
+      </View>
     </SafeAreaView>
   );
 }
@@ -194,18 +301,18 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       backgroundColor: colors.offWhite,
     },
-    flex: {
-      flex: 1,
-    },
     scrollContent: {
-      flexGrow: 1,
-    },
-    inner: {
-      flex: 1,
       paddingHorizontal: Spacing.lg,
+      paddingTop: Spacing.xl + Spacing.md,
+      paddingBottom: Spacing.lg,
     },
-    heroSection: {
-      marginTop: Spacing.xl + Spacing.md,
+    brand: {
+      ...Typography.overline,
+      color: colors.primaryText,
+      letterSpacing: 0.1 * ms(11, 0.3),
+      marginBottom: Spacing.xl,
+    },
+    titleArea: {
       marginBottom: Spacing.lg,
     },
     heading: {
@@ -218,29 +325,34 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.secondaryText,
       lineHeight: 22,
     },
-    form: {
+    formArea: {
       gap: 0,
     },
     inputGroup: {
       marginBottom: Spacing.md,
     },
     label: {
-      ...Typography.bodySmall,
-      color: colors.primaryText,
-      marginBottom: 6,
+      ...Typography.overline,
+      color: colors.secondaryText,
+      marginBottom: Spacing.xs,
     },
     inputWrapper: {
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: colors.card2,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.lg,
       paddingHorizontal: Spacing.md,
       gap: Spacing.smd,
-      borderWidth: 1,
+      borderWidth: 1.5,
       borderColor: 'transparent',
     },
     inputWrapperError: {
-      borderColor: colors.destructiveRed,
+      borderWidth: 1.5,
+      borderColor: colors.red,
+    },
+    inputWrapperFocused: {
+      borderWidth: 1.5,
+      borderColor: colors.accent + '4D',
     },
     input: {
       flex: 1,
@@ -249,50 +361,84 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
     },
     charCount: {
-      ...Typography.caption,
+      ...Typography.captionSmall,
       color: colors.secondaryText,
       textAlign: 'right',
       marginTop: 4,
     },
     passwordHint: {
-      ...Typography.bodySmall,
+      ...Typography.captionSmall,
       color: colors.secondaryText,
       marginTop: 6,
     },
     errorHint: {
-      ...Typography.bodySmall,
-      color: colors.destructiveRed,
+      ...Typography.captionSmall,
+      color: colors.red,
       marginTop: 6,
+    },
+    // Bottom section
+    bottomSection: {
+      marginTop: Spacing.lg,
+      paddingBottom: Spacing.lg,
     },
     button: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.full,
       paddingVertical: Spacing.md + 2,
       alignItems: 'center',
       justifyContent: 'center',
-      marginTop: Spacing.sm,
     },
     buttonDisabled: {
-      opacity: 0.6,
+      opacity: 0.4,
     },
     buttonText: {
       ...Typography.button,
       color: colors.accentText,
     },
-    spacer: {
+    divider: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginVertical: Spacing.md,
+      gap: Spacing.sm,
+    },
+    dividerLine: {
       flex: 1,
-      minHeight: Spacing.sm,
+      height: 1,
+      backgroundColor: colors.border,
+    },
+    dividerText: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+    },
+    googleButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: Spacing.sm,
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.full,
+      paddingVertical: Spacing.md + 2,
+    },
+    googleButtonText: {
+      ...Typography.body,
+      fontFamily: FontFamily.semiBold,
+      color: colors.primaryText,
     },
     switchRow: {
+      flexDirection: 'row',
+      justifyContent: 'center',
       alignItems: 'center',
-      paddingVertical: Spacing.md,
+      paddingVertical: Spacing.lg,
+      gap: Spacing.xs,
     },
     switchText: {
       ...Typography.body,
       color: colors.secondaryText,
+      textAlign: 'center',
     },
     switchLink: {
-      ...Typography.bodyBold,
-      color: colors.accent,
+      ...Typography.body,
+      fontFamily: FontFamily.semiBold,
+      color: colors.primaryText,
     },
   });

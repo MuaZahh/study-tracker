@@ -1,11 +1,11 @@
 import React, { useMemo, useCallback } from 'react';
-import { View, Text, TouchableOpacity, FlatList, StyleSheet } from 'react-native';
-import { ArrowLeft, Cards } from 'phosphor-react-native';
+import { View, Text, TouchableOpacity, FlatList, StyleSheet, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
+import { CaretLeft, Cards, Sparkle } from 'phosphor-react-native';
 import { FlashcardItem } from './FlashcardItem';
 import { Flashcard } from '@/src/types/database';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
-import { sh } from '@/src/constants/responsive';
+import { sw, sh, ms } from '@/src/constants/responsive';
 
 interface FlashcardListProps {
   flashcards: Flashcard[];
@@ -13,8 +13,10 @@ interface FlashcardListProps {
   onBack: () => void;
   onAdd: () => void;
   onImport: () => void;
+  onGenerate?: () => void;
   onEdit: (f: Flashcard) => void;
   onDelete: (id: string) => void;
+  onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }
 
 function computeConfidenceSummary(flashcards: Flashcard[]): { known: number; learning: number; unseen: number } {
@@ -29,7 +31,7 @@ function computeConfidenceSummary(flashcards: Flashcard[]): { known: number; lea
   return { known, learning, unseen };
 }
 
-export function FlashcardList({ flashcards, chapterName, onBack, onAdd, onImport, onEdit, onDelete }: FlashcardListProps) {
+export function FlashcardList({ flashcards, chapterName, onBack, onAdd, onImport, onGenerate, onEdit, onDelete, onScroll }: FlashcardListProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -53,10 +55,10 @@ export function FlashcardList({ flashcards, chapterName, onBack, onAdd, onImport
     return (
       <View style={styles.wrapper}>
         {/* Header */}
-        <View style={styles.headerSection}>
+        <View style={styles.headerSectionEmpty}>
           <View style={styles.headerRow}>
             <TouchableOpacity onPress={onBack} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <ArrowLeft size={22} color={colors.primaryText} />
+              <CaretLeft size={24} color={colors.primaryText} />
             </TouchableOpacity>
             <Text style={styles.headerTitle} numberOfLines={1}>{chapterName}</Text>
           </View>
@@ -74,17 +76,18 @@ export function FlashcardList({ flashcards, chapterName, onBack, onAdd, onImport
             <TouchableOpacity style={styles.importButton} onPress={onImport} activeOpacity={0.8}>
               <Text style={styles.importButtonText}>Import CSV</Text>
             </TouchableOpacity>
+            {onGenerate && (
+              <TouchableOpacity style={styles.generateButton} onPress={onGenerate} activeOpacity={0.8}>
+                <Sparkle size={ms(14)} color={colors.purple} weight="fill" />
+                <Text style={styles.generateButtonText}>Generate with AI</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </View>
     );
   }
 
-  const summaryParts = [
-    summary.known > 0 ? `${summary.known} known` : null,
-    summary.learning > 0 ? `${summary.learning} learning` : null,
-    summary.unseen > 0 ? `${summary.unseen} unseen` : null,
-  ].filter(Boolean).join(' \u00B7 ');
 
   return (
     <View style={styles.wrapper}>
@@ -95,26 +98,26 @@ export function FlashcardList({ flashcards, chapterName, onBack, onAdd, onImport
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
         bounces={false}
+        overScrollMode="never"
         removeClippedSubviews={true}
         maxToRenderPerBatch={10}
         windowSize={5}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         ListHeaderComponent={
           <View style={styles.headerSection}>
             {/* Back arrow + chapter name */}
             <View style={styles.headerRow}>
               <TouchableOpacity onPress={onBack} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <ArrowLeft size={22} color={colors.primaryText} />
+                <CaretLeft size={24} color={colors.primaryText} />
               </TouchableOpacity>
               <Text style={styles.headerTitle} numberOfLines={1}>{chapterName}</Text>
             </View>
 
-            {/* Card count + confidence summary */}
+            {/* Card count */}
             <Text style={styles.countText}>{countLabel}</Text>
-            {summaryParts.length > 0 && (
-              <Text style={styles.summaryText}>{summaryParts}</Text>
-            )}
 
-            {/* Add + Import buttons */}
+            {/* Add + Import + Generate buttons */}
             <View style={styles.buttonRow}>
               <TouchableOpacity style={styles.addButton} onPress={onAdd} activeOpacity={0.8}>
                 <Text style={styles.addButtonText}>Add</Text>
@@ -122,6 +125,12 @@ export function FlashcardList({ flashcards, chapterName, onBack, onAdd, onImport
               <TouchableOpacity style={styles.importButton} onPress={onImport} activeOpacity={0.8}>
                 <Text style={styles.importButtonText}>Import CSV</Text>
               </TouchableOpacity>
+              {onGenerate && (
+                <TouchableOpacity style={styles.generateButton} onPress={onGenerate} activeOpacity={0.8}>
+                  <Sparkle size={ms(14)} color={colors.purple} weight="fill" />
+                  <Text style={styles.generateButtonText}>Generate with AI</Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         }
@@ -143,6 +152,11 @@ const createStyles = (colors: ThemeColors) =>
       paddingTop: Spacing.md,
       paddingBottom: Spacing.md,
     },
+    headerSectionEmpty: {
+      paddingTop: Spacing.md,
+      paddingBottom: Spacing.md,
+      paddingHorizontal: Spacing.md,
+    },
     headerRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -158,7 +172,7 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.bodySmall,
       fontFamily: FontFamily.semiBold,
       color: colors.secondaryText,
-      marginBottom: 2,
+      marginBottom: sh(2),
     },
     summaryText: {
       ...Typography.captionSmall,
@@ -168,12 +182,12 @@ const createStyles = (colors: ThemeColors) =>
     buttonRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: sw(8),
       marginTop: Spacing.xs,
     },
     addButton: {
-      paddingHorizontal: 14,
-      paddingVertical: 6,
+      paddingHorizontal: sw(14),
+      paddingVertical: sh(6),
       borderRadius: BorderRadius.full,
       backgroundColor: colors.accent,
     },
@@ -182,8 +196,8 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.accentText,
     },
     importButton: {
-      paddingHorizontal: 14,
-      paddingVertical: 6,
+      paddingHorizontal: sw(14),
+      paddingVertical: sh(6),
       borderRadius: BorderRadius.full,
       backgroundColor: colors.card2,
     },
@@ -191,11 +205,26 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.overline,
       color: colors.primaryText,
     },
+    generateButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: sw(4),
+      paddingHorizontal: sw(14),
+      paddingVertical: sh(6),
+      borderRadius: BorderRadius.full,
+      backgroundColor: colors.purple + '15',
+      borderWidth: 1,
+      borderColor: colors.purple + '30',
+    },
+    generateButtonText: {
+      ...Typography.overline,
+      color: colors.purple,
+    },
     emptyContainer: {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingBottom: sh(100),
+      paddingBottom: sh(140),
     },
     emptyTitle: {
       ...Typography.h3,

@@ -10,16 +10,15 @@ import {
 } from '@expo-google-fonts/outfit';
 
 import * as Linking from 'expo-linking';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { ActivityIndicator, View, LogBox } from 'react-native';
+import { ActivityIndicator, AppState, AppStateStatus, StyleSheet, View, LogBox } from 'react-native';
 import { AuthProvider, useAuth } from '@/src/components/common/AuthContext';
 import { ThemeProvider, useTheme } from '@/src/components/common/ThemeContext';
 import { AlertProvider } from '@/src/components/common/AlertContext';
 import { NetworkProvider } from '@/src/components/common/NetworkProvider';
-import { SubscriptionProvider } from '@/src/components/common/SubscriptionContext';
 import { initDeepLinkListener, isResetPasswordUrl } from '@/src/lib/supabase';
-import { initAds, cleanupAds } from '@/src/services/adService';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import 'react-native-reanimated';
 
 export { ErrorBoundary } from 'expo-router';
@@ -42,11 +41,17 @@ function RootNavigator() {
   const router = useRouter();
   const pendingResetRef = useRef(false);
   const inAuthGroup = segments[0] === '(auth)';
+  const [isBackground, setIsBackground] = useState(false);
 
-  // Initialize ads SDK
+
+  // Blur overlay when app goes to background (protects app switcher thumbnail)
   useEffect(() => {
-    initAds();
-    return () => cleanupAds();
+    const handleAppStateChange = (nextState: AppStateStatus) => {
+      setIsBackground(nextState === 'inactive' || nextState === 'background');
+    };
+
+    const subscription = AppState.addEventListener('change', handleAppStateChange);
+    return () => subscription.remove();
   }, []);
 
   // Initialize deep link listener
@@ -76,17 +81,21 @@ function RootNavigator() {
   useEffect(() => {
     if (loading || !themeReady) return;
 
+    // 3-rule routing: session × onboarded → destination
     if (!session && !inAuthGroup) {
       router.replace('/(auth)/sign-in');
     } else if (session && pendingResetRef.current) {
-      // User arrived via password reset link — send to reset screen
       pendingResetRef.current = false;
       router.replace('/(auth)/reset-password');
+    } else if (session && !onboarded && !inAuthGroup) {
+      // Session exists but onboarding incomplete (e.g. Google OAuth created
+      // the account, app reloaded mid-onboarding) → back to auth flow.
+      router.replace('/(auth)/sign-in');
     } else if (session && onboarded && inAuthGroup) {
-      // Signed in and onboarded but on auth screen → go home
+      // Onboarding complete → go to main app.
       router.replace('/(tabs)' as any);
     }
-  }, [session, loading, onboarded, segments]);
+  }, [session, loading, onboarded, themeReady, segments]);
 
   // Show nothing while loading OR while a redirect is pending (prevents home screen flash)
   if (loading || !themeReady || (!session && !inAuthGroup)) {
@@ -98,13 +107,28 @@ function RootNavigator() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.offWhite } }}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="(auth)" />
-      <Stack.Screen name="+not-found" />
-    </Stack>
+    <View style={styles.container}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.offWhite } }}>
+        <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+        <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
+        <Stack.Screen name="+not-found" />
+      </Stack>
+      {isBackground && (
+        <View style={[styles.backgroundOverlay, { backgroundColor: colors.offWhite }]} />
+      )}
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  backgroundOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 9999,
+  },
+});
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -123,17 +147,17 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000' }}>
-      <ThemeProvider>
-        <NetworkProvider>
-          <AlertProvider>
-            <AuthProvider>
-              <SubscriptionProvider>
+      <KeyboardProvider>
+        <ThemeProvider>
+          <NetworkProvider>
+            <AlertProvider>
+              <AuthProvider>
                 <RootNavigator />
-              </SubscriptionProvider>
-            </AuthProvider>
-          </AlertProvider>
-        </NetworkProvider>
-      </ThemeProvider>
+              </AuthProvider>
+            </AlertProvider>
+          </NetworkProvider>
+        </ThemeProvider>
+      </KeyboardProvider>
     </GestureHandlerRootView>
   );
 }
