@@ -26,9 +26,10 @@ const CARD_OUT_X = SCREEN_WIDTH * 1.5;
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const VISIBLE_CARDS = 3;
 
-// Stack offsets — each card behind is slightly smaller and lower
-const STACK_SCALE_STEP = 0.05;  // each card is 5% smaller
-const STACK_Y_STEP = 12;        // each card is 12px lower
+// Stack offsets — dramatic enough to be clearly visible
+const STACK_SCALE_STEP = 0.08;  // each card is 8% smaller
+const STACK_Y_STEP = 16;        // each card is 16px lower
+const STACK_OPACITY_STEP = 0.35; // each card is 35% more transparent
 
 function dynamicFontSize(length: number) {
   if (length <= 20) return { fontSize: ms(28, 0.3), lineHeight: ms(38, 0.3) };
@@ -133,35 +134,62 @@ function SingleCard({
   const composedGesture = Gesture.Exclusive(panGesture, tapGesture);
 
   // ── Card position in stack ──
-  // Uses BOTH activeIndex (for final position) and swipeProgress (for live dragging)
-  // Back cards scale up DURING the drag, not just after
+  // Back card animates LIVE during drag via swipeProgress
   const cardStyle = useAnimatedStyle(() => {
     const intActive = Math.floor(activeIndex.value);
     const diff = index - intActive;
     const visible = diff >= 0 && diff < VISIBLE_CARDS;
-
-    // During drag: back card uses swipeProgress to scale up live
-    // After swipe: withTiming on activeIndex handles the final transition
     const isNextCard = diff === 1;
-    const isActive = diff === 0;
 
-    // Base stack position
-    let targetScale = 1 - STACK_SCALE_STEP * Math.max(0, diff);
-    let targetY = Math.max(0, diff) * STACK_Y_STEP;
-
-    // If this is the next card, interpolate toward active position using swipeProgress
-    if (isNextCard) {
-      const p = swipeProgress.value;
-      targetScale = interpolate(p, [0, 1], [1 - STACK_SCALE_STEP, 1], Extrapolation.CLAMP);
-      targetY = interpolate(p, [0, 1], [STACK_Y_STEP, 0], Extrapolation.CLAMP);
+    // Swiped cards or far-away cards: hidden
+    if (!visible) {
+      return {
+        opacity: 0,
+        zIndex: -index,
+        transform: [{ scale: 0.8 }, { translateX: translateX.value }],
+      };
     }
 
-    // Use withTiming for smooth transitions when activeIndex changes
-    const scale = isNextCard ? targetScale : withTiming(targetScale, { duration: 250, easing: EASE_OUT });
-    const transY = isNextCard ? targetY : withTiming(targetY, { duration: 250, easing: EASE_OUT });
+    // Active card (diff === 0): full size, no stack offset
+    if (diff === 0) {
+      return {
+        opacity: 1,
+        zIndex: -index,
+        transform: [
+          { rotate: `${rotate.value}rad` },
+          { translateX: translateX.value },
+        ],
+      };
+    }
+
+    // ── Back cards: scale + translateY + opacity driven by swipeProgress ──
+    const p = isNextCard ? swipeProgress.value : 0;
+
+    // Rest position for this stack depth
+    const restScale = 1 - STACK_SCALE_STEP * diff;
+    const restY = diff * STACK_Y_STEP;
+    const restOpacity = Math.max(0.3, 1 - STACK_OPACITY_STEP * diff);
+
+    // Target position (active = full size)
+    const activeScale = 1 - STACK_SCALE_STEP * (diff - 1);
+    const activeY = (diff - 1) * STACK_Y_STEP;
+    const activeOpacity = Math.max(0.3, 1 - STACK_OPACITY_STEP * (diff - 1));
+
+    // Interpolate between rest and active based on swipe progress
+    const scale = isNextCard
+      ? interpolate(p, [0, 1], [restScale, activeScale], Extrapolation.CLAMP)
+      : withTiming(restScale, { duration: 250, easing: EASE_OUT });
+
+    const transY = isNextCard
+      ? interpolate(p, [0, 1], [restY, activeY], Extrapolation.CLAMP)
+      : withTiming(restY, { duration: 250, easing: EASE_OUT });
+
+    const cardOpacity = isNextCard
+      ? interpolate(p, [0, 1], [restOpacity, activeOpacity], Extrapolation.CLAMP)
+      : withTiming(restOpacity, { duration: 250, easing: EASE_OUT });
 
     return {
-      opacity: withTiming(visible ? 1 : 0, { duration: 200 }),
+      opacity: cardOpacity,
       zIndex: -index,
       transform: [
         { translateY: transY },
