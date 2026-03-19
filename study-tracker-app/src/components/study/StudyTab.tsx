@@ -92,6 +92,13 @@ export function StudyTab({
     } as any);
   };
 
+  // ── Chapters with flashcards (must be before any early return — Rules of Hooks) ──
+
+  const chaptersWithCards = useMemo(
+    () => chapters.filter((ch) => (chapterFlashcardCounts.get(ch.id) ?? 0) > 0),
+    [chapters, chapterFlashcardCounts],
+  );
+
   // ── Empty state ─────────────────────────────────────────────────────────
 
   if (totalCards === 0) {
@@ -105,13 +112,6 @@ export function StudyTab({
       </View>
     );
   }
-
-  // ── Chapters with flashcards ────────────────────────────────────────────
-
-  const chaptersWithCards = useMemo(
-    () => chapters.filter((ch) => (chapterFlashcardCounts.get(ch.id) ?? 0) > 0),
-    [chapters, chapterFlashcardCounts],
-  );
 
   // ── Render ──────────────────────────────────────────────────────────────
 
