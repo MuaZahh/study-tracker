@@ -73,26 +73,18 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     })
     .onEnd((e) => {
       if (isAnimatingOut.value || !hasFlipped.value) return;
-
       const dist = Math.abs(e.translationX);
       const vel = Math.abs(e.velocityX);
-      const committed = dist > SWIPE_THRESHOLD || vel > SWIPE_VELOCITY;
-
-      if (!committed) {
+      if (!(dist > SWIPE_THRESHOLD || vel > SWIPE_VELOCITY)) {
         translateX.value = withTiming(0, { duration: 250, easing: EASE_OUT });
         return;
       }
-
       const dir = vel > SWIPE_VELOCITY && dist < SWIPE_THRESHOLD
-        ? (e.velocityX > 0 ? 1 : -1)
-        : (e.translationX > 0 ? 1 : -1);
-
+        ? (e.velocityX > 0 ? 1 : -1) : (e.translationX > 0 ? 1 : -1);
       isAnimatingOut.value = true;
-      const exitMs = vel > 1000 ? 150 : 250;
-
       translateX.value = withTiming(
         dir * CARD_OUT_X,
-        { duration: exitMs, easing: EASE_OUT },
+        { duration: vel > 1000 ? 150 : 250, easing: EASE_OUT },
         () => { runOnJS(handleSwipeComplete)(dir === 1); }
       );
     });
@@ -100,40 +92,33 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
   const tapGesture = Gesture.Tap().onEnd(() => { flipCard(); });
   const composedGesture = Gesture.Exclusive(panGesture, tapGesture);
 
-  // ── Top card: translate + rotate ──
-  const topCardStyle = useAnimatedStyle(() => {
-    const rot = interpolate(
-      translateX.value,
-      [-SCREEN_WIDTH * 0.4, 0, SCREEN_WIDTH * 0.4],
-      [-MAX_ROTATION, 0, MAX_ROTATION],
-      Extrapolation.CLAMP
-    );
-    return { transform: [{ translateX: translateX.value }, { rotate: `${rot}deg` }] };
-  });
+  // Top card movement
+  const topStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: translateX.value },
+      { rotate: `${interpolate(translateX.value, [-SCREEN_WIDTH * 0.4, 0, SCREEN_WIDTH * 0.4], [-MAX_ROTATION, 0, MAX_ROTATION], Extrapolation.CLAMP)}deg` },
+    ],
+  }));
 
-  // ── Flip: front/back ──
-  const frontStyle = useAnimatedStyle(() => ({
+  // Flip styles
+  const frontFlip = useAnimatedStyle(() => ({
     transform: [{ perspective: 1200 }, { rotateY: `${interpolate(spin.value, [0, 1], [0, 180])}deg` }],
     backfaceVisibility: 'hidden' as const,
   }));
-  const backStyle = useAnimatedStyle(() => ({
+  const backFlip = useAnimatedStyle(() => ({
     transform: [{ perspective: 1200 }, { rotateY: `${interpolate(spin.value, [0, 1], [180, 360])}deg` }],
     backfaceVisibility: 'hidden' as const,
   }));
 
-  // ── Border: wraps OUTSIDE the card (not clipped) ──
+  // Border opacity
   const greenBorder = useAnimatedStyle(() => ({
-    opacity: Math.max(0, interpolate(
-      translateX.value, [0, SWIPE_THRESHOLD * 0.3, SWIPE_THRESHOLD], [0, 0.4, 1], Extrapolation.CLAMP
-    )),
+    opacity: Math.max(0, interpolate(translateX.value, [0, SWIPE_THRESHOLD * 0.3, SWIPE_THRESHOLD], [0, 0.4, 1], Extrapolation.CLAMP)),
   }));
   const orangeBorder = useAnimatedStyle(() => ({
-    opacity: Math.max(0, interpolate(
-      translateX.value, [-SWIPE_THRESHOLD, -SWIPE_THRESHOLD * 0.3, 0], [1, 0.4, 0], Extrapolation.CLAMP
-    )),
+    opacity: Math.max(0, interpolate(translateX.value, [-SWIPE_THRESHOLD, -SWIPE_THRESHOLD * 0.3, 0], [1, 0.4, 0], Extrapolation.CLAMP)),
   }));
 
-  // ── "Know" / "Still learning" — floats above/outside card like Quizlet ──
+  // Labels
   const knowLabel = useAnimatedStyle(() => ({
     opacity: interpolate(translateX.value, [0, SWIPE_THRESHOLD * 0.4, SWIPE_THRESHOLD * 0.7], [0, 0, 1], Extrapolation.CLAMP),
   }));
@@ -141,76 +126,71 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     opacity: interpolate(translateX.value, [-SWIPE_THRESHOLD * 0.7, -SWIPE_THRESHOLD * 0.4, 0], [1, 0, 0], Extrapolation.CLAMP),
   }));
 
-  // ── Under card: same size, no text, invisible at rest ──
-  const underStyle = useAnimatedStyle(() => {
-    const p = Math.abs(translateX.value) / SWIPE_THRESHOLD;
-    return {
-      opacity: interpolate(p, [0, 0.15, 0.5], [0, 0.3, 0.6], Extrapolation.CLAMP),
-    };
-  });
+  // Under card — invisible at rest, fades in during swipe
+  const underStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(Math.abs(translateX.value) / SWIPE_THRESHOLD, [0, 0.15, 0.5], [0, 0.25, 0.5], Extrapolation.CLAMP),
+  }));
 
-  // ── Hints ──
-  const tapHint = useAnimatedStyle(() => {
-    if (hasFlipped.value) return { opacity: 0 };
-    return { opacity: 1 };
-  });
-  const dirHint = useAnimatedStyle(() => {
-    if (!hasFlipped.value) return { opacity: 0 };
-    return { opacity: 1 };
-  });
+  // Hints
+  const tapHint = useAnimatedStyle(() => (hasFlipped.value ? { opacity: 0 } : { opacity: 1 }));
+  const dirHint = useAnimatedStyle(() => (hasFlipped.value ? { opacity: 1 } : { opacity: 0 }));
 
   const frontContent = cardOrientation === 'front' ? card.front : (card.back || '');
   const backContent = cardOrientation === 'front' ? (card.back || '') : card.front;
-  const showNoAnswer = !backContent.trim();
 
   return (
     <View style={styles.outer}>
-      {/* Under card — same size, no text, plain card behind */}
-      {nextCard && (
-        <Animated.View style={[styles.card, styles.underPos, underStyle]} />
-      )}
+      {/*
+        Card area: this View is flex:1 and defines the card size.
+        Both the under card and main card are positioned relative to THIS container.
+      */}
+      <View style={styles.cardArea}>
+        {/* Under card — INSIDE cardArea so it matches card size exactly */}
+        {nextCard && (
+          <Animated.View style={[styles.underCard, underStyle]} />
+        )}
 
-      {/* Top card wrapper — moves + rotates, NO overflow hidden */}
-      <GestureDetector gesture={composedGesture}>
-        <Animated.View style={[styles.topWrap, topCardStyle]}>
+        {/* Main card — swipeable layer */}
+        <GestureDetector gesture={composedGesture}>
+          <Animated.View style={[StyleSheet.absoluteFill, topStyle]}>
+            {/* Border — wraps around the card, 3px outside */}
+            <Animated.View style={[styles.borderWrap, { borderColor: colors.green }, greenBorder]} />
+            <Animated.View style={[styles.borderWrap, { borderColor: colors.orange }, orangeBorder]} />
 
-          {/* Border overlays — positioned AROUND the card (inset -3) */}
-          <Animated.View style={[styles.borderWrap, { borderColor: colors.green }, greenBorder]} />
-          <Animated.View style={[styles.borderWrap, { borderColor: colors.orange }, orangeBorder]} />
+            {/* Labels float above card */}
+            <Animated.View style={[styles.floatLabel, { right: Spacing.lg }, knowLabel]}>
+              <Text style={[styles.labelText, { color: colors.green }]}>Know</Text>
+            </Animated.View>
+            <Animated.View style={[styles.floatLabel, { left: Spacing.lg }, learnLabel]}>
+              <Text style={[styles.labelText, { color: colors.orange }]}>Still learning</Text>
+            </Animated.View>
 
-          {/* "Know" label — top-right, outside card like Quizlet */}
-          <Animated.View style={[styles.floatLabel, { top: -ms(8), right: Spacing.md }, knowLabel]}>
-            <Text style={[styles.floatText, { color: colors.green }]}>Know</Text>
+            {/* Front face */}
+            <Animated.View style={[styles.face, frontFlip]}>
+              <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+                <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
+              </ScrollView>
+            </Animated.View>
+
+            {/* Back face */}
+            <Animated.View style={[styles.face, styles.faceBack, backFlip]}>
+              <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+                {!backContent.trim()
+                  ? <Text style={styles.noAnswer}>No answer added</Text>
+                  : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]}>{backContent}</Text>
+                }
+              </ScrollView>
+            </Animated.View>
           </Animated.View>
-          <Animated.View style={[styles.floatLabel, { top: -ms(8), left: Spacing.md }, learnLabel]}>
-            <Text style={[styles.floatText, { color: colors.orange }]}>Still learning</Text>
-          </Animated.View>
-
-          {/* Front face */}
-          <Animated.View style={[styles.card, frontStyle]}>
-            <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-              <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
-            </ScrollView>
-          </Animated.View>
-
-          {/* Back face */}
-          <Animated.View style={[styles.card, styles.cardBack, backStyle]}>
-            <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-              {showNoAnswer
-                ? <Text style={styles.noAnswer}>No answer added</Text>
-                : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]}>{backContent}</Text>
-              }
-            </ScrollView>
-          </Animated.View>
-        </Animated.View>
-      </GestureDetector>
+        </GestureDetector>
+      </View>
 
       {/* Bottom hints */}
       <View style={styles.bottom}>
-        <Animated.View style={[styles.absCenter, tapHint]}>
-          <Text style={styles.hint}>Tap the card to flip it</Text>
+        <Animated.View style={[styles.hintCenter, tapHint]}>
+          <Text style={styles.hintText}>Tap the card to flip it</Text>
         </Animated.View>
-        <Animated.View style={[styles.absCenter, styles.hintSpread, dirHint]}>
+        <Animated.View style={[styles.hintCenter, styles.hintSpread, dirHint]}>
           <Text style={[styles.dirText, { color: colors.orange }]}>← Still learning</Text>
           <Text style={[styles.dirText, { color: colors.green }]}>Know →</Text>
         </Animated.View>
@@ -226,48 +206,50 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: Spacing.md,
     },
 
-    // Top card wrapper — NO overflow hidden so border extends outside
-    topWrap: {
+    // This container defines the card dimensions. Both under card and
+    // main card use absoluteFill relative to THIS — so they're identical size.
+    cardArea: {
       flex: 1,
-      width: '100%',
     },
 
-    // Border wraps AROUND the card — inset -3 on all sides
+    // Under card: same size as cardArea (absoluteFill), sits behind main card
+    underCard: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.xl,
+    },
+
+    // Border wraps OUTSIDE the card area
     borderWrap: {
       position: 'absolute',
       top: -3, left: -3, right: -3, bottom: -3,
       borderRadius: BorderRadius.xl + 3,
       borderWidth: 2,
-      zIndex: 10,
+      zIndex: 5,
       pointerEvents: 'none',
     },
 
-    // Floating labels — positioned outside/above the card
+    // Labels float just above the card top edge
     floatLabel: {
       position: 'absolute',
-      zIndex: 12,
+      top: -ms(6),
+      zIndex: 6,
       pointerEvents: 'none',
     },
-    floatText: {
+    labelText: {
       fontSize: ms(20, 0.3),
       fontFamily: FontFamily.extraBold,
     },
 
-    card: {
-      flex: 1,
+    // Card face
+    face: {
+      ...StyleSheet.absoluteFillObject,
       backgroundColor: colors.card,
       borderRadius: BorderRadius.xl,
       padding: Spacing.lg,
     },
-    cardBack: {
-      position: 'absolute',
-      top: 0, left: 0, right: 0, bottom: 0,
-    },
-
-    // Under card: same exact size, sits directly behind
-    underPos: {
-      position: 'absolute',
-      top: 0, left: 0, right: 0, bottom: 0,
+    faceBack: {
+      // already absoluteFill from face
     },
 
     scroll: {
@@ -289,17 +271,16 @@ const createStyles = (colors: ThemeColors) =>
     },
 
     bottom: {
-      height: sh(40),
+      height: sh(36),
       marginTop: Spacing.md,
       marginBottom: Spacing.sm,
     },
-    absCenter: {
+    hintCenter: {
       position: 'absolute',
       left: 0, right: 0,
       alignItems: 'center',
-      justifyContent: 'center',
     },
-    hint: {
+    hintText: {
       ...Typography.caption,
       color: colors.secondaryText,
     },

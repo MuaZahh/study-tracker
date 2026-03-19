@@ -9,11 +9,10 @@ interface SortingCountersProps {
   learningCount: number;
 }
 
-// Quizlet style: outline circles, ~40% cut off at screen edges
-// Number centered in the VISIBLE portion
-
-const SIZE = ms(34);
-const CUT = SIZE * 0.35; // 35% extends past screen edge
+// Pill-shaped (wider than tall), partially clipped at screen edges
+const PILL_H = ms(26);
+const PILL_W = ms(46);
+const CUT = ms(12); // extends past screen edge
 
 export function SortingCounters({ knowCount, learningCount }: SortingCountersProps) {
   const { colors } = useTheme();
@@ -21,10 +20,10 @@ export function SortingCounters({ knowCount, learningCount }: SortingCountersPro
 
   return (
     <View style={styles.row}>
-      <View style={[styles.circle, { borderColor: colors.orange }]}>
+      <View style={[styles.pill, { borderColor: colors.orange }]}>
         <Text style={[styles.num, { color: colors.orange }]}>{learningCount}</Text>
       </View>
-      <View style={[styles.circle, { borderColor: colors.green }]}>
+      <View style={[styles.pill, { borderColor: colors.green }]}>
         <Text style={[styles.num, { color: colors.green }]}>{knowCount}</Text>
       </View>
     </View>
@@ -38,24 +37,19 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'space-between',
       alignItems: 'center',
       marginVertical: Spacing.smd,
-      // Negative horizontal margin so circles extend past screen
-      marginHorizontal: -CUT,
+      marginHorizontal: -CUT, // extends pills past screen edge
     },
-    circle: {
-      width: SIZE,
-      height: SIZE,
-      borderRadius: SIZE / 2,
+    pill: {
+      width: PILL_W,
+      height: PILL_H,
+      borderRadius: PILL_H / 2,
       borderWidth: 1.5,
       backgroundColor: 'transparent',
       alignItems: 'center',
       justifyContent: 'center',
     },
     num: {
-      fontSize: ms(13, 0.3),
+      fontSize: ms(12, 0.3),
       fontFamily: FontFamily.bold,
-      // Shift text inward so it's centered in the visible portion
-      // Left pill: shift text right; Right pill: shift text left
-      // We handle this per-pill, but since both are centered by default
-      // and the cut is small, it reads fine as-is
     },
   });
