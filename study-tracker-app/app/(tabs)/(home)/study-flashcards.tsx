@@ -350,6 +350,7 @@ export default function StudyFlashcardsScreen() {
         summaryStats={summaryStats}
         onSave={handleDone}
         onRestart={handleRestart}
+        onReviewWeak={handleReviewWeak}
         saving={saving}
       />
 

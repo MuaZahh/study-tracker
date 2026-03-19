@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, forwardRef, useImperativeHandle } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -304,11 +305,21 @@ interface SwipeableCardProps {
   summaryStats: SummaryStats;
   onSave: () => void;
   onRestart: () => void;
+  onReviewWeak: () => void;
   saving: boolean;
 }
 
-// Summary card content — shown as the last "card" in the stack
-function SummaryCardContent({ stats, colors, styles }: { stats: SummaryStats; colors: ThemeColors; styles: any }) {
+// Donut ring constants
+const DONUT_SIZE = ms(130);
+const DONUT_STROKE = ms(10);
+const DONUT_R = (DONUT_SIZE - DONUT_STROKE) / 2;
+const DONUT_C = DONUT_SIZE / 2;
+const DONUT_CIRC = 2 * Math.PI * DONUT_R;
+
+// Summary card content — donut ring + stats + review weak button
+function SummaryCardContent({ stats, colors, styles, onReviewWeak }: {
+  stats: SummaryStats; colors: ThemeColors; styles: any; onReviewWeak: () => void;
+}) {
   const encouragement = stats.pct === 100
     ? 'Perfect! You nailed every card.'
     : stats.pct >= 80
@@ -317,11 +328,33 @@ function SummaryCardContent({ stats, colors, styles }: { stats: SummaryStats; co
         ? 'Good progress — keep going!'
         : 'Keep at it — practice makes perfect.';
 
+  const greenPortion = stats.total > 0 ? stats.correct / stats.total : 0;
+  const orangePortion = stats.total > 0 ? stats.weak / stats.total : 0;
+  const greenOffset = DONUT_CIRC * (1 - greenPortion);
+  const orangeOffset = DONUT_CIRC * (1 - orangePortion);
+  const orangeRot = -90 + greenPortion * 360;
+
   return (
     <View style={styles.summaryContent}>
       <Text style={styles.summaryHeadline}>{encouragement}</Text>
-      <Text style={styles.summaryPct}>{stats.pct}%</Text>
-      <Text style={styles.summarySubtext}>correct</Text>
+
+      {/* Donut ring */}
+      <View style={styles.donutWrap}>
+        <Svg width={DONUT_SIZE} height={DONUT_SIZE} viewBox={`0 0 ${DONUT_SIZE} ${DONUT_SIZE}`}>
+          <SvgCircle cx={DONUT_C} cy={DONUT_C} r={DONUT_R} fill="none" stroke={colors.track} strokeWidth={DONUT_STROKE} />
+          {greenPortion > 0 && (
+            <SvgCircle cx={DONUT_C} cy={DONUT_C} r={DONUT_R} fill="none" stroke={colors.green} strokeWidth={DONUT_STROKE} strokeLinecap="round" strokeDasharray={DONUT_CIRC} strokeDashoffset={greenOffset} rotation={-90} origin={`${DONUT_C}, ${DONUT_C}`} />
+          )}
+          {orangePortion > 0 && (
+            <SvgCircle cx={DONUT_C} cy={DONUT_C} r={DONUT_R} fill="none" stroke={colors.orange} strokeWidth={DONUT_STROKE} strokeLinecap="round" strokeDasharray={DONUT_CIRC} strokeDashoffset={orangeOffset} rotation={orangeRot} origin={`${DONUT_C}, ${DONUT_C}`} />
+          )}
+        </Svg>
+        <View style={styles.donutCenter}>
+          <Text style={styles.summaryPct}>{stats.pct}%</Text>
+        </View>
+      </View>
+
+      {/* Stat badges */}
       <View style={styles.summaryRow}>
         <View style={[styles.summaryBadge, { backgroundColor: colors.greenDim }]}>
           <Text style={[styles.summaryBadgeNum, { color: colors.green }]}>{stats.correct}</Text>
@@ -332,13 +365,22 @@ function SummaryCardContent({ stats, colors, styles }: { stats: SummaryStats; co
           <Text style={[styles.summaryBadgeLabel, { color: colors.orange }]}>Learning</Text>
         </View>
       </View>
+
+      {/* Review weak button — only if there are weak cards */}
+      {stats.weak > 0 && (
+        <TouchableOpacity style={[styles.reviewBtn, { borderColor: colors.orange }]} onPress={onReviewWeak} activeOpacity={0.7}>
+          <Text style={[styles.reviewBtnText, { color: colors.orange }]}>
+            Review {stats.weak} weak {stats.weak === 1 ? 'card' : 'cards'}
+          </Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
 
 export function SwipeableCard({
   deck, currentIndex, finished, onSwipe, cardOrientation,
-  summaryStats, onSave, onRestart, saving,
+  summaryStats, onSave, onRestart, onReviewWeak, saving,
 }: SwipeableCardProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -387,7 +429,7 @@ export function SwipeableCard({
             cardOrientation={cardOrientation}
             colors={colors}
             styles={styles}
-            customContent={<SummaryCardContent stats={summaryStats} colors={colors} styles={styles} />}
+            customContent={<SummaryCardContent stats={summaryStats} colors={colors} styles={styles} onReviewWeak={onReviewWeak} />}
           />
         )}
 
@@ -503,17 +545,23 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.h3,
       color: colors.primaryText,
       textAlign: 'center',
-      marginBottom: Spacing.xl,
+      marginBottom: Spacing.lg,
+    },
+    donutWrap: {
+      width: DONUT_SIZE,
+      height: DONUT_SIZE,
+      marginBottom: Spacing.lg,
+    },
+    donutCenter: {
+      position: 'absolute',
+      top: 0, left: 0, right: 0, bottom: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     summaryPct: {
-      fontSize: ms(56, 0.3),
+      fontSize: ms(36, 0.3),
       fontFamily: FontFamily.extraBold,
       color: colors.primaryText,
-    },
-    summarySubtext: {
-      ...Typography.caption,
-      color: colors.secondaryText,
-      marginBottom: Spacing.xl,
     },
     summaryRow: {
       flexDirection: 'row',
@@ -533,6 +581,17 @@ const createStyles = (colors: ThemeColors) =>
     },
     summaryBadgeLabel: {
       ...Typography.captionSmall,
+    },
+    reviewBtn: {
+      marginTop: Spacing.md,
+      paddingVertical: Spacing.sm,
+      paddingHorizontal: Spacing.lg,
+      borderRadius: BorderRadius.full,
+      borderWidth: 1.5,
+    },
+    reviewBtnText: {
+      ...Typography.caption,
+      fontFamily: FontFamily.semiBold,
     },
 
     bottom: {
