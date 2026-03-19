@@ -344,6 +344,7 @@ export default function StudyFlashcardsScreen() {
       <SwipeableCard
         deck={deck}
         currentIndex={currentIndex}
+        finished={finished}
         onSwipe={gradeCard}
         cardOrientation={cardOrientation}
         summaryStats={summaryStats}

@@ -233,9 +233,8 @@ function SingleCard({
   const backContent = cardOrientation === 'front' ? (card.back || '') : card.front;
   const isSummary = !!customContent;
 
-  // Summary card labels
-  const saveLabelText = isSummary ? 'Save' : 'Know';
-  const restartLabelText = isSummary ? 'Restart' : 'Still learning';
+  // No labels on summary card — bottom hints handle it
+  const showLabels = !isSummary;
 
   return (
     <GestureDetector gesture={composedGesture}>
@@ -244,13 +243,17 @@ function SingleCard({
         <Animated.View style={[styles.borderWrap, { borderColor: colors.green }, greenBorder]} />
         <Animated.View style={[styles.borderWrap, { borderColor: colors.orange }, orangeBorder]} />
 
-        {/* Labels */}
-        <Animated.View style={[styles.sideLabel, styles.labelRight, knowLabel]}>
-          <Text style={[styles.labelText, { color: colors.green }]}>{saveLabelText}</Text>
-        </Animated.View>
-        <Animated.View style={[styles.sideLabel, styles.labelLeft, learnLabel]}>
-          <Text style={[styles.labelText, { color: colors.orange }]}>{restartLabelText}</Text>
-        </Animated.View>
+        {/* Labels — only on flashcards, not summary */}
+        {showLabels && (
+          <>
+            <Animated.View style={[styles.sideLabel, styles.labelRight, knowLabel]}>
+              <Text style={[styles.labelText, { color: colors.green }]}>Know</Text>
+            </Animated.View>
+            <Animated.View style={[styles.sideLabel, styles.labelLeft, learnLabel]}>
+              <Text style={[styles.labelText, { color: colors.orange }]}>Still learning</Text>
+            </Animated.View>
+          </>
+        )}
 
         {isSummary ? (
           /* Summary card — no flip, just content */
@@ -295,6 +298,7 @@ interface SummaryStats {
 interface SwipeableCardProps {
   deck: Flashcard[];
   currentIndex: number;
+  finished: boolean;
   onSwipe: (correct: boolean) => void;
   cardOrientation: 'front' | 'back';
   summaryStats: SummaryStats;
@@ -333,7 +337,7 @@ function SummaryCardContent({ stats, colors, styles }: { stats: SummaryStats; co
 }
 
 export function SwipeableCard({
-  deck, currentIndex, onSwipe, cardOrientation,
+  deck, currentIndex, finished, onSwipe, cardOrientation,
   summaryStats, onSave, onRestart, saving,
 }: SwipeableCardProps) {
   const { colors } = useTheme();
@@ -359,7 +363,7 @@ export function SwipeableCard({
     }
   }, [onSave, onRestart]);
 
-  const isOnSummary = currentIndex >= deck.length;
+  const isOnSummary = finished;
 
   // Visible cards + summary card at the end
   const visibleSlice = deck.slice(currentIndex, currentIndex + VISIBLE_CARDS + 1);
@@ -406,12 +410,11 @@ export function SwipeableCard({
         }).reverse()}
       </View>
 
-      {/* Bottom hints — change based on whether we're on the summary */}
+      {/* Bottom hints */}
       <View style={styles.bottom}>
         {isOnSummary ? (
           <View style={styles.hintSpread}>
-            <Text style={[styles.dirText, { color: colors.orange }]}>← Restart</Text>
-            <Text style={styles.hintText}>Swipe to choose</Text>
+            <Text style={[styles.dirText, { color: colors.red }]}>← Restart</Text>
             <Text style={[styles.dirText, { color: colors.green }]}>Save →</Text>
           </View>
         ) : (
