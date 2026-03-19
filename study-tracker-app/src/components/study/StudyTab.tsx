@@ -1,0 +1,391 @@
+// src/components/study/StudyTab.tsx
+import React, { useMemo } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  StyleSheet,
+} from 'react-native';
+import { useRouter, useSegments } from 'expo-router';
+import { Cards, Brain, Lightning, CaretRight } from 'phosphor-react-native';
+import { useTheme } from '@/src/components/common/ThemeContext';
+import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { ms } from '@/src/constants/responsive';
+import { Flashcard, Chapter } from '@/src/types/database';
+
+// ── Types ────────────────────────────────────────────────────────────────────
+
+interface StudyTabProps {
+  subjectId: string;
+  flashcards: Flashcard[];
+  chapters: Chapter[];
+  chapterFlashcardCounts: Map<string, number>;
+  onScroll?: (e: any) => void;
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+function countByConfidence(flashcards: Flashcard[], confidence: 0 | 1 | 2): number {
+  return flashcards.filter((f) => f.confidence === confidence).length;
+}
+
+function chapterCardColor(
+  chapterId: string,
+  flashcards: Flashcard[],
+  count: number,
+  colors: ThemeColors,
+): string {
+  if (count === 0) return colors.secondaryText;
+  const chapterCards = flashcards.filter((f) => f.chapter_id === chapterId);
+  if (chapterCards.length === 0) return colors.secondaryText;
+  const allMastered = chapterCards.every((f) => f.confidence === 2);
+  if (allMastered) return colors.green;
+  const anyStudied = chapterCards.some((f) => f.confidence > 0);
+  if (anyStudied) return colors.orange;
+  return colors.secondaryText;
+}
+
+// ── Component ────────────────────────────────────────────────────────────────
+
+export function StudyTab({
+  subjectId,
+  flashcards,
+  chapters,
+  chapterFlashcardCounts,
+  onScroll,
+}: StudyTabProps) {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const segments = useSegments();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
+  // ── Derived counts ──────────────────────────────────────────────────────
+
+  const notStudiedCount = useMemo(() => countByConfidence(flashcards, 0), [flashcards]);
+  const stillLearningCount = useMemo(() => countByConfidence(flashcards, 1), [flashcards]);
+  const masteredCount = useMemo(() => countByConfidence(flashcards, 2), [flashcards]);
+
+  const totalCards = flashcards.length;
+  const learnEnabled = totalCards >= 4;
+
+  // ── Navigation ──────────────────────────────────────────────────────────
+
+  const tabGroup = useMemo(
+    () => ((segments as string[]).includes('(subjects)') ? '(subjects)' : '(home)'),
+    [segments],
+  );
+
+  const navigateToFlashcards = (chapterId?: string) => {
+    const params: Record<string, string> = { subjectId };
+    if (chapterId) params.chapterId = chapterId;
+    router.navigate({
+      pathname: `/(tabs)/${tabGroup}/study-flashcards`,
+      params,
+    } as any);
+  };
+
+  const navigateToLearn = () => {
+    router.navigate({
+      pathname: `/(tabs)/${tabGroup}/study-learn`,
+      params: { subjectId },
+    } as any);
+  };
+
+  // ── Empty state ─────────────────────────────────────────────────────────
+
+  if (totalCards === 0) {
+    return (
+      <View style={styles.emptyContainer}>
+        <Cards size={ms(52)} color={colors.secondaryText} weight="light" />
+        <Text style={styles.emptyTitle}>No flashcards yet</Text>
+        <Text style={styles.emptySubtitle}>
+          Add flashcards from the Chapters tab to start studying
+        </Text>
+      </View>
+    );
+  }
+
+  // ── Chapters with flashcards ────────────────────────────────────────────
+
+  const chaptersWithCards = useMemo(
+    () => chapters.filter((ch) => (chapterFlashcardCounts.get(ch.id) ?? 0) > 0),
+    [chapters, chapterFlashcardCounts],
+  );
+
+  // ── Render ──────────────────────────────────────────────────────────────
+
+  return (
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.content}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* ── Section A: Progress Buckets ── */}
+      <Text style={[styles.sectionLabel, { color: colors.secondaryText }]}>Progress</Text>
+      <View style={styles.bucketsRow}>
+        {/* Not Studied */}
+        <View style={[styles.bucket, { backgroundColor: colors.card2 }]}>
+          <Text style={[styles.bucketNumber, { color: colors.secondaryText }]}>
+            {notStudiedCount}
+          </Text>
+          <Text style={[styles.bucketLabel, { color: colors.secondaryText }]}>Not Studied</Text>
+        </View>
+
+        {/* Still Learning */}
+        <View style={[styles.bucket, { backgroundColor: colors.orangeDim }]}>
+          <Text style={[styles.bucketNumber, { color: colors.orange }]}>
+            {stillLearningCount}
+          </Text>
+          <Text style={[styles.bucketLabel, { color: colors.orange }]}>Still Learning</Text>
+        </View>
+
+        {/* Mastered */}
+        <View style={[styles.bucket, { backgroundColor: colors.greenDim }]}>
+          <Text style={[styles.bucketNumber, { color: colors.green }]}>
+            {masteredCount}
+          </Text>
+          <Text style={[styles.bucketLabel, { color: colors.green }]}>Mastered</Text>
+        </View>
+      </View>
+
+      {/* ── Section B: Study Modes ── */}
+      <Text style={[styles.sectionLabel, { color: colors.secondaryText, marginTop: Spacing.md }]}>
+        Study Modes
+      </Text>
+      <View style={styles.modesCard}>
+        {/* Flashcards row */}
+        <TouchableOpacity
+          style={styles.modeRow}
+          onPress={() => navigateToFlashcards()}
+          activeOpacity={0.7}
+        >
+          <View style={[styles.modeIconWrap, { backgroundColor: colors.accentDim }]}>
+            <Cards size={ms(20)} color={colors.accent} weight="bold" />
+          </View>
+          <View style={styles.modeTextWrap}>
+            <Text style={[styles.modeTitle, { color: colors.primaryText }]}>Flashcards</Text>
+            <Text style={[styles.modeSubtitle, { color: colors.secondaryText }]}>
+              Swipe to sort — know or still learning
+            </Text>
+          </View>
+          <CaretRight size={ms(16)} color={colors.secondaryText} />
+        </TouchableOpacity>
+
+        <View style={[styles.modeDivider, { backgroundColor: colors.border }]} />
+
+        {/* Learn row */}
+        <TouchableOpacity
+          style={[styles.modeRow, !learnEnabled && styles.modeDisabled]}
+          onPress={learnEnabled ? navigateToLearn : undefined}
+          activeOpacity={learnEnabled ? 0.7 : 1}
+        >
+          <View style={[styles.modeIconWrap, { backgroundColor: colors.accentDim }]}>
+            <Brain size={ms(20)} color={colors.accent} weight="bold" />
+          </View>
+          <View style={styles.modeTextWrap}>
+            <Text style={[styles.modeTitle, { color: colors.primaryText }]}>Learn</Text>
+            <Text style={[styles.modeSubtitle, { color: colors.secondaryText }]}>
+              {learnEnabled
+                ? 'Multiple choice quiz with spaced repetition'
+                : 'Need 4+ cards'}
+            </Text>
+          </View>
+          <CaretRight size={ms(16)} color={colors.secondaryText} />
+        </TouchableOpacity>
+
+        <View style={[styles.modeDivider, { backgroundColor: colors.border }]} />
+
+        {/* Match row — always disabled */}
+        <TouchableOpacity
+          style={[styles.modeRow, styles.modeDisabled]}
+          activeOpacity={1}
+        >
+          <View style={[styles.modeIconWrap, { backgroundColor: colors.accentDim }]}>
+            <Lightning size={ms(20)} color={colors.accent} weight="bold" />
+          </View>
+          <View style={styles.modeTextWrap}>
+            <Text style={[styles.modeTitle, { color: colors.primaryText }]}>Match</Text>
+            <Text style={[styles.modeSubtitle, { color: colors.secondaryText }]}>
+              Timed grid game — coming soon
+            </Text>
+          </View>
+          <CaretRight size={ms(16)} color={colors.secondaryText} />
+        </TouchableOpacity>
+      </View>
+
+      {/* ── Section C: By Chapter ── */}
+      {chaptersWithCards.length > 0 && (
+        <>
+          <Text
+            style={[styles.sectionLabel, { color: colors.secondaryText, marginTop: Spacing.md }]}
+          >
+            By Chapter
+          </Text>
+          <View style={[styles.chaptersCard, { backgroundColor: colors.card }]}>
+            {chaptersWithCards.map((chapter, index) => {
+              const count = chapterFlashcardCounts.get(chapter.id) ?? 0;
+              const countColor = chapterCardColor(chapter.id, flashcards, count, colors);
+              const isLast = index === chaptersWithCards.length - 1;
+
+              return (
+                <React.Fragment key={chapter.id}>
+                  <TouchableOpacity
+                    style={styles.chapterRow}
+                    onPress={() => navigateToFlashcards(chapter.id)}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[styles.chapterName, { color: colors.primaryText }]}
+                      numberOfLines={1}
+                    >
+                      {chapter.name}
+                    </Text>
+                    <View style={styles.chapterRight}>
+                      <Text style={[styles.chapterCount, { color: countColor }]}>
+                        {count} {count === 1 ? 'card' : 'cards'}
+                      </Text>
+                      <CaretRight size={ms(14)} color={colors.secondaryText} />
+                    </View>
+                  </TouchableOpacity>
+                  {!isLast && (
+                    <View style={[styles.chapterDivider, { backgroundColor: colors.border }]} />
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </View>
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+// ── Styles ───────────────────────────────────────────────────────────────────
+
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    scroll: {
+      flex: 1,
+    },
+    content: {
+      paddingHorizontal: Spacing.md,
+      paddingTop: Spacing.md,
+      paddingBottom: Spacing.xxl,
+    },
+
+    // ── Empty ──
+    emptyContainer: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: Spacing.xl,
+      gap: Spacing.smd,
+    },
+    emptyTitle: {
+      ...Typography.h3,
+      color: colors.secondaryText,
+      textAlign: 'center',
+    },
+    emptySubtitle: {
+      ...Typography.bodySmall,
+      color: colors.secondaryText,
+      textAlign: 'center',
+    },
+
+    // ── Section label ──
+    sectionLabel: {
+      ...Typography.overline,
+      marginBottom: Spacing.sm,
+    },
+
+    // ── Buckets ──
+    bucketsRow: {
+      flexDirection: 'row',
+      gap: Spacing.sm,
+    },
+    bucket: {
+      flex: 1,
+      borderRadius: BorderRadius.lg,
+      paddingVertical: Spacing.md,
+      paddingHorizontal: Spacing.sm,
+      alignItems: 'center',
+      gap: Spacing.xs,
+    },
+    bucketNumber: {
+      ...Typography.h2,
+    },
+    bucketLabel: {
+      ...Typography.captionSmall,
+      textAlign: 'center',
+    },
+
+    // ── Modes ──
+    modesCard: {
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.lg,
+      overflow: 'hidden',
+    },
+    modeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: Spacing.md,
+      paddingVertical: Spacing.smd,
+      gap: Spacing.smd,
+    },
+    modeDisabled: {
+      opacity: 0.4,
+    },
+    modeIconWrap: {
+      width: ms(40),
+      height: ms(40),
+      borderRadius: BorderRadius.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modeTextWrap: {
+      flex: 1,
+      gap: 2,
+    },
+    modeTitle: {
+      ...Typography.bodyLead,
+    },
+    modeSubtitle: {
+      ...Typography.captionSmall,
+    },
+    modeDivider: {
+      height: StyleSheet.hairlineWidth,
+      marginLeft: Spacing.md + ms(40) + Spacing.smd,
+    },
+
+    // ── Chapters ──
+    chaptersCard: {
+      borderRadius: BorderRadius.lg,
+      overflow: 'hidden',
+    },
+    chapterRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: Spacing.md,
+      paddingVertical: Spacing.smd,
+      gap: Spacing.sm,
+    },
+    chapterName: {
+      ...Typography.body,
+      flex: 1,
+    },
+    chapterRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.xs,
+    },
+    chapterCount: {
+      ...Typography.caption,
+    },
+    chapterDivider: {
+      height: StyleSheet.hairlineWidth,
+      marginLeft: Spacing.md,
+    },
+  });
