@@ -254,7 +254,7 @@ export function SwipeableCard({ deck, currentIndex, onSwipe, cardOrientation }: 
           const absIndex = currentIndex + i;
           return (
             <SingleCard
-              key={card.id}
+              key={`${absIndex}-${card.id}`}
               card={card}
               index={absIndex}
               activeIndex={activeIndex}
