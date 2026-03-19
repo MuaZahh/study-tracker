@@ -242,6 +242,7 @@ export function StudyTab({
                     <Text
                       style={[styles.chapterName, { color: colors.primaryText }]}
                       numberOfLines={1}
+                      ellipsizeMode="tail"
                     >
                       {chapter.name}
                     </Text>
@@ -382,6 +383,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Spacing.xs,
+      flexShrink: 0, // prevent count from being squeezed by long chapter names
     },
     chapterCount: {
       ...Typography.caption,
