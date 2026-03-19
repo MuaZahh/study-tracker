@@ -50,21 +50,26 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
   // Track previous card ID to detect card changes without remounting
   const prevCardId = useRef(card.id);
 
+  // Text fade: animates from 0→1 when new card arrives
+  const textFade = useSharedValue(1);
+
   // When card prop changes (parent advanced to next card):
-  // - The under card was already showing this content in position
-  // - Just reset gesture/flip state — NO visual jump because the
-  //   under card seamlessly becomes the main card
+  // Reset gesture/flip state, fade in new text
   React.useEffect(() => {
     if (card.id !== prevCardId.current) {
       prevCardId.current = card.id;
 
-      // Instant reset — no animation, the card is already visually in place
       cancelAnimation(translateX);
       cancelAnimation(spin);
+      cancelAnimation(textFade);
       translateX.value = 0;
       spin.value = 0;
       hasFlipped.value = false;
       isAnimatingOut.value = false;
+
+      // Fade in the new card text
+      textFade.value = 0;
+      textFade.value = withTiming(1, { duration: 250, easing: EASE_OUT });
     }
   }, [card.id]);
 
@@ -160,6 +165,9 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     };
   });
 
+  // Text fade on card transition
+  const textFadeStyle = useAnimatedStyle(() => ({ opacity: textFade.value }));
+
   // Hints
   const tapHint = useAnimatedStyle(() => (hasFlipped.value ? { opacity: 0 } : { opacity: 1 }));
   const dirHint = useAnimatedStyle(() => (hasFlipped.value ? { opacity: 1 } : { opacity: 0 }));
@@ -201,17 +209,21 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
             </Animated.View>
 
             <Animated.View style={[styles.face, frontFlip]}>
-              <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-                <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
-              </ScrollView>
+              <Animated.View style={[styles.textWrap, textFadeStyle]}>
+                <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+                  <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
+                </ScrollView>
+              </Animated.View>
             </Animated.View>
 
             <Animated.View style={[styles.face, styles.faceBack, backFlip]}>
-              <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-                {!backContent.trim()
-                  ? <Text style={styles.noAnswer}>No answer added</Text>
-                  : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]}>{backContent}</Text>}
-              </ScrollView>
+              <Animated.View style={[styles.textWrap, textFadeStyle]}>
+                <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+                  {!backContent.trim()
+                    ? <Text style={styles.noAnswer}>No answer added</Text>
+                    : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]}>{backContent}</Text>}
+                </ScrollView>
+              </Animated.View>
             </Animated.View>
           </Animated.View>
         </GestureDetector>
@@ -243,6 +255,7 @@ const createStyles = (colors: ThemeColors) =>
       padding: Spacing.lg,
     },
     faceBack: {},
+    textWrap: { flex: 1 },
     underPos: { zIndex: -1 },
     underTextWrap: {
       flex: 1,
