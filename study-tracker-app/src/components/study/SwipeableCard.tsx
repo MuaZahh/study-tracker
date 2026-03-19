@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState, forwardRef, useImperativeHandle } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import Animated, {
@@ -74,24 +74,15 @@ function SingleCard({
     };
   }, []);
 
-  // Track which side is showing — swapped at animation midpoint
-  const [showingBack, setShowingBack] = useState(false);
-
-  const toggleSide = useCallback(() => {
-    setShowingBack(prev => !prev);
-  }, []);
-
+  // Flip is purely shared value — 0 = front, 1 = back
+  // NO React state. Both sides always rendered. Back overlays front with opacity.
   const flipCard = useCallback(() => {
     'worklet';
     if (isAnimatingOut.value) return;
     if (Math.floor(activeIndex.value) !== index) return;
     hasFlipped.value = true;
-    // Animate to 1 (midpoint triggers content swap), then back to 0
-    spin.value = withTiming(1, { duration: 100, easing: EASE_OUT }, () => {
-      runOnJS(toggleSide)();
-      spin.value = withTiming(0, { duration: 100, easing: EASE_OUT });
-    });
-  }, [index, toggleSide]);
+    spin.value = withTiming(spin.value < 0.5 ? 1 : 0, { duration: 200, easing: EASE_OUT });
+  }, [index]);
 
   const inputRange = useMemo(() => [-SCREEN_WIDTH / 3, 0, SCREEN_WIDTH / 3], []);
 
@@ -215,9 +206,10 @@ function SingleCard({
   });
 
   // Flip styles
-  // Just fade the TEXT, not the card background
-  const textFade = useAnimatedStyle(() => ({
-    opacity: interpolate(spin.value, [0, 0.5, 1], [1, 0, 1]),
+  // Back content overlays front — fades in when flipped, out when unflipped
+  // Both always rendered. Back has solid bg so no see-through.
+  const backOverlayStyle = useAnimatedStyle(() => ({
+    opacity: spin.value,
   }));
 
   // Border
@@ -268,20 +260,24 @@ function SingleCard({
             {customContent}
           </View>
         ) : (
-          /* Card background stays solid, only text fades */
-          <View style={styles.face}>
-            <Animated.View style={[styles.textFadeWrap, textFade]}>
+          <>
+            {/* Front — always visible underneath */}
+            <View style={styles.face}>
               <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-                {showingBack ? (
-                  !backContent.trim()
-                    ? <Text style={styles.noAnswer}>No answer added</Text>
-                    : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]}>{backContent}</Text>
-                ) : (
-                  <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
-                )}
+                <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
+              </ScrollView>
+            </View>
+
+            {/* Back — overlays front, opacity driven by spin shared value */}
+            {/* Has its own solid background so it fully covers the front when visible */}
+            <Animated.View style={[styles.face, styles.backOverlay, backOverlayStyle]}>
+              <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+                {!backContent.trim()
+                  ? <Text style={styles.noAnswer}>No answer added</Text>
+                  : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]}>{backContent}</Text>}
               </ScrollView>
             </Animated.View>
-          </View>
+          </>
         )}
       </Animated.View>
     </GestureDetector>
@@ -495,8 +491,8 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: BorderRadius.xl,
       padding: Spacing.lg,
     },
-    textFadeWrap: {
-      flex: 1,
+    backOverlay: {
+      zIndex: 1, // always on top of front
     },
 
     borderWrap: {
