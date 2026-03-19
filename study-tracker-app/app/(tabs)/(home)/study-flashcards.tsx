@@ -118,7 +118,7 @@ export default function StudyFlashcardsScreen() {
         const shuffledDeck = buildDeck(cards);
         deckRef.current = shuffledDeck;
         setDeck(shuffledDeck);
-        if (shuffledDeck.length > 0) progressAnim.value = 1 / shuffledDeck.length; // initial progress
+        progressAnim.value = 0; // starts empty — fills as cards are completed
       } catch (err) {
         console.warn('[study-flashcards] fetch failed:', err);
         if (!cancelled) setLoadError(true);
@@ -156,7 +156,7 @@ export default function StudyFlashcardsScreen() {
     setLearningCount(0);
     gradesRef.current = [];
     studiedCountRef.current = 0;
-    progressAnim.value = newDeck.length > 0 ? 1 / newDeck.length : 0;
+    progressAnim.value = 0;
     setOptionsVisible(false);
   }, [progressAnim]);
 
@@ -179,7 +179,7 @@ export default function StudyFlashcardsScreen() {
     setLearningCount(0);
     // Keep existing grades — new grades will update/overwrite
     studiedCountRef.current = 0;
-    progressAnim.value = newDeck.length > 0 ? 1 / newDeck.length : 0;
+    progressAnim.value = 0;
   }, [progressAnim]);
 
   // ── Grading ────────────────────────────────────────────────────────────
@@ -222,7 +222,7 @@ export default function StudyFlashcardsScreen() {
       }
 
       // Animate progress bar to next position
-      progressAnim.value = withTiming((nextIndex + 1) / deckRef.current.length, { duration: 200, easing: Easing.bezier(0.23, 1, 0.32, 1) });
+      progressAnim.value = withTiming(nextIndex / deckRef.current.length, { duration: 200, easing: Easing.bezier(0.23, 1, 0.32, 1) });
 
       setCurrentIndex(nextIndex);
     },
