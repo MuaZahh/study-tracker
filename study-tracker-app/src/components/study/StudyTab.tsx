@@ -122,6 +122,8 @@ export function StudyTab({
       onScroll={onScroll}
       scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}
+      bounces={false}
+      overScrollMode="never"
     >
       {/* ── Section A: Progress Buckets ── */}
       <Text style={[styles.sectionLabel, { color: colors.secondaryText }]}>Progress</Text>
