@@ -11,7 +11,7 @@ import { useRouter, useSegments } from 'expo-router';
 import { Cards, Brain, Lightning, CaretRight } from 'phosphor-react-native';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 import { Flashcard, Chapter } from '@/src/types/database';
 
@@ -273,7 +273,7 @@ export function StudyTab({
                   onPress={() => setShowAllChapters(true)}
                   activeOpacity={0.7}
                 >
-                  <Text style={[styles.showAllText, { color: colors.accent }]}>
+                  <Text style={styles.showAllText}>
                     Show all {chaptersWithCards.length} chapters
                   </Text>
                 </TouchableOpacity>
@@ -459,11 +459,13 @@ const createStyles = (colors: ThemeColors) =>
       marginLeft: Spacing.md,
     },
     showAllBtn: {
-      paddingVertical: Spacing.smd,
       alignItems: 'center',
+      paddingVertical: Spacing.smd,
     },
     showAllText: {
-      ...Typography.caption,
+      ...Typography.captionSmall,
+      fontFamily: FontFamily.semiBold,
+      color: colors.secondaryText,
     },
     sheetTitle: {
       ...Typography.h3,
