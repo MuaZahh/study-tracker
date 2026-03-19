@@ -149,12 +149,17 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     opacity: interpolate(translateX.value, [-SWIPE_THRESHOLD * 0.7, -SWIPE_THRESHOLD * 0.4, 0], [1, 0, 0], Extrapolation.CLAMP),
   }));
 
-  const frontHintStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(spin.value, [0, 0.3, 0.5], [1, 0, 0]),
-  }));
-  const backHintStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(spin.value, [0.5, 0.7, 1], [0, 0, 1]),
-  }));
+  // Before first flip: show "Tap the card to flip it"
+  // After first flip: ALWAYS show direction hints (even when flipped back)
+  const tapHintStyle = useAnimatedStyle(() => {
+    // Once flipped, never show tap hint again
+    if (hasFlipped.value) return { opacity: 0 };
+    return { opacity: interpolate(spin.value, [0, 0.3, 0.5], [1, 0, 0]) };
+  });
+  const directionHintStyle = useAnimatedStyle(() => {
+    if (!hasFlipped.value) return { opacity: 0 };
+    return { opacity: 1 };
+  });
 
   // Under card: invisible at rest, fades in as top card moves — SAME SIZE, no scale
   const nextCardStyle = useAnimatedStyle(() => {
@@ -227,10 +232,10 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
 
       {/* Bottom area — hint text */}
       <View style={styles.bottomArea}>
-        <Animated.View style={[styles.hintAbs, frontHintStyle]}>
+        <Animated.View style={[styles.hintAbs, tapHintStyle]}>
           <Text style={styles.hint}>Tap the card to flip it</Text>
         </Animated.View>
-        <Animated.View style={[styles.hintAbs, styles.hintRow, backHintStyle]}>
+        <Animated.View style={[styles.hintAbs, styles.hintRow, directionHintStyle]}>
           <Text style={[styles.hintDirection, { color: colors.orange }]}>← Still learning</Text>
           <Text style={[styles.hintDirection, { color: colors.green }]}>Know →</Text>
         </Animated.View>
@@ -244,6 +249,7 @@ const createStyles = (colors: ThemeColors) =>
     container: {
       flex: 1,
       paddingHorizontal: Spacing.md,
+      paddingTop: Spacing.xs,
     },
     cardOuter: {
       flex: 1,
@@ -312,7 +318,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     bottomArea: {
       height: sh(44),
-      marginTop: Spacing.smd,
+      marginTop: Spacing.md,
+      marginBottom: Spacing.sm,
       alignItems: 'center',
       justifyContent: 'center',
     },

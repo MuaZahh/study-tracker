@@ -15,22 +15,19 @@ export function SortingCounters({ knowCount, learningCount }: SortingCountersPro
 
   return (
     <View style={styles.row}>
-      {/* Left — Still Learning (orange) — cut off at screen edge */}
-      <View style={[styles.pill, styles.pillLeft, { backgroundColor: colors.orangeDim, borderColor: colors.orange }]}>
+      <View style={[styles.pill, { backgroundColor: colors.orangeDim, borderColor: colors.orange }]}>
         <Text style={[styles.pillText, { color: colors.orange }]}>{learningCount}</Text>
       </View>
-
-      {/* Right — Know (green) — cut off at screen edge */}
-      <View style={[styles.pill, styles.pillRight, { backgroundColor: colors.greenDim, borderColor: colors.green }]}>
+      <View style={[styles.pill, { backgroundColor: colors.greenDim, borderColor: colors.green }]}>
         <Text style={[styles.pillText, { color: colors.green }]}>{knowCount}</Text>
       </View>
     </View>
   );
 }
 
-const PILL_H = ms(30);
-const PILL_W = ms(48);
-const CUT_OFF = ms(10); // how much gets cut off at screen edge
+const PILL_H = ms(28);
+const PILL_W = ms(36);
+const CUT_OFF = ms(6);
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
@@ -38,9 +35,10 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginTop: Spacing.sm,
+      // Equal spacing: progress bar → pills → card
+      marginTop: Spacing.smd,
       marginBottom: Spacing.smd,
-      overflow: 'hidden', // clips pills at edges
+      overflow: 'hidden',
     },
     pill: {
       height: PILL_H,
@@ -50,18 +48,8 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    pillLeft: {
-      marginLeft: -CUT_OFF,
-      // shift text right to compensate for cut-off
-      paddingLeft: CUT_OFF,
-    },
-    pillRight: {
-      marginRight: -CUT_OFF,
-      // shift text left to compensate for cut-off
-      paddingRight: CUT_OFF,
-    },
     pillText: {
-      fontSize: ms(13, 0.3),
+      fontSize: ms(12, 0.3),
       fontFamily: FontFamily.bold,
     },
   });
