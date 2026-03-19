@@ -1,5 +1,5 @@
 // src/components/study/StudyTab.tsx
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
 import { Cards, Brain, Lightning, CaretRight } from 'phosphor-react-native';
+import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
@@ -25,6 +26,8 @@ interface StudyTabProps {
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+
+const MAX_VISIBLE_CHAPTERS = 3;
 
 function countByConfidence(flashcards: Flashcard[], confidence: 0 | 1 | 2): number {
   return flashcards.filter((f) => f.confidence === confidence).length;
@@ -70,6 +73,8 @@ export function StudyTab({
   const learnEnabled = totalCards >= 4;
 
   // ── Navigation ──────────────────────────────────────────────────────────
+
+  const [showAllChapters, setShowAllChapters] = useState(false);
 
   const tabGroup = useMemo(
     () => ((segments as string[]).includes('(subjects)') ? '(subjects)' : '(home)'),
@@ -227,10 +232,11 @@ export function StudyTab({
             By Chapter
           </Text>
           <View style={[styles.chaptersCard, { backgroundColor: colors.card }]}>
-            {chaptersWithCards.map((chapter, index) => {
+            {chaptersWithCards.slice(0, MAX_VISIBLE_CHAPTERS).map((chapter, index) => {
               const count = chapterFlashcardCounts.get(chapter.id) ?? 0;
               const countColor = chapterCardColor(chapter.id, flashcards, count, colors);
-              const isLast = index === chaptersWithCards.length - 1;
+              const sliceLen = Math.min(chaptersWithCards.length, MAX_VISIBLE_CHAPTERS);
+              const isLast = index === sliceLen - 1 && chaptersWithCards.length <= MAX_VISIBLE_CHAPTERS;
 
               return (
                 <React.Fragment key={chapter.id}>
@@ -259,9 +265,69 @@ export function StudyTab({
                 </React.Fragment>
               );
             })}
+            {chaptersWithCards.length > MAX_VISIBLE_CHAPTERS && (
+              <>
+                <View style={[styles.chapterDivider, { backgroundColor: colors.border }]} />
+                <TouchableOpacity
+                  style={styles.showAllBtn}
+                  onPress={() => setShowAllChapters(true)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.showAllText, { color: colors.accent }]}>
+                    Show all {chaptersWithCards.length} chapters
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         </>
       )}
+
+      {/* ── All chapters bottom sheet ── */}
+      <BottomSheet visible={showAllChapters} onClose={() => setShowAllChapters(false)}>
+        <Text style={[styles.sheetTitle, { color: colors.primaryText }]}>By Chapter</Text>
+        <ScrollView
+          style={styles.sheetScroll}
+          bounces={false}
+          overScrollMode="never"
+          showsVerticalScrollIndicator={false}
+        >
+          {chaptersWithCards.map((chapter, index) => {
+            const count = chapterFlashcardCounts.get(chapter.id) ?? 0;
+            const countColor = chapterCardColor(chapter.id, flashcards, count, colors);
+            const isLast = index === chaptersWithCards.length - 1;
+            return (
+              <React.Fragment key={chapter.id}>
+                <TouchableOpacity
+                  style={styles.chapterRow}
+                  onPress={() => {
+                    setShowAllChapters(false);
+                    navigateToFlashcards(chapter.id);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text
+                    style={[styles.chapterName, { color: colors.primaryText }]}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                  >
+                    {chapter.name}
+                  </Text>
+                  <View style={styles.chapterRight}>
+                    <Text style={[styles.chapterCount, { color: countColor }]}>
+                      {count} {count === 1 ? 'card' : 'cards'}
+                    </Text>
+                    <CaretRight size={ms(14)} color={colors.secondaryText} />
+                  </View>
+                </TouchableOpacity>
+                {!isLast && (
+                  <View style={[styles.chapterDivider, { backgroundColor: colors.border }]} />
+                )}
+              </React.Fragment>
+            );
+          })}
+        </ScrollView>
+      </BottomSheet>
     </ScrollView>
   );
 }
@@ -391,5 +457,20 @@ const createStyles = (colors: ThemeColors) =>
     chapterDivider: {
       height: StyleSheet.hairlineWidth,
       marginLeft: Spacing.md,
+    },
+    showAllBtn: {
+      paddingVertical: Spacing.smd,
+      alignItems: 'center',
+    },
+    showAllText: {
+      ...Typography.caption,
+    },
+    sheetTitle: {
+      ...Typography.h3,
+      textAlign: 'center',
+      marginBottom: Spacing.md,
+    },
+    sheetScroll: {
+      maxHeight: 400,
     },
   });
