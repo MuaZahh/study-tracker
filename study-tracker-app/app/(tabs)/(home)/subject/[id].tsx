@@ -1,9 +1,9 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
-import { useLocalSearchParams, useRouter, useSegments } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {CaretLeft, BookOpen, FileText, Lightbulb, Cards, Plus} from 'phosphor-react-native';
+import {CaretLeft, BookOpen, FileText, Lightbulb, Plus, Books} from 'phosphor-react-native';
 import { ChapterList } from '@/src/components/subject/ChapterList';
 import { AddChapterModal } from '@/src/components/subject/AddChapterModal';
 import { PastPapersTab } from '@/src/components/subject/PastPapersTab';
@@ -12,6 +12,7 @@ import { PastPaperNoteModal } from '@/src/components/subject/PastPaperNoteModal'
 import { PastPaperNotesListModal } from '@/src/components/subject/PastPaperNotesListModal';
 import { AddStudySessionModal } from '@/src/components/subject/AddStudySessionModal';
 import { InsightsTab } from '@/src/components/subject/InsightsTab';
+import { StudyTab } from '@/src/components/study/StudyTab';
 import { FlashcardList } from '@/src/components/subject/FlashcardList';
 import { AddFlashcardModal } from '@/src/components/subject/AddFlashcardModal';
 import { ImportFlashcardsModal } from '@/src/components/subject/ImportFlashcardsModal';
@@ -21,11 +22,10 @@ import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { Chapter, PastPaper, PastPaperNote, StudySession, Flashcard } from '@/src/types/database';
-import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { Typography, FontFamily, Spacing, ThemeColors } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 import { cacheGet, cacheSet, cacheHas, cacheUpdate, cacheInvalidate } from '@/src/lib/dataCache';
 import * as db from '@/src/services/supabaseService';
-import { setGoHomeCallback } from '@/src/lib/homeNavigation';
 import { perf } from '@/src/lib/perf';
 import { todayLocal } from '@/src/lib/dates';
 import { useThrottledPress } from '@/src/lib/useThrottledPress';
@@ -41,12 +41,12 @@ function toUserMessage(error: unknown): string {
   return 'Something went wrong. Please try again.';
 }
 
-type Tab = 'chapters' | 'pastPapers' | 'insights';
+type Tab = 'chapters' | 'study' | 'pastPapers';
 
 const TABS: { key: Tab; label: string; icon: any }[] = [
   { key: 'chapters', label: 'Chapters', icon: BookOpen },
+  { key: 'study', label: 'Study', icon: Books },
   { key: 'pastPapers', label: 'Papers', icon: FileText },
-  { key: 'insights', label: 'Insights', icon: Lightbulb },
 ];
 
 interface HomeData {
@@ -80,7 +80,6 @@ function updateHomeDueCount(subjectId: string, delta: number) {
 export default function SubjectDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const segments = useSegments();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { alert } = useAlert();
@@ -101,11 +100,6 @@ export default function SubjectDetailScreen() {
     router.back();
     setTimeout(() => { goingBackRef.current = false; }, 1000);
   }, [router]);
-
-  useEffect(() => {
-    setGoHomeCallback(() => { handleGoBack(); });
-    return () => setGoHomeCallback(null);
-  }, [handleGoBack]);
 
   const { subjects } = useSubjects();
   const subject = subjects.find((s) => s.id === id);
@@ -177,19 +171,26 @@ export default function SubjectDetailScreen() {
 
   // ── Confidence + Insights flashcards ────────────────────────────────────
   const [confidenceMap, setConfidenceMap] = useState<Map<string, number>>(new Map());
-  const [insightsFlashcards, setInsightsFlashcards] = useState<Flashcard[] | undefined>(undefined);
-
-  // Fetch confidence data when insights tab is active and chapters are loaded
+  // Fetch confidence data whenever chapters are loaded (needed for chapter list + study)
   useEffect(() => {
-    if (activeTab !== 'insights' || !id || chapters.length === 0) return;
+    if (!id || chapters.length === 0) return;
     const chapterIds = chapters.map((ch) => ch.id);
     db.fetchChapterConfidence(chapterIds)
       .then(setConfidenceMap)
       .catch(() => {});
-    db.fetchFlashcardsBySubject(id)
-      .then(setInsightsFlashcards)
-      .catch(() => {});
-  }, [activeTab, id, chapters]);
+  }, [id, chapters]);
+
+  // ── Study tab flashcards (lazy-loaded) ──────────────────────────────────
+  const [allFlashcards, setAllFlashcards] = useState<Flashcard[]>([]);
+
+  useEffect(() => {
+    if (activeTab !== 'study' || !id) return;
+    let cancelled = false;
+    db.fetchFlashcardsBySubject(id).then((cards) => {
+      if (!cancelled) setAllFlashcards(cards);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [activeTab, id]);
 
   // ── Flashcard count for Study Flashcards button ─────────────────────────
   const refreshFlashcardCount = useCallback(() => {
@@ -774,7 +775,7 @@ export default function SubjectDetailScreen() {
           <CaretLeft size={24} color={colors.primaryText} />
         </TouchableOpacity>
         <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.7}>{subject.name}</Text>
-        {activeTab !== 'insights' ? (
+        {activeTab !== 'study' ? (
           <TouchableOpacity
             onPress={() => {
               if (activeTab === 'chapters') {
@@ -801,20 +802,18 @@ export default function SubjectDetailScreen() {
           {TABS.map((tab) => {
             const IconComponent = tab.icon;
             const isActive = activeTab === tab.key;
-            const isInsights = tab.key === 'insights';
-            const activeColor = isInsights ? colors.purple : colors.accent;
             return (
               <TouchableOpacity
                 key={tab.key}
-                style={[styles.tab, isActive && styles.tabActive, isActive && isInsights && styles.tabActiveInsights]}
+                style={[styles.tab, isActive && styles.tabActive]}
                 onPress={() => handleTabPress(tab.key)}
               >
                 <IconComponent
                   size={20}
-                  color={isActive ? activeColor : colors.secondaryText}
+                  color={isActive ? colors.primaryText : colors.secondaryText}
                   style={styles.tabIcon}
                 />
-                <Text style={[styles.tabText, isActive && styles.tabTextActive, isActive && isInsights && styles.tabTextActiveInsights]}>
+                <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
                   {tab.label}
                 </Text>
               </TouchableOpacity>
@@ -853,23 +852,12 @@ export default function SubjectDetailScreen() {
           ) : (
             <>
               <ChapterList
-                headerComponent={flashcardCount > 0 ? (
-                  <TouchableOpacity
-                    style={styles.studyFlashcardsBtn}
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      const tabGroup = (segments as string[]).includes('(subjects)') ? '(subjects)' : '(home)';
-                      router.navigate({ pathname: `/(tabs)/${tabGroup}/study-flashcards`, params: { subjectId: subject.id } } as any);
-                    }}
-                  >
-                    <Cards size={18} color={colors.accentText} />
-                    <Text style={styles.studyFlashcardsBtnText}>Study Flashcards ({flashcardCount})</Text>
-                  </TouchableOpacity>
-                ) : null}
+                headerComponent={null}
                 chapters={chapters}
                 studySessions={studySessions}
                 todayLoggedChapterIds={todayLoggedChapterIds}
                 flashcardCountMap={chapterFlashcardCounts}
+                confidenceMap={confidenceMap}
                 onToggle={handleToggleChapter}
                 onQuickLog={handleQuickLog}
                 onLog={handleChapterLog}
@@ -897,14 +885,14 @@ export default function SubjectDetailScreen() {
             />
           )
         )}
-        {activeTab === 'insights' && (
-          loadingPapers ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={colors.accent} />
-            </View>
-          ) : (
-            <InsightsTab pastPapers={pastPapers} studySessions={studySessions} chapters={chapters} confidenceMap={confidenceMap} flashcards={insightsFlashcards} onScroll={handleContentScroll} />
-          )
+        {activeTab === 'study' && (
+          <StudyTab
+            subjectId={subject.id}
+            flashcards={allFlashcards}
+            chapters={chapters}
+            chapterFlashcardCounts={chapterFlashcardCounts}
+            onScroll={handleContentScroll}
+          />
         )}
       </View>
 
@@ -1026,7 +1014,7 @@ const createStyles = (colors: ThemeColors) =>
       width: 40,
       height: 40,
       borderRadius: 20,
-      backgroundColor: colors.card2,
+      backgroundColor: colors.card,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -1061,19 +1049,13 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: sh(2),
     },
     tabText: {
-      ...Typography.overline,
-      textTransform: undefined,
-      letterSpacing: undefined,
+      fontSize: ms(10, 0.3),
+      fontFamily: FontFamily.medium,
       color: colors.secondaryText,
     },
     tabTextActive: {
-      color: colors.accent,
-    },
-    tabActiveInsights: {
-      borderBottomColor: colors.purple,
-    },
-    tabTextActiveInsights: {
-      color: colors.purple,
+      fontFamily: FontFamily.semiBold,
+      color: colors.primaryText,
     },
     content: {
       flex: 1,
@@ -1088,24 +1070,5 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.secondaryText,
       textAlign: 'center',
       marginTop: Spacing.xxl,
-    },
-    studyFlashcardsBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: Spacing.xs,
-      backgroundColor: colors.accent,
-      borderRadius: BorderRadius.full,
-      paddingVertical: sh(10),
-      paddingHorizontal: Spacing.lg,
-      marginHorizontal: Spacing.lg,
-      marginTop: Spacing.md,
-      marginBottom: Spacing.md,
-      alignSelf: 'center',
-    },
-    studyFlashcardsBtnText: {
-      ...Typography.bodySmall,
-      fontFamily: FontFamily.semiBold,
-      color: colors.accentText,
     },
   });
