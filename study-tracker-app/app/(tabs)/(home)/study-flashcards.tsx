@@ -113,7 +113,7 @@ export default function StudyFlashcardsScreen() {
         const shuffledDeck = buildDeck(cards);
         deckRef.current = shuffledDeck;
         setDeck(shuffledDeck);
-        progressAnim.value = 0; // starts empty — fills as cards are completed
+        progressAnim.value = 1 / shuffledDeck.length; // card 1 of N
       } catch (err) {
         console.warn('[study-flashcards] fetch failed:', err);
         if (!cancelled) setLoadError(true);
@@ -148,7 +148,7 @@ export default function StudyFlashcardsScreen() {
     setLearningCount(0);
     gradesRef.current = [];
     studiedCountRef.current = 0;
-    progressAnim.value = 0;
+    progressAnim.value = newDeck.length > 0 ? 1 / newDeck.length : 0;
     setOptionsVisible(false);
   }, [progressAnim]);
 
@@ -171,7 +171,7 @@ export default function StudyFlashcardsScreen() {
     setLearningCount(0);
     // Keep existing grades — new grades will update/overwrite
     studiedCountRef.current = 0;
-    progressAnim.value = 0;
+    progressAnim.value = newDeck.length > 0 ? 1 / newDeck.length : 0;
   }, [progressAnim]);
 
   // ── Grading ────────────────────────────────────────────────────────────
@@ -214,7 +214,7 @@ export default function StudyFlashcardsScreen() {
       }
 
       // Animate progress bar to next position
-      progressAnim.value = withTiming(nextIndex / deckRef.current.length, { duration: 200, easing: Easing.bezier(0.23, 1, 0.32, 1) });
+      progressAnim.value = withTiming((nextIndex + 1) / deckRef.current.length, { duration: 200, easing: Easing.bezier(0.23, 1, 0.32, 1) });
 
       setCurrentIndex(nextIndex);
     },
@@ -315,29 +315,31 @@ export default function StudyFlashcardsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header with back + progress counter + gear */}
+      {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={goBack} hitSlop={12} style={styles.headerBackBtn}>
           <CaretLeft size={24} color={colors.primaryText} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.progressLabel}>
-            {finished ? deck.length : currentIndex} / {deck.length}
-          </Text>
+          {!finished && (
+            <Text style={styles.progressLabel}>
+              {currentIndex + 1} / {deck.length}
+            </Text>
+          )}
         </View>
         <TouchableOpacity onPress={() => setOptionsVisible(true)} hitSlop={12} style={styles.headerBackBtn}>
           <GearSix size={24} color={colors.primaryText} />
         </TouchableOpacity>
       </View>
 
-      {/* Progress bar — full when on summary */}
-      <View style={styles.progressBarTrack}>
-        <Animated.View style={[styles.progressBarFill, finished ? { width: '100%' } : progressBarStyle]} />
-      </View>
-
-      {/* Sorting counters — hide on summary */}
+      {/* Progress bar + counters — hidden on summary */}
       {!finished && (
-        <SortingCounters knowCount={knowCount} learningCount={learningCount} />
+        <>
+          <View style={styles.progressBarTrack}>
+            <Animated.View style={[styles.progressBarFill, progressBarStyle]} />
+          </View>
+          <SortingCounters knowCount={knowCount} learningCount={learningCount} />
+        </>
       )}
 
       {/* Swipeable card — summary appears as final card in the stack */}
