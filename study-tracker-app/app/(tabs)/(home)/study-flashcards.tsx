@@ -3,33 +3,24 @@ import {
   View,
   Text,
   TouchableOpacity,
-  ScrollView,
   StyleSheet,
-  ActivityIndicator,
 } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, interpolate, cancelAnimation, Easing } from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter, useSegments } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle as SvgCircle } from 'react-native-svg';
-import { CaretLeft, Cards, X, Check } from 'phosphor-react-native';
+import { CaretLeft, Cards, GearSix } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { SkeletonBox } from '@/src/components/common/Skeleton';
+import { SortingCounters } from '@/src/components/study/SortingCounters';
+import { SwipeableCard } from '@/src/components/study/SwipeableCard';
+import { StudySummary } from '@/src/components/study/StudySummary';
+import { StudyOptionsSheet } from '@/src/components/study/StudyOptionsSheet';
 import { Flashcard } from '@/src/types/database';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 import * as db from '@/src/services/supabaseService';
 import { cacheInvalidate } from '@/src/lib/dataCache';
-
-// ── Constants ─────────────────────────────────────────────────────────────────
-
-// Donut chart constants for summary screen
-const DONUT_SIZE = ms(160);
-const DONUT_STROKE = ms(14);
-const DONUT_R = (DONUT_SIZE - DONUT_STROKE) / 2;
-const DONUT_CX = DONUT_SIZE / 2;
-const DONUT_CY = DONUT_SIZE / 2;
-const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_R;
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -94,46 +85,24 @@ export default function StudyFlashcardsScreen() {
   const [saving, setSaving] = useState(false);
   const [deck, setDeck] = useState<Flashcard[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const [hasFlipped, setHasFlipped] = useState(false); // true after first flip — shows grade buttons
   const [finished, setFinished] = useState(false);
   const [knowCount, setKnowCount] = useState(0);
   const [learningCount, setLearningCount] = useState(0);
+
+  // New state for options sheet and card orientation
+  const [optionsVisible, setOptionsVisible] = useState(false);
+  const [cardOrientation, setCardOrientation] = useState<'front' | 'back'>('front');
+  const [shuffled, setShuffled] = useState(true);
 
   const deckRef = useRef<Flashcard[]>([]);
   const gradesRef = useRef<Grade[]>([]);
   const savedRef = useRef(false);
   const studiedCountRef = useRef(0);
-  const spin = useSharedValue(0); // 0 = front showing, 1 = back showing
   const progressAnim = useSharedValue(0); // animated progress bar width (0 to 1)
-
-  const frontAnimatedStyle = useAnimatedStyle(() => {
-    const rotateY = interpolate(spin.value, [0, 1], [0, 180]);
-    return {
-      transform: [{ perspective: 1000 }, { rotateY: `${rotateY}deg` }],
-      backfaceVisibility: 'hidden' as const,
-    };
-  });
-
-  const backAnimatedStyle = useAnimatedStyle(() => {
-    const rotateY = interpolate(spin.value, [0, 1], [180, 360]);
-    return {
-      transform: [{ perspective: 1000 }, { rotateY: `${rotateY}deg` }],
-      backfaceVisibility: 'hidden' as const,
-    };
-  });
 
   // Animated progress bar
   const progressBarStyle = useAnimatedStyle(() => ({
     width: `${progressAnim.value * 100}%`,
-  }));
-
-  // Hint text fades in sync with the flip — no JS thread delay
-  const frontHintStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(spin.value, [0, 0.3, 0.5], [1, 0, 0]),
-  }));
-  const backHintStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(spin.value, [0.5, 0.7, 1], [0, 0, 1]),
   }));
 
   // ── Data loading ──────────────────────────────────────────────────────
@@ -146,10 +115,10 @@ export default function StudyFlashcardsScreen() {
           ? await db.fetchFlashcards(chapterId)
           : await db.fetchFlashcardsBySubject(subjectId!);
         if (cancelled) return;
-        const shuffled = buildDeck(cards);
-        deckRef.current = shuffled;
-        setDeck(shuffled);
-        if (shuffled.length > 0) progressAnim.value = 1 / shuffled.length; // initial progress
+        const shuffledDeck = buildDeck(cards);
+        deckRef.current = shuffledDeck;
+        setDeck(shuffledDeck);
+        if (shuffledDeck.length > 0) progressAnim.value = 1 / shuffledDeck.length; // initial progress
       } catch (err) {
         console.warn('[study-flashcards] fetch failed:', err);
         if (!cancelled) setLoadError(true);
@@ -172,32 +141,51 @@ export default function StudyFlashcardsScreen() {
     };
   }, []);
 
-  // Cancel any in-flight spring animation on unmount
-  useEffect(() => {
-    return () => { cancelAnimation(spin); };
-  }, [spin]);
+  // ── Handlers ────────────────────────────────────────────────────────────
 
-  // ── Card flip ─────────────────────────────────────────────────────────
+  const handleRestart = useCallback(() => {
+    const uniqueCards = deckRef.current.filter((c, i, arr) =>
+      arr.findIndex(x => x.id === c.id) === i
+    );
+    const newDeck = buildDeck(uniqueCards);
+    deckRef.current = newDeck;
+    setDeck(newDeck);
+    setCurrentIndex(0);
+    setFinished(false);
+    setKnowCount(0);
+    setLearningCount(0);
+    gradesRef.current = [];
+    studiedCountRef.current = 0;
+    progressAnim.value = newDeck.length > 0 ? 1 / newDeck.length : 0;
+    setOptionsVisible(false);
+  }, [progressAnim]);
 
-  const flipCard = useCallback(() => {
-    if (!flipped) {
-      setHasFlipped(true);
-      setFlipped(true);
-      spin.value = withSpring(1, { damping: 70, stiffness: 400 });
-    } else {
-      setFlipped(false);
-      spin.value = withSpring(0, { damping: 70, stiffness: 400 });
-    }
-  }, [flipped, spin]);
+  const handleToggleShuffle = useCallback(() => {
+    setShuffled(prev => !prev);
+  }, []);
+
+  const handleReviewWeak = useCallback(() => {
+    // Build a new deck from only the weak-graded cards
+    const weakIds = new Set(gradesRef.current.filter(g => g.confidence === 1).map(g => g.id));
+    const weakCards = deckRef.current.filter(c => weakIds.has(c.id));
+    const uniqueWeak = weakCards.filter((c, i, arr) => arr.findIndex(x => x.id === c.id) === i);
+    // Use fisherYatesShuffle (not buildDeck) — all cards are already weak, no need to duplicate them
+    const newDeck = fisherYatesShuffle(uniqueWeak);
+    deckRef.current = newDeck;
+    setDeck(newDeck);
+    setCurrentIndex(0);
+    setFinished(false);
+    setKnowCount(0);
+    setLearningCount(0);
+    // Keep existing grades — new grades will update/overwrite
+    studiedCountRef.current = 0;
+    progressAnim.value = newDeck.length > 0 ? 1 / newDeck.length : 0;
+  }, [progressAnim]);
 
   // ── Grading ────────────────────────────────────────────────────────────
 
   const gradeCard = useCallback(
     (correct: boolean) => {
-      // Duplicate-deck cards (weak confidence) appear twice. When graded again:
-      // - times_studied, correct_count, wrong_count: cumulative across all encounters
-      // - confidence: last answer wins (most recent grade determines final confidence)
-      if (!hasFlipped) return;
       const card = deckRef.current[currentIndex];
       if (!card) return;
 
@@ -236,13 +224,9 @@ export default function StudyFlashcardsScreen() {
       // Animate progress bar to next position
       progressAnim.value = withTiming((nextIndex + 1) / deckRef.current.length, { duration: 200, easing: Easing.bezier(0.23, 1, 0.32, 1) });
 
-      // Reset card animation for next card — instant snap
-      spin.value = 0;
-      setFlipped(false);
-      setHasFlipped(false);
       setCurrentIndex(nextIndex);
     },
-    [hasFlipped, currentIndex, spin],
+    [currentIndex, progressAnim],
   );
 
   // ── Save & finish ─────────────────────────────────────────────────────
@@ -339,103 +323,19 @@ export default function StudyFlashcardsScreen() {
 
   if (finished) {
     const { total, correct, weak, pct } = summaryStats;
-    const encouragement = pct >= 80
-      ? 'Great job! Keep it up!'
-      : pct >= 50
-        ? 'Good progress — review the weak cards soon.'
-        : 'Keep practising — you\'ll get there!';
-
-    // Donut arcs
-    const greenPortion = total > 0 ? correct / total : 0;
-    const redPortion = total > 0 ? weak / total : 0;
-    const greenDashoffset = DONUT_CIRCUMFERENCE * (1 - greenPortion);
-    const redDashoffset = DONUT_CIRCUMFERENCE * (1 - redPortion);
-    const redRotation = -90 + greenPortion * 360;
-
     return (
       <SafeAreaView style={styles.container}>
-        <View style={styles.summaryContainer}>
-          {/* Content centered vertically */}
-          <View style={styles.summaryContent}>
-            {/* Title */}
-            <Text style={styles.summaryTitle}>Session Complete</Text>
-
-            {/* Donut chart */}
-            <View style={styles.donutContainer}>
-              <Svg width={DONUT_SIZE} height={DONUT_SIZE} viewBox={`0 0 ${DONUT_SIZE} ${DONUT_SIZE}`}>
-                {/* Track */}
-                <SvgCircle
-                  cx={DONUT_CX} cy={DONUT_CY} r={DONUT_R}
-                  fill="none" stroke={colors.track} strokeWidth={DONUT_STROKE}
-                />
-                {/* Green arc (known) */}
-                {greenPortion > 0 && (
-                  <SvgCircle
-                    cx={DONUT_CX} cy={DONUT_CY} r={DONUT_R}
-                    fill="none" stroke={colors.green} strokeWidth={DONUT_STROKE}
-                    strokeLinecap="round"
-                    strokeDasharray={DONUT_CIRCUMFERENCE}
-                    strokeDashoffset={greenDashoffset}
-                    rotation={-90} origin={`${DONUT_CX}, ${DONUT_CY}`}
-                  />
-                )}
-                {/* Red arc (still learning) */}
-                {redPortion > 0 && (
-                  <SvgCircle
-                    cx={DONUT_CX} cy={DONUT_CY} r={DONUT_R}
-                    fill="none" stroke={colors.red} strokeWidth={DONUT_STROKE}
-                    strokeLinecap="round"
-                    strokeDasharray={DONUT_CIRCUMFERENCE}
-                    strokeDashoffset={redDashoffset}
-                    rotation={redRotation} origin={`${DONUT_CX}, ${DONUT_CY}`}
-                  />
-                )}
-              </Svg>
-              {/* Percentage inside the ring */}
-              <View style={styles.donutCenter}>
-                <Text style={styles.donutPct}>{pct}%</Text>
-                <Text style={styles.donutSubtext}>correct</Text>
-              </View>
-            </View>
-
-            {/* Stat cards — Duolingo-inspired side-by-side */}
-            <View style={styles.statCardsRow}>
-              <View style={[styles.statCard, { backgroundColor: colors.greenDim }]}>
-                <Text style={styles.statCardLabel}>KNOW</Text>
-                <Text style={[styles.statCardValue, { color: colors.green }]}>{correct}</Text>
-              </View>
-              <View style={[styles.statCard, { backgroundColor: colors.redDim }]}>
-                <Text style={styles.statCardLabel}>LEARNING</Text>
-                <Text style={[styles.statCardValue, { color: colors.red }]}>{weak}</Text>
-              </View>
-              <View style={[styles.statCard, { backgroundColor: colors.card2 }]}>
-                <Text style={styles.statCardLabel}>TOTAL</Text>
-                <Text style={[styles.statCardValue, { color: colors.primaryText }]}>{total}</Text>
-              </View>
-            </View>
-
-            {/* Encouragement */}
-            <Text style={styles.encouragementText}>{encouragement}</Text>
-          </View>
-
-          {/* Actions pinned to bottom */}
-          <TouchableOpacity
-            style={styles.doneButton}
-            onPress={handleDone}
-            disabled={saving}
-            activeOpacity={0.8}
-          >
-            {saving ? (
-              <ActivityIndicator size="small" color={colors.accentText} />
-            ) : (
-              <Text style={styles.doneButtonText}>Save & Done</Text>
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={goBack} style={styles.discardBtn}>
-            <Text style={styles.discardText}>Discard and go back</Text>
-          </TouchableOpacity>
-        </View>
+        <StudySummary
+          correct={correct}
+          weak={weak}
+          total={total}
+          pct={pct}
+          saving={saving}
+          onSave={handleDone}
+          onRestart={handleRestart}
+          onGoBack={goBack}
+          onReviewWeak={handleReviewWeak}
+        />
       </SafeAreaView>
     );
   }
@@ -443,12 +343,10 @@ export default function StudyFlashcardsScreen() {
   // ── Main study view ───────────────────────────────────────────────────
 
   const card = deck[currentIndex];
-  const backText = card.back?.trim() ? card.back : '';
-  const showNoAnswer = !backText;
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header with back + progress counter + pills */}
+      {/* Header with back + progress counter + gear */}
       <View style={styles.header}>
         <TouchableOpacity onPress={goBack} hitSlop={12} style={styles.headerBackBtn}>
           <CaretLeft size={24} color={colors.primaryText} />
@@ -458,8 +356,9 @@ export default function StudyFlashcardsScreen() {
             {currentIndex + 1} / {deck.length}
           </Text>
         </View>
-        {/* Spacer to balance the back button */}
-        <View style={{ width: ms(22) }} />
+        <TouchableOpacity onPress={() => setOptionsVisible(true)} hitSlop={12} style={styles.headerBackBtn}>
+          <GearSix size={24} color={colors.primaryText} />
+        </TouchableOpacity>
       </View>
 
       {/* Progress bar — animated */}
@@ -467,72 +366,27 @@ export default function StudyFlashcardsScreen() {
         <Animated.View style={[styles.progressBarFill, progressBarStyle]} />
       </View>
 
-      {/* Card area — fills remaining space between header and buttons */}
-      <View style={styles.cardWrapper}>
-        <TouchableOpacity
-          activeOpacity={0.95}
-          onPress={flipCard}
-          disabled={false}
-          style={styles.cardContainer}
-        >
-          {/* Front face */}
-          <Animated.View style={[styles.card, styles.cardFront, frontAnimatedStyle]}>
-            <View style={styles.cardLabelRow}>
-              <Text style={styles.cardSideLabel}>FRONT</Text>
-              <View style={styles.cardLabelDivider} />
-            </View>
-            <ScrollView contentContainerStyle={styles.cardScrollContent} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-              <Text style={styles.cardText}>{card.front}</Text>
-            </ScrollView>
-          </Animated.View>
+      {/* Sorting counters */}
+      <SortingCounters knowCount={knowCount} learningCount={learningCount} />
 
-          {/* Back face */}
-          <Animated.View style={[styles.card, styles.cardBack, backAnimatedStyle]}>
-            <View style={styles.cardLabelRow}>
-              <Text style={styles.cardSideLabel}>BACK</Text>
-              <View style={styles.cardLabelDivider} />
-            </View>
-            <ScrollView contentContainerStyle={styles.cardScrollContent} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-              {showNoAnswer ? (
-                <Text style={styles.noAnswerText}>No answer added</Text>
-              ) : (
-                <Text style={styles.cardText}>{backText}</Text>
-              )}
-            </ScrollView>
-          </Animated.View>
-        </TouchableOpacity>
+      {/* Swipeable card */}
+      <SwipeableCard
+        key={currentIndex}
+        card={card}
+        nextCard={deck[currentIndex + 1] ?? null}
+        onSwipe={gradeCard}
+        cardOrientation={cardOrientation}
+      />
 
-        {/* Tap hints — fade in sync with the card flip */}
-        <View style={styles.tapHintContainer}>
-          <Animated.Text style={[styles.tapHint, styles.tapHintAbsolute, frontHintStyle]}>
-            Tap card to reveal answer
-          </Animated.Text>
-          <Animated.Text style={[styles.tapHint, styles.tapHintAbsolute, backHintStyle]}>
-            Tap card to show question
-          </Animated.Text>
-        </View>
-      </View>
-
-      {/* Grading buttons */}
-      <View style={styles.gradeRow}>
-        <TouchableOpacity
-          style={[styles.gradeCircle, styles.gradeWrong, !hasFlipped && styles.gradeDisabled]}
-          onPress={() => gradeCard(false)}
-          disabled={!hasFlipped}
-          activeOpacity={0.8}
-        >
-          <X size={ms(24)} color="#fff" weight="bold" />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.gradeCircle, styles.gradeCorrect, !hasFlipped && styles.gradeDisabled]}
-          onPress={() => gradeCard(true)}
-          disabled={!hasFlipped}
-          activeOpacity={0.8}
-        >
-          <Check size={ms(24)} color="#fff" weight="bold" />
-        </TouchableOpacity>
-      </View>
+      <StudyOptionsSheet
+        visible={optionsVisible}
+        onClose={() => setOptionsVisible(false)}
+        shuffled={shuffled}
+        onToggleShuffle={handleToggleShuffle}
+        cardOrientation={cardOrientation}
+        onChangeOrientation={setCardOrientation}
+        onRestart={handleRestart}
+      />
     </SafeAreaView>
   );
 }
@@ -579,112 +433,6 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
       borderRadius: ms(2, 0.2),
     },
 
-    // ── Card ──
-    cardWrapper: {
-      flex: 1,
-      alignItems: 'center',
-      paddingHorizontal: Spacing.md,
-      paddingTop: Spacing.md,
-      paddingBottom: Spacing.sm,
-    },
-    cardContainer: {
-      flex: 1,
-      maxWidth: '92%',
-      width: '100%',
-      alignSelf: 'center',
-    },
-    card: {
-      flex: 1,
-      backgroundColor: colors.card,
-      borderRadius: BorderRadius.xxl,
-      paddingTop: Spacing.xl,
-      paddingBottom: Spacing.lg,
-      paddingHorizontal: Spacing.lg,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.12,
-      shadowRadius: 16,
-      elevation: 8,
-    },
-    cardFront: {
-      // Default position (relative) — takes up space
-    },
-    cardBack: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-    },
-    cardLabelRow: {
-      marginBottom: Spacing.smd,
-    },
-    cardSideLabel: {
-      ...Typography.overline,
-      color: colors.gray,
-      marginBottom: Spacing.xs,
-    },
-    cardLabelDivider: {
-      height: 1,
-      backgroundColor: colors.border,
-    },
-    cardScrollContent: {
-      flexGrow: 1,
-      alignItems: 'flex-start',
-    },
-    cardText: {
-      ...Typography.bodyLead,
-      color: colors.primaryText,
-      textAlign: 'left',
-      lineHeight: ms(24, 0.3),
-    },
-    noAnswerText: {
-      ...Typography.body,
-      color: colors.gray,
-      fontStyle: 'italic',
-      textAlign: 'left',
-    },
-
-    // ── Tap hint ──
-    tapHintContainer: {
-      height: sh(20),
-      marginTop: Spacing.sm,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    tapHint: {
-      ...Typography.captionSmall,
-      color: colors.gray,
-      textAlign: 'center',
-    },
-    tapHintAbsolute: {
-      position: 'absolute',
-    },
-
-    // ── Grading ──
-    gradeRow: {
-      flexDirection: 'row',
-      justifyContent: 'center',
-      paddingBottom: bottomInset + Spacing.sm,
-      gap: sw(40),
-    },
-    gradeCircle: {
-      width: ms(56),
-      height: ms(56),
-      borderRadius: ms(28),
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    gradeWrong: {
-      backgroundColor: colors.red + '40',
-    },
-    gradeCorrect: {
-      backgroundColor: colors.green + '40',
-    },
-    gradeDisabled: {
-      opacity: 0.3,
-    },
-
     // ── Empty state ──
     emptyContainer: {
       flex: 1,
@@ -695,7 +443,7 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
     },
     emptyTitle: {
       ...Typography.h3,
-      color: colors.primaryText,
+      color: colors.secondaryText,
       textAlign: 'center',
     },
     emptySubtitle: {
@@ -731,98 +479,5 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
     backButtonText: {
       ...Typography.bodyLead,
       color: colors.accentText,
-    },
-
-    // ── Summary ──
-    summaryContainer: {
-      flex: 1,
-      paddingHorizontal: Spacing.lg,
-      paddingBottom: bottomInset + Spacing.md,
-    },
-    summaryContent: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    summaryTitle: {
-      ...Typography.h2,
-      color: colors.primaryText,
-      textAlign: 'center',
-      marginBottom: Spacing.lg,
-    },
-    donutContainer: {
-      width: DONUT_SIZE,
-      height: DONUT_SIZE,
-      marginBottom: Spacing.xl,
-    },
-    donutCenter: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    donutPct: {
-      ...Typography.h1,
-      color: colors.primaryText,
-    },
-    donutSubtext: {
-      ...Typography.captionSmall,
-      color: colors.secondaryText,
-      marginTop: -2,
-    },
-    statCardsRow: {
-      flexDirection: 'row',
-      gap: Spacing.sm,
-      width: '100%',
-      marginBottom: Spacing.lg,
-    },
-    statCard: {
-      flex: 1,
-      alignItems: 'center',
-      paddingVertical: Spacing.smd,
-      borderRadius: BorderRadius.lg,
-      gap: sw(4),
-    },
-    statCardLabel: {
-      ...Typography.overline,
-      color: colors.secondaryText,
-    },
-    statCardValue: {
-      ...Typography.h2,
-      fontFamily: FontFamily.bold,
-    },
-    encouragementText: {
-      ...Typography.body,
-      color: colors.secondaryText,
-      textAlign: 'center',
-    },
-    doneButton: {
-      backgroundColor: colors.accent,
-      paddingVertical: Spacing.md,
-      borderRadius: BorderRadius.lg,
-      alignItems: 'center',
-      width: '100%',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
-      elevation: 3,
-    },
-    doneButtonText: {
-      ...Typography.bodyLead,
-      fontFamily: FontFamily.semiBold,
-      color: colors.accentText,
-    },
-    discardBtn: {
-      alignItems: 'center',
-      paddingVertical: Spacing.smd,
-    },
-    discardText: {
-      ...Typography.captionSmall,
-      color: colors.gray,
-      textDecorationLine: 'underline' as const,
     },
   });
