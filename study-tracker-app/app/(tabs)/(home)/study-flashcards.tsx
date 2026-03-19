@@ -322,7 +322,7 @@ export default function StudyFlashcardsScreen() {
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.progressLabel}>
-            {currentIndex} / {deck.length}
+            {finished ? deck.length : currentIndex} / {deck.length}
           </Text>
         </View>
         <TouchableOpacity onPress={() => setOptionsVisible(true)} hitSlop={12} style={styles.headerBackBtn}>
@@ -330,13 +330,15 @@ export default function StudyFlashcardsScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Progress bar — animated */}
+      {/* Progress bar — full when on summary */}
       <View style={styles.progressBarTrack}>
-        <Animated.View style={[styles.progressBarFill, progressBarStyle]} />
+        <Animated.View style={[styles.progressBarFill, finished ? { width: '100%' } : progressBarStyle]} />
       </View>
 
-      {/* Sorting counters */}
-      <SortingCounters knowCount={knowCount} learningCount={learningCount} />
+      {/* Sorting counters — hide on summary */}
+      {!finished && (
+        <SortingCounters knowCount={knowCount} learningCount={learningCount} />
+      )}
 
       {/* Swipeable card — summary appears as final card in the stack */}
       <SwipeableCard
