@@ -157,11 +157,11 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
             <Animated.View style={[styles.borderWrap, { borderColor: colors.green }, greenBorder]} />
             <Animated.View style={[styles.borderWrap, { borderColor: colors.orange }, orangeBorder]} />
 
-            {/* Labels float above card */}
-            <Animated.View style={[styles.floatLabel, { right: Spacing.lg }, knowLabel]}>
+            {/* "Know" on the right side of card, "Still learning" on left */}
+            <Animated.View style={[styles.sideLabel, styles.labelRight, knowLabel]}>
               <Text style={[styles.labelText, { color: colors.green }]}>Know</Text>
             </Animated.View>
-            <Animated.View style={[styles.floatLabel, { left: Spacing.lg }, learnLabel]}>
+            <Animated.View style={[styles.sideLabel, styles.labelLeft, learnLabel]}>
               <Text style={[styles.labelText, { color: colors.orange }]}>Still learning</Text>
             </Animated.View>
 
@@ -229,12 +229,18 @@ const createStyles = (colors: ThemeColors) =>
       pointerEvents: 'none',
     },
 
-    // Labels float just above the card top edge
-    floatLabel: {
+    // Labels on the sides of the card, vertically centered
+    sideLabel: {
       position: 'absolute',
-      top: -ms(6),
+      top: '42%',
       zIndex: 6,
       pointerEvents: 'none',
+    },
+    labelRight: {
+      right: Spacing.lg,
+    },
+    labelLeft: {
+      left: Spacing.lg,
     },
     labelText: {
       fontSize: ms(20, 0.3),
