@@ -166,11 +166,12 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     opacity: interpolate(spin.value, [0.5, 0.7, 1], [0, 0, 1]),
   }));
 
-  // Under card is always visible (like Quizlet) — just slightly smaller and dimmer
+  // Under card: hidden at rest, fades in + scales up as top card moves
   const nextCardStyle = useAnimatedStyle(() => {
     const progress = Math.min(1, Math.abs(translateX.value) / SWIPE_THRESHOLD);
     return {
-      transform: [{ scale: interpolate(progress, [0, 1], [0.97, 1], Extrapolation.CLAMP) }],
+      transform: [{ scale: interpolate(progress, [0, 1], [0.93, 1], Extrapolation.CLAMP) }],
+      opacity: interpolate(progress, [0, 0.15, 0.5, 1], [0, 0.15, 0.4, 0.6], Extrapolation.CLAMP),
     };
   });
 
@@ -295,16 +296,15 @@ const createStyles = (colors: ThemeColors) =>
       position: 'absolute',
       top: 0, left: 0, right: 0, bottom: 0,
     },
-    // Under card: visible offset down + inset, like Quizlet's shadow card behind
+    // Under card: starts invisible, revealed by swipe animation
     underCard: {
       position: 'absolute',
-      top: Spacing.smd,
-      left: Spacing.smd,
-      right: Spacing.smd,
-      bottom: 0,
+      top: Spacing.sm,
+      left: Spacing.sm,
+      right: Spacing.sm,
+      bottom: Spacing.sm,
       backgroundColor: colors.card,
       borderRadius: BorderRadius.xl,
-      opacity: 0.5,
     },
     scrollContent: {
       flexGrow: 1,
