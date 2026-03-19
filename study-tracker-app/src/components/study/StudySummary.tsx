@@ -51,13 +51,12 @@ interface StudySummaryProps {
   saving: boolean;
   onSave: () => void;
   onRestart: () => void;
-  onGoBack: () => void;
-  onReviewWeak: () => void; // review only weak terms
+  onReviewWeak: () => void;
 }
 
 export function StudySummary({
   correct, weak, total, pct, saving,
-  onSave, onRestart, onGoBack, onReviewWeak,
+  onSave, onRestart, onReviewWeak,
 }: StudySummaryProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -147,11 +146,6 @@ export function StudySummary({
         <TouchableOpacity style={styles.restartBtn} onPress={onRestart} activeOpacity={0.7}>
           <ArrowCounterClockwise size={ms(14)} color={colors.secondaryText} />
           <Text style={styles.restartText}>Restart Flashcards</Text>
-        </TouchableOpacity>
-
-        {/* Quaternary: Discard */}
-        <TouchableOpacity onPress={onGoBack} style={styles.discardBtn}>
-          <Text style={styles.discardText}>Discard and go back</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -255,14 +249,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     restartText: {
       ...Typography.bodySmall,
-      color: colors.secondaryText,
-    },
-    discardBtn: {
-      alignItems: 'center',
-      paddingVertical: Spacing.xs,
-    },
-    discardText: {
-      ...Typography.captionSmall,
       color: colors.secondaryText,
     },
   });

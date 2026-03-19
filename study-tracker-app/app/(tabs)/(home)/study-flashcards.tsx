@@ -333,7 +333,7 @@ export default function StudyFlashcardsScreen() {
           saving={saving}
           onSave={handleDone}
           onRestart={handleRestart}
-          onGoBack={goBack}
+
           onReviewWeak={handleReviewWeak}
         />
       </SafeAreaView>
