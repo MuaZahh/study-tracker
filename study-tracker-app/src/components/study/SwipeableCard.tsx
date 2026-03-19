@@ -3,7 +3,6 @@ import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withSpring,
   withTiming,
   interpolate,
   runOnJS,
@@ -18,9 +17,9 @@ import { ms, sh, SCREEN_WIDTH } from '@/src/constants/responsive';
 import type { Flashcard } from '@/src/types/database';
 
 // ── Constants ──
-const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.25;  // 25% — easier to trigger
-const SWIPE_VELOCITY = 500;                    // lower = easier fling
-const MAX_ROTATION = 12;                       // subtle like Quizlet
+const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.25;
+const SWIPE_VELOCITY = 600;
+const MAX_ROTATION = 12;
 const CARD_OUT_X = SCREEN_WIDTH * 1.5;
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
@@ -66,33 +65,45 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     onSwipe(correct);
   }, [onSwipe]);
 
-  // ── Pan gesture — lower thresholds for easier swiping ──
+  // ── Pan gesture ──
   const panGesture = Gesture.Pan()
-    .activeOffsetX([-10, 10])   // activate after just 10px (was 15)
-    .failOffsetY([-20, 20])     // more tolerant of vertical wobble (was 15)
+    .activeOffsetX([-10, 10])
+    .failOffsetY([-20, 20])
     .onUpdate((e) => {
       if (isAnimatingOut.value) return;
+      // Only allow card movement if user has flipped the card
+      if (!hasFlipped.value) return;
       translateX.value = e.translationX;
     })
     .onEnd((e) => {
       if (isAnimatingOut.value) return;
+      if (!hasFlipped.value) return;
 
-      const committed =
-        Math.abs(e.translationX) > SWIPE_THRESHOLD ||
-        Math.abs(e.velocityX) > SWIPE_VELOCITY;
+      const dist = Math.abs(e.translationX);
+      const vel = Math.abs(e.velocityX);
 
-      if (!committed || !hasFlipped.value) {
-        translateX.value = withSpring(0, { damping: 18, stiffness: 180 });
+      // Commit swipe: either dragged far enough OR flicked fast enough
+      const committed = dist > SWIPE_THRESHOLD || vel > SWIPE_VELOCITY;
+
+      if (!committed) {
+        // Spring back — critically: use overshootClamping to prevent rebound past 0
+        translateX.value = withTiming(0, { duration: 250, easing: EASE_OUT });
         return;
       }
 
-      const dir = e.translationX > 0 ? 1 : -1;
+      // Use velocity direction if distance is small (fling), otherwise use displacement direction
+      const dir = vel > SWIPE_VELOCITY && dist < SWIPE_THRESHOLD
+        ? (e.velocityX > 0 ? 1 : -1)
+        : (e.translationX > 0 ? 1 : -1);
+
       isAnimatingOut.value = true;
 
-      // Animate card off screen — use timing for consistent speed
+      // Factor in velocity for exit speed — faster fling = faster exit
+      const exitDuration = vel > 1000 ? 150 : 250;
+
       translateX.value = withTiming(
         dir * CARD_OUT_X,
-        { duration: 250, easing: EASE_OUT },
+        { duration: exitDuration, easing: EASE_OUT },
         () => { runOnJS(handleSwipeComplete)(dir === 1); }
       );
     });
@@ -127,7 +138,7 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     backfaceVisibility: 'hidden' as const,
   }));
 
-  // Quizlet-style border: thin, appears progressively
+  // Border fades in with swipe distance
   const greenBorderStyle = useAnimatedStyle(() => ({
     opacity: Math.max(0, interpolate(
       translateX.value, [0, SWIPE_THRESHOLD * 0.3, SWIPE_THRESHOLD], [0, 0.3, 0.9], Extrapolation.CLAMP
@@ -140,7 +151,6 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     )),
   }));
 
-  // "Know" / "Still Learning" labels
   const knowLabelStyle = useAnimatedStyle(() => ({
     opacity: interpolate(translateX.value, [0, SWIPE_THRESHOLD * 0.4, SWIPE_THRESHOLD * 0.7], [0, 0, 1], Extrapolation.CLAMP),
   }));
@@ -149,7 +159,6 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     opacity: interpolate(translateX.value, [-SWIPE_THRESHOLD * 0.7, -SWIPE_THRESHOLD * 0.4, 0], [1, 0, 0], Extrapolation.CLAMP),
   }));
 
-  // Hint text
   const frontHintStyle = useAnimatedStyle(() => ({
     opacity: interpolate(spin.value, [0, 0.3, 0.5], [1, 0, 0]),
   }));
@@ -157,9 +166,8 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     opacity: interpolate(spin.value, [0.5, 0.7, 1], [0, 0, 1]),
   }));
 
-  // Next card: subtle scale + reveal as top card moves
   const nextCardStyle = useAnimatedStyle(() => {
-    const progress = Math.abs(translateX.value) / SWIPE_THRESHOLD;
+    const progress = Math.min(1, Math.abs(translateX.value) / SWIPE_THRESHOLD);
     return {
       transform: [{ scale: interpolate(progress, [0, 1], [0.95, 1], Extrapolation.CLAMP) }],
       opacity: interpolate(progress, [0, 0.5, 1], [0.3, 0.5, 0.7], Extrapolation.CLAMP),
@@ -173,24 +181,23 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
 
   return (
     <View style={styles.container}>
-      {/* Next card — clean, no text, just shape like Quizlet */}
+      {/* Next card — plain shape, no text */}
       {nextCard && (
         <Animated.View style={[styles.underCard, nextCardStyle]} />
       )}
 
-      {/* Main card */}
+      {/* Main card — wrapped in overflow:hidden clip container */}
       <GestureDetector gesture={composedGesture}>
         <Animated.View style={[styles.cardOuter, cardAnimatedStyle]}>
-          {/* Green border */}
+          {/* Border overlays — INSIDE the card bounds via overflow:hidden on cardOuter */}
           <Animated.View style={[styles.borderOverlay, { borderColor: colors.green }, greenBorderStyle]} />
-          {/* Orange border */}
           <Animated.View style={[styles.borderOverlay, { borderColor: colors.orange }, orangeBorderStyle]} />
 
-          {/* "Know" label — positioned like Quizlet (overlapping card top-right) */}
-          <Animated.View style={[styles.labelContainer, styles.labelRight, knowLabelStyle]}>
+          {/* Labels — inside the card area */}
+          <Animated.View style={[styles.labelPos, styles.labelRight, knowLabelStyle]}>
             <Text style={[styles.labelText, { color: colors.green }]}>Know</Text>
           </Animated.View>
-          <Animated.View style={[styles.labelContainer, styles.labelLeft, learningLabelStyle]}>
+          <Animated.View style={[styles.labelPos, styles.labelLeft, learningLabelStyle]}>
             <Text style={[styles.labelText, { color: colors.orange }]}>Still Learning</Text>
           </Animated.View>
 
@@ -252,19 +259,19 @@ const createStyles = (colors: ThemeColors) =>
     cardOuter: {
       flex: 1,
       width: '100%',
+      overflow: 'hidden',       // CLIP border overlays to card bounds
+      borderRadius: BorderRadius.xl,
     },
-    // Thin border like Quizlet (~1.5px)
     borderOverlay: {
       ...StyleSheet.absoluteFillObject,
       borderRadius: BorderRadius.xl,
-      borderWidth: 1.5,
+      borderWidth: 2,
       zIndex: 10,
       pointerEvents: 'none',
     },
-    // Labels float above the card, overlapping the top edge
-    labelContainer: {
+    labelPos: {
       position: 'absolute',
-      top: -Spacing.xs,
+      top: Spacing.xl,
       zIndex: 12,
       pointerEvents: 'none',
     },
@@ -288,7 +295,6 @@ const createStyles = (colors: ThemeColors) =>
       position: 'absolute',
       top: 0, left: 0, right: 0, bottom: 0,
     },
-    // Next card: plain shape, NO text — matches Quizlet
     underCard: {
       position: 'absolute',
       top: Spacing.sm,
