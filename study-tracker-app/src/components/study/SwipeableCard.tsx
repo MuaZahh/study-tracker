@@ -4,6 +4,7 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
+  withDelay,
   interpolate,
   runOnJS,
   Extrapolation,
@@ -21,7 +22,7 @@ const SWIPE_VELOCITY = 600;
 const MAX_ROTATION = 12;
 const CARD_OUT_X = SCREEN_WIDTH * 1.5;
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
-const UNDER_SCALE = 0.93;
+const UNDER_SCALE = 0.88; // starts noticeably smaller so growth is visible
 
 function dynamicFontSize(length: number) {
   if (length <= 20) return { fontSize: ms(28, 0.3), lineHeight: ms(38, 0.3) };
@@ -54,24 +55,24 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
   const topOpacity = useSharedValue(1);
 
   // When card prop changes (parent advanced to next card):
-  // Hide top card instantly, reset state, then fade in
+  // Hide top card, reset state, wait one frame for React to update text, then fade in
   React.useEffect(() => {
     if (card.id !== prevCardId.current) {
       prevCardId.current = card.id;
 
-      // 1. Hide the top card FIRST (prevents old text flash)
-      topOpacity.value = 0;
-
-      // 2. Reset all animation state
+      // 1. Hide top card and reset position
       cancelAnimation(translateX);
       cancelAnimation(spin);
+      cancelAnimation(topOpacity);
+      topOpacity.value = 0;
       translateX.value = 0;
       spin.value = 0;
       hasFlipped.value = false;
       isAnimatingOut.value = false;
 
-      // 3. Fade the card in with new content
-      topOpacity.value = withTiming(1, { duration: 200, easing: EASE_OUT });
+      // 2. Delay fade-in by 2 frames (~32ms) so React has re-rendered
+      //    with the new card text before we make the card visible
+      topOpacity.value = withDelay(32, withTiming(1, { duration: 200, easing: EASE_OUT }));
     }
   }, [card.id]);
 
@@ -153,20 +154,19 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     opacity: interpolate(translateX.value, [-SWIPE_THRESHOLD * 0.7, -SWIPE_THRESHOLD * 0.4, 0], [1, 0, 0], Extrapolation.CLAMP),
   }));
 
-  // ── Under card: visible early so user can see it coming ──
+  // ── Under card: clearly visible, grows from 0.88 → 1.0 ──
   const underCardStyle = useAnimatedStyle(() => {
     const p = Math.min(1.5, Math.abs(translateX.value) / SWIPE_THRESHOLD);
     return {
       transform: [{ scale: interpolate(p, [0, 1], [UNDER_SCALE, 1], Extrapolation.CLAMP) }],
-      // Visible early — starts at 0.15 so you can always see the card behind
-      opacity: interpolate(p, [0, 0.05, 0.3, 1], [0.15, 0.3, 0.7, 1], Extrapolation.CLAMP),
+      // Always somewhat visible so you can see it behind the top card
+      opacity: interpolate(p, [0, 0.05, 0.3, 1], [0.25, 0.4, 0.75, 1], Extrapolation.CLAMP),
     };
   });
   const underTextStyle = useAnimatedStyle(() => {
     const p = Math.min(1.5, Math.abs(translateX.value) / SWIPE_THRESHOLD);
     return {
-      // Text appears quickly as you start swiping
-      opacity: interpolate(p, [0, 0.1, 0.4, 1], [0, 0.2, 0.7, 1], Extrapolation.CLAMP),
+      opacity: interpolate(p, [0, 0.05, 0.3, 1], [0.15, 0.3, 0.7, 1], Extrapolation.CLAMP),
     };
   });
 
@@ -187,12 +187,11 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
         {nextCard && (
           <Animated.View style={[styles.face, styles.underPos, underCardStyle]}>
             <Animated.View style={[styles.underTextWrap, underTextStyle]}>
-              <Text
-                style={[styles.cardText, dynamicFontSize(nextContent.length)]}
-                numberOfLines={4}
-              >
-                {nextContent}
-              </Text>
+              <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+                <Text style={[styles.cardText, dynamicFontSize(nextContent.length)]}>
+                  {nextContent}
+                </Text>
+              </ScrollView>
             </Animated.View>
           </Animated.View>
         )}
