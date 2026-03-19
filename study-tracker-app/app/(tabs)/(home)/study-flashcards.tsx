@@ -17,34 +17,12 @@ import { SwipeableCard } from '@/src/components/study/SwipeableCard';
 import { StudySummary } from '@/src/components/study/StudySummary';
 import { StudyOptionsSheet } from '@/src/components/study/StudyOptionsSheet';
 import { Flashcard } from '@/src/types/database';
+import { Grade } from '@/src/types/study';
+import { fisherYatesShuffle } from '@/src/lib/shuffle';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 import * as db from '@/src/services/supabaseService';
 import { cacheInvalidate } from '@/src/lib/dataCache';
-
-// ── Types ──────────────────────────────────────────────────────────────────
-
-interface Grade {
-  id: string;
-  confidence: 0 | 1 | 2;
-  times_studied: number;
-  correct_count: number;
-  wrong_count: number;
-  last_studied_at: string;
-}
-
-// ── Fisher-Yates shuffle ───────────────────────────────────────────────────
-
-function fisherYatesShuffle<T>(arr: readonly T[]): T[] {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = copy[i];
-    copy[i] = copy[j];
-    copy[j] = tmp;
-  }
-  return copy;
-}
 
 function buildDeck(cards: Flashcard[]): Flashcard[] {
   return fisherYatesShuffle(cards);
