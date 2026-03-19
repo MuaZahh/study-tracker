@@ -46,6 +46,7 @@ interface SingleCardProps {
   card: Flashcard;
   index: number;
   activeIndex: SharedValue<number>;
+  swipeProgress: SharedValue<number>; // 0-1, how far the active card has been dragged
   onSwipeComplete: (direction: number) => void;
   cardOrientation: 'front' | 'back';
   colors: ThemeColors;
@@ -53,7 +54,7 @@ interface SingleCardProps {
 }
 
 function SingleCard({
-  card, index, activeIndex, onSwipeComplete, cardOrientation, colors, styles,
+  card, index, activeIndex, swipeProgress, onSwipeComplete, cardOrientation, colors, styles,
 }: SingleCardProps) {
   // Each card owns its own gesture state
   const translateX = useSharedValue(0);
@@ -93,6 +94,8 @@ function SingleCard({
       if (gestureActiveIndex.value !== index) return;
       if (isAnimatingOut.value || !hasFlipped.value) return;
       translateX.value = e.translationX;
+      // Update swipe progress so back cards can scale up DURING the drag
+      swipeProgress.value = Math.min(1, Math.abs(e.translationX) / SWIPE_THRESHOLD);
     })
     .onFinalize((e) => {
       if (gestureActiveIndex.value !== index) return;
@@ -104,6 +107,7 @@ function SingleCard({
 
       if (!committed) {
         translateX.value = withTiming(0, { duration: 250, easing: EASE_OUT });
+        swipeProgress.value = withTiming(0, { duration: 250, easing: EASE_OUT });
         return;
       }
 
@@ -117,7 +121,8 @@ function SingleCard({
         dir * CARD_OUT_X,
         { duration: exitMs, easing: EASE_OUT },
         () => {
-          // Increment activeIndex on UI thread — back cards animate instantly
+          // Reset swipe progress and increment activeIndex on UI thread
+          swipeProgress.value = 0;
           activeIndex.value = activeIndex.value + 1;
           // Notify JS thread for grading
           runOnJS(onSwipeComplete)(dir);
@@ -128,22 +133,40 @@ function SingleCard({
   const tapGesture = Gesture.Tap().onEnd(() => { flipCard(); });
   const composedGesture = Gesture.Exclusive(panGesture, tapGesture);
 
-  // ── Card position in stack — derived from activeIndex ──
-  // When activeIndex changes on UI thread, withTiming makes this smooth
+  // ── Card position in stack ──
+  // Uses BOTH activeIndex (for final position) and swipeProgress (for live dragging)
+  // Back cards scale up DURING the drag, not just after
   const cardStyle = useAnimatedStyle(() => {
-    const diff = index - activeIndex.value;
-    // Hide cards that are far away or already swiped
+    const intActive = Math.floor(activeIndex.value);
+    const diff = index - intActive;
     const visible = diff >= 0 && diff < VISIBLE_CARDS;
-    const opacity = withTiming(visible ? 1 : 0, { duration: 200 });
-    const stackScale = withTiming(1 - STACK_SCALE_STEP * Math.max(0, diff), { duration: 300, easing: EASE_OUT });
-    const stackY = withTiming(Math.max(0, diff) * STACK_Y_STEP, { duration: 300, easing: EASE_OUT });
+
+    // During drag: back card uses swipeProgress to scale up live
+    // After swipe: withTiming on activeIndex handles the final transition
+    const isNextCard = diff === 1;
+    const isActive = diff === 0;
+
+    // Base stack position
+    let targetScale = 1 - STACK_SCALE_STEP * Math.max(0, diff);
+    let targetY = Math.max(0, diff) * STACK_Y_STEP;
+
+    // If this is the next card, interpolate toward active position using swipeProgress
+    if (isNextCard) {
+      const p = swipeProgress.value;
+      targetScale = interpolate(p, [0, 1], [1 - STACK_SCALE_STEP, 1], Extrapolation.CLAMP);
+      targetY = interpolate(p, [0, 1], [STACK_Y_STEP, 0], Extrapolation.CLAMP);
+    }
+
+    // Use withTiming for smooth transitions when activeIndex changes
+    const scale = isNextCard ? targetScale : withTiming(targetScale, { duration: 250, easing: EASE_OUT });
+    const transY = isNextCard ? targetY : withTiming(targetY, { duration: 250, easing: EASE_OUT });
 
     return {
-      opacity,
+      opacity: withTiming(visible ? 1 : 0, { duration: 200 }),
       zIndex: -index,
       transform: [
-        { translateY: stackY },
-        { scale: stackScale },
+        { translateY: transY },
+        { scale },
         { rotate: `${rotate.value}rad` },
         { translateX: translateX.value },
       ],
@@ -232,6 +255,8 @@ export function SwipeableCard({ deck, currentIndex, onSwipe, cardOrientation }: 
 
   // Shared value for activeIndex — updates on UI thread, no React re-render needed
   const activeIndex = useSharedValue(currentIndex);
+  // Tracks how far the active card has been dragged (0-1) — back cards read this to scale up live
+  const swipeProgress = useSharedValue(0);
 
   // Sync if parent resets (e.g., restart)
   React.useEffect(() => {
@@ -258,6 +283,7 @@ export function SwipeableCard({ deck, currentIndex, onSwipe, cardOrientation }: 
               card={card}
               index={absIndex}
               activeIndex={activeIndex}
+              swipeProgress={swipeProgress}
               onSwipeComplete={handleSwipeComplete}
               cardOrientation={cardOrientation}
               colors={colors}
