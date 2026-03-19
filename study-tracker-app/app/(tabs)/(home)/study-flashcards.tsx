@@ -342,8 +342,6 @@ export default function StudyFlashcardsScreen() {
 
   // ── Main study view ───────────────────────────────────────────────────
 
-  const card = deck[currentIndex];
-
   return (
     <SafeAreaView style={styles.container}>
       {/* Header with back + progress counter + gear */}
@@ -369,10 +367,10 @@ export default function StudyFlashcardsScreen() {
       {/* Sorting counters */}
       <SortingCounters knowCount={knowCount} learningCount={learningCount} />
 
-      {/* Swipeable card */}
+      {/* Swipeable card — gets full deck + index, manages card layers internally */}
       <SwipeableCard
-        card={card}
-        nextCard={deck[currentIndex + 1] ?? null}
+        deck={deck}
+        currentIndex={currentIndex}
         onSwipe={gradeCard}
         cardOrientation={cardOrientation}
       />
