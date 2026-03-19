@@ -371,7 +371,6 @@ export default function StudyFlashcardsScreen() {
 
       {/* Swipeable card */}
       <SwipeableCard
-        key={currentIndex}
         card={card}
         nextCard={deck[currentIndex + 1] ?? null}
         onSwipe={gradeCard}

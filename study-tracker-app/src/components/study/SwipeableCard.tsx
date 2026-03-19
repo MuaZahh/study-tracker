@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -21,8 +21,6 @@ const SWIPE_VELOCITY = 600;
 const MAX_ROTATION = 12;
 const CARD_OUT_X = SCREEN_WIDTH * 1.5;
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
-
-// Under card starts at this scale and grows to ~0.98 during swipe
 const UNDER_SCALE = 0.93;
 
 function dynamicFontSize(length: number) {
@@ -49,18 +47,31 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
   const hasFlipped = useSharedValue(false);
   const isAnimatingOut = useSharedValue(false);
 
-  // Entrance animation: card scales from 0.93 → 1.0 on mount
-  // This connects with the under card's scale so the transition feels continuous
-  const entrance = useSharedValue(UNDER_SCALE);
+  // Track previous card ID to detect card changes without remounting
+  const prevCardId = useRef(card.id);
+
+  // When card prop changes (parent advanced to next card):
+  // - The under card was already showing this content in position
+  // - Just reset gesture/flip state — NO visual jump because the
+  //   under card seamlessly becomes the main card
   React.useEffect(() => {
-    entrance.value = withTiming(1, { duration: 300, easing: EASE_OUT });
-  }, []);
+    if (card.id !== prevCardId.current) {
+      prevCardId.current = card.id;
+
+      // Instant reset — no animation, the card is already visually in place
+      cancelAnimation(translateX);
+      cancelAnimation(spin);
+      translateX.value = 0;
+      spin.value = 0;
+      hasFlipped.value = false;
+      isAnimatingOut.value = false;
+    }
+  }, [card.id]);
 
   React.useEffect(() => {
     return () => {
       cancelAnimation(translateX);
       cancelAnimation(spin);
-      cancelAnimation(entrance);
     };
   }, []);
 
@@ -103,16 +114,14 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
   const tapGesture = Gesture.Tap().onEnd(() => { flipCard(); });
   const composedGesture = Gesture.Exclusive(panGesture, tapGesture);
 
-  // ── Top card: entrance scale + swipe translate/rotate ──
+  // ── Top card ──
   const topStyle = useAnimatedStyle(() => ({
     transform: [
-      { scale: entrance.value },
       { translateX: translateX.value },
       { rotate: `${interpolate(translateX.value, [-SCREEN_WIDTH * 0.4, 0, SCREEN_WIDTH * 0.4], [-MAX_ROTATION, 0, MAX_ROTATION], Extrapolation.CLAMP)}deg` },
     ],
   }));
 
-  // Flip
   const frontFlip = useAnimatedStyle(() => ({
     transform: [{ perspective: 1200 }, { rotateY: `${interpolate(spin.value, [0, 1], [0, 180])}deg` }],
     backfaceVisibility: 'hidden' as const,
@@ -122,7 +131,6 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     backfaceVisibility: 'hidden' as const,
   }));
 
-  // Borders
   const greenBorder = useAnimatedStyle(() => ({
     opacity: Math.max(0, interpolate(translateX.value, [0, SWIPE_THRESHOLD * 0.3, SWIPE_THRESHOLD], [0, 0.4, 1], Extrapolation.CLAMP)),
   }));
@@ -130,7 +138,6 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     opacity: Math.max(0, interpolate(translateX.value, [-SWIPE_THRESHOLD, -SWIPE_THRESHOLD * 0.3, 0], [1, 0.4, 0], Extrapolation.CLAMP)),
   }));
 
-  // Labels
   const knowLabel = useAnimatedStyle(() => ({
     opacity: interpolate(translateX.value, [0, SWIPE_THRESHOLD * 0.4, SWIPE_THRESHOLD * 0.7], [0, 0, 1], Extrapolation.CLAMP),
   }));
@@ -138,18 +145,18 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     opacity: interpolate(translateX.value, [-SWIPE_THRESHOLD * 0.7, -SWIPE_THRESHOLD * 0.4, 0], [1, 0, 0], Extrapolation.CLAMP),
   }));
 
-  // Under card: starts at UNDER_SCALE, grows toward 0.98, with text fading in
+  // ── Under card: starts small, grows as top card moves, text fades in ──
   const underCardStyle = useAnimatedStyle(() => {
     const p = Math.min(1, Math.abs(translateX.value) / SWIPE_THRESHOLD);
     return {
-      transform: [{ scale: interpolate(p, [0, 1], [UNDER_SCALE, 0.98], Extrapolation.CLAMP) }],
-      opacity: interpolate(p, [0, 0.1, 0.4, 1], [0, 0.3, 0.6, 0.85], Extrapolation.CLAMP),
+      transform: [{ scale: interpolate(p, [0, 1], [UNDER_SCALE, 1], Extrapolation.CLAMP) }],
+      opacity: interpolate(p, [0, 0.1, 0.4, 1], [0, 0.3, 0.6, 1], Extrapolation.CLAMP),
     };
   });
   const underTextStyle = useAnimatedStyle(() => {
     const p = Math.min(1, Math.abs(translateX.value) / SWIPE_THRESHOLD);
     return {
-      opacity: interpolate(p, [0, 0.25, 0.6, 1], [0, 0, 0.4, 0.9], Extrapolation.CLAMP),
+      opacity: interpolate(p, [0, 0.2, 0.5, 1], [0, 0, 0.5, 1], Extrapolation.CLAMP),
     };
   });
 
@@ -166,7 +173,7 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
   return (
     <View style={styles.outer}>
       <View style={styles.cardArea}>
-        {/* Under card — smaller, with text, grows as you swipe */}
+        {/* Under card — starts small with text, grows to full size */}
         {nextCard && (
           <Animated.View style={[styles.face, styles.underPos, underCardStyle]}>
             <Animated.View style={[styles.underTextWrap, underTextStyle]}>
@@ -183,11 +190,9 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
         {/* Main card */}
         <GestureDetector gesture={composedGesture}>
           <Animated.View style={[StyleSheet.absoluteFill, topStyle]}>
-            {/* Border */}
             <Animated.View style={[styles.borderWrap, { borderColor: colors.green }, greenBorder]} />
             <Animated.View style={[styles.borderWrap, { borderColor: colors.orange }, orangeBorder]} />
 
-            {/* Side labels */}
             <Animated.View style={[styles.sideLabel, styles.labelRight, knowLabel]}>
               <Text style={[styles.labelText, { color: colors.green }]}>Know</Text>
             </Animated.View>
@@ -195,14 +200,12 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
               <Text style={[styles.labelText, { color: colors.orange }]}>Still learning</Text>
             </Animated.View>
 
-            {/* Front */}
             <Animated.View style={[styles.face, frontFlip]}>
               <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
                 <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
               </ScrollView>
             </Animated.View>
 
-            {/* Back */}
             <Animated.View style={[styles.face, styles.faceBack, backFlip]}>
               <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
                 {!backContent.trim()
@@ -233,7 +236,6 @@ const createStyles = (colors: ThemeColors) =>
     outer: { flex: 1, paddingHorizontal: Spacing.md },
     cardArea: { flex: 1 },
 
-    // Card face — used for both main card and under card
     face: {
       ...StyleSheet.absoluteFillObject,
       backgroundColor: colors.card,
@@ -241,11 +243,7 @@ const createStyles = (colors: ThemeColors) =>
       padding: Spacing.lg,
     },
     faceBack: {},
-
-    // Under card sits behind, centered in cardArea
-    underPos: {
-      zIndex: -1,
-    },
+    underPos: { zIndex: -1 },
     underTextWrap: {
       flex: 1,
       justifyContent: 'center',
