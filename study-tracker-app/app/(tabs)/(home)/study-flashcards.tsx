@@ -47,12 +47,7 @@ function fisherYatesShuffle<T>(arr: readonly T[]): T[] {
 }
 
 function buildDeck(cards: Flashcard[]): Flashcard[] {
-  const expanded: Flashcard[] = [];
-  for (const c of cards) {
-    expanded.push(c);
-    if (c.confidence === 1) expanded.push(c); // duplicate weak cards only (not unseen)
-  }
-  return fisherYatesShuffle(expanded);
+  return fisherYatesShuffle(cards);
 }
 
 // ── Component ──────────────────────────────────────────────────────────────
@@ -144,10 +139,7 @@ export default function StudyFlashcardsScreen() {
   // ── Handlers ────────────────────────────────────────────────────────────
 
   const handleRestart = useCallback(() => {
-    const uniqueCards = deckRef.current.filter((c, i, arr) =>
-      arr.findIndex(x => x.id === c.id) === i
-    );
-    const newDeck = buildDeck(uniqueCards);
+    const newDeck = buildDeck(deckRef.current);
     deckRef.current = newDeck;
     setDeck(newDeck);
     setCurrentIndex(0);
