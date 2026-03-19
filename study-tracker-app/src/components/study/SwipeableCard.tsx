@@ -65,40 +65,30 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     onSwipe(correct);
   }, [onSwipe]);
 
-  // ── Pan gesture ──
   const panGesture = Gesture.Pan()
     .activeOffsetX([-10, 10])
     .failOffsetY([-20, 20])
     .onUpdate((e) => {
-      if (isAnimatingOut.value) return;
-      // Only allow card movement if user has flipped the card
-      if (!hasFlipped.value) return;
+      if (isAnimatingOut.value || !hasFlipped.value) return;
       translateX.value = e.translationX;
     })
     .onEnd((e) => {
-      if (isAnimatingOut.value) return;
-      if (!hasFlipped.value) return;
+      if (isAnimatingOut.value || !hasFlipped.value) return;
 
       const dist = Math.abs(e.translationX);
       const vel = Math.abs(e.velocityX);
-
-      // Commit swipe: either dragged far enough OR flicked fast enough
       const committed = dist > SWIPE_THRESHOLD || vel > SWIPE_VELOCITY;
 
       if (!committed) {
-        // Spring back — critically: use overshootClamping to prevent rebound past 0
         translateX.value = withTiming(0, { duration: 250, easing: EASE_OUT });
         return;
       }
 
-      // Use velocity direction if distance is small (fling), otherwise use displacement direction
       const dir = vel > SWIPE_VELOCITY && dist < SWIPE_THRESHOLD
         ? (e.velocityX > 0 ? 1 : -1)
         : (e.translationX > 0 ? 1 : -1);
 
       isAnimatingOut.value = true;
-
-      // Factor in velocity for exit speed — faster fling = faster exit
       const exitDuration = vel > 1000 ? 150 : 250;
 
       translateX.value = withTiming(
@@ -138,7 +128,6 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     backfaceVisibility: 'hidden' as const,
   }));
 
-  // Border fades in with swipe distance
   const greenBorderStyle = useAnimatedStyle(() => ({
     opacity: Math.max(0, interpolate(
       translateX.value, [0, SWIPE_THRESHOLD * 0.3, SWIPE_THRESHOLD], [0, 0.3, 0.9], Extrapolation.CLAMP
@@ -151,6 +140,7 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     )),
   }));
 
+  // Labels at bottom-left/right like Quizlet
   const knowLabelStyle = useAnimatedStyle(() => ({
     opacity: interpolate(translateX.value, [0, SWIPE_THRESHOLD * 0.4, SWIPE_THRESHOLD * 0.7], [0, 0, 1], Extrapolation.CLAMP),
   }));
@@ -166,12 +156,11 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     opacity: interpolate(spin.value, [0.5, 0.7, 1], [0, 0, 1]),
   }));
 
-  // Under card: hidden at rest, fades in + scales up as top card moves
+  // Under card: invisible at rest, fades in as top card moves — SAME SIZE, no scale
   const nextCardStyle = useAnimatedStyle(() => {
-    const progress = Math.min(1, Math.abs(translateX.value) / SWIPE_THRESHOLD);
+    const progress = Math.abs(translateX.value) / SWIPE_THRESHOLD;
     return {
-      transform: [{ scale: interpolate(progress, [0, 1], [0.93, 1], Extrapolation.CLAMP) }],
-      opacity: interpolate(progress, [0, 0.15, 0.5, 1], [0, 0.15, 0.4, 0.6], Extrapolation.CLAMP),
+      opacity: interpolate(progress, [0, 0.1, 0.4, 1], [0, 0.1, 0.35, 0.5], Extrapolation.CLAMP),
     };
   });
 
@@ -182,24 +171,24 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
 
   return (
     <View style={styles.container}>
-      {/* Next card — plain shape, no text */}
+      {/* Under card — SAME size, no scale, just fades in */}
       {nextCard && (
         <Animated.View style={[styles.underCard, nextCardStyle]} />
       )}
 
-      {/* Main card — wrapped in overflow:hidden clip container */}
+      {/* Main card */}
       <GestureDetector gesture={composedGesture}>
         <Animated.View style={[styles.cardOuter, cardAnimatedStyle]}>
-          {/* Border overlays — INSIDE the card bounds via overflow:hidden on cardOuter */}
           <Animated.View style={[styles.borderOverlay, { borderColor: colors.green }, greenBorderStyle]} />
           <Animated.View style={[styles.borderOverlay, { borderColor: colors.orange }, orangeBorderStyle]} />
 
-          {/* Labels — inside the card area */}
-          <Animated.View style={[styles.labelPos, styles.labelRight, knowLabelStyle]}>
+          {/* "Know" label — bottom-right like Quizlet */}
+          <Animated.View style={[styles.labelPos, styles.labelBottomRight, knowLabelStyle]}>
             <Text style={[styles.labelText, { color: colors.green }]}>Know</Text>
           </Animated.View>
-          <Animated.View style={[styles.labelPos, styles.labelLeft, learningLabelStyle]}>
-            <Text style={[styles.labelText, { color: colors.orange }]}>Still Learning</Text>
+          {/* "Still learning" label — bottom-left like Quizlet */}
+          <Animated.View style={[styles.labelPos, styles.labelBottomLeft, learningLabelStyle]}>
+            <Text style={[styles.labelText, { color: colors.orange }]}>Still learning</Text>
           </Animated.View>
 
           {/* Front face */}
@@ -236,13 +225,13 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
         </Animated.View>
       </GestureDetector>
 
-      {/* Hints — below card with breathing room, like Quizlet's bottom area */}
+      {/* Bottom area — hint text like Quizlet */}
       <View style={styles.bottomArea}>
         <Animated.Text style={[styles.hint, styles.hintAbs, frontHintStyle]}>
           Tap the card to flip it
         </Animated.Text>
         <Animated.Text style={[styles.hint, styles.hintAbs, backHintStyle]}>
-          Swipe right for Know, left for Still Learning
+          ← Still learning · Know →
         </Animated.Text>
       </View>
     </View>
@@ -254,13 +243,11 @@ const createStyles = (colors: ThemeColors) =>
     container: {
       flex: 1,
       paddingHorizontal: Spacing.md,
-      paddingTop: Spacing.sm,
-      paddingBottom: Spacing.xs,
     },
     cardOuter: {
       flex: 1,
       width: '100%',
-      overflow: 'hidden',       // CLIP border overlays to card bounds
+      overflow: 'hidden',
       borderRadius: BorderRadius.xl,
     },
     borderOverlay: {
@@ -270,20 +257,22 @@ const createStyles = (colors: ThemeColors) =>
       zIndex: 10,
       pointerEvents: 'none',
     },
+    // Labels at bottom of card — matches Quizlet positioning
     labelPos: {
       position: 'absolute',
-      top: Spacing.xl,
       zIndex: 12,
       pointerEvents: 'none',
     },
-    labelRight: {
-      right: Spacing.lg,
-    },
-    labelLeft: {
+    labelBottomLeft: {
+      bottom: Spacing.xl + Spacing.md,
       left: Spacing.lg,
     },
+    labelBottomRight: {
+      bottom: Spacing.xl + Spacing.md,
+      right: Spacing.lg,
+    },
     labelText: {
-      fontSize: ms(20, 0.3),
+      fontSize: ms(22, 0.3),
       fontFamily: FontFamily.extraBold,
     },
     card: {
@@ -296,13 +285,10 @@ const createStyles = (colors: ThemeColors) =>
       position: 'absolute',
       top: 0, left: 0, right: 0, bottom: 0,
     },
-    // Under card: starts invisible, revealed by swipe animation
+    // Under card: exact same size as main card, just behind it
     underCard: {
       position: 'absolute',
-      top: Spacing.sm,
-      left: Spacing.sm,
-      right: Spacing.sm,
-      bottom: Spacing.sm,
+      top: 0, left: 0, right: 0, bottom: 0,
       backgroundColor: colors.card,
       borderRadius: BorderRadius.xl,
     },
@@ -323,9 +309,8 @@ const createStyles = (colors: ThemeColors) =>
       fontStyle: 'italic',
       textAlign: 'center',
     },
-    // Bottom area — like Quizlet's gap between card and undo/play buttons
     bottomArea: {
-      height: sh(48),
+      height: sh(44),
       marginTop: Spacing.smd,
       alignItems: 'center',
       justifyContent: 'center',
