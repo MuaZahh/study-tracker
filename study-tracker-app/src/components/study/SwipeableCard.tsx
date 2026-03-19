@@ -242,7 +242,7 @@ function SingleCard({
       <Animated.View style={[styles.cardAbsolute, cardStyle]}>
         {/* Border */}
         <Animated.View style={[styles.borderWrap, { borderColor: colors.green }, greenBorder]} />
-        <Animated.View style={[styles.borderWrap, { borderColor: colors.orange }, orangeBorder]} />
+        <Animated.View style={[styles.borderWrap, { borderColor: isSummary ? colors.red : colors.orange }, orangeBorder]} />
 
         {/* Labels — only on flashcards, not summary */}
         {showLabels && (
