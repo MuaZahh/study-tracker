@@ -367,8 +367,8 @@ function SummaryCardContent({ stats, colors, styles, onReviewWeak }: {
 
       {/* Review weak button — only if there are weak cards */}
       {stats.weak > 0 && (
-        <TouchableOpacity style={[styles.reviewBtn, { borderColor: colors.orange }]} onPress={onReviewWeak} activeOpacity={0.7}>
-          <Text style={[styles.reviewBtnText, { color: colors.orange }]}>
+        <TouchableOpacity style={styles.reviewBtn} onPress={onReviewWeak} activeOpacity={0.7}>
+          <Text style={[styles.reviewBtnText, { color: colors.accentText }]}>
             Review {stats.weak} weak {stats.weak === 1 ? 'card' : 'cards'}
           </Text>
         </TouchableOpacity>
@@ -585,14 +585,17 @@ const createStyles = (colors: ThemeColors) =>
     },
     reviewBtn: {
       marginTop: Spacing.md,
-      paddingVertical: Spacing.sm,
+      paddingVertical: Spacing.smd,
       paddingHorizontal: Spacing.lg,
-      borderRadius: BorderRadius.full,
-      borderWidth: 1.5,
+      borderRadius: BorderRadius.md,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: Spacing.sm,
     },
     reviewBtnText: {
-      ...Typography.caption,
-      fontFamily: FontFamily.semiBold,
+      ...Typography.button,
     },
 
     bottom: {
