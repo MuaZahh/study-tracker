@@ -12,6 +12,7 @@ interface ChapterListProps {
   studySessions: StudySession[];
   todayLoggedChapterIds: Set<string>;
   flashcardCountMap: Map<string, number>;
+  confidenceMap?: Map<string, number>;
   onToggle: (id: string) => void;
   onQuickLog: (chapterId: string, chapterName: string) => void;
   onLog: (chapter: Chapter) => void;
@@ -22,7 +23,7 @@ interface ChapterListProps {
   headerComponent?: React.ReactElement | null;
 }
 
-export function ChapterList({ chapters, studySessions, todayLoggedChapterIds, flashcardCountMap, onToggle, onQuickLog, onLog, onFlashcards, onEdit, onDelete, onScroll, headerComponent }: ChapterListProps) {
+export function ChapterList({ chapters, studySessions, todayLoggedChapterIds, flashcardCountMap, confidenceMap, onToggle, onQuickLog, onLog, onFlashcards, onEdit, onDelete, onScroll, headerComponent }: ChapterListProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -53,6 +54,7 @@ export function ChapterList({ chapters, studySessions, todayLoggedChapterIds, fl
         isLoggedToday={todayLoggedChapterIds.has(item.id)}
         lastLoggedDate={lastLoggedDateMap.get(item.id) ?? null}
         flashcardCount={flashcardCountMap.get(item.id) ?? 0}
+        confidence={confidenceMap?.get(item.id) ?? null}
         onToggle={onToggle}
         onQuickLog={onQuickLog}
         onLog={onLog}
@@ -100,7 +102,7 @@ const createStyles = (colors: ThemeColors) =>
     list: {
       paddingHorizontal: Spacing.md,
       paddingTop: Spacing.md,
-      paddingBottom: sh(140),
+      paddingBottom: sh(90),
     },
     emptyContainer: {
       flex: 1,

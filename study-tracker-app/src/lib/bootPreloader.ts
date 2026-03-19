@@ -318,6 +318,25 @@ export async function preloadAllSubjectData(subjects: Subject[], forceNetwork = 
   cacheSet<HomeData>('homeData', homeData);
   SecureStorage.setItem(HOME_DATA_STORAGE_KEY, JSON.stringify(homeData)).catch(() => {});
 
+  // Pre-compute recent timer sessions for the timer tab (avoids layout shift on first visit)
+  const recentTimers = allTimerSessions
+    .map((t) => {
+      const subject = subjects.find((s) => s.id === t.subject_id);
+      if (!subject) return null;
+      const colorEntry = resolveSubjectAccent(subject);
+      return {
+        ...t,
+        subjectName: subject.name,
+        iconName: subject.icon_name,
+        iconColor: colorEntry.accent,
+        iconBg: colorEntry.accent + '1A',
+      };
+    })
+    .filter(Boolean)
+    .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    .slice(0, 10);
+  cacheSet('recentTimerSessions', recentTimers);
+
   // Sort revisions: incomplete first, then by subject name
   revisionItems.sort((a, b) => {
     if (a.completed !== b.completed) return a.completed ? 1 : -1;

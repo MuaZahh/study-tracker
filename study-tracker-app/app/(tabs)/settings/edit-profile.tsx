@@ -11,7 +11,7 @@ import {
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { CaretLeft } from 'phosphor-react-native';
+import { CaretLeft, User, Envelope } from 'phosphor-react-native';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
@@ -80,26 +80,24 @@ export default function EditProfileScreen() {
       >
         {/* Name field */}
         <Text style={styles.sectionLabel}>NAME</Text>
-        <View style={styles.card}>
-          <View style={styles.fieldRow}>
-            <TextInput
-              style={styles.input}
-              value={name}
-              onChangeText={setName}
-              maxLength={30}
-              placeholder="Enter your name"
-              placeholderTextColor={colors.gray}
-            />
-          </View>
+        <View style={styles.inputWrapper}>
+          <User size={20} color={colors.secondaryText} />
+          <TextInput
+            style={styles.input}
+            value={name}
+            onChangeText={setName}
+            maxLength={30}
+            placeholder="Enter your name"
+            placeholderTextColor={colors.secondaryText}
+          />
         </View>
-        <Text style={styles.hint}>{name.length}/30 characters</Text>
+        <Text style={styles.charCounter}>{name.length}/30</Text>
 
         {/* Email field (read-only) */}
         <Text style={styles.sectionLabel}>EMAIL</Text>
-        <View style={styles.card}>
-          <View style={styles.fieldRow}>
-            <Text style={styles.readOnlyValue}>{user?.email ?? ''}</Text>
-          </View>
+        <View style={styles.inputWrapper}>
+          <Envelope size={20} color={colors.secondaryText} />
+          <Text style={styles.readOnlyValue}>{user?.email ?? ''}</Text>
         </View>
         <Text style={styles.hint}>Email cannot be changed</Text>
 
@@ -141,7 +139,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     headerTitle: {
-      ...Typography.h2,
+      ...Typography.h3,
       color: colors.primaryText,
       textAlign: 'center',
       flex: 1,
@@ -157,32 +155,41 @@ const createStyles = (colors: ThemeColors) =>
     // Section labels
     sectionLabel: {
       ...Typography.overline,
-      color: colors.gray,
+      color: colors.secondaryText,
       marginTop: Spacing.lg,
       marginBottom: Spacing.xs,
     },
 
-    // Card-grouped fields
-    card: {
-      backgroundColor: colors.card,
-      borderRadius: BorderRadius.md,
-    },
-    fieldRow: {
+    // Input wrapper with icon
+    inputWrapper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.lg,
       paddingHorizontal: Spacing.md,
+      gap: Spacing.smd,
       paddingVertical: Spacing.smd,
     },
     input: {
       ...Typography.body,
       color: colors.primaryText,
       padding: 0,
+      flex: 1,
     },
     readOnlyValue: {
       ...Typography.body,
       color: colors.secondaryText,
+      flex: 1,
+    },
+    charCounter: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+      textAlign: 'right',
+      marginTop: Spacing.xs,
     },
     hint: {
       ...Typography.captionSmall,
-      color: colors.gray,
+      color: colors.secondaryText,
       marginTop: Spacing.xs,
     },
 
@@ -195,7 +202,7 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: Spacing.xl,
     },
     saveButtonDisabled: {
-      opacity: 0.6,
+      opacity: 0.4,
     },
     saveButtonText: {
       ...Typography.button,

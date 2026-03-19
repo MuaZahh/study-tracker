@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import {Plus, PencilSimple, Trash} from 'phosphor-react-native';
@@ -25,6 +25,7 @@ import type { HomeData } from '@/src/lib/bootPreloader';
 export default function SubjectsScreen() {
   const { subjects, addSubject, deleteSubject, refreshSubjects } = useSubjects();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const { alert } = useAlert();
   const { bootData, reboot } = useBoot();
   const router = useRouter();
@@ -177,7 +178,7 @@ export default function SubjectsScreen() {
 
   return (
     <ScreenBackground>
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={[styles.container, { paddingTop: insets.top }]}>
         {/* Sticky header — stays visible while scrolling */}
         <View style={styles.header}>
           <Text style={styles.title}>Subjects</Text>
@@ -236,7 +237,7 @@ export default function SubjectsScreen() {
           onSave={handleEditSubject}
           onClose={() => setEditingSubject(null)}
         />
-      </SafeAreaView>
+      </View>
     </ScreenBackground>
   );
 }
@@ -268,7 +269,7 @@ const createStyles = (colors: ThemeColors) =>
       width: 40,
       height: 40,
       borderRadius: BorderRadius.full,
-      backgroundColor: colors.card2,
+      backgroundColor: colors.card,
       alignItems: 'center',
       justifyContent: 'center',
       shadowColor: '#000000',

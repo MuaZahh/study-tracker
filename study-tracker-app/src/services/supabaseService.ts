@@ -534,7 +534,7 @@ export async function createFlashcard(
 }
 
 export async function createFlashcardsBulk(
-  cards: { chapter_id: string; subject_id: string; front: string; back: string; source?: string }[],
+  cards: { chapter_id: string; subject_id: string; front: string; back: string; source?: string; distractors?: string[] }[],
 ): Promise<void> {
   if (cards.length === 0) return;
   for (let i = 0; i < cards.length; i += 100) {

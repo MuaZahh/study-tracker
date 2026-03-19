@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Alert,
   Animated,
   Easing,
   ActivityIndicator,
@@ -15,6 +14,7 @@ import { useRouter } from 'expo-router';
 import { CaretLeft, CheckCircle } from 'phosphor-react-native';
 import Svg, { Path } from 'react-native-svg';
 import { ScreenBackground } from '@/src/components/common/ScreenBackground';
+import { useAlert } from '@/src/components/common/AlertContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
@@ -206,6 +206,7 @@ export default function TodaysPlanScreen() {
   const { subjects } = useSubjects();
   const { bootData } = useBoot();
   const { hasInsights, aiCredits, freeGenerationsRemaining, refreshCredits } = useSubscription();
+  const { alert } = useAlert();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const today = todayLocal();
@@ -277,7 +278,7 @@ export default function TodaysPlanScreen() {
   const handleEnhanceWithAI = useCallback(async () => {
     const totalAvailable = aiCredits + freeGenerationsRemaining;
     if (totalAvailable <= 0) {
-      Alert.alert(
+      alert(
         'No Credits',
         'You have no AI credits remaining. Purchase more to enhance your study plan.',
         [
@@ -345,12 +346,12 @@ export default function TodaysPlanScreen() {
       await saveEnhancedPlan(today, result.tasks, result.dailyMessage);
       await refreshCredits();
     } catch (err: any) {
-      Alert.alert('Enhancement Failed', err.message ?? 'Something went wrong. Please try again.');
+      alert('Enhancement Failed', 'Something went wrong. Please try again.');
       if (__DEV__) console.warn('[TodaysPlan] AI enhance failed:', err);
     } finally {
       setEnhancing(false);
     }
-  }, [aiCredits, freeGenerationsRemaining, subjects, today, planTasks, router, refreshCredits, bootData]);
+  }, [aiCredits, freeGenerationsRemaining, subjects, today, planTasks, router, refreshCredits, bootData, alert]);
 
   // ── Render ───────────────────────────────────────────────────────────
 
@@ -489,7 +490,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     emptyTitle: {
       ...Typography.h3,
-      color: colors.primaryText,
+      color: colors.secondaryText,
       marginBottom: sh(8),
     },
     emptySubtitle: {
@@ -613,7 +614,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
     },
     enhanceBtnDisabled: {
-      opacity: 0.6,
+      opacity: 0.4,
     },
     enhanceBtnText: {
       ...Typography.bodySmall,

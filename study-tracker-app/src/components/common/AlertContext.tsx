@@ -187,13 +187,16 @@ export function AlertProvider({ children }: { children: ReactNode }) {
                   {visibleButtons.map((button, index) => {
                     const isDestructive = button.style === 'destructive';
                     const IconComponent = button.icon;
-                    const iconColor = isDestructive ? colors.destructiveRed : colors.secondaryText;
-                    const textColor = isDestructive ? colors.destructiveRed : colors.primaryText;
+                    const iconColor = isDestructive ? colors.red : colors.secondaryText;
+                    const textColor = isDestructive ? colors.red : colors.primaryText;
 
                     return (
                       <TouchableOpacity
                         key={index}
-                        style={styles.actionRow}
+                        style={[
+                          styles.actionRow,
+                          isDestructive && styles.actionRowDestructive,
+                        ]}
                         onPress={() => handleButtonPress(button)}
                         activeOpacity={0.5}
                       >
@@ -342,6 +345,12 @@ const createStyles = (colors: ThemeColors) =>
       gap: Spacing.smd,
       paddingVertical: sh(13),
       paddingHorizontal: Spacing.lg,
+    },
+    actionRowDestructive: {
+      backgroundColor: colors.redDim,
+      borderRadius: BorderRadius.md,
+      marginHorizontal: Spacing.md,
+      marginVertical: Spacing.xs,
     },
     actionRowText: {
       ...Typography.body,

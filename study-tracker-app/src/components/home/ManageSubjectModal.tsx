@@ -13,7 +13,7 @@ import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
-import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
+import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 import { SUBJECT_COLORS, FROSTED_GLASS, PICKER_COLORS } from '@/src/constants/subjectColors';
 import { ICON_MAP, ICON_NAMES, resolveIcon } from '@/src/constants/icons';
@@ -233,22 +233,25 @@ export function EditSubjectModal({ visible, subject, onSave, onClose }: EditSubj
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Preview */}
-          <View style={styles.previewSection}>
-            <View style={[styles.previewCircle, { backgroundColor: selectedColor.bg }]}>
-              <SelectedIconComponent size={22} color={selectedColor.accent} />
-            </View>
-            <Text style={[styles.previewName, !name && styles.previewNamePlaceholder]}>{name || 'Subject Name'}</Text>
-          </View>
-
+          {/* Title */}
           <Text style={styles.title}>Edit Subject</Text>
+
+          {/* Preview Row */}
+          <View style={styles.previewRow}>
+            <View style={[styles.previewCircleSmall, { backgroundColor: selectedColor.accent + '1A' }]}>
+              <SelectedIconComponent size={20} color={selectedColor.accent} />
+            </View>
+            <Text style={[styles.previewName, !name.trim() && { color: colors.secondaryText }]} numberOfLines={1}>
+              {name.trim() || 'Subject Name'}
+            </Text>
+          </View>
 
           {/* Name input */}
           <Text style={styles.fieldLabel}>SUBJECT NAME</Text>
           <TextInput
             style={styles.input}
             placeholder="e.g. Mathematics"
-            placeholderTextColor={colors.grayDark}
+            placeholderTextColor={colors.secondaryText}
             value={name}
             onChangeText={setName}
             maxLength={50}
@@ -345,7 +348,7 @@ export function EditSubjectModal({ visible, subject, onSave, onClose }: EditSubj
             <TextInput
               style={styles.hexInput}
               placeholder="#60A5FA"
-              placeholderTextColor={colors.grayDark}
+              placeholderTextColor={colors.secondaryText}
               value={customHex}
               onChangeText={(text) => {
                 setCustomHex(text);
@@ -374,29 +377,29 @@ export function EditSubjectModal({ visible, subject, onSave, onClose }: EditSubj
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    previewSection: {
-      alignItems: 'center',
-      marginBottom: Spacing.lg,
-    },
-    previewCircle: {
-      width: ms(72, 0.3),
-      height: ms(72, 0.3),
-      borderRadius: ms(36, 0.2),
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: Spacing.sm,
-    },
-    previewName: {
-      ...Typography.h2,
-      color: colors.primaryText,
-    },
-    previewNamePlaceholder: {
-      color: colors.secondaryText,
-    },
     title: {
       ...Typography.h3,
       color: colors.primaryText,
-      marginBottom: Spacing.mld,
+      marginBottom: Spacing.lg,
+    },
+    previewRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.smd,
+      marginBottom: Spacing.lg,
+    },
+    previewCircleSmall: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    previewName: {
+      ...Typography.body,
+      fontFamily: FontFamily.semiBold,
+      color: colors.primaryText,
+      flex: 1,
     },
     fieldLabel: {
       ...Typography.overline,
@@ -498,7 +501,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     submitButton: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.full,
+      borderRadius: BorderRadius.md,
       paddingVertical: Spacing.md,
       alignItems: 'center',
     },

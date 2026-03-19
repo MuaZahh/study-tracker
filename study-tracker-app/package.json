@@ -20,9 +20,11 @@
   },
   "dependencies": {
     "@expo-google-fonts/outfit": "^0.4.3",
+    "@react-native-community/blur": "^4.4.1",
     "@react-native-community/datetimepicker": "8.4.4",
     "@react-native-community/netinfo": "^12.0.1",
     "@react-navigation/native": "^7.1.8",
+    "@sbaiahmed1/react-native-blur": "^4.6.0",
     "@supabase/supabase-js": "^2.96.0",
     "expo": "~54.0.33",
     "expo-av": "~16.0.8",

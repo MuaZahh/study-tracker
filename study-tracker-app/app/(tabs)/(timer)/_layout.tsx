@@ -11,7 +11,7 @@ export default function TimerLayout() {
         animation: 'default',
       }}
     >
-      <Stack.Screen name="index" />
+      <Stack.Screen name="index" options={{ animation: 'none' }} />
     </Stack>
   );
 }

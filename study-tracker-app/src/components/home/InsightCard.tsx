@@ -166,6 +166,5 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.bodySmall,
       color: colors.secondaryText,
       marginTop: sh(4),
-      opacity: 0.7,
     },
   });

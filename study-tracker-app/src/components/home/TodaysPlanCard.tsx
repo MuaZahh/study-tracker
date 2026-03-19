@@ -177,7 +177,7 @@ const createStyles = (colors: ThemeColors) =>
 
     emptyText: {
       ...Typography.bodySmall,
-      color: colors.gray,
+      color: colors.secondaryText,
       textAlign: 'center',
       flex: 1,
       paddingVertical: sh(8),

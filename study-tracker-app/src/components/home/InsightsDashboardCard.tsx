@@ -44,7 +44,7 @@ export function InsightsDashboardCard({
       {/* Mini stats row */}
       <View style={styles.statsRow}>
         <View style={styles.statItem}>
-          <Fire size={ms(14)} color={colors.orange} />
+          <Fire size={ms(14)} color={colors.orange} weight="fill" />
           <Text style={styles.statValue}>{streak}</Text>
           <Text style={styles.statLabel}>streak</Text>
         </View>

@@ -14,6 +14,7 @@ interface RequestBody {
 interface FlashcardPair {
   front: string;
   back: string;
+  distractors?: string[];
 }
 
 // ── Constants ───────────────────────────────────────────────────────────────
@@ -59,12 +60,16 @@ Card format:
 - Each flashcard covers ONE atomic concept.
 - "front": a clear, specific question.
 - "back": a concise answer (1-3 sentences), based on the provided material.
+- "distractors": an array of exactly 3 plausible but WRONG answers to the "front" question. These must be:
+  - The same type/format as the correct "back" answer
+  - Related to the same topic (not random unrelated concepts)
+  - Clearly wrong to someone who knows the material, but plausible to someone guessing
 - Use the student's own terminology from the source.
 - Skip trivial or obvious information.
 
-Respond with ONLY a JSON array of {"front","back"} objects. No markdown, no explanation. If content is gibberish, respond with: []
+Respond with ONLY a JSON array of {"front","back","distractors"} objects. No markdown, no explanation. If content is gibberish, respond with: []
 
-Example: [{"front":"What is photosynthesis?","back":"The process by which plants convert sunlight, water, and CO2 into glucose and oxygen."}]`;
+Example: [{"front":"What is the powerhouse of the cell?","back":"Mitochondria","distractors":["Ribosome","Golgi apparatus","Endoplasmic reticulum"]}]`;
 
 function parseCardsFromResponse(text: string): FlashcardPair[] | null {
   // Try direct parse first
@@ -104,9 +109,21 @@ function validateCards(cards: unknown[]): FlashcardPair[] {
       (card as FlashcardPair).front.trim().length > 0 &&
       (card as FlashcardPair).back.trim().length > 0
     ) {
+      // Extract distractors if present and valid (array of 3 strings)
+      const raw = card as Record<string, unknown>;
+      let distractors: string[] | undefined;
+      if (
+        Array.isArray(raw.distractors) &&
+        raw.distractors.length === 3 &&
+        raw.distractors.every((d: unknown) => typeof d === "string" && (d as string).trim().length > 0)
+      ) {
+        distractors = (raw.distractors as string[]).map((d) => d.trim());
+      }
+
       validated.push({
         front: (card as FlashcardPair).front.trim(),
         back: (card as FlashcardPair).back.trim(),
+        ...(distractors ? { distractors } : {}),
       });
     }
   }

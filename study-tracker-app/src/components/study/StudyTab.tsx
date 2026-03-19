@@ -14,6 +14,7 @@ import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 import { Flashcard, Chapter } from '@/src/types/database';
+import { getLearnEligibleCards } from '@/src/lib/learnEngine';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -70,7 +71,8 @@ export function StudyTab({
   const masteredCount = useMemo(() => countByConfidence(flashcards, 2), [flashcards]);
 
   const totalCards = flashcards.length;
-  const learnEnabled = totalCards >= 4;
+  const learnEligibleCount = useMemo(() => getLearnEligibleCards(flashcards).length, [flashcards]);
+  const learnEnabled = learnEligibleCount > 0;
 
   // ── Navigation ──────────────────────────────────────────────────────────
 
@@ -196,8 +198,8 @@ export function StudyTab({
             <Text style={[styles.modeTitle, { color: colors.primaryText }]}>Learn</Text>
             <Text style={[styles.modeSubtitle, { color: colors.secondaryText }]}>
               {learnEnabled
-                ? 'Multiple choice quiz with spaced repetition'
-                : 'Need 4+ cards'}
+                ? `${learnEligibleCount} AI-generated ${learnEligibleCount === 1 ? 'card' : 'cards'} ready`
+                : 'Generate flashcards with AI to unlock'}
             </Text>
           </View>
           <CaretRight size={ms(16)} color={colors.secondaryText} />

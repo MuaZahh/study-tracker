@@ -16,9 +16,12 @@ interface PastPaperItemProps {
   onViewNotes?: (paper: PastPaper) => void;
 }
 
+const SCORE_THRESHOLD_HIGH = 80;
+const SCORE_THRESHOLD_MID = 50;
+
 function getScoreColor(score: number, colors: ThemeColors): string {
-  if (score >= 75) return colors.green;
-  if (score >= 50) return colors.orange;
+  if (score >= SCORE_THRESHOLD_HIGH) return colors.green;
+  if (score >= SCORE_THRESHOLD_MID) return colors.orange;
   return colors.red;
 }
 
@@ -182,7 +185,7 @@ const createStyles = (colors: ThemeColors) =>
     // Zone 1: Context
     overline: {
       ...Typography.overline,
-      color: colors.gray,
+      color: colors.secondaryText,
       marginBottom: Spacing.sm,
     },
 
@@ -198,9 +201,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
     },
     score: {
-      fontSize: ms(28, 0.3),
-      fontFamily: FontFamily.extraBold,
-      letterSpacing: -1,
+      ...Typography.h2,
     },
 
     // Zone 3: Chapters
@@ -219,7 +220,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.red,
     },
     chaptersText: {
-      ...Typography.bodySmall,
+      ...Typography.body,
       color: colors.secondaryText,
       lineHeight: ms(20, 0.3),
     },

@@ -10,7 +10,7 @@ import {
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Envelope, Lock, Eye, EyeSlash } from 'phosphor-react-native';
+import { Envelope, Lock, Eye, EyeSlash, Check, X } from 'phosphor-react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import GoogleLogo from '@/src/components/common/GoogleLogo';
 import { useAuth } from '@/src/components/common/AuthContext';
@@ -48,8 +48,12 @@ export default function SignInScreen() {
   const lastSignInTime = useRef<number>(0);
   const lastGoogleSignInTime = useRef<number>(0);
 
+  const [submitted, setSubmitted] = useState(false);
   const isValidEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
-  const emailError = emailTouched && email.length > 0 && !isValidEmail(email);
+  const emailValid = emailTouched && isValidEmail(email);
+  const emailInvalid = submitted && !isValidEmail(email);
+  const passwordValid = password.length >= 8;
+  const passwordInvalid = submitted && !passwordValid;
 
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
@@ -86,10 +90,8 @@ export default function SignInScreen() {
   const handleSignIn = async () => {
     if (Date.now() - lastSignInTime.current < 2000) return;
     lastSignInTime.current = Date.now();
-    if (!email.trim() || !password.trim()) {
-      alert('Error', 'Please fill in all fields.');
-      return;
-    }
+    setSubmitted(true);
+    if (!isValidEmail(email) || !passwordValid) return;
     setLoading(true);
     try {
       await signIn(email.trim(), password);
@@ -120,13 +122,14 @@ export default function SignInScreen() {
             <Text style={styles.label}>EMAIL</Text>
             <View style={[
               styles.inputWrapper,
-              emailError && styles.inputWrapperError,
-              focusedField === 'email' && !emailError && styles.inputWrapperFocused,
+              focusedField === 'email' && styles.inputWrapperFocused,
+              emailValid && styles.inputWrapperValid,
+              emailInvalid && styles.inputWrapperError,
             ]}>
-              <Envelope size={18} color={emailError ? colors.red : colors.secondaryText} />
+              <Envelope size={18} color={emailInvalid ? colors.red : colors.secondaryText} />
               <TextInput
                 value={email}
-                onChangeText={setEmail}
+                onChangeText={(v) => { setEmail(v); setSubmitted(false); }}
                 onFocus={() => setFocusedField('email')}
                 onBlur={() => { setFocusedField(null); setEmailTouched(true); }}
                 placeholder="you@example.com"
@@ -134,13 +137,13 @@ export default function SignInScreen() {
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
+                maxLength={320}
                 style={styles.input}
                 testID="sign-in.input.email"
               />
+              {emailValid && <Check size={18} color={colors.green} weight="bold" />}
+              {emailInvalid && <X size={18} color={colors.red} weight="bold" />}
             </View>
-            {emailError && (
-              <Text style={styles.errorHint}>Please enter a valid email address.</Text>
-            )}
           </View>
 
           <View style={styles.inputGroup}>
@@ -148,11 +151,13 @@ export default function SignInScreen() {
             <View style={[
               styles.inputWrapper,
               focusedField === 'password' && styles.inputWrapperFocused,
+              passwordValid && styles.inputWrapperValid,
+              passwordInvalid && styles.inputWrapperError,
             ]}>
-              <Lock size={18} color={colors.secondaryText} />
+              <Lock size={18} color={passwordInvalid ? colors.red : colors.secondaryText} />
               <TextInput
                 value={password}
-                onChangeText={setPassword}
+                onChangeText={(v) => { setPassword(v); setSubmitted(false); }}
                 onFocus={() => setFocusedField('password')}
                 onBlur={() => setFocusedField(null)}
                 placeholder="Enter your password"
@@ -160,9 +165,12 @@ export default function SignInScreen() {
                 secureTextEntry={!showPassword}
                 autoCorrect={false}
                 autoCapitalize="none"
+                maxLength={128}
                 style={styles.input}
                 testID="sign-in.input.password"
               />
+              {passwordValid && <Check size={18} color={colors.green} weight="bold" />}
+              {passwordInvalid && <X size={18} color={colors.red} weight="bold" />}
               <TouchableOpacity
                 onPress={() => setShowPassword(!showPassword)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -250,8 +258,9 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.offWhite,
     },
     scrollContent: {
+      flexGrow: 1,
+      justifyContent: 'center',
       paddingHorizontal: Spacing.lg,
-      paddingTop: Spacing.xl + Spacing.md,
       paddingBottom: Spacing.lg,
     },
     brand: {
@@ -293,24 +302,23 @@ const createStyles = (colors: ThemeColors) =>
       borderWidth: 1.5,
       borderColor: 'transparent',
     },
-    inputWrapperError: {
-      borderWidth: 1.5,
-      borderColor: colors.red,
-    },
     inputWrapperFocused: {
       borderWidth: 1.5,
       borderColor: colors.accent + '4D',
+    },
+    inputWrapperValid: {
+      borderWidth: 1.5,
+      borderColor: colors.green + '4D',
+    },
+    inputWrapperError: {
+      borderWidth: 1.5,
+      borderColor: colors.red + '4D',
     },
     input: {
       flex: 1,
       paddingVertical: Spacing.md,
       ...Typography.body,
       color: colors.primaryText,
-    },
-    errorHint: {
-      ...Typography.captionSmall,
-      color: colors.red,
-      marginTop: 6,
     },
     forgotRow: {
       alignSelf: 'flex-end',
@@ -329,7 +337,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     button: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.full,
+      borderRadius: BorderRadius.md,
       paddingVertical: Spacing.md + 2,
       alignItems: 'center',
       justifyContent: 'center',
@@ -362,7 +370,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       gap: Spacing.sm,
       backgroundColor: colors.card2,
-      borderRadius: BorderRadius.full,
+      borderRadius: BorderRadius.md,
       paddingVertical: Spacing.md + 2,
     },
     googleButtonText: {

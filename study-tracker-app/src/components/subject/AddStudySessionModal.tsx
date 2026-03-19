@@ -143,7 +143,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.sm,
     },
     submitButtonDisabled: {
-      opacity: 0.3,
+      opacity: 0.4,
     },
     submitButtonText: {
       ...Typography.button,

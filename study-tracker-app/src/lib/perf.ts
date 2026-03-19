@@ -57,7 +57,7 @@ export const perf = {
     };
     _entries.push(entry);
     if (_entries.length > MAX_ENTRIES) _entries = _entries.slice(-MAX_ENTRIES);
-    console.log(`[perf] ${label}: ${durationMs}ms`);
+    if (__DEV__) console.log(`[perf] ${label}: ${durationMs}ms`);
     _notify();
   },
 
@@ -72,7 +72,7 @@ export const perf = {
     };
     _entries.push(entry);
     if (_entries.length > MAX_ENTRIES) _entries = _entries.slice(-MAX_ENTRIES);
-    console.log(`[perf] ${label}${detail ? ': ' + detail : ''}`);
+    if (__DEV__) console.log(`[perf] ${label}${detail ? ': ' + detail : ''}`);
     _notify();
   },
 

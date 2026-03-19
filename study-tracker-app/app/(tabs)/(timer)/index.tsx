@@ -1,18 +1,19 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  FlatList, AppState,
+  View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView,
+  FlatList, AppState, Modal,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Circle as SvgCircle, Path } from 'react-native-svg';
-import {Play, Pause, Square, SkipForward, CaretRight, BookOpen, Clock, MagnifyingGlass} from 'phosphor-react-native';
+import {Play, Pause, Square, SkipForward, CaretRight, BookOpen, Clock, MagnifyingGlass, FloppyDisk, Trash} from 'phosphor-react-native';
 import { ScreenBackground } from '@/src/components/common/ScreenBackground';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { FontFamily, ThemeColors, Shadows, BorderRadius, Typography, Spacing } from '@/src/constants/theme';
-import { sw, sh, ms } from '@/src/constants/responsive';
+import { useFAB } from '@/src/components/common/FABContext';
+import { FontFamily, ThemeColors, BorderRadius, Typography, Spacing } from '@/src/constants/theme';
+import { sw, sh, ms, SCREEN_HEIGHT } from '@/src/constants/responsive';
 import { resolveSubjectAccent } from '@/src/constants/subjectColors';
 import { resolveIcon } from '@/src/constants/icons';
 import { cacheSet, cacheGet } from '@/src/lib/dataCache';
@@ -82,8 +83,8 @@ function formatRelativeDate(dateStr: string): string {
 export default function TimerScreen() {
   const { subjects } = useSubjects();
   const { colors } = useTheme();
+  const { setTabBarHidden } = useFAB();
   const insets = useSafeAreaInsets();
-  // useBoot removed — no longer calling reboot() after timer save
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Setup state
@@ -108,8 +109,40 @@ export default function TimerScreen() {
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const backgroundTimeRef = useRef<number>(0);
 
+  // Save dialog state
+  interface PendingSession {
+    subjectId: string;
+    subjectName: string;
+    iconName: string;
+    colorEntry: { accent: string };
+    timerMode: TimerMode;
+    startedAt: string;
+    duration: number;
+  }
+  const [saveDialogVisible, setSaveDialogVisible] = useState(false);
+  const [saveDialogName, setSaveDialogName] = useState('');
+  const pendingSessionRef = useRef<PendingSession | null>(null);
+
   // Recent sessions
-  const [recentSessions, setRecentSessions] = useState<(TimerSession & { subjectName: string; iconName: string; iconColor: string; iconBg: string })[]>([]);
+  const [recentSessions, setRecentSessions] = useState<(TimerSession & { subjectName: string; iconName: string; iconColor: string; iconBg: string })[]>(() => {
+    const cached = cacheGet<any>('recentTimerSessions', 60000);
+    const real = cached?.data ?? [];
+    // TODO: REMOVE — mock data for testing scroll
+    const mockSessions = Array.from({ length: 10 }, (_, i) => ({
+      id: `mock-${i}`,
+      subject_id: 'mock',
+      name: `Study Session ${i + 1}`,
+      duration_seconds: (i + 1) * 600,
+      mode: 'countdown' as const,
+      started_at: new Date(Date.now() - (i + 1) * 86400000).toISOString(),
+      created_at: new Date(Date.now() - (i + 1) * 86400000).toISOString(),
+      subjectName: ['Physics', 'Mathematics', 'Biology', 'Chemistry', 'English'][i % 5],
+      iconName: 'BookOpen',
+      iconColor: '#10B981',
+      iconBg: '#10B9811A',
+    }));
+    return [...real, ...mockSessions];
+  });
   const [recentModalVisible, setRecentModalVisible] = useState(false);
   const [recentSearch, setRecentSearch] = useState('');
 
@@ -161,6 +194,12 @@ export default function TimerScreen() {
       }
     }, [phase, loadRecentSessions])
   );
+
+  // Hide tab bar while timer is actively running, show when paused/idle
+  useEffect(() => {
+    setTabBarHidden(running);
+    return () => { setTabBarHidden(false); };
+  }, [running, setTabBarHidden]);
 
   // Handle app background/foreground for timer accuracy
   useEffect(() => {
@@ -226,7 +265,8 @@ export default function TimerScreen() {
     startedAtRef.current = null;
   }, []);
 
-  const saveSession = useCallback(async () => {
+  // Prompt user to name & save (or discard) the session
+  const promptSaveSession = useCallback(() => {
     const wallDuration = startedAtRef.current
       ? Math.floor((Date.now() - new Date(startedAtRef.current).getTime()) / 1000)
       : 0;
@@ -234,19 +274,31 @@ export default function TimerScreen() {
       resetTimer();
       return;
     }
-    // Capture values before resetting
-    const subjectId = selectedSubject.id;
-    const subjectName = selectedSubject.name;
-    const iconName = selectedSubject.icon_name;
-    const colorEntry = resolveSubjectAccent(selectedSubject);
-    const title = sessionTitle;
     const timerMode = mode;
-    const startedAt = startedAtRef.current;
     const duration = timerMode === 'stopwatch'
       ? Math.max(elapsed, wallDuration)
       : Math.max(totalFocusTime, wallDuration);
 
-    // Optimistically add to recent list so it shows immediately
+    pendingSessionRef.current = {
+      subjectId: selectedSubject.id,
+      subjectName: selectedSubject.name,
+      iconName: selectedSubject.icon_name,
+      colorEntry: resolveSubjectAccent(selectedSubject),
+      timerMode: mode,
+      startedAt: startedAtRef.current,
+      duration,
+    };
+    setSaveDialogName('');
+    setSaveDialogVisible(true);
+  }, [selectedSubject, mode, elapsed, totalFocusTime, resetTimer]);
+
+  const confirmSaveSession = useCallback(async () => {
+    const pending = pendingSessionRef.current;
+    if (!pending) return;
+    const title = saveDialogName.trim();
+    const { subjectId, subjectName, iconName, colorEntry, timerMode, startedAt, duration } = pending;
+
+    // Optimistically add to recent list
     const optimisticSession = {
       id: `temp-${Date.now()}`,
       subject_id: subjectId,
@@ -262,23 +314,21 @@ export default function TimerScreen() {
     };
     setRecentSessions((prev) => {
       const next = [optimisticSession, ...prev].slice(0, 3);
-      // Also update cache so useFocusEffect (which fires when phase → idle)
-      // reads the optimistic data instead of overwriting with stale cache
       cacheSet('recentTimerSessions', next);
       return next;
     });
 
-    // Reset UI immediately so user isn't blocked
+    // Close dialog & reset
+    setSaveDialogVisible(false);
+    pendingSessionRef.current = null;
     resetTimer();
 
-    // Save to DB and refresh in background
+    // Save to DB in background
     try {
       await db.createTimerSession(subjectId, title, duration, timerMode === 'pomodoro' ? 'countdown' : 'stopwatch', startedAt);
-      // Update timerHours cache (total all-time hours for subject cards)
       const cached = cacheGet<number>(`timerHours:${subjectId}`);
       const currentHours = cached ? cached.data : 0;
       cacheSet(`timerHours:${subjectId}`, currentHours + duration / 3600, { notify: true });
-      // Update timerSessions cache so weekly study time recomputes on reboot
       const cachedSessions = cacheGet<TimerSession[]>(`timerSessions:${subjectId}`);
       if (cachedSessions) {
         const newSession: TimerSession = {
@@ -292,19 +342,24 @@ export default function TimerScreen() {
         };
         cacheSet(`timerSessions:${subjectId}`, [newSession, ...cachedSessions.data]);
       }
-      // Notify home screen to rebuild weekly stats immediately
       cacheSet('homeDirty', true, { notify: true });
     } catch (e) {
       console.error('[TIMER] saveSession ERROR:', e);
     }
-  }, [selectedSubject, sessionTitle, mode, elapsed, totalFocusTime, resetTimer]);
+  }, [saveDialogName, resetTimer]);
+
+  const discardSession = useCallback(() => {
+    setSaveDialogVisible(false);
+    pendingSessionRef.current = null;
+    resetTimer();
+  }, [resetTimer]);
 
   const handlePhaseComplete = useCallback(() => {
     setRunning(false);
     notifyPhaseComplete();
     if (phase === 'focus') {
       if (currentSession >= totalSessions) {
-        saveSession();
+        promptSaveSession();
         return;
       }
       setPhase('break');
@@ -316,7 +371,7 @@ export default function TimerScreen() {
       setTimeLeft(focusMinutes * 60);
       setRunning(true);
     }
-  }, [phase, currentSession, totalSessions, focusMinutes, breakMinutes, saveSession]);
+  }, [phase, currentSession, totalSessions, focusMinutes, breakMinutes, promptSaveSession]);
 
   const handleStart = useCallback(() => {
     if (!selectedSubject) return;
@@ -338,12 +393,10 @@ export default function TimerScreen() {
   }, []);
 
   const handleStop = useCallback(() => {
-    console.log('[TIMER] handleStop called');
     setRunning(false);
     notifyPhaseComplete();
-    console.log('[TIMER] calling saveSession...');
-    saveSession();
-  }, [saveSession]);
+    promptSaveSession();
+  }, [promptSaveSession]);
 
   const handleSkipBreak = useCallback(() => {
     setCurrentSession((p) => p + 1);
@@ -352,15 +405,6 @@ export default function TimerScreen() {
     setRunning(true);
   }, [focusMinutes]);
 
-  const filteredRecentSessions = useMemo(() => {
-    if (!recentSearch.trim()) return recentSessions;
-    const query = recentSearch.trim().toLowerCase();
-    return recentSessions.filter(
-      (s) =>
-        s.subjectName.toLowerCase().includes(query) ||
-        (s.name && s.name.toLowerCase().includes(query))
-    );
-  }, [recentSessions, recentSearch]);
 
   const isActive = phase !== 'idle';
 
@@ -388,11 +432,16 @@ export default function TimerScreen() {
   const displaySeconds = mode === 'stopwatch' ? elapsed : timeLeft;
   const { mm, ss } = formatTime(mode === 'pomodoro' && phase === 'idle' ? focusMinutes * 60 : displaySeconds);
 
+  // Filtered recent sessions for search in BottomSheet
+  const filteredRecentSessions = recentSessions.filter((s) =>
+    s.name.toLowerCase().includes(recentSearch.toLowerCase())
+  );
+
   // ── ACTIVE / FOCUS VIEW ─────────────────────────────────────────────────
   if (isActive) {
     return (
       <ScreenBackground>
-        <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={[styles.container, { paddingTop: insets.top }]}>
           <View style={styles.focusScreen}>
             {/* Minimal top bar — subject pill + title */}
             <View style={styles.focusHeader}>
@@ -478,22 +527,77 @@ export default function TimerScreen() {
                 )}
               </TouchableOpacity>
               <TouchableOpacity
-                style={[
-                  styles.btnPlayLarge,
-                  running && { backgroundColor: phase === 'break' ? '#60A5FA' : colors.red },
-                ]}
+                style={styles.btnPlayLarge}
                 onPress={handlePauseResume}
                 activeOpacity={0.8}
               >
                 {running ? (
-                  <Pause size={28} color="#FFFFFF" weight="fill" />
+                  <Pause size={28} color={colors.accentText} weight="fill" />
                 ) : (
                   <Play size={28} color={colors.accentText} weight="fill" />
                 )}
               </TouchableOpacity>
             </View>
           </View>
-        </SafeAreaView>
+
+          {/* Save Session Dialog */}
+          <Modal visible={saveDialogVisible} transparent animationType="fade" statusBarTranslucent>
+            <View style={styles.saveOverlay}>
+              <View style={styles.saveDialogCard}>
+                <Text style={styles.saveDialogTitle}>Save Session</Text>
+                {pendingSessionRef.current && (
+                  <View style={styles.saveSummary}>
+                    <View style={styles.saveSummaryRow}>
+                      <Text style={styles.saveSummaryLabel}>Subject</Text>
+                      <Text style={styles.saveSummaryValue}>{pendingSessionRef.current.subjectName}</Text>
+                    </View>
+                    <View style={styles.saveSummaryRow}>
+                      <Text style={styles.saveSummaryLabel}>Duration</Text>
+                      <Text style={styles.saveSummaryValue}>{formatDuration(pendingSessionRef.current.duration)}</Text>
+                    </View>
+                    <View style={styles.saveSummaryRow}>
+                      <Text style={styles.saveSummaryLabel}>Mode</Text>
+                      <Text style={styles.saveSummaryValue}>
+                        {pendingSessionRef.current.timerMode === 'pomodoro' ? 'Pomodoro' : 'Stopwatch'}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+                <View style={styles.saveInputWrap}>
+                  <TextInput
+                    style={styles.saveInput}
+                    placeholder="Session name (optional)"
+                    placeholderTextColor={colors.secondaryText}
+                    maxLength={50}
+                    value={saveDialogName}
+                    onChangeText={setSaveDialogName}
+                    autoFocus
+                    returnKeyType="done"
+                    onSubmitEditing={confirmSaveSession}
+                  />
+                </View>
+                <View style={styles.saveActions}>
+                  <TouchableOpacity
+                    style={styles.saveDiscardBtn}
+                    onPress={discardSession}
+                    activeOpacity={0.7}
+                  >
+                    <Trash size={16} color={colors.red} />
+                    <Text style={styles.saveDiscardText}>Discard</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.saveSaveBtn}
+                    onPress={confirmSaveSession}
+                    activeOpacity={0.8}
+                  >
+                    <FloppyDisk size={16} color={colors.accentText} />
+                    <Text style={styles.saveSaveText}>Save Session</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
+        </View>
       </ScreenBackground>
     );
   }
@@ -501,8 +605,8 @@ export default function TimerScreen() {
   // ── SETUP VIEW ──────────────────────────────────────────────────────────
   return (
     <ScreenBackground>
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.scrollContent}>
+      <View style={[styles.container, { paddingTop: insets.top }]}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} bounces={false}>
           <Text style={styles.screenTitle}>Timer</Text>
 
           {/* Subject selector */}
@@ -532,17 +636,6 @@ export default function TimerScreen() {
             <CaretRight size={16} color={colors.grayDark} />
           </TouchableOpacity>
 
-          {/* Title input */}
-          <View style={styles.inputCard}>
-            <TextInput
-              style={styles.inputField}
-              placeholder="What are you studying? (optional)"
-              placeholderTextColor={colors.gray}
-              value={sessionTitle}
-              onChangeText={setSessionTitle}
-            />
-          </View>
-
           {/* Mode toggle */}
           <View style={styles.modeToggle}>
             <TouchableOpacity
@@ -565,21 +658,23 @@ export default function TimerScreen() {
 
           {/* Pomodoro settings */}
           {mode === 'pomodoro' && (
-            <View style={styles.pomoSettings}>
-              <PomoSettingCard
-                label="FOCUS" value={focusMinutes} unit="m"
+            <View style={styles.pomoSettingsCard}>
+              <PomoSettingRow
+                label="Focus" description="Time spent studying" value={focusMinutes} unit="min"
                 onInc={() => setFocusMinutes((p) => Math.min(60, p + 5))}
                 onDec={() => setFocusMinutes((p) => Math.max(5, p - 5))}
                 colors={colors}
               />
-              <PomoSettingCard
-                label="BREAK" value={breakMinutes} unit="m"
+              <View style={styles.pomoSettingsDivider} />
+              <PomoSettingRow
+                label="Break" description="Rest between sessions" value={breakMinutes} unit="min"
                 onInc={() => setBreakMinutes((p) => Math.min(30, p + 1))}
                 onDec={() => setBreakMinutes((p) => Math.max(1, p - 1))}
                 colors={colors}
               />
-              <PomoSettingCard
-                label="SESSIONS" value={totalSessions}
+              <View style={styles.pomoSettingsDivider} />
+              <PomoSettingRow
+                label="Sessions" description="Focus rounds to complete" value={totalSessions}
                 onInc={() => setTotalSessions((p) => Math.min(8, p + 1))}
                 onDec={() => setTotalSessions((p) => Math.max(1, p - 1))}
                 colors={colors}
@@ -594,62 +689,103 @@ export default function TimerScreen() {
             activeOpacity={0.8}
             disabled={!selectedSubject}
           >
-            <Play size={20} color={selectedSubject ? colors.accentText : colors.gray} weight="fill" />
-            <Text style={[styles.startBtnText, !selectedSubject && styles.startBtnTextDisabled]}>
+            <Play size={20} color={colors.accentText} weight="fill" />
+            <Text style={styles.startBtnText}>
               Start {mode === 'pomodoro' ? 'Focus' : 'Timer'}
             </Text>
           </TouchableOpacity>
 
-          {/* Recent sessions row — opens modal */}
+          {/* Recent Timers — data pre-loaded during boot */}
           {recentSessions.length > 0 && (
             <TouchableOpacity
               style={styles.recentRow}
-              onPress={() => { setRecentSearch(''); setRecentModalVisible(true); }}
+              onPress={() => {
+                setRecentSearch('');
+                setRecentModalVisible(true);
+              }}
               activeOpacity={0.7}
             >
-              <Clock size={18} color={colors.offWhite} />
-              <Text style={styles.recentRowText}>Recent Sessions</Text>
-              <View style={styles.recentRowRight}>
-                <View style={styles.recentBadge}>
-                  <Text style={styles.recentBadgeText}>{recentSessions.length}</Text>
-                </View>
-                <CaretRight size={16} color={colors.offWhite} />
-              </View>
+              <Clock size={16} color={colors.secondaryText} />
+              <Text style={styles.recentRowText}>Recent Timers</Text>
+              <CaretRight size={16} color={colors.secondaryText} />
             </TouchableOpacity>
           )}
 
-        </View>
+          {/* Bottom spacer for tab bar */}
+          <View style={{ height: sh(120) }} />
+        </ScrollView>
 
-        {/* Recent Sessions Modal */}
+        {/* Subject Picker Modal */}
         <BottomSheet
-          visible={recentModalVisible}
-          onClose={() => setRecentModalVisible(false)}
-          paddingBottom={0}
+          visible={pickerVisible}
+          onClose={() => setPickerVisible(false)}
+          paddingBottom={insets.bottom + Spacing.xs}
         >
-          <Text style={styles.sheetTitle}>Recent Sessions</Text>
-
-          {/* Search bar */}
-          <View style={styles.recentSearchWrap}>
-            <MagnifyingGlass size={16} color={colors.gray} />
-            <TextInput
-              style={styles.recentSearchInput}
-              placeholder="Search sessions..."
-              placeholderTextColor={colors.gray}
-              value={recentSearch}
-              onChangeText={setRecentSearch}
-              autoCorrect={false}
-            />
-          </View>
-
+          <Text style={styles.sheetTitle}>Select Subject</Text>
           <FlatList
-            data={filteredRecentSessions}
+            data={subjects}
             keyExtractor={(item) => item.id}
             bounces={false}
             overScrollMode="never"
+            renderItem={({ item }) => {
+              const colorEntry = resolveSubjectAccent(item);
+              const Icon = resolveIcon(item.icon_name);
+              const isSelected = selectedSubject?.id === item.id;
+              return (
+                <TouchableOpacity
+                  style={[styles.sheetItem, isSelected && styles.sheetItemSelected]}
+                  onPress={() => {
+                    setSelectedSubject(item);
+                    setPickerVisible(false);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <View style={[styles.sheetItemIcon, { backgroundColor: colorEntry.accent + '1A' }]}>
+                    {Icon && <Icon size={18} color={colorEntry.accent} />}
+                  </View>
+                  <Text style={styles.sheetItemName}>{item.name}</Text>
+                  {isSelected && (
+                    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                      <Path d="M20 6L9 17L4 12" stroke={colors.green} strokeLinecap="round" strokeLinejoin="round" />
+                    </Svg>
+                  )}
+                </TouchableOpacity>
+              );
+            }}
+          />
+        </BottomSheet>
+
+        {/* Recent Timers Modal */}
+        <BottomSheet
+          visible={recentModalVisible}
+          onClose={() => setRecentModalVisible(false)}
+          paddingBottom={insets.bottom + Spacing.xs}
+        >
+          <Text style={styles.sheetTitle}>Recent Timers</Text>
+          <View style={styles.recentSearchWrap}>
+            <MagnifyingGlass size={16} color={colors.secondaryText} />
+            <TextInput
+              style={styles.recentSearchInput}
+              placeholder="Search by session name..."
+              placeholderTextColor={colors.secondaryText}
+              value={recentSearch}
+              onChangeText={setRecentSearch}
+            />
+          </View>
+          <FlatList
+            data={filteredRecentSessions}
+            keyExtractor={(item) => item.id}
+            style={{ maxHeight: SCREEN_HEIGHT * 0.45 }}
+            nestedScrollEnabled
+            bounces={false}
+            overScrollMode="never"
             showsVerticalScrollIndicator={false}
-            style={styles.recentModalList}
-            contentContainerStyle={styles.recentModalListContent}
-            keyboardShouldPersistTaps="handled"
+            ListEmptyComponent={
+              <View style={styles.recentEmpty}>
+                <Text style={styles.recentEmptyTitle}>No results</Text>
+                <Text style={styles.recentEmptySub}>Try a different search term</Text>
+              </View>
+            }
             renderItem={({ item: session }) => {
               const SessionIcon = resolveIcon(session.iconName);
               return (
@@ -681,94 +817,53 @@ export default function TimerScreen() {
                 </View>
               );
             }}
-            ListEmptyComponent={
-              <View style={styles.recentEmpty}>
-                <Text style={styles.recentEmptyTitle}>No sessions found</Text>
-                <Text style={styles.recentEmptySub}>Try a different search term</Text>
-              </View>
-            }
           />
         </BottomSheet>
-
-        {/* Subject Picker Modal */}
-        <BottomSheet
-          visible={pickerVisible}
-          onClose={() => setPickerVisible(false)}
-          paddingBottom={Math.max(sh(40), insets.bottom + sh(16))}
-        >
-          <Text style={styles.sheetTitle}>Select Subject</Text>
-          <FlatList
-            data={subjects}
-            keyExtractor={(item) => item.id}
-            style={{ maxHeight: 350 }}
-            bounces={false}
-            overScrollMode="never"
-            renderItem={({ item }) => {
-              const colorEntry = resolveSubjectAccent(item);
-              const Icon = resolveIcon(item.icon_name);
-              const isSelected = selectedSubject?.id === item.id;
-              return (
-                <TouchableOpacity
-                  style={[styles.sheetItem, isSelected && styles.sheetItemSelected]}
-                  onPress={() => {
-                    setSelectedSubject(item);
-                    setPickerVisible(false);
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <View style={[styles.sheetItemIcon, { backgroundColor: colorEntry.accent + '1A' }]}>
-                    {Icon && <Icon size={18} color={colorEntry.accent} />}
-                  </View>
-                  <Text style={styles.sheetItemName}>{item.name}</Text>
-                  {isSelected && (
-                    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                      <Path d="M20 6L9 17L4 12" stroke={colors.green} strokeLinecap="round" strokeLinejoin="round" />
-                    </Svg>
-                  )}
-                </TouchableOpacity>
-              );
-            }}
-          />
-        </BottomSheet>
-      </SafeAreaView>
+      </View>
     </ScreenBackground>
   );
 }
 
-// ── Pomodoro Setting Card ───────────────────────────────────────────────────
-function PomoSettingCard({ label, value, unit, onInc, onDec, colors }: {
-  label: string; value: number; unit?: string;
+// ── Pomodoro Setting Row ────────────────────────────────────────────────────
+function PomoSettingRow({ label, description, value, unit, onInc, onDec, colors }: {
+  label: string; description: string; value: number; unit?: string;
   onInc: () => void; onDec: () => void; colors: ThemeColors;
 }) {
   return (
     <View style={{
-      flex: 1, backgroundColor: colors.card, borderRadius: BorderRadius.md,
-      padding: sw(10), alignItems: 'center', ...Shadows.card,
+      flexDirection: 'row', alignItems: 'center',
+      paddingVertical: sh(14), paddingHorizontal: sw(4),
     }}>
-      <Text style={{
-        ...Typography.overline, color: colors.grayDark,
-      }}>{label}</Text>
-      <Text style={{ ...Typography.h3, color: colors.primaryText, marginTop: 2 }}>
-        {value}{unit && <Text style={{ ...Typography.bodySmall, color: colors.gray }}>{unit}</Text>}
-      </Text>
-      <View style={{ flexDirection: 'row', gap: sw(14), marginTop: sh(6) }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ ...Typography.bodyLead, color: colors.primaryText }}>{label}</Text>
+        <Text style={{ ...Typography.captionSmall, color: colors.grayDark, marginTop: sh(2) }}>{description}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: sw(12) }}>
         <TouchableOpacity
           onPress={onDec}
+          activeOpacity={0.6}
           style={{
-            width: ms(24, 0.3), height: ms(24, 0.3), borderRadius: ms(12, 0.3), backgroundColor: colors.card2,
-            alignItems: 'center', justifyContent: 'center',
+            width: ms(36, 0.3), height: ms(36, 0.3), borderRadius: ms(18, 0.3),
+            backgroundColor: colors.card2, alignItems: 'center', justifyContent: 'center',
           }}
         >
-          <Text style={{ ...Typography.bodyLead, color: colors.gray }}>-</Text>
+          <Text style={{ ...Typography.h3, color: colors.gray, marginTop: -1 }}>−</Text>
         </TouchableOpacity>
+        <Text style={{
+          ...Typography.h3, color: colors.primaryText,
+          minWidth: sw(52), textAlign: 'center', fontVariant: ['tabular-nums'] as any,
+        }}>
+          {value}{unit ? <Text style={{ ...Typography.bodySmall, color: colors.gray }}> {unit}</Text> : null}
+        </Text>
         <TouchableOpacity
           onPress={onInc}
+          activeOpacity={0.6}
           style={{
-            width: ms(24, 0.3), height: ms(24, 0.3), borderRadius: ms(12, 0.3), backgroundColor: colors.card2,
-            alignItems: 'center', justifyContent: 'center',
+            width: ms(36, 0.3), height: ms(36, 0.3), borderRadius: ms(18, 0.3),
+            backgroundColor: colors.card2, alignItems: 'center', justifyContent: 'center',
           }}
         >
-          <Text style={{ ...Typography.bodyLead, color: colors.gray }}>+</Text>
+          <Text style={{ ...Typography.h3, color: colors.gray, marginTop: -1 }}>+</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -790,8 +885,8 @@ const createStyles = (colors: ThemeColors) =>
     // ── Setup view ────────────────────────────────────────────────────────
 
     selectorCard: {
-      backgroundColor: colors.card2,
-      borderRadius: BorderRadius.md,
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.lg,
       paddingHorizontal: Spacing.md,
       paddingVertical: Spacing.md,
       flexDirection: 'row',
@@ -805,14 +900,14 @@ const createStyles = (colors: ThemeColors) =>
     },
     selectorText: { flex: 1, minWidth: 0 },
     selectorLabel: {
-      ...Typography.overline, color: colors.grayDark, fontSize: ms(9, 0.3),
+      ...Typography.overline, color: colors.secondaryText, fontSize: ms(9, 0.3),
     },
     selectorName: { ...Typography.bodyBold, color: colors.primaryText },
     selectorPlaceholder: { ...Typography.body, color: colors.gray },
 
     inputCard: {
       backgroundColor: colors.card2,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.lg,
       paddingHorizontal: Spacing.md,
       marginBottom: sh(16),
     },
@@ -823,26 +918,35 @@ const createStyles = (colors: ThemeColors) =>
     },
 
     modeToggle: {
-      backgroundColor: colors.card,
+      backgroundColor: colors.card2,
       borderRadius: BorderRadius.lg,
-      padding: sw(5),
+      padding: sw(0),
       flexDirection: 'row',
       marginBottom: sh(16),
-      ...Shadows.card,
     },
     modeOption: {
       flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
       gap: sw(8), paddingVertical: sh(10), borderRadius: BorderRadius.md,
     },
-    modeOptionActive: { backgroundColor: colors.card2 },
-    modeText: { ...Typography.bodySmallBold, color: colors.gray },
-    modeTextActive: { color: colors.primaryText },
+    modeOptionActive: { backgroundColor: colors.card },
+    modeText: { ...Typography.body, color: colors.secondaryText },
+    modeTextActive: { fontFamily: FontFamily.semiBold, color: colors.primaryText },
 
-    pomoSettings: { flexDirection: 'row', gap: sw(8), marginBottom: sh(16) },
+    pomoSettingsCard: {
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.lg,
+      paddingHorizontal: Spacing.md,
+      marginBottom: sh(16),
+    },
+    pomoSettingsDivider: {
+      height: 1,
+      backgroundColor: colors.border,
+      marginHorizontal: sw(4),
+    },
 
     startBtn: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.lg,
+      borderRadius: BorderRadius.md,
       paddingVertical: sh(16),
       flexDirection: 'row',
       alignItems: 'center',
@@ -851,13 +955,10 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: sh(8),
     },
     startBtnDisabled: {
-      backgroundColor: colors.card2,
+      opacity: 0.4,
     },
     startBtnText: {
       ...Typography.button, color: colors.accentText,
-    },
-    startBtnTextDisabled: {
-      color: colors.gray,
     },
 
     // ── Focus view (active timer) ─────────────────────────────────────────
@@ -905,7 +1006,7 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.display, fontVariant: ['tabular-nums'] as any,
     },
     timerLabel: {
-      ...Typography.overline, color: colors.grayDark, marginTop: sh(4),
+      ...Typography.overline, color: colors.secondaryText, marginTop: sh(4),
     },
 
     focusDotsArea: {
@@ -930,61 +1031,46 @@ const createStyles = (colors: ThemeColors) =>
     },
     btnSecondary: {
       width: ms(48, 0.3), height: ms(48, 0.3), borderRadius: ms(24, 0.3),
-      backgroundColor: colors.card2, alignItems: 'center', justifyContent: 'center',
+      backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center',
     },
 
     // ── Recent row (opens modal) ──────────────────────────────────────────
 
     recentRow: {
-      backgroundColor: colors.accent,
+      backgroundColor: colors.card,
       borderRadius: BorderRadius.lg,
-      padding: sw(14),
+      paddingHorizontal: Spacing.md,
+      paddingVertical: Spacing.md,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: sw(12),
-      marginTop: sh(8),
+      gap: Spacing.smd,
+      marginTop: sh(24),
     },
     recentRowText: {
-      ...Typography.bodyBold, color: colors.offWhite, flex: 1,
-    },
-    recentRowRight: {
-      flexDirection: 'row', alignItems: 'center', gap: sw(8),
-    },
-    recentBadge: {
-      backgroundColor: 'rgba(0,0,0,0.1)',
-      borderRadius: BorderRadius.full,
-      paddingHorizontal: sw(8),
-      paddingVertical: sh(2),
-    },
-    recentBadgeText: {
-      ...Typography.captionSmall,
-      fontFamily: FontFamily.medium,
-      color: 'rgba(0,0,0,0.5)',
+      ...Typography.h3,
+      color: colors.primaryText,
+      flex: 1,
     },
 
-    // ── Recent modal items ──────────────────────────────────────────────────
+    // ── Recent sessions (in BottomSheet) ──────────────────────────────────
 
     recentSearchWrap: {
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.lg,
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.card2,
-      borderRadius: BorderRadius.md,
-      paddingHorizontal: sw(12),
-      paddingVertical: sh(10),
-      marginBottom: sh(12),
-      gap: sw(8),
+      gap: Spacing.sm,
+      paddingHorizontal: Spacing.md,
+      marginBottom: Spacing.md,
     },
     recentSearchInput: {
-      ...Typography.bodySmall, color: colors.primaryText, flex: 1, padding: 0,
-    },
-    recentModalList: {
-      maxHeight: sh(500),
-    },
-    recentModalListContent: {
-      paddingBottom: sh(40),
+      ...Typography.body,
+      color: colors.primaryText,
+      flex: 1,
+      paddingVertical: Spacing.smd,
     },
     recentCard: {
-      backgroundColor: colors.card2, borderRadius: BorderRadius.lg,
+      backgroundColor: colors.card, borderRadius: BorderRadius.lg,
       padding: sw(14), flexDirection: 'row', alignItems: 'center', gap: sw(12),
       marginBottom: sh(8),
     },
@@ -1022,4 +1108,83 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center', justifyContent: 'center',
     },
     sheetItemName: { ...Typography.bodyBold, color: colors.primaryText, flex: 1 },
+
+    // ── Save session dialog (centered modal) ──────────────────────────────
+
+    saveOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.6)',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: Spacing.md,
+    },
+    saveDialogCard: {
+      width: '100%',
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.xl,
+      padding: Spacing.lg,
+    },
+    saveDialogTitle: {
+      ...Typography.h3, color: colors.primaryText,
+      marginBottom: sh(16),
+    },
+    saveSummary: {
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.md,
+      paddingVertical: Spacing.sm,
+      paddingHorizontal: Spacing.md,
+      marginBottom: Spacing.md,
+    },
+    saveSummaryRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: sh(8),
+    },
+    saveSummaryLabel: {
+      ...Typography.bodySmall, color: colors.secondaryText,
+    },
+    saveSummaryValue: {
+      ...Typography.bodyLead, color: colors.primaryText,
+    },
+    saveInputWrap: {
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.lg,
+      paddingHorizontal: Spacing.md,
+      marginBottom: Spacing.lg,
+    },
+    saveInput: {
+      ...Typography.body,
+      color: colors.primaryText,
+      paddingVertical: Spacing.md,
+    },
+    saveActions: {
+      flexDirection: 'row',
+      gap: sw(10),
+    },
+    saveDiscardBtn: {
+      flex: 1,
+      borderRadius: BorderRadius.full,
+      paddingVertical: sh(14),
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: sw(8),
+    },
+    saveDiscardText: {
+      ...Typography.button, color: colors.red,
+    },
+    saveSaveBtn: {
+      flex: 2,
+      backgroundColor: colors.accent,
+      borderRadius: BorderRadius.full,
+      paddingVertical: sh(14),
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: sw(8),
+    },
+    saveSaveText: {
+      ...Typography.button, color: colors.accentText,
+    },
   });

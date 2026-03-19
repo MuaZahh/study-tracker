@@ -112,6 +112,7 @@ export default function ResetPasswordScreen() {
               secureTextEntry={!showNewPassword}
               autoCorrect={false}
               autoCapitalize="none"
+              maxLength={128}
             />
             <TouchableOpacity
               onPress={() => setShowNewPassword(prev => !prev)}
@@ -142,6 +143,7 @@ export default function ResetPasswordScreen() {
               onBlur={() => setFocusedField(null)}
               placeholder="Confirm new password"
               placeholderTextColor={colors.secondaryText}
+              maxLength={128}
               secureTextEntry={!showConfirmPassword}
               autoCorrect={false}
               autoCapitalize="none"
@@ -245,7 +247,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     button: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.full,
+      borderRadius: BorderRadius.md,
       paddingVertical: Spacing.md,
       alignItems: 'center',
       marginTop: Spacing.lg,

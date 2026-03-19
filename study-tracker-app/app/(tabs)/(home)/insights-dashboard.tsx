@@ -60,13 +60,11 @@ function computeReadiness(
     score += (completedRevisions / totalRevisions) * 30;
   }
 
-  // Past paper average: max 30 points (15 if no papers)
+  // Past paper average: max 30 points (0 if no papers)
   const subjectPapers = papers.filter((p) => p.subject_id === subjectId);
   if (subjectPapers.length > 0) {
     const avgScore = subjectPapers.reduce((sum, p) => sum + p.score, 0) / subjectPapers.length;
     score += (avgScore / 100) * 30;
-  } else {
-    score += 15;
   }
 
   return Math.round(Math.min(100, Math.max(0, score)));
@@ -340,7 +338,7 @@ export default function InsightsDashboardScreen() {
 
               {/* Streak */}
               <View style={styles.weekStatItem}>
-                <Fire size={ms(18)} color={colors.orange} />
+                <Fire size={ms(18)} color={colors.orange} weight="fill" />
                 <Text style={styles.weekStatValue}>
                   {streak}
                 </Text>

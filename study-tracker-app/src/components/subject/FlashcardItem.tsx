@@ -157,7 +157,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
     },
     backText: {
-      ...Typography.caption,
+      ...Typography.bodySmall,
       color: colors.secondaryText,
       marginTop: 3,
     },

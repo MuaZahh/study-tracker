@@ -120,7 +120,7 @@ export default function HelpFeedbackScreen() {
               <Envelope size={18} color={colors.secondaryText} />
               <Text style={styles.rowLabel}>Send Feedback</Text>
             </View>
-            <ArrowSquareOut size={16} color={colors.grayDark} />
+            <ArrowSquareOut size={16} color={colors.secondaryText} />
           </TouchableOpacity>
 
           <View style={styles.divider} />
@@ -130,7 +130,7 @@ export default function HelpFeedbackScreen() {
               <Star size={18} color={colors.secondaryText} />
               <Text style={styles.rowLabel}>Rate on App Store</Text>
             </View>
-            <ArrowSquareOut size={16} color={colors.grayDark} />
+            <ArrowSquareOut size={16} color={colors.secondaryText} />
           </TouchableOpacity>
 
           <View style={styles.divider} />
@@ -140,7 +140,7 @@ export default function HelpFeedbackScreen() {
               <ShareNetwork size={18} color={colors.secondaryText} />
               <Text style={styles.rowLabel}>Share App</Text>
             </View>
-            <ArrowSquareOut size={16} color={colors.grayDark} />
+            <ArrowSquareOut size={16} color={colors.secondaryText} />
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -168,7 +168,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     headerTitle: {
-      ...Typography.h2,
+      ...Typography.h3,
       color: colors.primaryText,
       textAlign: 'center',
       flex: 1,
@@ -184,7 +184,7 @@ const createStyles = (colors: ThemeColors) =>
     // Section labels — matches settings index pattern
     sectionLabel: {
       ...Typography.overline,
-      color: colors.gray,
+      color: colors.secondaryText,
       marginTop: Spacing.lg,
       marginBottom: Spacing.xs,
     },
@@ -192,7 +192,7 @@ const createStyles = (colors: ThemeColors) =>
     // Getting Started guide
     guideCard: {
       backgroundColor: colors.card,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.lg,
       padding: Spacing.md,
     },
     guideTitle: {
@@ -211,24 +211,24 @@ const createStyles = (colors: ThemeColors) =>
     // FAQ cards
     faqCard: {
       backgroundColor: colors.card,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.lg,
       padding: Spacing.md,
       marginBottom: Spacing.sm,
     },
     faqHeader: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Spacing.xs,
+      gap: Spacing.smd,
       marginBottom: Spacing.xs,
     },
     faqQuestion: {
-      ...Typography.bodySmall,
+      ...Typography.body,
       fontFamily: FontFamily.semiBold,
       color: colors.primaryText,
       flex: 1,
     },
     faqAnswer: {
-      ...Typography.bodySmall,
+      ...Typography.body,
       color: colors.secondaryText,
       lineHeight: ms(20, 0.3),
       paddingLeft: Spacing.lg,
@@ -237,7 +237,7 @@ const createStyles = (colors: ThemeColors) =>
     // Grouped card for links
     card: {
       backgroundColor: colors.card,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.lg,
     },
     row: {
       flexDirection: 'row',
@@ -254,6 +254,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     rowLabel: {
       ...Typography.body,
+      fontFamily: FontFamily.semiBold,
       color: colors.primaryText,
     },
     divider: {

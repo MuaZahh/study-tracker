@@ -138,7 +138,7 @@ export const SubjectCard = React.memo(function SubjectCard({
                 stroke={subjectColor.accent + '26'}
                 strokeWidth={RING_STROKE}
               />
-              {chaptersTotal > 0 && (
+              {chaptersCompleted > 0 && chaptersTotal > 0 && (
                 <SvgCircle
                   cx={RING_CX}
                   cy={RING_CY}
@@ -155,7 +155,7 @@ export const SubjectCard = React.memo(function SubjectCard({
               )}
             </Svg>
             <View style={styles.ringCenter}>
-              <Text style={[styles.ringPercent, { color: chaptersCompleted === chaptersTotal && chaptersTotal > 0 ? subjectColor.accent : subjectColor.accent + '60' }]}>
+              <Text style={[styles.ringPercent, { color: chaptersCompleted > 0 && chaptersCompleted === chaptersTotal ? subjectColor.accent : subjectColor.accent + '60' }]}>
                 {chaptersTotal > 0 ? Math.round((chaptersCompleted / chaptersTotal) * 100) : 0}%
               </Text>
             </View>

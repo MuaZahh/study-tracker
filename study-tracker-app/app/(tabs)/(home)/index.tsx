@@ -1,9 +1,9 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { Text, View, StyleSheet, ScrollView, TouchableOpacity, useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text, View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
-import Svg, { Path } from 'react-native-svg';
+import { Fire, CheckCircle } from 'phosphor-react-native';
 import { ScreenBackground } from '@/src/components/common/ScreenBackground';
 import { CalendarStrip } from '@/src/components/home/CalendarStrip';
 import { RevisionCard, RevisionCardHeader, type RevisionItem } from '@/src/components/home/RevisionCard';
@@ -16,8 +16,8 @@ import { useFAB } from '@/src/components/common/FABContext';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useBoot } from '@/src/lib/BootContext';
-import { Typography, ThemeColors, BorderRadius } from '@/src/constants/theme';
-import { sw, sh, ms } from '@/src/constants/responsive';
+import { Typography, ThemeColors, BorderRadius, FontFamily } from '@/src/constants/theme';
+import { sw, sh } from '@/src/constants/responsive';
 import { resolveSubjectAccent } from '@/src/constants/subjectColors';
 import type { Subject, StudySession } from '@/src/types/database';
 import { cacheInvalidate, cacheHas, cacheGet, cacheSet, cacheUpdate, onCacheUpdate } from '@/src/lib/dataCache';
@@ -29,30 +29,16 @@ import * as db from '@/src/services/supabaseService';
 import { perf } from '@/src/lib/perf';
 import { HomeSkeleton } from '@/src/components/common/Skeleton';
 
-const PAGER_PAGES = ['revisions', 'analytics'] as const;
-
-function FireIcon({ color }: { color: string }) {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M12 23C16.97 23 21 18.97 21 14C21 9 15 4 12 1C9 4 3 9 3 14C3 18.97 7.03 23 12 23Z"
-        stroke={color}
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
 export default function HomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { setFABAction } = useFAB();
   const { subjects, loading: subjectsLoading, addSubject, refreshSubjects } = useSubjects();
   const { colors } = useTheme();
   const { bootReady, bootData, reboot } = useBoot();
   const [modalVisible, setModalVisible] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
+  const [revisionsExpanded, setRevisionsExpanded] = useState(false);
 
   // ── State from boot data ───────────────────────────────────────────────
   const today = todayLocal();
@@ -109,6 +95,9 @@ export default function HomeScreen() {
     return buildRevisionsForDate(allSessions, selectedDate);
   }, [selectedDate, today, todayRevisions, allSessions, buildRevisionsForDate]);
 
+  // Collapse revisions when switching dates
+  useEffect(() => { setRevisionsExpanded(false); }, [selectedDate]);
+
   // Reset local state when subjects are cleared (e.g. sign-out / new user)
   useEffect(() => {
     if (subjects.length === 0 && !subjectsLoading) {
@@ -120,14 +109,6 @@ export default function HomeScreen() {
 
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  // Swipeable pager state
-  const { width: screenWidth } = useWindowDimensions();
-  const hPad = sw(22);
-  const PAGE_GAP = sw(32);
-  const pageWidth = screenWidth - hPad * 2;
-  const snapInterval = pageWidth + PAGE_GAP;
-  const [currentPage, setCurrentPage] = useState(0);
-  const pagerRef = useRef<ScrollView>(null);
   const scrollRef = useRef<ScrollView>(null);
 
 
@@ -209,18 +190,16 @@ export default function HomeScreen() {
   // Track whether the home tab has been focused before
   const hasFocusedOnce = useRef(false);
 
-  // FAB setup + reset pager to page 0
+  // FAB setup + reset selected date
   useFocusEffect(
     useCallback(() => {
       perf.end('nav:settings→home');
       perf.end('nav:subject→home');
       setFABAction(() => { setModalVisible(true); });
 
-      // Reset pager and selected date when returning from another tab
+      // Reset selected date when returning from another tab
       if (hasFocusedOnce.current) {
-        setCurrentPage(0);
         setSelectedDate(today);
-        pagerRef.current?.scrollTo({ x: 0, animated: false });
       }
       hasFocusedOnce.current = true;
 
@@ -406,16 +385,9 @@ export default function HomeScreen() {
 
   const isLoading = !bootReady || subjectsLoading || (subjects.length > 0 && !bootData);
 
-  const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const offsetX = e.nativeEvent.contentOffset.x;
-    const page = Math.round(offsetX / snapInterval);
-    const validPage = Math.max(0, Math.min(page, PAGER_PAGES.length - 1));
-    if (validPage !== currentPage) setCurrentPage(validPage);
-  }, [snapInterval, currentPage]);
-
   return (
     <ScreenBackground>
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={[styles.container, { paddingTop: insets.top }]}>
         {isLoading ? (
           <HomeSkeleton />
         ) : (
@@ -432,7 +404,7 @@ export default function HomeScreen() {
               <Text style={styles.appTitle}>Recall</Text>
               {streak > 0 && (
                 <View style={styles.streakPill}>
-                  <FireIcon color={colors.orange} />
+                  <Fire size={14} color={colors.orange} weight="fill" />
                   <Text style={styles.streakText}>{streak}</Text>
                 </View>
               )}
@@ -441,57 +413,49 @@ export default function HomeScreen() {
             {/* Calendar */}
             <CalendarStrip selectedDate={selectedDate} onSelectDate={setSelectedDate} />
 
-            {/* Swipeable pages — ScrollView ensures both pages render immediately */}
-            <ScrollView
-              ref={pagerRef}
-              horizontal
-              pagingEnabled={false}
-              snapToInterval={snapInterval}
-              decelerationRate="fast"
-              showsHorizontalScrollIndicator={false}
-              bounces={false}
-              overScrollMode="never"
-              onScroll={handleScroll}
-              scrollEventThrottle={16}
-              contentContainerStyle={{ gap: PAGE_GAP }}
-            >
-              {/* Page 1: Today's Revisions */}
-              <View style={{ width: pageWidth }}>
-                <RevisionCardHeader items={displayedRevisions} selectedDate={selectedDate} />
-                <RevisionCard items={displayedRevisions} onToggle={handleToggleRevision} selectedDate={selectedDate} />
-              </View>
-
-              {/* Page 2: Weekly Analytics */}
-              <View style={{ width: pageWidth }}>
-                <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle}>Weekly Analytics</Text>
+            {/* Today's Revisions */}
+            <View style={styles.revisionSection}>
+              <RevisionCardHeader items={displayedRevisions} selectedDate={selectedDate} />
+              {displayedRevisions.length === 0 ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 }}>
+                  <CheckCircle size={20} color={colors.green} weight="fill" />
+                  <Text style={{ ...Typography.body, fontFamily: FontFamily.semiBold, color: colors.green }}>No revisions today</Text>
                 </View>
-                <WeeklyAnalyticsCard
-                  revisionsCompleted={weeklyStats.revisionsCompleted}
-                  revisionsTotal={weeklyStats.revisionsTotal}
-                  daysActive={weeklyStats.daysActive}
-                  studyTimeSeconds={weeklyStats.studyTimeSeconds}
-                  isVisible={currentPage === 1}
-                />
-              </View>
-            </ScrollView>
-
-            {/* Pagination dots — tappable */}
-            <View style={styles.dotsRow}>
-              {PAGER_PAGES.map((_, i) => (
-                <TouchableOpacity
-                  key={i}
-                  onPress={() => {
-                    pagerRef.current?.scrollTo({ x: i * snapInterval, animated: true });
-                    setCurrentPage(i);
-                  }}
-                  hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
-                  activeOpacity={0.7}
-                >
-                  <View style={currentPage === i ? styles.dotActive : styles.dotInactive} />
-                </TouchableOpacity>
-              ))}
+              ) : (
+                <>
+                  <RevisionCard
+                    items={displayedRevisions.length > 4 && !revisionsExpanded
+                      ? displayedRevisions.slice(0, 4)
+                      : displayedRevisions}
+                    onToggle={handleToggleRevision}
+                    selectedDate={selectedDate}
+                  />
+                  {displayedRevisions.length > 4 && !revisionsExpanded && (
+                    <TouchableOpacity
+                      style={styles.seeAllRevisionsBtn}
+                      onPress={() => setRevisionsExpanded(true)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.seeAllRevisionsText}>
+                        See all {displayedRevisions.length} revisions
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </>
+              )}
             </View>
+
+            {/* Weekly Analytics */}
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Weekly Analytics</Text>
+            </View>
+            <WeeklyAnalyticsCard
+              revisionsCompleted={weeklyStats.revisionsCompleted}
+              revisionsTotal={weeklyStats.revisionsTotal}
+              daysActive={weeklyStats.daysActive}
+              studyTimeSeconds={weeklyStats.studyTimeSeconds}
+              isVisible={true}
+            />
 
             {/* Bottom spacer for tab bar */}
             <View style={{ height: sh(120) }} />
@@ -509,7 +473,7 @@ export default function HomeScreen() {
           onSave={handleEditSubject}
           onClose={() => setEditingSubject(null)}
         />
-      </SafeAreaView>
+      </View>
     </ScreenBackground>
   );
 }
@@ -540,7 +504,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: sw(4),
-      backgroundColor: colors.card2,
+      backgroundColor: colors.card,
       borderRadius: BorderRadius.md,
       paddingVertical: sh(6),
       paddingHorizontal: sw(10),
@@ -556,29 +520,27 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.offWhite,
     },
     sectionHeader: {
-      marginBottom: sh(14),
+      marginBottom: sh(12),
     },
     sectionTitle: {
-      ...Typography.h3,
+      ...Typography.h2,
       color: colors.primaryText,
     },
-    dotsRow: {
-      flexDirection: 'row',
-      justifyContent: 'center',
-      gap: sw(6),
-      marginTop: sh(14),
+    revisionSection: {
+      marginTop: sh(12),
+      marginBottom: sh(24),
     },
-    dotActive: {
-      width: ms(7),
-      height: ms(7),
-      borderRadius: BorderRadius.full,
-      backgroundColor: colors.accent,
+    seeAllRevisionsBtn: {
+      alignItems: 'center',
+      paddingVertical: sh(12),
+      marginTop: sh(4),
+      backgroundColor: colors.card,
+      borderBottomLeftRadius: BorderRadius.lg,
+      borderBottomRightRadius: BorderRadius.lg,
     },
-    dotInactive: {
-      width: ms(7),
-      height: ms(7),
-      borderRadius: BorderRadius.full,
-      borderWidth: 1.5,
-      borderColor: colors.secondaryText,
+    seeAllRevisionsText: {
+      ...Typography.captionSmall,
+      fontFamily: FontFamily.semiBold,
+      color: colors.secondaryText,
     },
   });

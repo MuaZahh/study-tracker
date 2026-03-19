@@ -12,6 +12,7 @@ import {
 import * as Linking from 'expo-linking';
 import { useEffect, useRef, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { ActivityIndicator, AppState, AppStateStatus, StyleSheet, View, LogBox } from 'react-native';
 import { AuthProvider, useAuth } from '@/src/components/common/AuthContext';
 import { ThemeProvider, useTheme } from '@/src/components/common/ThemeContext';
@@ -78,6 +79,16 @@ function RootNavigator() {
     };
   }, []);
 
+  // Hide splash once auth state is resolved — keeps native splash visible
+  // instead of flashing an ActivityIndicator
+  const splashHiddenRef = useRef(false);
+  useEffect(() => {
+    if (!loading && themeReady && !splashHiddenRef.current) {
+      splashHiddenRef.current = true;
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [loading, themeReady]);
+
   useEffect(() => {
     if (loading || !themeReady) return;
 
@@ -141,23 +152,21 @@ export default function RootLayout() {
 
   if (!fontsLoaded) return null;
 
-  // Hide native splash as soon as fonts are loaded — React's ActivityIndicator
-  // takes over from here. Don't gate this on auth/boot state.
-  SplashScreen.hideAsync().catch(() => {});
-
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000' }}>
-      <KeyboardProvider>
-        <ThemeProvider>
-          <NetworkProvider>
-            <AlertProvider>
-              <AuthProvider>
-                <RootNavigator />
-              </AuthProvider>
-            </AlertProvider>
-          </NetworkProvider>
-        </ThemeProvider>
-      </KeyboardProvider>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <KeyboardProvider>
+          <ThemeProvider>
+            <NetworkProvider>
+              <AlertProvider>
+                <AuthProvider>
+                  <RootNavigator />
+                </AuthProvider>
+              </AlertProvider>
+            </NetworkProvider>
+          </ThemeProvider>
+        </KeyboardProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }

@@ -103,9 +103,11 @@ export function WeeklyAnalyticsCard({ revisionsCompleted, revisionsTotal, daysAc
             </Svg>
             {/* Center percentage overlaid on ring */}
             <View style={styles.ringIconOverlay}>
-              <Text style={styles.ringPercent}>
-                {revisionsTotal > 0 ? Math.round((revisionsCompleted / revisionsTotal) * 100) : 0}%
-              </Text>
+              {revisionsCompleted > 0 && revisionsTotal > 0 && (
+                <Text style={styles.ringPercent}>
+                  {Math.round((revisionsCompleted / revisionsTotal) * 100)}%
+                </Text>
+              )}
             </View>
           </View>
           <View style={{ flex: 1 }}>

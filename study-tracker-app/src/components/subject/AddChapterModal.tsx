@@ -55,7 +55,7 @@ export function AddChapterModal({ visible, editingChapter, onSubmit, onClose }: 
         <TextInput
           style={styles.input}
           placeholder="e.g. Kinematics"
-          placeholderTextColor={colors.grayDark}
+          placeholderTextColor={colors.secondaryText}
           value={name}
           onChangeText={setName}
           maxLength={50}
@@ -107,7 +107,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.sm,
     },
     submitButtonDisabled: {
-      opacity: 0.3,
+      opacity: 0.4,
     },
     submitButtonText: {
       ...Typography.button,

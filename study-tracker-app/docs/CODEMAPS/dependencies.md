@@ -1,4 +1,4 @@
-<!-- Generated: 2026-03-12 | Files scanned: 3 | Token estimate: ~450 -->
+<!-- Updated: 2026-03-18 | Files scanned: 3 | Token estimate: ~475 -->
 # Dependencies
 
 ## Core
@@ -34,7 +34,7 @@
 
 | Package | Purpose |
 |---------|---------|
-| react-native-purchases | RevenueCat SDK (ad-free subscription) |
+| react-native-purchases | RevenueCat SDK — currently DISABLED (`getRevenueCat()` returns null); re-enable with production keys after Play Store listing |
 | react-native-google-mobile-ads | Banner/interstitial ads |
 
 ## Storage & Data
@@ -69,6 +69,6 @@
 | Service | Usage |
 |---------|-------|
 | Supabase (hosted) | Postgres DB, Auth (email + Google OAuth), Row-Level Security |
-| RevenueCat | In-app purchase management, ad-free entitlement |
+| RevenueCat | In-app purchase management, ad-free entitlement (currently DISABLED — returns null) |
 | Google AdMob | Banner and interstitial ads |
 | AsyncStorage | Local-only: insight rotation state, theme, auth session cache |

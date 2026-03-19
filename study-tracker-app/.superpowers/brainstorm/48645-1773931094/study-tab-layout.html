@@ -1,0 +1,117 @@
+<h2>Study Tab — Layout</h2>
+<p class="subtitle">What should the user see when they tap the Study tab?</p>
+
+<div class="cards">
+  <div class="card" data-choice="hub" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div style="background:#0B0E14; padding:16px; border-radius:12px; font-family:system-ui; color:white;">
+        <!-- Progress section -->
+        <div style="display:flex; gap:10px; margin-bottom:16px;">
+          <div style="flex:1; background:#1D2430; border-radius:10px; padding:12px; text-align:center;">
+            <div style="font-size:11px; color:#94A3B8; text-transform:uppercase;">Not Studied</div>
+            <div style="font-size:22px; font-weight:800; color:#94A3B8;">12</div>
+          </div>
+          <div style="flex:1; background:#1D2430; border-radius:10px; padding:12px; text-align:center;">
+            <div style="font-size:11px; color:#F59E0B; text-transform:uppercase;">Learning</div>
+            <div style="font-size:22px; font-weight:800; color:#F59E0B;">8</div>
+          </div>
+          <div style="flex:1; background:#1D2430; border-radius:10px; padding:12px; text-align:center;">
+            <div style="font-size:11px; color:#10B981; text-transform:uppercase;">Mastered</div>
+            <div style="font-size:22px; font-weight:800; color:#10B981;">5</div>
+          </div>
+        </div>
+
+        <!-- Study modes -->
+        <div style="font-size:11px; color:#94A3B8; text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">Study Modes</div>
+        <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:16px;">
+          <div style="background:#151A23; border-radius:10px; padding:14px; display:flex; align-items:center; gap:10px;">
+            <div style="width:32px;height:32px;background:#1D2430;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;">🃏</div>
+            <div><div style="font-weight:600;font-size:14px;">Flashcards</div><div style="font-size:11px;color:#94A3B8;">Swipe to sort — know or still learning</div></div>
+          </div>
+          <div style="background:#151A23; border-radius:10px; padding:14px; display:flex; align-items:center; gap:10px;">
+            <div style="width:32px;height:32px;background:#1D2430;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;">🧠</div>
+            <div><div style="font-weight:600;font-size:14px;">Learn</div><div style="font-size:11px;color:#94A3B8;">Multiple choice quiz with spaced repetition</div></div>
+          </div>
+          <div style="background:#151A23; border-radius:10px; padding:14px; display:flex; align-items:center; gap:10px;">
+            <div style="width:32px;height:32px;background:#1D2430;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;">⚡</div>
+            <div><div style="font-weight:600;font-size:14px;">Match</div><div style="font-size:11px;color:#94A3B8;">Timed grid game — match terms to definitions</div></div>
+          </div>
+        </div>
+
+        <!-- Chapter decks -->
+        <div style="font-size:11px; color:#94A3B8; text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">By Chapter</div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <div style="background:#151A23; border-radius:8px; padding:12px; display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:13px;">Cell Biology</span>
+            <span style="font-size:12px; color:#94A3B8;">12 cards</span>
+          </div>
+          <div style="background:#151A23; border-radius:8px; padding:12px; display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:13px;">Transport</span>
+            <span style="font-size:12px; color:#94A3B8;">8 cards</span>
+          </div>
+          <div style="background:#151A23; border-radius:8px; padding:12px; display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:13px;">Enzymes</span>
+            <span style="font-size:12px; color:#94A3B8;">5 cards</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>Full Hub</h3>
+      <p>Progress buckets at top, study mode cards below, then chapter decks. Tap a mode → studies ALL cards. Tap a chapter → studies that chapter's cards. Most like Quizlet.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="compact" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div style="background:#0B0E14; padding:16px; border-radius:12px; font-family:system-ui; color:white;">
+        <!-- Combined progress ring + quick actions -->
+        <div style="display:flex; align-items:center; gap:16px; margin-bottom:16px;">
+          <div style="width:80px;height:80px;border-radius:50%;border:6px solid #10B981;display:flex;align-items:center;justify-content:center;position:relative;">
+            <div style="position:absolute;top:-3px;right:-3px;width:20px;height:20px;border-radius:50%;background:#F59E0B;border:3px solid #0B0E14;"></div>
+            <span style="font-size:20px;font-weight:800;">76%</span>
+          </div>
+          <div style="flex:1;">
+            <div style="font-size:16px;font-weight:700;margin-bottom:4px;">25 cards</div>
+            <div style="font-size:12px;color:#94A3B8;">5 mastered · 8 learning · 12 new</div>
+          </div>
+        </div>
+
+        <!-- Quick launch buttons -->
+        <div style="display:flex; gap:8px; margin-bottom:16px;">
+          <div style="flex:1;background:#fff;border-radius:10px;padding:12px;text-align:center;">
+            <div style="font-size:14px;font-weight:600;color:#0B0E14;">Flashcards</div>
+          </div>
+          <div style="flex:1;background:#151A23;border-radius:10px;padding:12px;text-align:center;border:1px solid #2A3441;">
+            <div style="font-size:14px;font-weight:600;">Learn</div>
+          </div>
+          <div style="flex:1;background:#151A23;border-radius:10px;padding:12px;text-align:center;border:1px solid #2A3441;">
+            <div style="font-size:14px;font-weight:600;">Match</div>
+          </div>
+        </div>
+
+        <!-- Chapter list with progress bars -->
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div style="background:#151A23; border-radius:10px; padding:12px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="font-size:13px;">Cell Biology</span><span style="font-size:11px;color:#10B981;">100%</span></div>
+            <div style="height:3px;background:#1D2430;border-radius:2px;"><div style="height:100%;width:100%;background:#10B981;border-radius:2px;"></div></div>
+          </div>
+          <div style="background:#151A23; border-radius:10px; padding:12px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="font-size:13px;">Transport</span><span style="font-size:11px;color:#F59E0B;">50%</span></div>
+            <div style="height:3px;background:#1D2430;border-radius:2px;"><div style="height:100%;width:50%;background:#F59E0B;border-radius:2px;"></div></div>
+          </div>
+          <div style="background:#151A23; border-radius:10px; padding:12px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="font-size:13px;">Enzymes</span><span style="font-size:11px;color:#94A3B8;">0%</span></div>
+            <div style="height:3px;background:#1D2430;border-radius:2px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>Compact Hub</h3>
+      <p>Progress ring + summary at top, three mode buttons as a row, then chapter list with per-chapter progress bars. More compact, less Quizlet-like but fits more info.</p>
+    </div>
+  </div>
+</div>
+
+<p style="margin-top: 1.5rem; opacity: 0.7;">💡 <strong>My recommendation:</strong> Full Hub — it's cleaner, the progress buckets are more actionable (you can tap "8 Learning" to study just those), and the study mode cards give each mode room to explain itself.</p>

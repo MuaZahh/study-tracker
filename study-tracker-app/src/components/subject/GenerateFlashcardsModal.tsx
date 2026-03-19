@@ -124,7 +124,7 @@ export function GenerateFlashcardsModal({
   }, []);
 
   const handleGenerate = useCallback(async () => {
-    console.log('[AI Generate] Starting generation...', { type: inputTab, subjectName, chapterName, textLength: textContent.length, hasPdf: !!pdfFile });
+    if (__DEV__) console.log('[AI Generate] Starting generation...', { type: inputTab, subjectName, chapterName, textLength: textContent.length, hasPdf: !!pdfFile });
     setErrorMessage(null);
     setModalState('generating');
 
@@ -137,7 +137,7 @@ export function GenerateFlashcardsModal({
         chapterName,
       });
 
-      console.log('[AI Generate] Received', generated.length, 'cards');
+      if (__DEV__) console.log('[AI Generate] Received', generated.length, 'cards');
 
       const reviewCards: ReviewCard[] = generated.map((card) => ({
         ...card,
@@ -154,7 +154,7 @@ export function GenerateFlashcardsModal({
       const msg = err instanceof Error ? err.message : 'AI generation failed. Please try again.';
       const isOutOfCredits =
         typeof msg === 'string' && msg.includes('No free generations or credits');
-      console.error('[AI Generate] Error:', msg);
+      if (__DEV__) console.error('[AI Generate] Error:', msg);
       setErrorMessage(
         isOutOfCredits
           ? 'Out of credits. Buy more to continue generating.'
@@ -207,6 +207,7 @@ export function GenerateFlashcardsModal({
         front: c.editedFront.trim(),
         back: c.editedBack.trim(),
         source: 'ai' as const,
+        ...(c.distractors?.length === 3 ? { distractors: c.distractors } : {}),
       }));
 
       await db.createFlashcardsBulk(bulkCards);
@@ -277,11 +278,12 @@ export function GenerateFlashcardsModal({
           <TextInput
             style={styles.textInput}
             placeholder="Paste your notes, lecture text, or textbook content..."
-            placeholderTextColor={colors.gray}
+            placeholderTextColor={colors.secondaryText}
             value={textContent}
             onChangeText={setTextContent}
             multiline
             textAlignVertical="top"
+            maxLength={5000}
           />
           <Text style={styles.charCount}>{textContent.length}</Text>
         </View>
@@ -305,8 +307,8 @@ export function GenerateFlashcardsModal({
           disabled={!canGenerate}
           activeOpacity={0.8}
         >
-          <Sparkle size={ms(18)} color={canGenerate ? '#FFFFFF' : colors.gray} weight="fill" />
-          <Text style={[styles.generateButtonText, !canGenerate && styles.buttonTextDisabled]}>
+          <Sparkle size={ms(18)} color="#FFFFFF" weight="fill" />
+          <Text style={styles.generateButtonText}>
             Generate
           </Text>
         </TouchableOpacity>
@@ -327,7 +329,7 @@ export function GenerateFlashcardsModal({
   const renderGeneratingState = () => (
     <View style={styles.generatingContainer}>
       {Array.from({ length: SKELETON_ROW_COUNT }).map((_, i) => (
-        <SkeletonRow key={i} index={i} colors={colors} styles={styles} />
+        <SkeletonRow key={i} index={i} styles={styles} />
       ))}
       <Text style={styles.analyzingText}>Analyzing your notes...</Text>
     </View>
@@ -355,7 +357,6 @@ export function GenerateFlashcardsModal({
             key={index}
             card={card}
             index={index}
-            colors={colors}
             styles={styles}
             onToggle={handleToggleCard}
             onExpand={handleExpandCard}
@@ -372,12 +373,7 @@ export function GenerateFlashcardsModal({
         disabled={selectedCount === 0 || saving}
         activeOpacity={0.8}
       >
-        <Text
-          style={[
-            styles.generateButtonText,
-            selectedCount === 0 && styles.buttonTextDisabled,
-          ]}
-        >
+        <Text style={styles.generateButtonText}>
           {saving ? 'Saving...' : `Add Selected (${selectedCount})`}
         </Text>
       </TouchableOpacity>
@@ -424,11 +420,9 @@ export function GenerateFlashcardsModal({
 
 function SkeletonRow({
   index,
-  colors,
   styles,
 }: {
   index: number;
-  colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
 }) {
   const opacity = useSharedValue(0);
@@ -455,7 +449,6 @@ function SkeletonRow({
 const ReviewCardRow = React.memo(function ReviewCardRow({
   card,
   index,
-  colors,
   styles,
   onToggle,
   onExpand,
@@ -464,7 +457,6 @@ const ReviewCardRow = React.memo(function ReviewCardRow({
 }: {
   card: ReviewCard;
   index: number;
-  colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
   onToggle: (i: number) => void;
   onExpand: (i: number) => void;
@@ -519,6 +511,7 @@ const ReviewCardRow = React.memo(function ReviewCardRow({
             onChangeText={(v) => onEditFront(index, v)}
             multiline
             textAlignVertical="top"
+            maxLength={200}
           />
           <Text style={[styles.editLabel, { marginTop: Spacing.sm }]}>BACK</Text>
           <TextInput
@@ -527,6 +520,7 @@ const ReviewCardRow = React.memo(function ReviewCardRow({
             onChangeText={(v) => onEditBack(index, v)}
             multiline
             textAlignVertical="top"
+            maxLength={200}
           />
         </View>
       )}
@@ -593,7 +587,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     charCount: {
       ...Typography.captionSmall,
-      color: colors.gray,
+      color: colors.secondaryText,
       textAlign: 'right',
       marginTop: Spacing.xs,
     },
@@ -621,7 +615,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       gap: sw(6),
       backgroundColor: colors.purple,
-      borderRadius: BorderRadius.full,
+      borderRadius: BorderRadius.md,
       paddingVertical: sh(12),
       marginTop: Spacing.sm,
     },
@@ -631,10 +625,7 @@ const createStyles = (colors: ThemeColors) =>
       color: '#FFFFFF',
     },
     buttonDisabled: {
-      backgroundColor: colors.card2,
-    },
-    buttonTextDisabled: {
-      color: colors.gray,
+      opacity: 0.4,
     },
     limitText: {
       ...Typography.captionSmall,

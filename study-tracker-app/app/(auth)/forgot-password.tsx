@@ -105,6 +105,7 @@ export default function ForgotPasswordScreen() {
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
+              maxLength={254}
               testID="forgot-password.input.email"
             />
           </View>
@@ -195,7 +196,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     button: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.full,
+      borderRadius: BorderRadius.md,
       paddingVertical: Spacing.md,
       alignItems: 'center',
       marginTop: Spacing.sm,

@@ -1,0 +1,42 @@
+<h2>Subject Detail — Tab Structure</h2>
+<p class="subtitle">How should the tabs be organized? Currently: Chapters | Papers | Insights</p>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Study | Chapters | Papers</h3>
+      <p><strong>Study tab first</strong> — the primary action. Shows flashcard decks grouped by chapter, study mode selector (Flashcards/Learn/Match), and progress buckets (Not studied / Still learning / Mastered). Chapters tab for tracking/planning. Papers for exam prep. <strong>Insights removed</strong> — replaced by the progress buckets in Study tab + cross-subject insights on home page.</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>Pros</h4><ul><li>Study is front and center</li><li>Fewer taps to start studying</li><li>Progress visible immediately</li></ul></div>
+        <div class="cons"><h4>Cons</h4><ul><li>Chapters tab feels secondary</li><li>Users land on Study but might want Chapters first</li></ul></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Chapters | Study | Papers</h3>
+      <p><strong>Chapters first</strong> (current default position), Study second. Same Study tab content as option A, but chapters remain the landing tab. Users who want to study tap one tab right. <strong>Insights removed.</strong></p>
+      <div class="pros-cons">
+        <div class="pros"><h4>Pros</h4><ul><li>Familiar — chapters stay as default</li><li>Study is one tap away</li><li>Natural flow: plan (chapters) → study → test (papers)</li></ul></div>
+        <div class="cons"><h4>Cons</h4><ul><li>Study not immediately visible on entry</li></ul></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>Chapters | Papers (Study via FAB/button)</h3>
+      <p><strong>No Study tab</strong> — instead, a prominent "Study" FAB or button at the top of the Chapters tab opens a full-screen study hub (mode selection + decks). Keeps the tab bar to just 2 tabs. <strong>Insights removed.</strong></p>
+      <div class="pros-cons">
+        <div class="pros"><h4>Pros</h4><ul><li>Cleanest tab bar (only 2 tabs)</li><li>Study hub gets full screen real estate</li></ul></div>
+        <div class="cons"><h4>Cons</h4><ul><li>Study is hidden behind a button — less discoverable</li><li>Extra navigation step</li></ul></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p style="margin-top: 1.5rem; opacity: 0.7;">💡 <strong>My recommendation:</strong> Option B — preserves the familiar flow while making Study easily accessible. The left-to-right order tells a story: Plan → Study → Test.</p>

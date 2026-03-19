@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
-import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
+import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { PastPaper, PastPaperNote } from '@/src/types/database';
 
 interface PastPaperNotesListModalProps {
@@ -91,7 +91,8 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.sm,
     },
     noteTitle: {
-      ...Typography.bodyBold,
+      ...Typography.body,
+      fontFamily: FontFamily.semiBold,
       color: colors.primaryText,
     },
     notePreview: {
@@ -100,7 +101,7 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 2,
     },
     noteDate: {
-      ...Typography.caption,
+      ...Typography.captionSmall,
       color: colors.secondaryText,
       marginTop: 4,
     },

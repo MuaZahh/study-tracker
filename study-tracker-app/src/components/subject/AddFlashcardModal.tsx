@@ -14,7 +14,7 @@ import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/sr
 import { sh, ms } from '@/src/constants/responsive';
 import { Flashcard } from '@/src/types/database';
 
-const MAX_CHARS = 1000;
+const MAX_CHARS = 200;
 
 interface AddFlashcardModalProps {
   visible: boolean;
@@ -71,7 +71,7 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onClose
           <TextInput
             style={styles.input}
             placeholder="Type the question or term..."
-            placeholderTextColor={colors.grayDark}
+            placeholderTextColor={colors.secondaryText}
             value={front}
             onChangeText={setFront}
             maxLength={MAX_CHARS}
@@ -89,7 +89,7 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onClose
           <TextInput
             style={styles.input}
             placeholder="Type the answer or definition..."
-            placeholderTextColor={colors.grayDark}
+            placeholderTextColor={colors.secondaryText}
             value={back}
             onChangeText={setBack}
             maxLength={MAX_CHARS}
@@ -137,7 +137,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     charCount: {
       ...Typography.captionSmall,
-      color: colors.grayDark,
+      color: colors.secondaryText,
       textAlign: 'right',
       marginTop: 4,
       marginBottom: Spacing.sm,
@@ -155,7 +155,7 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: Spacing.sm,
     },
     submitButtonDisabled: {
-      opacity: 0.3,
+      opacity: 0.4,
     },
     submitButtonText: {
       ...Typography.button,

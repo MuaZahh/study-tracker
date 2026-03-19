@@ -29,11 +29,9 @@ import { ms, sh } from '@/src/constants/responsive';
 
 const FREE_GENERATION_LIMIT = 5;
 
-const PREMIUM_COLORS = {
-  purple: '#8B5CF6',
-  purpleDim: '#8B5CF61A',
+// Derived from theme tokens — only purpleGlow and goldDim are local as they have no design-system token
+const DERIVED_COLORS = {
   purpleGlow: '#8B5CF640',
-  gold: '#F59E0B',
   goldDim: '#F59E0B1A',
 };
 
@@ -131,7 +129,7 @@ export default function CreditsScreen() {
       <View style={styles.innerContent}>
         {/* Credits Balance Hero Card */}
         <View style={styles.heroCard}>
-          <Sparkle size={ms(32)} color={PREMIUM_COLORS.purple} weight="fill" />
+          <Sparkle size={ms(32)} color={colors.purple} weight="fill" />
           <Text style={styles.heroCreditsNumber}>{aiCredits}</Text>
           <Text style={styles.heroCreditsLabel}>AI Credits</Text>
 
@@ -155,7 +153,7 @@ export default function CreditsScreen() {
             <Text style={styles.packPrice}>$2.99</Text>
             <Text style={styles.packSubtitle}>Best for light use</Text>
             <TouchableOpacity
-              style={styles.buyButton}
+              style={[styles.buyButton, purchasing !== null && { opacity: 0.4 }]}
               onPress={() => handlePurchaseCredits('50')}
               disabled={purchasing !== null}
               activeOpacity={0.7}
@@ -177,7 +175,7 @@ export default function CreditsScreen() {
             <Text style={styles.packPrice}>$4.99</Text>
             <Text style={styles.packSubtitleGold}>Best value</Text>
             <TouchableOpacity
-              style={styles.buyButton}
+              style={[styles.buyButton, purchasing !== null && { opacity: 0.4 }]}
               onPress={() => handlePurchaseCredits('100')}
               disabled={purchasing !== null}
               activeOpacity={0.7}
@@ -201,13 +199,13 @@ export default function CreditsScreen() {
             </View>
           ) : (
             <View style={styles.insightsLocked}>
-              <Lightning size={ms(28)} color={PREMIUM_COLORS.purple} weight="fill" />
+              <Lightning size={ms(28)} color={colors.purple} weight="fill" />
               <Text style={styles.insightsDescription}>
                 Unlock cross-subject analytics
               </Text>
               <Text style={styles.insightsPrice}>$1.99 one-time</Text>
               <TouchableOpacity
-                style={styles.buyButton}
+                style={[styles.buyButton, purchasing !== null && { opacity: 0.4 }]}
                 onPress={handlePurchaseInsights}
                 disabled={purchasing !== null}
                 activeOpacity={0.7}
@@ -228,7 +226,7 @@ export default function CreditsScreen() {
             onPress={handleRestore}
             disabled={restoring}
             activeOpacity={0.6}
-            style={styles.restoreButton}
+            style={[styles.restoreButton, restoring && { opacity: 0.4 }]}
           >
             {restoring ? (
               <ActivityIndicator size="small" color={colors.gray} />
@@ -265,7 +263,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     headerTitle: {
-      ...Typography.h2,
+      ...Typography.h3,
       color: colors.primaryText,
       textAlign: 'center',
       flex: 1,
@@ -278,17 +276,17 @@ const createStyles = (colors: ThemeColors) =>
     // Section labels
     sectionLabel: {
       ...Typography.overline,
-      color: colors.gray,
+      color: colors.secondaryText,
       marginTop: Spacing.lg,
       marginBottom: Spacing.xs,
     },
 
     // Hero Card
     heroCard: {
-      backgroundColor: PREMIUM_COLORS.purpleDim,
+      backgroundColor: colors.purpleDim,
       borderRadius: BorderRadius.lg,
       borderWidth: 1,
-      borderColor: PREMIUM_COLORS.purpleGlow,
+      borderColor: DERIVED_COLORS.purpleGlow,
       alignItems: 'center',
       paddingVertical: Spacing.xl,
       paddingHorizontal: Spacing.md,
@@ -306,7 +304,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     heroDivider: {
       height: StyleSheet.hairlineWidth,
-      backgroundColor: PREMIUM_COLORS.purpleGlow,
+      backgroundColor: DERIVED_COLORS.purpleGlow,
       alignSelf: 'stretch',
       marginHorizontal: Spacing.lg,
       marginVertical: Spacing.md,
@@ -342,7 +340,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.card,
       borderRadius: BorderRadius.md,
       borderWidth: 1,
-      borderColor: PREMIUM_COLORS.purple + '40',
+      borderColor: colors.purple + '40',
       alignItems: 'center',
       paddingVertical: Spacing.lg,
       paddingHorizontal: Spacing.md,
@@ -352,16 +350,14 @@ const createStyles = (colors: ThemeColors) =>
       position: 'absolute',
       top: Spacing.sm,
       right: Spacing.sm,
-      backgroundColor: PREMIUM_COLORS.gold,
-      borderRadius: BorderRadius.sm,
+      backgroundColor: colors.orange,
+      borderRadius: BorderRadius.full,
       paddingHorizontal: Spacing.sm,
       paddingVertical: 2,
     },
     popularBadgeText: {
-      fontSize: ms(9, 0.3),
-      fontFamily: FontFamily.bold,
-      color: '#000000',
-      letterSpacing: 0.5,
+      ...Typography.overline,
+      color: colors.accentText,
     },
     packTitle: {
       ...Typography.bodyLead,
@@ -369,7 +365,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     packPrice: {
       ...Typography.h2,
-      color: PREMIUM_COLORS.purple,
+      color: colors.purple,
       marginTop: Spacing.xs,
     },
     packSubtitle: {
@@ -379,11 +375,11 @@ const createStyles = (colors: ThemeColors) =>
     },
     packSubtitleGold: {
       ...Typography.captionSmall,
-      color: PREMIUM_COLORS.gold,
+      color: colors.orange,
       marginTop: Spacing.xs,
     },
     buyButton: {
-      backgroundColor: PREMIUM_COLORS.purple,
+      backgroundColor: colors.purple,
       borderRadius: BorderRadius.md,
       height: ms(48),
       minWidth: ms(100),
@@ -395,7 +391,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     buyButtonText: {
       ...Typography.button,
-      color: '#FFFFFF',
+      color: colors.primaryText,
     },
 
     // Insights card
@@ -403,7 +399,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.card,
       borderRadius: BorderRadius.md,
       borderWidth: 1,
-      borderColor: PREMIUM_COLORS.purple + '40',
+      borderColor: colors.purple + '40',
     },
     insightsUnlocked: {
       flexDirection: 'row',

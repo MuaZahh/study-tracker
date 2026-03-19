@@ -174,11 +174,6 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.secondaryText,
       marginBottom: sh(2),
     },
-    summaryText: {
-      ...Typography.captionSmall,
-      color: colors.secondaryText,
-      marginBottom: Spacing.sm,
-    },
     buttonRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -199,7 +194,9 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: sw(14),
       paddingVertical: sh(6),
       borderRadius: BorderRadius.full,
-      backgroundColor: colors.card2,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
     },
     importButtonText: {
       ...Typography.overline,
@@ -212,9 +209,9 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: sw(14),
       paddingVertical: sh(6),
       borderRadius: BorderRadius.full,
-      backgroundColor: colors.purple + '15',
+      backgroundColor: colors.purpleDim,
       borderWidth: 1,
-      borderColor: colors.purple + '30',
+      borderColor: colors.purple,
     },
     generateButtonText: {
       ...Typography.overline,

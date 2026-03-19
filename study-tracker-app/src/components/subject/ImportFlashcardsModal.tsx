@@ -42,18 +42,18 @@ export function ImportFlashcardsModal({
   const [state, setState] = useState<ModalState>({ kind: 'idle' });
 
   const openPicker = useCallback(async (): Promise<DocumentPicker.DocumentPickerResult | null> => {
-    console.log('[Import] calling getDocumentAsync...');
+    if (__DEV__) console.log('[Import] calling getDocumentAsync...');
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: ['*/*'],
         copyToCacheDirectory: true,
       });
-      console.log('[Import] picker result:', result.canceled ? 'canceled' : result.assets?.[0]?.name);
+      if (__DEV__) console.log('[Import] picker result:', result.canceled ? 'canceled' : result.assets?.[0]?.name);
       return result;
     } catch (err: any) {
-      console.log('[Import] picker threw:', err?.message);
+      if (__DEV__) console.log('[Import] picker threw:', err?.message);
       if (err?.message?.includes('Different document picking')) {
-        console.log('[Import] retrying after 500ms...');
+        if (__DEV__) console.log('[Import] retrying after 500ms...');
         await new Promise(r => setTimeout(r, 500));
         return await DocumentPicker.getDocumentAsync({
           type: ['*/*'],
@@ -74,19 +74,21 @@ export function ImportFlashcardsModal({
       }
 
       const asset = pickerResult.assets[0];
-      console.log('[Import] asset uri:', asset.uri);
-      console.log('[Import] asset mimeType:', asset.mimeType);
-      console.log('[Import] asset size:', asset.size);
+      if (__DEV__) {
+        console.log('[Import] asset uri:', asset.uri);
+        console.log('[Import] asset mimeType:', asset.mimeType);
+        console.log('[Import] asset size:', asset.size);
+      }
       const uri = decodeURIComponent(asset.uri);
-      console.log('[Import] decoded uri:', uri);
+      if (__DEV__) console.log('[Import] decoded uri:', uri);
       let content: string;
       try {
         content = await FileSystem.readAsStringAsync(uri, {
           encoding: FileSystem.EncodingType.UTF8,
         });
-        console.log('[Import] file read success, length:', content.length);
+        if (__DEV__) console.log('[Import] file read success, length:', content.length);
       } catch (err) {
-        console.warn('[Import] file read FAILED:', err);
+        if (__DEV__) console.warn('[Import] file read FAILED:', err);
         setState({ kind: 'error', message: 'Could not read this file. Make sure it\'s a .csv or .txt file.' });
         return;
       }
@@ -94,7 +96,7 @@ export function ImportFlashcardsModal({
       const result = parseFlashcardCsv(content);
       setState({ kind: 'preview', result });
     } catch (err) {
-      console.warn('[ImportFlashcards] picker failed:', err);
+      if (__DEV__) console.warn('[ImportFlashcards] picker failed:', err);
       setState({ kind: 'error', message: 'Could not open file picker. Try closing and reopening the app if this persists.' });
     }
   }, [onClose, openPicker]);
@@ -120,7 +122,7 @@ export function ImportFlashcardsModal({
       onImportComplete();
       onClose();
     } catch (err) {
-      console.warn('[ImportFlashcards] bulk insert failed:', err);
+      if (__DEV__) console.warn('[ImportFlashcards] bulk insert failed:', err);
       setState({ kind: 'error', message: 'Import failed. Some cards may have been imported — check before retrying.' });
     }
   };
@@ -254,7 +256,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.sm,
     },
     submitButtonDisabled: {
-      opacity: 0.3,
+      opacity: 0.4,
     },
     submitButtonText: {
       ...Typography.button,

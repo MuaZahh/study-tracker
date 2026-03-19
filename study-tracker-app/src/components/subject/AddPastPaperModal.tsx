@@ -140,7 +140,7 @@ export function AddPastPaperModal({
           <TextInput
             style={styles.input}
             placeholder="e.g. 2024"
-            placeholderTextColor={colors.grayDark}
+            placeholderTextColor={colors.secondaryText}
             value={year}
             onChangeText={(t) => {
               if (!/^\d*$/.test(t)) return;
@@ -156,10 +156,11 @@ export function AddPastPaperModal({
           <TextInput
             style={styles.input}
             placeholder="e.g. Paper 21"
-            placeholderTextColor={colors.grayDark}
+            placeholderTextColor={colors.secondaryText}
             value={paperNumber}
             onChangeText={setPaperNumber}
             keyboardType="default"
+            maxLength={50}
           />
 
           {/* Score as fraction */}
@@ -168,7 +169,7 @@ export function AddPastPaperModal({
             <TextInput
               style={[styles.input, styles.scoreInput]}
               placeholder="87"
-              placeholderTextColor={colors.grayDark}
+              placeholderTextColor={colors.secondaryText}
               value={scoreNumerator}
               onChangeText={(t) => {
                 if (!/^\d*$/.test(t)) return;
@@ -181,7 +182,7 @@ export function AddPastPaperModal({
             <TextInput
               style={[styles.input, styles.scoreInput]}
               placeholder="100"
-              placeholderTextColor={colors.grayDark}
+              placeholderTextColor={colors.secondaryText}
               value={scoreTotal}
               onChangeText={(t) => {
                 if (!/^\d*$/.test(t)) return;
@@ -256,12 +257,12 @@ const createStyles = (colors: ThemeColors) =>
     },
     label: {
       ...Typography.overline,
-      color: colors.gray,
+      color: colors.secondaryText,
       marginBottom: Spacing.xs,
     },
     input: {
       backgroundColor: colors.card2,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.lg,
       padding: Spacing.md,
       ...Typography.body,
       color: colors.primaryText,
@@ -290,17 +291,21 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: sh(8),
       borderRadius: BorderRadius.md,
       backgroundColor: colors.card2,
+      borderWidth: 1,
+      borderColor: colors.border,
     },
     sessionChipSelected: {
-      backgroundColor: colors.accent + '18',
+      backgroundColor: colors.card2,
+      borderColor: colors.accent,
     },
     sessionChipText: {
-      ...Typography.bodySmall,
+      ...Typography.body,
       color: colors.secondaryText,
     },
     sessionChipTextSelected: {
-      ...Typography.bodySmallBold,
-      color: colors.accent,
+      ...Typography.body,
+      fontFamily: FontFamily.semiBold,
+      color: colors.primaryText,
     },
     chapterList: {
       maxHeight: sh(180),
@@ -342,7 +347,7 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: Spacing.sm,
     },
     submitButtonDisabled: {
-      opacity: 0.3,
+      opacity: 0.4,
     },
     submitButtonText: {
       ...Typography.button,

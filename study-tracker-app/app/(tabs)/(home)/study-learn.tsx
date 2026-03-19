@@ -163,7 +163,7 @@ export default function StudyLearnScreen() {
 
     // End of current pass — check if re-queue needed
     if (phase === 'initial' && wrongCardsRef.current.length > 0) {
-      const requeueQs = buildRequeue(wrongCardsRef.current, allCardsRef.current);
+      const requeueQs = buildRequeue(wrongCardsRef.current);
       wrongCardsRef.current = [];
       setQuestions(requeueQs);
       setCurrentIndex(0);

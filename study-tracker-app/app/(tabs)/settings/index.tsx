@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   User, Question, CaretRight, Download, Upload,
-  BookOpen, Wrench, Sparkle, CalendarBlank, ChartLineUp,
+  BookOpen, Sparkle, CalendarBlank, ChartLineUp,
 } from 'phosphor-react-native';
 import { useFAB } from '@/src/components/common/FABContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
@@ -37,7 +37,7 @@ class SettingsErrorBoundary extends Component<{ children: ReactNode }, { error: 
       return (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: '#0B0E14' }}>
           <Text style={{ color: '#EF4444', fontSize: 16, fontWeight: '700', marginBottom: 8 }}>Settings crashed</Text>
-          <Text style={{ color: '#9CA3AF', fontSize: 13, textAlign: 'center' }}>{this.state.error.message}</Text>
+          <Text style={{ color: '#9CA3AF', fontSize: 13, textAlign: 'center' }}>Something went wrong. Please restart the app.</Text>
           <TouchableOpacity
             onPress={() => this.setState({ error: null })}
             style={{ marginTop: 16, paddingVertical: 10, paddingHorizontal: 20, backgroundColor: '#1D2430', borderRadius: 8 }}
@@ -60,9 +60,9 @@ export default function SettingsScreenWithBoundary() {
 }
 
 function SettingsScreenInner() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const { setFABAction } = useFAB();
   const { refreshSubjects } = useSubjects();
   const { reboot } = useBoot();
@@ -136,6 +136,7 @@ function SettingsScreenInner() {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        scrollEnabled={false}
         bounces={false}
         overScrollMode="never"
       >
@@ -279,26 +280,6 @@ function SettingsScreenInner() {
           </TouchableOpacity>
         </View>
 
-        {/* ── Dev Tools ── */}
-        {__DEV__ && (
-          <>
-            <Text style={styles.sectionLabel}>DEV TOOLS</Text>
-            <View style={styles.card}>
-              <TouchableOpacity
-                style={styles.row}
-                onPress={() => guardedNav(() => router.push('/(tabs)/settings/performance' as any))}
-                activeOpacity={0.6}
-              >
-                <View style={styles.rowLeft}>
-                  <Wrench size={22} color={colors.secondaryText} />
-                  <Text style={styles.rowLabel}>Performance</Text>
-                </View>
-                <CaretRight size={16} color={colors.grayDark} />
-              </TouchableOpacity>
-            </View>
-          </>
-        )}
-
         {/* ── Footer ── */}
         <View style={styles.footer}>
           <Text style={styles.versionText}>Recall v{APP_VERSION}</Text>
@@ -359,11 +340,6 @@ const createStyles = (colors: ThemeColors) =>
     rowLabel: {
       ...Typography.body,
       color: colors.primaryText,
-    },
-    rowHint: {
-      ...Typography.captionSmall,
-      color: colors.gray,
-      marginTop: 1,
     },
 
     // Inset divider inside cards

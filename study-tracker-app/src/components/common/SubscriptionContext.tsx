@@ -54,12 +54,8 @@ export const useSubscription = () => useContext(SubscriptionContext);
  * Returns null if the SDK is unavailable (e.g. Expo Go).
  */
 async function getRevenueCat() {
-  try {
-    const Purchases = (await import('react-native-purchases')).default;
-    return Purchases;
-  } catch {
-    return null;
-  }
+  // RevenueCat disabled until production API keys are configured
+  return null;
 }
 
 async function configureRevenueCat(userId: string): Promise<void> {
@@ -72,7 +68,7 @@ async function configureRevenueCat(userId: string): Promise<void> {
 
   try {
     const apiKey = Platform.OS === 'ios' ? IOS_KEY : ANDROID_KEY;
-    if (!apiKey) return;
+    if (!apiKey || apiKey.startsWith('test_')) return;
     Purchases.configure({ apiKey });
     await Purchases.logIn(userId);
   } catch (err) {

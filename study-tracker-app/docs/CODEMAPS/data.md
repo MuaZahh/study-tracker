@@ -1,4 +1,4 @@
-<!-- Updated: 2026-03-13 | Files scanned: 15 | Token estimate: ~700 -->
+<!-- Updated: 2026-03-18 | Files scanned: 15 | Token estimate: ~750 -->
 # Data Model
 
 ## Entities (src/types/database.ts)
@@ -23,7 +23,7 @@ Profile { id, full_name, onboarded, is_ad_free, timezone_offset }
             └──< TimerSession { id, subject_id, name, duration_seconds, mode(stopwatch|countdown), started_at }
 ```
 
-## Supabase Migrations (12 total)
+## Supabase Migrations (20 total)
 
 ```
 20260224  create_study_timer_sessions
@@ -38,6 +38,14 @@ Profile { id, full_name, onboarded, is_ad_free, timezone_offset }
 20260309  add_flashcards_table
 20260310  add_flashcard_study_counts
 20260311  check_email_exists
+20260312  fix_delete_user_search_path
+20260312  revoke_anon_check_email
+20260313  add_purged_revision_count
+20260317  add_ai_generation_tables
+20260317  add_confidence_ratings
+20260317  add_credits_and_insights
+20260317  add_exam_dates
+20260317  add_study_plans
 ```
 
 ## Cache Keys (dataCache.ts)
@@ -56,6 +64,22 @@ Profile { id, full_name, onboarded, is_ad_free, timezone_offset }
 Pattern: stale-while-revalidate with event-based cross-screen sync via `onCacheUpdate()`.
 Optimistic updates via `cacheUpdate(key, updaterFn)` → notifies all listeners.
 **homeDirty pattern**: subject detail sets `cacheSet('homeDirty', true)` after chapter/session/revision mutations → home listens via `onCacheUpdate('homeDirty')` → rebuilds stats synchronously from cache → `cacheInvalidate('homeDirty')`.
+**Flashcard cache invalidation**: `cacheInvalidate` runs for ALL studied chapter IDs after flashcard study save (not just one chapter).
+**Confidence data flow**: loaded on subject mount → passed as prop from subject detail → ChapterList → ChapterItem.
+
+## InsightsTab Data (src/components/subject/InsightsTab.tsx)
+
+### Composite Chapter Risk Scoring
+The InsightsTab computes a composite risk score for each chapter by cross-referencing:
+- Past paper difficulty (how often a chapter appears in `difficultChapters[]`)
+- Flashcard accuracy (`correct_count` vs `wrong_count`)
+- Overdue revisions (incomplete revisions past their date)
+- Revision adherence (completed/total ratio)
+- Confidence ratings (1-5 scale)
+- Topicals completion status
+
+### Per-Chapter Mastery (`chapterMasteryDetails` useMemo)
+Categorizes each chapter as mastered/confident/needs-review/not-started with reasoning, exposed via tappable Mastery stat → Chapter Mastery dialog.
 
 ## Service Layer (supabaseService.ts — 1058 LOC)
 

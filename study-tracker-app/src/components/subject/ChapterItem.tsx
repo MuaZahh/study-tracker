@@ -8,7 +8,7 @@ import { CaretRight, CalendarBlank, CheckCircle, Cards, PencilSimple, Trash } fr
 import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { sh, ms } from '@/src/constants/responsive';
 import { Chapter } from '@/src/types/database';
-import { upsertChapterConfidence, fetchChapterConfidence } from '@/src/services/supabaseService';
+import { upsertChapterConfidence } from '@/src/services/supabaseService';
 
 interface ChapterItemProps {
   chapter: Chapter;
@@ -16,6 +16,7 @@ interface ChapterItemProps {
   isLoggedToday: boolean;
   lastLoggedDate: string | null;
   flashcardCount: number;
+  confidence: number | null;
   onToggle: (id: string) => void;
   onQuickLog: (chapterId: string, chapterName: string) => void;
   onLog: (chapter: Chapter) => void;
@@ -29,28 +30,22 @@ function formatDate(dateStr: string): string {
 }
 
 export const ChapterItem = React.memo(function ChapterItem({
-  chapter, isLogged, isLoggedToday, lastLoggedDate, flashcardCount, onToggle, onQuickLog, onLog, onFlashcards, onEdit, onDelete,
+  chapter, isLogged, isLoggedToday, lastLoggedDate, flashcardCount, confidence: initialConfidence, onToggle, onQuickLog, onLog, onFlashcards, onEdit, onDelete,
 }: ChapterItemProps) {
   const { colors } = useTheme();
   const { alert } = useAlert();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [modalVisible, setModalVisible] = useState(false);
   const [confidencePromptVisible, setConfidencePromptVisible] = useState(false);
-  const [confidence, setConfidence] = useState<number | null>(null);
+  const [confidence, setConfidence] = useState<number | null>(initialConfidence);
 
   const openModal = useCallback(() => setModalVisible(true), []);
   const closeModal = useCallback(() => setModalVisible(false), []);
 
-  // Fetch confidence when modal opens
+  // Sync confidence from parent prop (loads on mount from subject detail)
   useEffect(() => {
-    if (!modalVisible) return;
-    fetchChapterConfidence([chapter.id])
-      .then((map) => {
-        const val = map.get(chapter.id);
-        setConfidence(val ?? null);
-      })
-      .catch(() => {});
-  }, [modalVisible, chapter.id]);
+    if (initialConfidence !== null) setConfidence(initialConfidence);
+  }, [initialConfidence]);
 
   const handleCheckboxToggle = useCallback(() => {
     const becomingComplete = !chapter.topicals_completed;
@@ -198,11 +193,11 @@ export const ChapterItem = React.memo(function ChapterItem({
           <Text style={styles.confidenceLabel}>How confident are you?</Text>
           <View style={styles.confidenceRow}>
             {([
-              { rating: 1, color: '#EF4444' },
-              { rating: 2, color: '#F97316' },
-              { rating: 3, color: '#EAB308' },
-              { rating: 4, color: '#22C55E' },
-              { rating: 5, color: '#10B981' },
+              { rating: 1, color: colors.red },
+              { rating: 2, color: colors.orange },
+              { rating: 3, color: colors.yellow },
+              { rating: 4, color: colors.yellowGreen },
+              { rating: 5, color: colors.green },
             ] as const).map(({ rating, color }) => {
               const isActive = confidence === rating;
               return (
@@ -217,13 +212,13 @@ export const ChapterItem = React.memo(function ChapterItem({
                       styles.confidenceCircle,
                       isActive
                         ? { backgroundColor: color, borderColor: color }
-                        : { borderColor: colors.track },
+                        : { borderColor: color },
                     ]}
                   >
                     <Text
                       style={[
                         styles.confidenceNumber,
-                        isActive ? { color: '#fff' } : { color: colors.secondaryText },
+                        isActive ? { color: colors.primaryText } : { color },
                       ]}
                     >
                       {rating}
@@ -247,7 +242,7 @@ export const ChapterItem = React.memo(function ChapterItem({
             activeOpacity={isLogged ? 1 : 0.8}
             disabled={isLogged}
           >
-            <Text style={[styles.primaryBtnText, isLogged && styles.primaryBtnTextDisabled]}>
+            <Text style={styles.primaryBtnText}>
               {isLogged ? 'Already Logged' : 'Log Study Session'}
             </Text>
           </TouchableOpacity>
@@ -270,7 +265,8 @@ export const ChapterItem = React.memo(function ChapterItem({
   prev.isLogged === next.isLogged &&
   prev.isLoggedToday === next.isLoggedToday &&
   prev.lastLoggedDate === next.lastLoggedDate &&
-  prev.flashcardCount === next.flashcardCount
+  prev.flashcardCount === next.flashcardCount &&
+  prev.confidence === next.confidence
 );
 
 const createStyles = (colors: ThemeColors) =>
@@ -337,7 +333,7 @@ const createStyles = (colors: ThemeColors) =>
       marginVertical: Spacing.sm,
     },
     metaText: {
-      ...Typography.bodySmall,
+      ...Typography.body,
       color: colors.secondaryText,
     },
 
@@ -378,7 +374,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.lg,
     },
     confidenceLabel: {
-      ...Typography.captionSmall,
+      ...Typography.overline,
       color: colors.secondaryText,
       marginBottom: Spacing.sm,
     },
@@ -410,20 +406,17 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
     },
     primaryBtnDisabled: {
-      backgroundColor: colors.card2,
+      opacity: 0.4,
     },
     primaryBtnText: {
       ...Typography.bodySmall,
       fontFamily: FontFamily.semiBold,
       color: colors.accentText,
     },
-    primaryBtnTextDisabled: {
-      color: colors.gray,
-    },
     secondaryBtn: {
       paddingVertical: sh(14),
       borderRadius: BorderRadius.md,
-      backgroundColor: colors.card2,
+      backgroundColor: colors.card,
       alignItems: 'center',
     },
     secondaryBtnText: {

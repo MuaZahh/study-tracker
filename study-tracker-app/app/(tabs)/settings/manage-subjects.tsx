@@ -1090,7 +1090,7 @@ const createStyles = (colors: ThemeColors) =>
             gap: Spacing.xs,
         },
         buttonDisabled: {
-            opacity: 0.35,
+            opacity: 0.4,
         },
         buttonText: {
             ...Typography.button,

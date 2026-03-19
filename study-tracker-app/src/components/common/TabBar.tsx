@@ -1,21 +1,20 @@
-import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import React, { useMemo, useEffect, useCallback, useRef } from 'react';
 import { View, TouchableOpacity, StyleSheet, Text, LayoutChangeEvent } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
-import {House, Books, Timer, Gear, Plus} from 'phosphor-react-native';
+import { House, Books, Timer, Gear } from 'phosphor-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from './ThemeContext';
-import { FontFamily, ThemeColors, Typography } from '@/src/constants/theme';
-import { useFAB, tabBarTranslateY } from './FABContext';
+import { FontFamily, ThemeColors } from '@/src/constants/theme';
+import { tabBarTranslateY } from './FABContext';
 import { getFocusedRouteNameFromRoute, StackActions } from '@react-navigation/native';
-import { triggerGoHome } from '@/src/lib/homeNavigation';
-import { perf } from '@/src/lib/perf';
-import { useThrottledPress } from '@/src/lib/useThrottledPress';
 import { sw, ms } from '@/src/constants/responsive';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 
 const ICON_SIZE = ms(20, 0.3);
 const HIGHLIGHT_RADIUS = ms(24, 0.2);
 
+// Visual tabs in display order. tabIndex = route index in Tabs navigator.
+// Route order in _layout.tsx: 0=(home), 1=(subjects), 2=(timer), 3=settings
 const TABS = [
   { icon: House, label: 'Home', tabIndex: 0, testID: 'tab.home' },
   { icon: Books, label: 'Subjects', tabIndex: 1, testID: 'tab.subjects' },
@@ -26,16 +25,9 @@ const TIMING_CONFIG = { duration: 250, easing: Easing.bezier(0.23, 1, 0.32, 1) }
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const { onFABPress, isFabVisible, onVisibilityChange } = useFAB();
   const { colors } = useTheme();
 
-  const [showFab, setShowFab] = useState(isFabVisible);
-  useEffect(() => {
-    setShowFab(isFabVisible());
-    return onVisibilityChange(() => setShowFab(isFabVisible()));
-  }, [isFabVisible, onVisibilityChange]);
-
-  // Tab bar slides down + fades when hidden (iOS drawer curve from Emil's skill)
+  // Tab bar slides down + fades when hidden
   const tabBarAnimStyle = useAnimatedStyle(() => ({
     transform: [
       { translateY: withTiming(tabBarTranslateY.value, { duration: 350, easing: Easing.bezier(0.32, 0.72, 0, 1) }) },
@@ -44,37 +36,23 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   }));
 
   const bottomOffset = Math.max(insets.bottom - 8, 12);
-  const topOffset = insets.top + 4;
-  const styles = useMemo(() => createStyles(colors, bottomOffset, topOffset), [colors, bottomOffset, topOffset]);
+  const styles = useMemo(() => createStyles(colors, bottomOffset), [colors, bottomOffset]);
 
-  const timerRoute = state.routes[0];
-  const homeRoute = state.routes[1];
-  const subjectsRoute = state.routes[2];
-  const settingsRoute = state.routes[3];
-  const focusedHomeScreen = getFocusedRouteNameFromRoute(homeRoute) ?? 'index';
-  const focusedSubjectsScreen = getFocusedRouteNameFromRoute(subjectsRoute) ?? 'index';
-  const focusedTimerScreen = getFocusedRouteNameFromRoute(timerRoute) ?? 'index';
-  const focusedSettingsScreen = getFocusedRouteNameFromRoute(settingsRoute) ?? 'index';
+  // Get focused screen names for each tab
+  const focusedScreens = useMemo(() => {
+    return state.routes.map((r) => getFocusedRouteNameFromRoute(r) ?? 'index');
+  }, [state]);
 
-  // Detect if we're on a subject detail screen (in either home or subjects stack)
-  // Route order: 0=timer, 1=home, 2=subjects, 3=settings
-  const isOnSubjectDetail =
-    (state.index === 1 && focusedHomeScreen !== 'index') ||
-    (state.index === 2 && focusedSubjectsScreen !== 'index');
-
-  // Hide tab bar entirely when studying flashcards
-  // Route order: 0=timer, 1=home, 2=subjects, 3=settings
-  const isStudyMode =
-    (state.index === 1 && focusedHomeScreen === 'study-flashcards') ||
-    (state.index === 2 && focusedSubjectsScreen === 'study-flashcards');
-
-  // Determine which visual tab is active: visual 0=House, 1=Subjects, 2=Timer; settings has no visual tab
-  // Route order: 0=timer, 1=home, 2=subjects, 3=settings
-  // Route order matches visual order: 0=home, 1=subjects, 2=timer, 3=settings
+  // Visual tab mapping: route index → visual index
   const ROUTE_TO_VISUAL: Record<number, number> = { 0: 0, 1: 1, 2: 2 };
   const activeVisualTab = ROUTE_TO_VISUAL[state.index] ?? -1;
 
-  // Sliding highlight animation
+  // Hide when studying flashcards
+  const isStudyMode =
+    (state.index === 0 && focusedScreens[0] === 'study-flashcards') ||
+    (state.index === 1 && focusedScreens[1] === 'study-flashcards');
+
+  // Sliding highlight
   const tabLayouts = useRef<{ x: number; y: number; width: number; height: number }[]>([]);
   const highlightX = useSharedValue(0);
   const highlightY = useSharedValue(0);
@@ -86,8 +64,6 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   const handleTabLayout = useCallback((index: number, e: LayoutChangeEvent) => {
     const { x, y, width, height } = e.nativeEvent.layout;
     tabLayouts.current[index] = { x, y, width, height };
-
-    // Once we have all layouts, position highlight on the active tab
     if (tabLayouts.current.filter(Boolean).length === TABS.length && !hasInitialized.current) {
       hasInitialized.current = true;
       if (activeVisualTab >= 0) {
@@ -101,7 +77,6 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
     }
   }, [activeVisualTab, highlightX, highlightY, highlightW, highlightH, highlightOpacity]);
 
-  // Animate highlight when active tab changes
   useEffect(() => {
     if (!hasInitialized.current) return;
     if (activeVisualTab >= 0 && tabLayouts.current[activeVisualTab]) {
@@ -127,101 +102,85 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
     opacity: highlightOpacity.value,
   }));
 
-  const popToRoot = (tabIndex: number) => {
-    const route = state.routes[tabIndex];
-    const stackState = route.state;
-    if (stackState && (stackState.index ?? 0) > 0 && stackState.key) {
-      navigation.dispatch({
-        ...StackActions.popToTop(),
-        target: stackState.key,
-      });
-    }
-  };
+  // ── Simple, safe tab switching ──────────────────────────────────────────────
+  // popToTop is safe — it just pops screens, never corrupts state.
+  // We ONLY pop the tab we're navigating TO (so it shows its index).
+  // We do NOT touch other tabs — they keep their state until visited.
+  const switchTab = useCallback((tabIndex: number) => {
+    const targetRoute = state.routes[tabIndex];
+    const targetStack = targetRoute.state;
+    const isNested = targetStack && (targetStack.index ?? 0) > 0;
 
-  const switchTab = (tabIndex: number) => {
     if (tabIndex === state.index) {
-      // Already on this tab — pop to root if nested
-      // Route order: 0=timer, 1=home, 2=subjects, 3=settings
-      if (tabIndex === 1 && focusedHomeScreen !== 'index') {
-        triggerGoHome();
-      } else if (tabIndex === 2 && focusedSubjectsScreen !== 'index') {
-        popToRoot(2);
-      } else if (tabIndex === 0 && focusedTimerScreen !== 'index') {
-        popToRoot(0);
-      } else if (tabIndex === 3 && focusedSettingsScreen !== 'index') {
-        popToRoot(3);
+      // Same tab — pop to root if nested
+      if (isNested && targetStack?.key) {
+        navigation.dispatch({
+          ...StackActions.popToTop(),
+          target: targetStack.key,
+        });
       }
       return;
     }
 
-    const tabNames = ['(timer)', '(home)', '(subjects)', 'settings'];
-    perf.start(`nav:${tabNames[state.index]}→${tabNames[tabIndex]}`);
-
-    // Pop other tabs back to root before switching (index screens have animation:'none' so no visible flash)
-    for (let i = 0; i < state.routes.length; i++) {
-      if (i !== tabIndex) popToRoot(i);
+    // Different tab — navigate to it, pop it to root
+    if (isNested && targetStack?.key) {
+      navigation.dispatch({
+        ...StackActions.popToTop(),
+        target: targetStack.key,
+      });
     }
-    navigation.navigate(state.routes[tabIndex].name);
-  };
+    navigation.navigate(targetRoute.name);
+  }, [state, navigation]);
 
-  const handleTabPress = useThrottledPress((visualIndex: number) => {
+  const lastPressTime = useRef(0);
+  const handleTabPress = useCallback((visualIndex: number) => {
+    const now = Date.now();
+    if (now - lastPressTime.current < 350) return;
+    lastPressTime.current = now;
     const tab = TABS[visualIndex];
-    if (tab.tabIndex !== null) {
-      switchTab(tab.tabIndex);
-    }
-  }, 350);
+    switchTab(tab.tabIndex);
+  }, [switchTab]);
 
-  // Hide tab bar entirely when studying flashcards — placed after all hooks
   if (isStudyMode) return null;
 
   return (
-    <>
-      {/* FAB removed — subject detail has its own + button in the header */}
+    <Animated.View style={[styles.wrapper, tabBarAnimStyle]} pointerEvents="box-none">
+      <View style={styles.pill}>
+        <Animated.View style={highlightStyle} />
+        {TABS.map((tab, i) => {
+          const isActive = i === activeVisualTab;
+          const Icon = tab.icon;
+          return (
+            <TouchableOpacity
+              key={tab.label}
+              style={styles.tab}
+              onPress={() => handleTabPress(i)}
+              onLayout={(e) => handleTabLayout(i, e)}
+              activeOpacity={0.7}
+              testID={tab.testID}
+            >
+              <Icon size={ICON_SIZE} color={isActive ? colors.accent : colors.gray} />
+              <Text style={[styles.label, isActive ? styles.labelActive : styles.labelInactive]}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
 
-      {/* Tab bar — slides down when hidden */}
-      <Animated.View style={[styles.wrapper, tabBarAnimStyle]} pointerEvents="box-none">
-        {/* Navigation Pill */}
-        <View style={styles.pill}>
-          <Animated.View style={highlightStyle} />
-          {TABS.map((tab, i) => {
-            const isActive = i === activeVisualTab;
-            const Icon = tab.icon;
-            return (
-              <TouchableOpacity
-                key={tab.label}
-                style={styles.tab}
-                onPress={() => handleTabPress(i)}
-                onLayout={(e) => handleTabLayout(i, e)}
-                activeOpacity={0.7}
-                testID={tab.testID}
-              >
-                <Icon
-                  size={ICON_SIZE}
-                  color={isActive ? colors.accent : colors.gray}
-                />
-                <Text style={[styles.label, isActive ? styles.labelActive : styles.labelInactive]}>
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Settings Button — separate white circle */}
-        <TouchableOpacity
-          style={styles.settingsBtn}
-          onPress={() => switchTab(3)}
-          activeOpacity={0.7}
-          testID="tab.settings"
-        >
-          <Gear size={ms(30, 0.3)} color={'#555555'} />
-        </TouchableOpacity>
-      </Animated.View>
-    </>
+      <TouchableOpacity
+        style={styles.settingsBtn}
+        onPress={() => switchTab(3)}
+        activeOpacity={0.7}
+        testID="tab.settings"
+      >
+        <Gear size={ms(30, 0.3)} color={'#555555'} />
+      </TouchableOpacity>
+    </Animated.View>
   );
 }
 
-const createStyles = (colors: ThemeColors, bottomOffset: number, topOffset: number) =>
+const createStyles = (colors: ThemeColors, bottomOffset: number) =>
   StyleSheet.create({
     wrapper: {
       position: 'absolute',
@@ -231,13 +190,6 @@ const createStyles = (colors: ThemeColors, bottomOffset: number, topOffset: numb
       flexDirection: 'row',
       alignItems: 'center',
       gap: sw(10),
-      zIndex: 100,
-      elevation: 10,
-    },
-    fabOnly: {
-      position: 'absolute',
-      top: topOffset,
-      right: sw(16),
       zIndex: 100,
       elevation: 10,
     },
@@ -290,18 +242,5 @@ const createStyles = (colors: ThemeColors, bottomOffset: number, topOffset: numb
       shadowOpacity: 0.5,
       shadowRadius: 24,
       elevation: 8,
-    },
-    fabSmall: {
-      width: ms(40, 0.3),
-      height: ms(40, 0.3),
-      borderRadius: ms(20, 0.3),
-      backgroundColor: colors.card2,
-      alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: '#000000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.15,
-      shadowRadius: 12,
-      elevation: 6,
     },
   });

@@ -1,0 +1,274 @@
+<h2>Full Design — Study Tab + Learn Mode</h2>
+<p class="subtitle">Here's everything we agreed on. Review each section.</p>
+
+<!-- Section 1: Tab Restructure -->
+<div class="section">
+  <h3>1. Subject Detail Tabs</h3>
+  <div class="mockup">
+    <div class="mockup-header">Subject Detail — Tab Bar</div>
+    <div class="mockup-body" style="background:#0B0E14; padding:16px; font-family:system-ui; color:white;">
+      <div style="text-align:center;margin-bottom:16px;">
+        <div style="font-size:20px;font-weight:800;">Biology</div>
+        <div style="font-size:12px;color:#94A3B8;">A-Level · 25 cards · 8 chapters</div>
+      </div>
+      <div style="display:flex; gap:0; border-bottom:1px solid #2A3441;">
+        <div style="flex:1;text-align:center;padding:12px 0;border-bottom:2px solid transparent;">
+          <span style="font-size:13px;color:#94A3B8;font-weight:600;">Chapters</span>
+        </div>
+        <div style="flex:1;text-align:center;padding:12px 0;border-bottom:2px solid #fff;">
+          <span style="font-size:13px;color:#fff;font-weight:600;">Study</span>
+        </div>
+        <div style="flex:1;text-align:center;padding:12px 0;border-bottom:2px solid transparent;">
+          <span style="font-size:13px;color:#94A3B8;font-weight:600;">Papers</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <ul style="margin-top:12px;color:#ccc;font-size:14px;">
+    <li><strong>Chapters</strong> — unchanged, stays as default landing tab</li>
+    <li><strong>Study</strong> — NEW Quizlet-style hub (replaces Insights)</li>
+    <li><strong>Papers</strong> — unchanged</li>
+    <li><strong>Insights tab removed</strong> — progress buckets in Study tab serve the same purpose</li>
+  </ul>
+</div>
+
+<!-- Section 2: Study Tab -->
+<div class="section">
+  <h3>2. Study Tab Content</h3>
+  <div class="mockup">
+    <div class="mockup-header">Study Tab — Full Hub</div>
+    <div class="mockup-body" style="background:#0B0E14; padding:16px; font-family:system-ui; color:white;">
+
+      <!-- Progress buckets -->
+      <div style="display:flex; gap:8px; margin-bottom:20px;">
+        <div style="flex:1; background:#1D2430; border-radius:12px; padding:14px 10px; text-align:center;">
+          <div style="font-size:10px; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px;">Not Studied</div>
+          <div style="font-size:24px; font-weight:800; color:#94A3B8;">12</div>
+        </div>
+        <div style="flex:1; background:rgba(245,158,11,0.15); border-radius:12px; padding:14px 10px; text-align:center;">
+          <div style="font-size:10px; color:#F59E0B; text-transform:uppercase; letter-spacing:0.5px;">Learning</div>
+          <div style="font-size:24px; font-weight:800; color:#F59E0B;">8</div>
+        </div>
+        <div style="flex:1; background:rgba(16,185,129,0.15); border-radius:12px; padding:14px 10px; text-align:center;">
+          <div style="font-size:10px; color:#10B981; text-transform:uppercase; letter-spacing:0.5px;">Mastered</div>
+          <div style="font-size:24px; font-weight:800; color:#10B981;">5</div>
+        </div>
+      </div>
+
+      <!-- Study modes -->
+      <div style="font-size:10px; color:#94A3B8; text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; font-weight:700;">Study Modes</div>
+      <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:20px;">
+        <div style="background:#151A23; border-radius:12px; padding:14px 16px; display:flex; align-items:center; gap:12px; cursor:pointer;">
+          <div style="width:36px;height:36px;background:#1D2430;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;">🃏</div>
+          <div style="flex:1;"><div style="font-weight:700;font-size:14px;">Flashcards</div><div style="font-size:11px;color:#94A3B8;">Swipe to sort — know or still learning</div></div>
+          <div style="color:#94A3B8;font-size:18px;">›</div>
+        </div>
+        <div style="background:#151A23; border-radius:12px; padding:14px 16px; display:flex; align-items:center; gap:12px; cursor:pointer;">
+          <div style="width:36px;height:36px;background:#1D2430;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;">🧠</div>
+          <div style="flex:1;"><div style="font-weight:700;font-size:14px;">Learn</div><div style="font-size:11px;color:#94A3B8;">Multiple choice quiz with spaced repetition</div></div>
+          <div style="color:#94A3B8;font-size:18px;">›</div>
+        </div>
+        <div style="background:#151A23; border-radius:12px; padding:14px 16px; display:flex; align-items:center; gap:12px; cursor:pointer; opacity:0.5;">
+          <div style="width:36px;height:36px;background:#1D2430;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;">⚡</div>
+          <div style="flex:1;"><div style="font-weight:700;font-size:14px;">Match</div><div style="font-size:11px;color:#94A3B8;">Timed grid game — coming soon</div></div>
+          <div style="color:#94A3B8;font-size:18px;">›</div>
+        </div>
+      </div>
+
+      <!-- By chapter -->
+      <div style="font-size:10px; color:#94A3B8; text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; font-weight:700;">By Chapter</div>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <div style="background:#151A23; border-radius:10px; padding:13px 16px; display:flex; justify-content:space-between; align-items:center; cursor:pointer;">
+          <span style="font-size:14px;font-weight:500;">Cell Biology</span>
+          <div style="display:flex;align-items:center;gap:8px;"><span style="font-size:12px; color:#10B981;">✓ 12</span><span style="color:#94A3B8;font-size:16px;">›</span></div>
+        </div>
+        <div style="background:#151A23; border-radius:10px; padding:13px 16px; display:flex; justify-content:space-between; align-items:center; cursor:pointer;">
+          <span style="font-size:14px;font-weight:500;">Transport</span>
+          <div style="display:flex;align-items:center;gap:8px;"><span style="font-size:12px; color:#F59E0B;">8</span><span style="color:#94A3B8;font-size:16px;">›</span></div>
+        </div>
+        <div style="background:#151A23; border-radius:10px; padding:13px 16px; display:flex; justify-content:space-between; align-items:center; cursor:pointer;">
+          <span style="font-size:14px;font-weight:500;">Enzymes</span>
+          <div style="display:flex;align-items:center;gap:8px;"><span style="font-size:12px; color:#94A3B8;">5</span><span style="color:#94A3B8;font-size:16px;">›</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <ul style="margin-top:12px;color:#ccc;font-size:14px;">
+    <li><strong>Progress buckets</strong> — tappable, derived from flashcard confidence (0=not studied, 1=learning, 2=mastered)</li>
+    <li><strong>Study modes</strong> — tap any mode → studies ALL cards. Match greyed out as "coming soon"</li>
+    <li><strong>By chapter</strong> — tap → straight to Flashcards mode for that chapter. Card count colored by mastery</li>
+  </ul>
+</div>
+
+<!-- Section 3: Learn Mode -->
+<div class="section">
+  <h3>3. Learn Mode — Question Screen</h3>
+  <div class="split">
+    <div class="mockup">
+      <div class="mockup-header">Question (unanswered)</div>
+      <div class="mockup-body" style="background:#0B0E14; padding:16px; font-family:system-ui; color:white;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-size:18px;color:#94A3B8;">✕</span>
+          <span style="font-size:14px;font-weight:600;">Learn</span>
+          <span style="font-size:18px;color:#94A3B8;">⚙</span>
+        </div>
+        <div style="height:3px;background:#1D2430;border-radius:2px;margin-bottom:24px;"><div style="height:100%;width:30%;background:#fff;border-radius:2px;"></div></div>
+
+        <!-- Answer shown at top -->
+        <div style="text-align:center;padding:20px 0 30px;border-bottom:1px solid #2A3441;margin-bottom:20px;">
+          <div style="font-size:24px;font-weight:700;">Mitochondria</div>
+        </div>
+
+        <!-- 4 options -->
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="background:#151A23;border-radius:10px;padding:14px 16px;border:1px solid #2A3441;cursor:pointer;">
+            <span style="font-size:13px;">What is the powerhouse of the cell?</span>
+          </div>
+          <div style="background:#151A23;border-radius:10px;padding:14px 16px;border:1px solid #2A3441;cursor:pointer;">
+            <span style="font-size:13px;">What controls what enters and exits the cell?</span>
+          </div>
+          <div style="background:#151A23;border-radius:10px;padding:14px 16px;border:1px solid #2A3441;cursor:pointer;">
+            <span style="font-size:13px;">Where does protein synthesis occur?</span>
+          </div>
+          <div style="background:#151A23;border-radius:10px;padding:14px 16px;border:1px solid #2A3441;cursor:pointer;">
+            <span style="font-size:13px;">What stores genetic information?</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mockup">
+      <div class="mockup-header">Feedback (correct)</div>
+      <div class="mockup-body" style="background:#0B0E14; padding:16px; font-family:system-ui; color:white;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-size:18px;color:#94A3B8;">✕</span>
+          <span style="font-size:14px;font-weight:600;">Learn</span>
+          <span style="font-size:18px;color:#94A3B8;">⚙</span>
+        </div>
+        <div style="height:3px;background:#1D2430;border-radius:2px;margin-bottom:24px;"><div style="height:100%;width:30%;background:#fff;border-radius:2px;"></div></div>
+
+        <div style="text-align:center;padding:20px 0 30px;border-bottom:1px solid #2A3441;margin-bottom:20px;opacity:0.5;">
+          <div style="font-size:24px;font-weight:700;">Mitochondria</div>
+        </div>
+
+        <!-- Correct feedback banner -->
+        <div style="background:rgba(16,185,129,0.15);border-radius:12px;padding:14px 16px;margin-bottom:8px;border:1px solid rgba(16,185,129,0.3);">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+            <span style="font-size:16px;">😊</span>
+            <span style="font-size:12px;font-weight:700;color:#10B981;text-transform:uppercase;">Correct</span>
+          </div>
+          <span style="font-size:13px;color:#10B981;">What is the powerhouse of the cell?</span>
+        </div>
+
+        <!-- Dimmed wrong options -->
+        <div style="display:flex;flex-direction:column;gap:8px;opacity:0.3;">
+          <div style="background:#151A23;border-radius:10px;padding:14px 16px;">
+            <span style="font-size:13px;">What controls what enters and exits the cell?</span>
+          </div>
+          <div style="background:#151A23;border-radius:10px;padding:14px 16px;">
+            <span style="font-size:13px;">Where does protein synthesis occur?</span>
+          </div>
+          <div style="background:#151A23;border-radius:10px;padding:14px 16px;">
+            <span style="font-size:13px;">What stores genetic information?</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Section 4: Wrong answer + re-queue -->
+<div class="section">
+  <h3>4. Learn Mode — Wrong Answer + Re-queue</h3>
+  <div class="split">
+    <div class="mockup">
+      <div class="mockup-header">Wrong answer feedback</div>
+      <div class="mockup-body" style="background:#0B0E14; padding:16px; font-family:system-ui; color:white;">
+        <div style="height:3px;background:#1D2430;border-radius:2px;margin-bottom:24px;"><div style="height:100%;width:60%;background:#fff;border-radius:2px;"></div></div>
+
+        <div style="text-align:center;padding:10px 0 20px;opacity:0.5;">
+          <div style="font-size:20px;font-weight:700;">Mitochondria</div>
+        </div>
+
+        <!-- Wrong feedback -->
+        <div style="background:rgba(245,158,11,0.15);border-radius:12px;padding:14px 16px;border:1px solid rgba(245,158,11,0.3);margin-bottom:12px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+            <span style="font-size:16px;">😕</span>
+            <span style="font-size:12px;font-weight:700;color:#F59E0B;text-transform:uppercase;">Study this one!</span>
+          </div>
+          <div style="margin-bottom:8px;">
+            <div style="font-size:10px;color:#10B981;text-transform:uppercase;font-weight:600;margin-bottom:2px;">Correct answer</div>
+            <span style="font-size:13px;">What is the powerhouse of the cell?</span>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#EF4444;text-transform:uppercase;font-weight:600;margin-bottom:2px;">You answered</div>
+            <span style="font-size:13px;color:#EF4444;">Where does protein synthesis occur?</span>
+          </div>
+        </div>
+
+        <div style="text-align:center;padding:8px;color:#94A3B8;font-size:12px;">Tap to continue</div>
+      </div>
+    </div>
+
+    <div class="mockup">
+      <div class="mockup-header">Re-queued card (later)</div>
+      <div class="mockup-body" style="background:#0B0E14; padding:16px; font-family:system-ui; color:white;">
+        <div style="height:3px;background:#1D2430;border-radius:2px;margin-bottom:24px;"><div style="height:100%;width:85%;background:#fff;border-radius:2px;"></div></div>
+
+        <!-- "Let's try again" badge -->
+        <div style="display:inline-block;background:rgba(245,158,11,0.15);border-radius:20px;padding:4px 12px;margin-bottom:16px;">
+          <span style="font-size:11px;color:#F59E0B;font-weight:600;">Let's try again</span>
+        </div>
+
+        <div style="text-align:center;padding:20px 0 30px;border-bottom:1px solid #2A3441;margin-bottom:20px;">
+          <div style="font-size:24px;font-weight:700;">Mitochondria</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="background:#151A23;border-radius:10px;padding:14px 16px;border:1px solid #2A3441;">
+            <span style="font-size:13px;">What is the powerhouse of the cell?</span>
+          </div>
+          <div style="background:#151A23;border-radius:10px;padding:14px 16px;border:1px solid #2A3441;">
+            <span style="font-size:13px;">What stores genetic information?</span>
+          </div>
+          <div style="background:#151A23;border-radius:10px;padding:14px 16px;border:1px solid #2A3441;">
+            <span style="font-size:13px;">Where does protein synthesis occur?</span>
+          </div>
+          <div style="background:#151A23;border-radius:10px;padding:14px 16px;border:1px solid #2A3441;">
+            <span style="font-size:13px;">What controls what enters the cell?</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <ul style="margin-top:12px;color:#ccc;font-size:14px;">
+    <li><strong>Wrong answer</strong> — orange banner with emoji, shows correct + your answer side by side. Tone: encouraging ("Study this one!"), never punitive</li>
+    <li><strong>Re-queue</strong> — wrong cards appear again at the end with "Let's try again" badge. Options reshuffled.</li>
+    <li><strong>Correct answer</strong> — green banner, auto-advances after ~1.5s</li>
+  </ul>
+</div>
+
+<!-- Section 5: Learn Mode completion -->
+<div class="section">
+  <h3>5. Learn Mode — Completion</h3>
+  <p style="color:#ccc;font-size:14px;">Same swipeable summary card pattern as Flashcards mode — shows donut ring, Known/Learning badges, swipe right to save, left to restart. Consistent UX across all study modes.</p>
+</div>
+
+<!-- Section 6: Data model -->
+<div class="section">
+  <h3>6. Data Model</h3>
+  <div style="background:#151A23;border-radius:12px;padding:16px;font-family:monospace;font-size:13px;color:#94A3B8;line-height:1.6;">
+    <div style="color:#10B981;">// No database changes needed!</div>
+    <div style="color:#ccc;">// Flashcard.confidence already has 3 states:</div>
+    <div>// 0 = not studied (maps to "Not Studied" bucket)</div>
+    <div>// 1 = weak (maps to "Still Learning" bucket)</div>
+    <div>// 2 = strong (maps to "Mastered" bucket)</div>
+    <br>
+    <div style="color:#ccc;">// Learn Mode uses same grading:</div>
+    <div>// Correct answer → confidence = 2</div>
+    <div>// Wrong answer → confidence = 1</div>
+    <div>// Same updateFlashcardsBulk() save path</div>
+  </div>
+</div>
+
+<p style="margin-top:2rem;color:#F59E0B;font-weight:600;">Does this design look right? Let me know if you want to change anything before I write the spec.</p>

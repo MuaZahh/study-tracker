@@ -11,11 +11,11 @@ import {
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { CaretLeft } from 'phosphor-react-native';
+import { CaretLeft, Lock } from 'phosphor-react-native';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
-import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { ms, sh } from '@/src/constants/responsive';
 
 export default function ChangePasswordScreen() {
@@ -92,37 +92,37 @@ export default function ChangePasswordScreen() {
       >
         {/* New password */}
         <Text style={styles.sectionLabel}>NEW PASSWORD</Text>
-        <View style={styles.card}>
-          <View style={styles.fieldRow}>
-            <TextInput
-              style={styles.input}
-              value={newPassword}
-              onChangeText={setNewPassword}
-              placeholder="Enter new password"
-              placeholderTextColor={colors.gray}
-              secureTextEntry
-              autoCorrect={false}
-              autoCapitalize="none"
-            />
-          </View>
+        <View style={styles.inputWrapper}>
+          <Lock size={20} color={colors.secondaryText} />
+          <TextInput
+            style={styles.input}
+            value={newPassword}
+            onChangeText={setNewPassword}
+            placeholder="Enter new password"
+            placeholderTextColor={colors.secondaryText}
+            secureTextEntry
+            autoCorrect={false}
+            autoCapitalize="none"
+            maxLength={128}
+          />
         </View>
         <Text style={styles.hint}>At least 8 characters, one uppercase, one number</Text>
 
         {/* Confirm password */}
         <Text style={styles.sectionLabel}>CONFIRM PASSWORD</Text>
-        <View style={styles.card}>
-          <View style={styles.fieldRow}>
-            <TextInput
-              style={styles.input}
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              placeholder="Re-enter new password"
-              placeholderTextColor={colors.gray}
-              secureTextEntry
-              autoCorrect={false}
-              autoCapitalize="none"
-            />
-          </View>
+        <View style={styles.inputWrapper}>
+          <Lock size={20} color={colors.secondaryText} />
+          <TextInput
+            style={styles.input}
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            placeholder="Re-enter new password"
+            placeholderTextColor={colors.secondaryText}
+            secureTextEntry
+            autoCorrect={false}
+            autoCapitalize="none"
+            maxLength={128}
+          />
         </View>
 
         {/* Update button */}
@@ -163,7 +163,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     headerTitle: {
-      ...Typography.h2,
+      ...Typography.h3,
       color: colors.primaryText,
       textAlign: 'center',
       flex: 1,
@@ -179,28 +179,30 @@ const createStyles = (colors: ThemeColors) =>
     // Section labels
     sectionLabel: {
       ...Typography.overline,
-      color: colors.gray,
+      color: colors.secondaryText,
       marginTop: Spacing.lg,
       marginBottom: Spacing.xs,
     },
 
-    // Card-grouped fields
-    card: {
-      backgroundColor: colors.card,
-      borderRadius: BorderRadius.md,
-    },
-    fieldRow: {
+    // Input wrapper with icon
+    inputWrapper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.lg,
       paddingHorizontal: Spacing.md,
+      gap: Spacing.smd,
       paddingVertical: Spacing.smd,
     },
     input: {
       ...Typography.body,
       color: colors.primaryText,
       padding: 0,
+      flex: 1,
     },
     hint: {
       ...Typography.captionSmall,
-      color: colors.gray,
+      color: colors.secondaryText,
       marginTop: Spacing.xs,
     },
 
@@ -213,7 +215,7 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: Spacing.xl,
     },
     updateButtonDisabled: {
-      opacity: 0.6,
+      opacity: 0.4,
     },
     updateButtonText: {
       ...Typography.button,

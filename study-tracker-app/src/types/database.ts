@@ -99,6 +99,7 @@ export interface Flashcard {
   wrong_count: number;
   last_studied_at: string | null;
   source?: 'manual' | 'ai' | 'import';
+  distractors?: string[] | null;
   created_at: string;
 }
 

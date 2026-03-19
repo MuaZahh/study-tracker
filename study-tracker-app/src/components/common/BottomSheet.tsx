@@ -1,7 +1,7 @@
 import React, { useEffect, useCallback } from 'react';
 import { View, Modal, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -50,7 +50,7 @@ export function BottomSheet({ visible, onClose, children, paddingBottom, dismiss
   const context = useSharedValue(0);
 
   const resolvedPaddingBottom =
-    paddingBottom ?? Math.max(Spacing.md, insets.bottom + Spacing.md);
+    paddingBottom ?? Math.max(Spacing.sm, insets.bottom + Spacing.xs);
 
   const handleClose = useCallback(() => {
     onClose();
@@ -76,17 +76,14 @@ export function BottomSheet({ visible, onClose, children, paddingBottom, dismiss
   // Pan gesture for swipe-to-dismiss (disabled when not dismissable)
   const panGesture = Gesture.Pan()
     .enabled(dismissable)
+    .activeOffsetY(5)
     .onStart(() => {
       context.value = translateY.value;
     })
     .onUpdate((event) => {
       const raw = context.value + event.translationY;
-      // Rubber-band resistance for upward overscroll (30% of finger distance)
-      if (raw < 0) {
-        translateY.value = raw * 0.3;
-      } else {
-        translateY.value = raw;
-      }
+      // Clamp to 0 — no upward movement allowed, only downward for dismiss
+      translateY.value = Math.max(0, raw);
       // Fade overlay proportionally
       overlayOpacity.value = interpolate(
         translateY.value,
@@ -131,6 +128,7 @@ export function BottomSheet({ visible, onClose, children, paddingBottom, dismiss
   // Overlay tap — gentle dismiss (disabled when not dismissable)
   const tapGesture = Gesture.Tap()
     .enabled(dismissable)
+    .maxDuration(500)
     .onEnd(() => {
       translateY.value = withTiming(SCREEN_HEIGHT, { duration: 250, easing: EASE_OUT_STRONG });
       overlayOpacity.value = withTiming(0, { duration: 150 });
@@ -154,27 +152,29 @@ export function BottomSheet({ visible, onClose, children, paddingBottom, dismiss
       navigationBarTranslucent
       onRequestClose={dismissable ? handleClose : undefined}
     >
-      <View style={staticStyles.root}>
+      <GestureHandlerRootView style={staticStyles.root}>
         {/* Overlay */}
         <GestureDetector gesture={tapGesture}>
           <Animated.View style={[staticStyles.overlay, overlayAnimatedStyle]} />
         </GestureDetector>
 
         {/* Sheet */}
-        <GestureDetector gesture={panGesture}>
-          <Animated.View
-            style={[
-              staticStyles.sheet,
-              { backgroundColor: colors.card, paddingBottom: resolvedPaddingBottom },
-              sheetAnimatedStyle,
-            ]}
-          >
-            {/* Handle bar */}
-            <View style={[staticStyles.handle, { backgroundColor: colors.border }]} />
-            {children}
-          </Animated.View>
-        </GestureDetector>
-      </View>
+        <Animated.View
+          style={[
+            staticStyles.sheet,
+            { backgroundColor: colors.card, paddingBottom: resolvedPaddingBottom },
+            sheetAnimatedStyle,
+          ]}
+        >
+          {/* Handle bar — only this area triggers swipe-to-dismiss */}
+          <GestureDetector gesture={panGesture}>
+            <Animated.View style={staticStyles.handleZone}>
+              <View style={[staticStyles.handle, { backgroundColor: colors.border }]} />
+            </Animated.View>
+          </GestureDetector>
+          {children}
+        </Animated.View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -192,14 +192,17 @@ const staticStyles = StyleSheet.create({
     borderTopLeftRadius: BorderRadius.xxl,
     borderTopRightRadius: BorderRadius.xxl,
     overflow: 'hidden',
-    padding: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
     maxHeight: SCREEN_HEIGHT * 0.92,
+  },
+  handleZone: {
+    paddingTop: Spacing.smd,
+    paddingBottom: Spacing.sm,
+    alignItems: 'center',
   },
   handle: {
     width: 40,
     height: 4,
-    borderRadius: BorderRadius.full,
-    alignSelf: 'center',
-    marginBottom: Spacing.lg,
+    borderRadius: 2,
   },
 });

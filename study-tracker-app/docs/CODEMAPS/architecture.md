@@ -1,4 +1,4 @@
-<!-- Updated: 2026-03-13 | Files scanned: 94 | Token estimate: ~900 -->
+<!-- Updated: 2026-03-18 | Files scanned: 94 | Token estimate: ~950 -->
 # Architecture
 
 ## System Diagram
@@ -22,9 +22,9 @@ Expo Router (app/) ─── screens consume via useBoot(), useSubjects(), useAu
 ## Provider Stack (app/_layout.tsx → tabs/_layout.tsx)
 
 ```
-Root: ThemeProvider → NetworkProvider → AlertProvider → AuthProvider → SubscriptionProvider → SubjectsProvider
+Root: ThemeProvider → NetworkProvider → AlertProvider → AuthProvider
 Auth: OnboardingProvider (wraps onboarding steps)
-Tabs: BootProvider → FABProvider (wraps tab screens)
+Tabs: SubjectsProvider → BootProvider → SubscriptionProvider → FABProvider (wraps tab screens)
 ```
 
 ## Data Flow
@@ -49,18 +49,24 @@ app/
 │  ├─ _layout.tsx         (tab bar: Home, Subjects, Timer, Settings)
 │  ├─ (home)/             (home feed, subject/[id].tsx, study-flashcards.tsx)
 │  ├─ (subjects)/         (subjects grid, study-flashcards.tsx)
-│  ├─ (timer)/            (stopwatch + countdown with session history)
-│  └─ settings/           (index, account, edit-profile, change-password, manage-subjects, performance, help-feedback)
+│  ├─ (timer)/            (stopwatch + countdown; "Recent Timers" row opens BottomSheet with search)
+│  └─ settings/           (index, account, edit-profile, change-password, manage-subjects, credits, help-feedback) — scroll disabled, SafeAreaView edges={['top']}
 └─ +not-found.tsx
 ```
+
+## Tab Navigation
+- **Animation**: `animation: 'none'` — instant tab switches (no sceneStyleInterpolator due to react-navigation #12755 blank screen bug)
+- **Tab switching**: `StackActions.popToTop()` on target tab before navigating
+- **Same-tab press**: pops to root via `popToTop()`
+- **No homeNavigation.ts**: deleted — all navigation logic is in TabBar component
 
 ## Key Directories
 
 | Path | Purpose | Key Files |
 |------|---------|-----------|
-| `src/services/` | Supabase queries (1058 LOC), ads, data transfer | supabaseService, adService, dataTransferService |
+| `src/services/` | Supabase queries, AI, data transfer | supabaseService, aiService, dataTransferService, studyPlanService |
 | `src/lib/` | Business logic, boot, cache, Supabase client | bootPreloader, crossSubjectInsights, dataCache, supabase (client + deep link), dates, flashcardCsvImport |
-| `src/components/common/` | Shared contexts + UI | AuthContext, ThemeContext, SubjectsContext (compares icon_name/color_index/custom_color), BootContext, AlertContext (dialog + action sheet modes), FABContext, SubscriptionContext, NetworkProvider, TabBar |
+| `src/components/common/` | Shared contexts + UI | AuthContext, ThemeContext, SubjectsContext (compares icon_name/color_index/custom_color), BootContext, AlertContext (dialog + action sheet; destructive uses redDim bg), FABContext, SubscriptionContext (RevenueCat disabled), NetworkProvider, TabBar, BottomSheet (pan activeOffsetY(10).failOffsetY(-10) — downward swipe only) |
 | `src/components/subject/` | Subject detail components | Chapter*, Flashcard*, PastPaper*, InsightsTab, modals |
 | `src/components/home/` | Home screen components | CalendarStrip, InsightCard, RevisionCard, WeeklyAnalyticsCard |
 | `src/components/subjects/` | Subjects grid | SubjectCard |

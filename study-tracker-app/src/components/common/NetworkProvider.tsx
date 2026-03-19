@@ -192,7 +192,7 @@ const createStyles = (colors: ThemeColors) =>
       height: 48,
     },
     retryButtonDisabled: {
-      opacity: 0.7,
+      opacity: 0.4,
     },
     retryText: {
       ...Typography.button,

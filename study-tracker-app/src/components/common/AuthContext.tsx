@@ -74,7 +74,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .eq('id', userId)
         .single();
       if (error) {
-        console.warn('[AuthContext] fetchProfile network sync failed:', error.message);
+        // PGRST116 = row not found — user was deleted or profile missing. Force sign-out.
+        if (error.code === 'PGRST116' || error.message?.includes('JWT')) {
+          console.warn('[AuthContext] profile not found or invalid JWT — signing out');
+          supabase.auth.signOut().catch(() => {});
+        } else {
+          console.warn('[AuthContext] fetchProfile network sync failed:', error.message);
+        }
         return;
       }
       const serverVal = profile?.onboarded ?? false;

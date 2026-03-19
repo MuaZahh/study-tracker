@@ -327,8 +327,8 @@ const createStyles = (colors: ThemeColors) =>
             justifyContent: 'center',
         },
         checkboxSelected: {
-            backgroundColor: colors.primaryText,
-            borderColor: colors.primaryText,
+            backgroundColor: colors.accent,
+            borderColor: colors.accent,
         },
         rowName: {
             flex: 1,
@@ -381,7 +381,7 @@ const createStyles = (colors: ThemeColors) =>
             gap: Spacing.xs,
         },
         buttonDisabled: {
-            opacity: 0.35,
+            opacity: 0.4,
         },
         buttonText: {
             ...Typography.button,

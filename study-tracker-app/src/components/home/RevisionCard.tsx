@@ -186,7 +186,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: sh(10),
     },
     sectionTitle: {
-      ...Typography.h3,
+      ...Typography.h2,
       color: colors.primaryText,
     },
     sectionCount: {

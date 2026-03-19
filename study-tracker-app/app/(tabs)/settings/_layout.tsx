@@ -15,7 +15,6 @@ export default function SettingsLayout() {
       <Stack.Screen name="edit-profile" />
       <Stack.Screen name="change-password" />
       <Stack.Screen name="help-feedback" />
-      <Stack.Screen name="performance" />
       <Stack.Screen name="manage-subjects" />
       <Stack.Screen name="todays-plan" />
       <Stack.Screen name="insights-dashboard" />

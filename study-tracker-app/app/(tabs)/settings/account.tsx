@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { CaretLeft, CaretRight, Pencil, Lock, SignOut, Trash } from 'phosphor-react-native';
+import { CaretLeft, CaretRight, Pencil, Lock, SignOut, Trash, User } from 'phosphor-react-native';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
@@ -93,7 +93,7 @@ export default function AccountScreen() {
         {/* Profile row — Spotify-style horizontal */}
         <View style={styles.profileRow}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{initials}</Text>
+            <User size={32} color={colors.secondaryText} />
           </View>
           <View style={styles.profileInfo}>
             <Text style={styles.name} numberOfLines={1}>{fullName}</Text>
@@ -114,7 +114,7 @@ export default function AccountScreen() {
               <Pencil size={18} color={colors.secondaryText} />
               <Text style={styles.rowLabel}>Edit Profile</Text>
             </View>
-            <CaretRight size={16} color={colors.grayDark} />
+            <CaretRight size={16} color={colors.secondaryText} />
           </TouchableOpacity>
 
           <View style={styles.divider} />
@@ -129,12 +129,12 @@ export default function AccountScreen() {
               <Lock size={18} color={colors.secondaryText} />
               <Text style={styles.rowLabel}>Change Password</Text>
             </View>
-            <CaretRight size={16} color={colors.grayDark} />
+            <CaretRight size={16} color={colors.secondaryText} />
           </TouchableOpacity>
         </View>
 
-        {/* Danger zone */}
-        <Text style={styles.sectionLabel}>DANGER ZONE</Text>
+        {/* Account management */}
+        <Text style={styles.sectionLabel}>ACCOUNT</Text>
         <View style={styles.card}>
           <TouchableOpacity
             style={styles.row}
@@ -143,15 +143,16 @@ export default function AccountScreen() {
             testID="account.row.sign-out"
           >
             <View style={styles.rowLeft}>
-              <SignOut size={18} color={colors.destructiveRed} />
-              <Text style={styles.dangerLabel}>Sign Out</Text>
+              <SignOut size={18} color={colors.secondaryText} />
+              <Text style={styles.rowLabel}>Sign Out</Text>
             </View>
+            <CaretRight size={16} color={colors.secondaryText} />
           </TouchableOpacity>
 
           <View style={styles.divider} />
 
           <TouchableOpacity
-            style={styles.row}
+            style={[styles.row, deleting && { opacity: 0.4 }]}
             onPress={handleDeleteAccount}
             activeOpacity={0.6}
             disabled={deleting}
@@ -159,11 +160,11 @@ export default function AccountScreen() {
           >
             <View style={styles.rowLeft}>
               {deleting ? (
-                <ActivityIndicator size="small" color={colors.destructiveRed} />
+                <ActivityIndicator size="small" color={colors.red} />
               ) : (
-                <Trash size={18} color={colors.destructiveRed} />
+                <Trash size={18} color={colors.red} />
               )}
-              <Text style={[styles.dangerLabel, deleting && { opacity: 0.5 }]}>Delete Account</Text>
+              <Text style={[styles.rowLabel, { color: colors.red }]}>Delete Account</Text>
             </View>
           </TouchableOpacity>
         </View>
@@ -192,7 +193,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     headerTitle: {
-      ...Typography.h2,
+      ...Typography.h3,
       color: colors.primaryText,
       textAlign: 'center',
       flex: 1,
@@ -215,15 +216,12 @@ const createStyles = (colors: ThemeColors) =>
     avatar: {
       width: ms(56),
       height: ms(56),
-      borderRadius: ms(28),
-      backgroundColor: colors.accent,
+      borderRadius: BorderRadius.full,
+      backgroundColor: colors.card2,
+      borderWidth: 1,
+      borderColor: colors.border,
       alignItems: 'center',
       justifyContent: 'center',
-    },
-    avatarText: {
-      fontSize: ms(20, 0.3),
-      fontFamily: FontFamily.bold,
-      color: '#FFF',
     },
     profileInfo: {
       flex: 1,
@@ -241,7 +239,7 @@ const createStyles = (colors: ThemeColors) =>
     // Section labels
     sectionLabel: {
       ...Typography.overline,
-      color: colors.gray,
+      color: colors.secondaryText,
       marginTop: Spacing.lg,
       marginBottom: Spacing.xs,
     },
@@ -249,7 +247,7 @@ const createStyles = (colors: ThemeColors) =>
     // Grouped card
     card: {
       backgroundColor: colors.card,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.lg,
     },
     row: {
       flexDirection: 'row',
@@ -266,11 +264,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     rowLabel: {
       ...Typography.body,
+      fontFamily: FontFamily.semiBold,
       color: colors.primaryText,
-    },
-    dangerLabel: {
-      ...Typography.body,
-      color: colors.destructiveRed,
     },
     divider: {
       height: StyleSheet.hairlineWidth,

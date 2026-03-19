@@ -4,43 +4,50 @@ import type { Flashcard } from '@/src/types/database';
 import type { LearnQuestion } from '@/src/types/study';
 
 /**
- * Generate multiple-choice questions from a deck of flashcards.
- * Each question shows card.back as prompt, card.front as correct answer,
- * and 3 random other card.front values as distractors.
- * Returns empty array if deck has fewer than 4 cards.
+ * Filter flashcards that are eligible for Learn Mode.
+ * Only AI-generated cards with stored distractors qualify.
+ */
+export function getLearnEligibleCards(cards: Flashcard[]): Flashcard[] {
+  return cards.filter(
+    (c) => c.source === 'ai' && Array.isArray(c.distractors) && c.distractors.length === 3
+  );
+}
+
+/**
+ * Generate multiple-choice questions from AI-generated flashcards.
+ * Uses stored distractors (not random cards from deck).
+ * Returns empty array if fewer than 1 eligible card.
  */
 export function generateQuestions(cards: Flashcard[]): LearnQuestion[] {
-  if (cards.length < 4) return [];
-  const shuffled = fisherYatesShuffle(cards);
+  const eligible = getLearnEligibleCards(cards);
+  if (eligible.length === 0) return [];
+
+  const shuffled = fisherYatesShuffle(eligible);
   return shuffled.map((card) => {
-    const others = cards.filter((c) => c.id !== card.id);
-    const distractors = fisherYatesShuffle(others).slice(0, 3).map((c) => c.front);
-    const options = fisherYatesShuffle([card.front, ...distractors]);
+    // Use stored distractors — guaranteed to be 3 plausible wrong answers
+    const distractors = card.distractors!;
+    const options = fisherYatesShuffle([card.back, ...distractors]);
     return {
       card,
-      prompt: card.back,
-      correctAnswer: card.front,
-      options,
+      prompt: card.front,          // show the question
+      correctAnswer: card.back,     // correct answer is the back
+      options,                      // 4 shuffled options (1 correct + 3 distractors)
     };
   });
 }
 
 /**
  * Build re-queue questions for cards that were answered wrong.
- * Re-randomizes distractors and shuffles options.
+ * Re-shuffles options but uses the same stored distractors.
  */
-export function buildRequeue(
-  wrongCards: Flashcard[],
-  allCards: Flashcard[],
-): LearnQuestion[] {
+export function buildRequeue(wrongCards: Flashcard[]): LearnQuestion[] {
   return fisherYatesShuffle(wrongCards).map((card) => {
-    const others = allCards.filter((c) => c.id !== card.id);
-    const distractors = fisherYatesShuffle(others).slice(0, 3).map((c) => c.front);
-    const options = fisherYatesShuffle([card.front, ...distractors]);
+    const distractors = card.distractors!;
+    const options = fisherYatesShuffle([card.back, ...distractors]);
     return {
       card,
-      prompt: card.back,
-      correctAnswer: card.front,
+      prompt: card.front,
+      correctAnswer: card.back,
       options,
     };
   });

@@ -127,23 +127,11 @@ export function PastPaperNoteModal({
           </>
         ) : (
           <>
-            {/* Edit/Create mode header: title left, Save right */}
+            {/* Edit/Create mode header */}
             <View style={styles.headerRow}>
               <Text style={styles.headerTitle}>
                 {isEditing ? 'Edit Note' : 'New Note'}
               </Text>
-              <TouchableOpacity
-                onPress={handleSubmit}
-                disabled={!canSubmit}
-                hitSlop={12}
-              >
-                <Text style={[
-                  styles.headerSave,
-                  !canSubmit && styles.headerSaveDisabled,
-                ]}>
-                  Save
-                </Text>
-              </TouchableOpacity>
             </View>
 
             {/* Borderless inputs -- title flows into body */}
@@ -157,20 +145,22 @@ export function PastPaperNoteModal({
               <TextInput
                 style={styles.titleInput}
                 placeholder="Title"
-                placeholderTextColor={colors.grayDark}
+                placeholderTextColor={colors.secondaryText}
                 value={title}
                 onChangeText={setTitle}
                 returnKeyType="next"
+                maxLength={200}
               />
               <TextInput
                 style={styles.bodyInput}
                 placeholder="Write your notes here..."
-                placeholderTextColor={colors.grayDark}
+                placeholderTextColor={colors.secondaryText}
                 value={body}
                 onChangeText={setBody}
                 multiline
                 textAlignVertical="top"
                 autoFocus={!isEditing}
+                maxLength={5000}
               />
             </ScrollView>
 
@@ -184,6 +174,16 @@ export function PastPaperNoteModal({
                 <Text style={styles.deleteText}>Delete Note</Text>
               </TouchableOpacity>
             )}
+
+            {/* Full-width save button */}
+            <TouchableOpacity
+              style={[styles.saveButton, !canSubmit && styles.saveButtonDisabled]}
+              onPress={handleSubmit}
+              activeOpacity={0.8}
+              disabled={!canSubmit}
+            >
+              <Text style={styles.saveButtonText}>Save</Text>
+            </TouchableOpacity>
           </>
         )}
       </KeyboardAvoidingView>
@@ -205,17 +205,9 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.accent,
     },
     headerTitle: {
-      ...Typography.caption,
-      color: colors.secondaryText,
+      ...Typography.h3,
+      color: colors.primaryText,
     },
-    headerSave: {
-      ...Typography.bodyLead,
-      color: colors.accent,
-    },
-    headerSaveDisabled: {
-      opacity: 0.3,
-    },
-
     // Scrollable content area
     scrollArea: {
       maxHeight: sh(400),
@@ -252,21 +244,40 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.accent,
     },
 
-    // Edit mode -- borderless inputs
+    // Edit mode inputs
     titleInput: {
       fontSize: ms(22, 0.3),
       fontFamily: FontFamily.bold,
       color: colors.primaryText,
-      paddingVertical: Spacing.sm,
-      paddingHorizontal: 0,
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.lg,
+      padding: Spacing.md,
+      marginBottom: Spacing.sm,
     },
     bodyInput: {
       ...Typography.body,
       color: colors.primaryText,
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.lg,
+      padding: Spacing.md,
       lineHeight: ms(24, 0.3),
       minHeight: sh(160),
-      paddingVertical: Spacing.sm,
-      paddingHorizontal: 0,
+    },
+
+    // Save button
+    saveButton: {
+      backgroundColor: colors.accent,
+      borderRadius: BorderRadius.md,
+      paddingVertical: sh(14),
+      alignItems: 'center' as const,
+      marginTop: Spacing.md,
+    },
+    saveButtonDisabled: {
+      opacity: 0.4,
+    },
+    saveButtonText: {
+      ...Typography.button,
+      color: colors.accentText,
     },
 
     // Shared
