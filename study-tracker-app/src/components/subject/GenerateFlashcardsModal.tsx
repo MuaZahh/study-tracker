@@ -154,7 +154,7 @@ export function GenerateFlashcardsModal({
       const msg = err instanceof Error ? err.message : 'AI generation failed. Please try again.';
       const isOutOfCredits =
         typeof msg === 'string' && msg.includes('No free generations or credits');
-      if (__DEV__) console.error('[AI Generate] Error:', msg);
+      if (__DEV__) console.warn('[AI Generate]', msg);
       setErrorMessage(
         isOutOfCredits
           ? 'Out of credits. Buy more to continue generating.'

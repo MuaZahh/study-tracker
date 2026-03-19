@@ -55,8 +55,14 @@ export async function generateFlashcards(req: GenerateRequest): Promise<Generate
 
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    if (__DEV__) console.error('[aiService] Error response:', response.status, body);
-    throw new Error(body.error ?? 'AI generation failed. Please try again.');
+    if (__DEV__) console.warn('[aiService] Non-OK response:', response.status, body);
+    // Map to user-friendly messages
+    const serverMsg: string = body.error ?? '';
+    if (response.status === 422) {
+      // Claude couldn't generate cards — content issue, not a crash
+      throw new Error('Could not generate flashcards from this content. Try adding more detail or pasting your notes directly.');
+    }
+    throw new Error(serverMsg || 'AI generation failed. Please try again.');
   }
 
   const data = await response.json();
