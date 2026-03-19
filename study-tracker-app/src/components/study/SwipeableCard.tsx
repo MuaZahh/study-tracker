@@ -79,7 +79,7 @@ function SingleCard({
     if (isAnimatingOut.value) return;
     if (Math.floor(activeIndex.value) !== index) return;
     hasFlipped.value = true;
-    spin.value = withTiming(spin.value === 0 ? 1 : 0, { duration: 350, easing: EASE_OUT });
+    spin.value = withTiming(spin.value === 0 ? 1 : 0, { duration: 200, easing: EASE_OUT });
   }, [index]);
 
   const inputRange = useMemo(() => [-SCREEN_WIDTH / 3, 0, SCREEN_WIDTH / 3], []);
@@ -204,13 +204,12 @@ function SingleCard({
   });
 
   // Flip styles
+  // Simple fade crossfade — front fades out, back fades in
   const frontFlip = useAnimatedStyle(() => ({
-    transform: [{ perspective: 1200 }, { rotateY: `${interpolate(spin.value, [0, 1], [0, 180])}deg` }],
-    backfaceVisibility: 'hidden' as const,
+    opacity: interpolate(spin.value, [0, 1], [1, 0]),
   }));
   const backFlip = useAnimatedStyle(() => ({
-    transform: [{ perspective: 1200 }, { rotateY: `${interpolate(spin.value, [0, 1], [180, 360])}deg` }],
-    backfaceVisibility: 'hidden' as const,
+    opacity: interpolate(spin.value, [0, 1], [0, 1]),
   }));
 
   // Border
