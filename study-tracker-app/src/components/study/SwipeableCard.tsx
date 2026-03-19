@@ -215,8 +215,8 @@ function SingleCard({
   });
 
   // Flip styles
-  // Fade animation for content swap
-  const contentFade = useAnimatedStyle(() => ({
+  // Just fade the TEXT, not the card background
+  const textFade = useAnimatedStyle(() => ({
     opacity: interpolate(spin.value, [0, 0.5, 1], [1, 0, 1]),
   }));
 
@@ -268,18 +268,20 @@ function SingleCard({
             {customContent}
           </View>
         ) : (
-          /* Single face — content swaps at animation midpoint, no see-through */
-          <Animated.View style={[styles.face, contentFade]}>
-            <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-              {showingBack ? (
-                !backContent.trim()
-                  ? <Text style={styles.noAnswer}>No answer added</Text>
-                  : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]}>{backContent}</Text>
-              ) : (
-                <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
-              )}
-            </ScrollView>
-          </Animated.View>
+          /* Card background stays solid, only text fades */
+          <View style={styles.face}>
+            <Animated.View style={[styles.textFadeWrap, textFade]}>
+              <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+                {showingBack ? (
+                  !backContent.trim()
+                    ? <Text style={styles.noAnswer}>No answer added</Text>
+                    : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]}>{backContent}</Text>
+                ) : (
+                  <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
+                )}
+              </ScrollView>
+            </Animated.View>
+          </View>
         )}
       </Animated.View>
     </GestureDetector>
@@ -492,6 +494,9 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.card,
       borderRadius: BorderRadius.xl,
       padding: Spacing.lg,
+    },
+    textFadeWrap: {
+      flex: 1,
     },
 
     borderWrap: {
