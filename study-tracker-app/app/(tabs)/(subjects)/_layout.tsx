@@ -14,6 +14,7 @@ export default function SubjectsLayout() {
       <Stack.Screen name="index" options={{ animation: 'none' }} />
       <Stack.Screen name="subject/[id]" getId={() => String(Date.now())} />
       <Stack.Screen name="study-flashcards" />
+      <Stack.Screen name="study-learn" />
     </Stack>
   );
 }
