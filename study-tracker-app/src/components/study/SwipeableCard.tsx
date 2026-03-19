@@ -1,14 +1,16 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, forwardRef, useImperativeHandle } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
+  useDerivedValue,
   withTiming,
   interpolate,
   runOnJS,
   Extrapolation,
   cancelAnimation,
   Easing,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '@/src/components/common/ThemeContext';
@@ -16,12 +18,17 @@ import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/sr
 import { ms, sh, SCREEN_WIDTH } from '@/src/constants/responsive';
 import type { Flashcard } from '@/src/types/database';
 
+// ── Constants ──
 const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.25;
 const SWIPE_VELOCITY = 600;
-const MAX_ROTATION = 12;
+const MAX_ROTATION_RAD = Math.PI / 20; // ~9 degrees in radians
 const CARD_OUT_X = SCREEN_WIDTH * 1.5;
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
-const UNDER_SCALE_START = 0.90;
+const VISIBLE_CARDS = 3;
+
+// Stack offsets — each card behind is slightly smaller and lower
+const STACK_SCALE_STEP = 0.05;  // each card is 5% smaller
+const STACK_Y_STEP = 12;        // each card is 12px lower
 
 function dynamicFontSize(length: number) {
   if (length <= 20) return { fontSize: ms(28, 0.3), lineHeight: ms(38, 0.3) };
@@ -31,54 +38,29 @@ function dynamicFontSize(length: number) {
   return { fontSize: ms(15, 0.3), lineHeight: ms(22, 0.3) };
 }
 
-// ── Architecture ──
-// Two permanent card layers: A and B. They alternate roles.
-// When A is swiped away, B (already visible underneath) becomes the new top.
-// A is then recycled behind B with the next card's content.
-// NO React state changes during the transition — all managed by shared values.
-// The parent only gets notified AFTER the visual transition is complete.
+// ══════════════════════════════════════════════════════════════════════════
+// SingleCard — each card in the stack has its own shared values & gesture
+// ══════════════════════════════════════════════════════════════════════════
 
-interface SwipeableCardProps {
-  deck: Flashcard[];
-  currentIndex: number;
-  onSwipe: (correct: boolean) => void;
+interface SingleCardProps {
+  card: Flashcard;
+  index: number;
+  activeIndex: SharedValue<number>;
+  onSwipeComplete: (direction: number) => void;
   cardOrientation: 'front' | 'back';
+  colors: ThemeColors;
+  styles: ReturnType<typeof createStyles>;
 }
 
-// Single card face — just renders content, no gesture logic
-function CardFace({ content, colors, styles }: { content: string; colors: any; styles: any }) {
-  return (
-    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-      {content.trim() ? (
-        <Text style={[styles.cardText, dynamicFontSize(content.length)]}>{content}</Text>
-      ) : (
-        <Text style={styles.noAnswer}>No answer added</Text>
-      )}
-    </ScrollView>
-  );
-}
-
-export function SwipeableCard({ deck, currentIndex, onSwipe, cardOrientation }: SwipeableCardProps) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-
-  // Top card animation
+function SingleCard({
+  card, index, activeIndex, onSwipeComplete, cardOrientation, colors, styles,
+}: SingleCardProps) {
+  // Each card owns its own gesture state
   const translateX = useSharedValue(0);
   const spin = useSharedValue(0);
   const hasFlipped = useSharedValue(false);
   const isAnimatingOut = useSharedValue(false);
-
-  React.useEffect(() => {
-    // When currentIndex changes (parent advanced), reset top card instantly.
-    // The under card is already in position — it becomes the new "top" visually
-    // because React updates the content and we snap translateX to 0.
-    cancelAnimation(translateX);
-    cancelAnimation(spin);
-    translateX.value = 0;
-    spin.value = 0;
-    hasFlipped.value = false;
-    isAnimatingOut.value = false;
-  }, [currentIndex]);
+  const gestureActiveIndex = useSharedValue(0);
 
   React.useEffect(() => {
     return () => {
@@ -90,51 +72,85 @@ export function SwipeableCard({ deck, currentIndex, onSwipe, cardOrientation }: 
   const flipCard = useCallback(() => {
     'worklet';
     if (isAnimatingOut.value) return;
+    if (Math.floor(activeIndex.value) !== index) return;
     hasFlipped.value = true;
     spin.value = withTiming(spin.value === 0 ? 1 : 0, { duration: 350, easing: EASE_OUT });
-  }, []);
+  }, [index]);
 
-  const handleSwipeComplete = useCallback((correct: boolean) => {
-    onSwipe(correct);
-  }, [onSwipe]);
+  const inputRange = useMemo(() => [-SCREEN_WIDTH / 3, 0, SCREEN_WIDTH / 3], []);
+
+  const rotate = useDerivedValue(() => {
+    return interpolate(translateX.value, inputRange, [-MAX_ROTATION_RAD, 0, MAX_ROTATION_RAD], Extrapolation.CLAMP);
+  });
 
   const panGesture = Gesture.Pan()
     .activeOffsetX([-10, 10])
     .failOffsetY([-20, 20])
+    .onBegin(() => {
+      gestureActiveIndex.value = Math.floor(activeIndex.value);
+    })
     .onUpdate((e) => {
+      if (gestureActiveIndex.value !== index) return;
       if (isAnimatingOut.value || !hasFlipped.value) return;
       translateX.value = e.translationX;
     })
-    .onEnd((e) => {
+    .onFinalize((e) => {
+      if (gestureActiveIndex.value !== index) return;
       if (isAnimatingOut.value || !hasFlipped.value) return;
+
       const dist = Math.abs(e.translationX);
       const vel = Math.abs(e.velocityX);
-      if (!(dist > SWIPE_THRESHOLD || vel > SWIPE_VELOCITY)) {
+      const committed = dist > SWIPE_THRESHOLD || vel > SWIPE_VELOCITY;
+
+      if (!committed) {
         translateX.value = withTiming(0, { duration: 250, easing: EASE_OUT });
         return;
       }
+
       const dir = vel > SWIPE_VELOCITY && dist < SWIPE_THRESHOLD
-        ? (e.velocityX > 0 ? 1 : -1) : (e.translationX > 0 ? 1 : -1);
+        ? Math.sign(e.velocityX) : Math.sign(e.translationX);
+
       isAnimatingOut.value = true;
+      const exitMs = vel > 1000 ? 150 : 250;
+
       translateX.value = withTiming(
         dir * CARD_OUT_X,
-        { duration: vel > 1000 ? 150 : 250, easing: EASE_OUT },
-        () => { runOnJS(handleSwipeComplete)(dir === 1); }
+        { duration: exitMs, easing: EASE_OUT },
+        () => {
+          // Increment activeIndex on UI thread — back cards animate instantly
+          activeIndex.value = activeIndex.value + 1;
+          // Notify JS thread for grading
+          runOnJS(onSwipeComplete)(dir);
+        }
       );
     });
 
   const tapGesture = Gesture.Tap().onEnd(() => { flipCard(); });
   const composedGesture = Gesture.Exclusive(panGesture, tapGesture);
 
-  // ── Top card styles ──
-  const topStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: translateX.value },
-      { rotate: `${interpolate(translateX.value, [-SCREEN_WIDTH * 0.4, 0, SCREEN_WIDTH * 0.4], [-MAX_ROTATION, 0, MAX_ROTATION], Extrapolation.CLAMP)}deg` },
-    ],
-    zIndex: 2,
-  }));
+  // ── Card position in stack — derived from activeIndex ──
+  // When activeIndex changes on UI thread, withTiming makes this smooth
+  const cardStyle = useAnimatedStyle(() => {
+    const diff = index - activeIndex.value;
+    // Hide cards that are far away or already swiped
+    const visible = diff >= 0 && diff < VISIBLE_CARDS;
+    const opacity = withTiming(visible ? 1 : 0, { duration: 200 });
+    const stackScale = withTiming(1 - STACK_SCALE_STEP * Math.max(0, diff), { duration: 300, easing: EASE_OUT });
+    const stackY = withTiming(Math.max(0, diff) * STACK_Y_STEP, { duration: 300, easing: EASE_OUT });
 
+    return {
+      opacity,
+      zIndex: -index,
+      transform: [
+        { translateY: stackY },
+        { scale: stackScale },
+        { rotate: `${rotate.value}rad` },
+        { translateX: translateX.value },
+      ],
+    };
+  });
+
+  // Flip styles
   const frontFlip = useAnimatedStyle(() => ({
     transform: [{ perspective: 1200 }, { rotateY: `${interpolate(spin.value, [0, 1], [0, 180])}deg` }],
     backfaceVisibility: 'hidden' as const,
@@ -144,6 +160,7 @@ export function SwipeableCard({ deck, currentIndex, onSwipe, cardOrientation }: 
     backfaceVisibility: 'hidden' as const,
   }));
 
+  // Border
   const greenBorder = useAnimatedStyle(() => ({
     opacity: Math.max(0, interpolate(translateX.value, [0, SWIPE_THRESHOLD * 0.3, SWIPE_THRESHOLD], [0, 0.4, 1], Extrapolation.CLAMP)),
   }));
@@ -151,6 +168,7 @@ export function SwipeableCard({ deck, currentIndex, onSwipe, cardOrientation }: 
     opacity: Math.max(0, interpolate(translateX.value, [-SWIPE_THRESHOLD, -SWIPE_THRESHOLD * 0.3, 0], [1, 0.4, 0], Extrapolation.CLAMP)),
   }));
 
+  // Labels
   const knowLabel = useAnimatedStyle(() => ({
     opacity: interpolate(translateX.value, [0, SWIPE_THRESHOLD * 0.4, SWIPE_THRESHOLD * 0.7], [0, 0, 1], Extrapolation.CLAMP),
   }));
@@ -158,89 +176,123 @@ export function SwipeableCard({ deck, currentIndex, onSwipe, cardOrientation }: 
     opacity: interpolate(translateX.value, [-SWIPE_THRESHOLD * 0.7, -SWIPE_THRESHOLD * 0.4, 0], [1, 0, 0], Extrapolation.CLAMP),
   }));
 
-  // ── Under card styles ──
-  const underStyle = useAnimatedStyle(() => {
-    const p = Math.min(1.5, Math.abs(translateX.value) / SWIPE_THRESHOLD);
-    return {
-      transform: [{ scale: interpolate(p, [0, 1], [UNDER_SCALE_START, 1], Extrapolation.CLAMP) }],
-      opacity: interpolate(p, [0, 0.05, 0.3, 1], [0.2, 0.35, 0.7, 1], Extrapolation.CLAMP),
-      zIndex: 1,
-    };
-  });
-  const underTextOpacity = useAnimatedStyle(() => {
-    const p = Math.min(1.5, Math.abs(translateX.value) / SWIPE_THRESHOLD);
-    return { opacity: interpolate(p, [0, 0.1, 0.4, 1], [0.1, 0.25, 0.7, 1], Extrapolation.CLAMP) };
-  });
-
-  // Hints
-  const tapHint = useAnimatedStyle(() => (hasFlipped.value ? { opacity: 0 } : { opacity: 1 }));
-  const dirHint = useAnimatedStyle(() => (hasFlipped.value ? { opacity: 1 } : { opacity: 0 }));
-
-  // ── Content from deck ──
-  const card = deck[currentIndex];
-  const nextCard = currentIndex + 1 < deck.length ? deck[currentIndex + 1] : null;
-
-  if (!card) return null;
-
+  // Content
   const frontContent = cardOrientation === 'front' ? card.front : (card.back || '');
   const backContent = cardOrientation === 'front' ? (card.back || '') : card.front;
-  const nextFront = nextCard
-    ? (cardOrientation === 'front' ? nextCard.front : (nextCard.back || nextCard.front))
-    : '';
+
+  return (
+    <GestureDetector gesture={composedGesture}>
+      <Animated.View style={[styles.cardAbsolute, cardStyle]}>
+        {/* Border */}
+        <Animated.View style={[styles.borderWrap, { borderColor: colors.green }, greenBorder]} />
+        <Animated.View style={[styles.borderWrap, { borderColor: colors.orange }, orangeBorder]} />
+
+        {/* Labels */}
+        <Animated.View style={[styles.sideLabel, styles.labelRight, knowLabel]}>
+          <Text style={[styles.labelText, { color: colors.green }]}>Know</Text>
+        </Animated.View>
+        <Animated.View style={[styles.sideLabel, styles.labelLeft, learnLabel]}>
+          <Text style={[styles.labelText, { color: colors.orange }]}>Still learning</Text>
+        </Animated.View>
+
+        {/* Front face */}
+        <Animated.View style={[styles.face, frontFlip]}>
+          <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+            <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
+          </ScrollView>
+        </Animated.View>
+
+        {/* Back face */}
+        <Animated.View style={[styles.face, styles.faceBack, backFlip]}>
+          <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+            {!backContent.trim()
+              ? <Text style={styles.noAnswer}>No answer added</Text>
+              : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]}>{backContent}</Text>}
+          </ScrollView>
+        </Animated.View>
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// SwipeableCard — renders the card stack + hints
+// ══════════════════════════════════════════════════════════════════════════
+
+interface SwipeableCardProps {
+  deck: Flashcard[];
+  currentIndex: number;
+  onSwipe: (correct: boolean) => void;
+  cardOrientation: 'front' | 'back';
+}
+
+export function SwipeableCard({ deck, currentIndex, onSwipe, cardOrientation }: SwipeableCardProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
+  // Shared value for activeIndex — updates on UI thread, no React re-render needed
+  const activeIndex = useSharedValue(currentIndex);
+
+  // Sync if parent resets (e.g., restart)
+  React.useEffect(() => {
+    activeIndex.value = currentIndex;
+  }, [currentIndex]);
+
+  const handleSwipeComplete = useCallback((direction: number) => {
+    onSwipe(direction > 0); // right = correct, left = incorrect
+  }, [onSwipe]);
+
+  // Render the visible window of cards (current + next few)
+  // Using card.id as key means cards NEVER remount — they just change position in stack
+  const visibleSlice = deck.slice(currentIndex, currentIndex + VISIBLE_CARDS + 1);
 
   return (
     <View style={styles.outer}>
       <View style={styles.cardArea}>
-        {/* LAYER 1: Under card — always mounted, shows next card content */}
-        {nextCard && (
-          <Animated.View style={[styles.face, styles.underPos, underStyle]}>
-            <Animated.View style={[styles.underTextWrap, underTextOpacity]}>
-              <CardFace content={nextFront} colors={colors} styles={styles} />
-            </Animated.View>
-          </Animated.View>
-        )}
-
-        {/* LAYER 2: Top card — swipeable + flippable */}
-        <GestureDetector gesture={composedGesture}>
-          <Animated.View style={[StyleSheet.absoluteFill, topStyle]}>
-            <Animated.View style={[styles.borderWrap, { borderColor: colors.green }, greenBorder]} />
-            <Animated.View style={[styles.borderWrap, { borderColor: colors.orange }, orangeBorder]} />
-
-            <Animated.View style={[styles.sideLabel, styles.labelRight, knowLabel]}>
-              <Text style={[styles.labelText, { color: colors.green }]}>Know</Text>
-            </Animated.View>
-            <Animated.View style={[styles.sideLabel, styles.labelLeft, learnLabel]}>
-              <Text style={[styles.labelText, { color: colors.orange }]}>Still learning</Text>
-            </Animated.View>
-
-            <Animated.View style={[styles.face, frontFlip]}>
-              <CardFace content={frontContent} colors={colors} styles={styles} />
-            </Animated.View>
-            <Animated.View style={[styles.face, styles.faceBack, backFlip]}>
-              <CardFace content={backContent} colors={colors} styles={styles} />
-            </Animated.View>
-          </Animated.View>
-        </GestureDetector>
+        {/* Render cards in REVERSE so first card is on top (last in render order = highest z) */}
+        {visibleSlice.map((card, i) => {
+          const absIndex = currentIndex + i;
+          return (
+            <SingleCard
+              key={card.id}
+              card={card}
+              index={absIndex}
+              activeIndex={activeIndex}
+              onSwipeComplete={handleSwipeComplete}
+              cardOrientation={cardOrientation}
+              colors={colors}
+              styles={styles}
+            />
+          );
+        }).reverse()}
       </View>
 
       {/* Bottom hints */}
       <View style={styles.bottom}>
-        <Animated.View style={[styles.hintCenter, tapHint]}>
-          <Text style={styles.hintText}>Tap the card to flip it</Text>
-        </Animated.View>
-        <Animated.View style={[styles.hintCenter, styles.hintSpread, dirHint]}>
+        <View style={styles.hintSpread}>
           <Text style={[styles.dirText, { color: colors.orange }]}>← Still learning</Text>
+          <Text style={styles.hintText}>Tap to flip</Text>
           <Text style={[styles.dirText, { color: colors.green }]}>Know →</Text>
-        </Animated.View>
+        </View>
       </View>
     </View>
   );
 }
 
+// ══════════════════════════════════════════════════════════════════════════
+// Styles
+// ══════════════════════════════════════════════════════════════════════════
+
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     outer: { flex: 1, paddingHorizontal: Spacing.md },
     cardArea: { flex: 1 },
+
+    // Each card is absolutely positioned in cardArea
+    cardAbsolute: {
+      position: 'absolute',
+      top: 0, left: 0, right: 0, bottom: 0,
+    },
 
     face: {
       ...StyleSheet.absoluteFillObject,
@@ -249,12 +301,6 @@ const createStyles = (colors: ThemeColors) =>
       padding: Spacing.lg,
     },
     faceBack: {},
-    underPos: {},
-    underTextWrap: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
 
     borderWrap: {
       position: 'absolute',
@@ -301,19 +347,15 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: Spacing.md,
       marginBottom: Spacing.sm,
     },
-    hintCenter: {
-      position: 'absolute',
-      left: 0, right: 0,
-      alignItems: 'center',
-    },
     hintText: {
-      ...Typography.caption,
+      ...Typography.captionSmall,
       color: colors.secondaryText,
     },
     hintSpread: {
       flexDirection: 'row',
       justifyContent: 'space-between',
-      paddingHorizontal: Spacing.md,
+      alignItems: 'center',
+      paddingHorizontal: Spacing.sm,
     },
     dirText: {
       ...Typography.caption,
