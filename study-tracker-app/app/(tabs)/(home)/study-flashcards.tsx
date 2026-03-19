@@ -351,7 +351,7 @@ export default function StudyFlashcardsScreen() {
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.progressLabel}>
-            {currentIndex + 1} / {deck.length}
+            {currentIndex} / {deck.length}
           </Text>
         </View>
         <TouchableOpacity onPress={() => setOptionsVisible(true)} hitSlop={12} style={styles.headerBackBtn}>

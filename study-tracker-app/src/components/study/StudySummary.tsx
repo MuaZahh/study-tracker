@@ -32,8 +32,14 @@ const ENCOURAGEMENT_LOW = [
   "Don't give up — repetition is the key to mastery.",
 ];
 
+const ENCOURAGEMENT_PERFECT = [
+  "Perfect score! You've mastered everything!",
+  "Flawless! Every single card nailed.",
+  "100%! You know this inside and out.",
+];
+
 function pickEncouragement(pct: number): string {
-  const pool = pct >= 80 ? ENCOURAGEMENT_HIGH : pct >= 50 ? ENCOURAGEMENT_MID : ENCOURAGEMENT_LOW;
+  const pool = pct === 100 ? ENCOURAGEMENT_PERFECT : pct >= 80 ? ENCOURAGEMENT_HIGH : pct >= 50 ? ENCOURAGEMENT_MID : ENCOURAGEMENT_LOW;
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
