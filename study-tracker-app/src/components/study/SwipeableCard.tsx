@@ -166,11 +166,11 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
     opacity: interpolate(spin.value, [0.5, 0.7, 1], [0, 0, 1]),
   }));
 
+  // Under card is always visible (like Quizlet) — just slightly smaller and dimmer
   const nextCardStyle = useAnimatedStyle(() => {
     const progress = Math.min(1, Math.abs(translateX.value) / SWIPE_THRESHOLD);
     return {
-      transform: [{ scale: interpolate(progress, [0, 1], [0.95, 1], Extrapolation.CLAMP) }],
-      opacity: interpolate(progress, [0, 0.5, 1], [0.3, 0.5, 0.7], Extrapolation.CLAMP),
+      transform: [{ scale: interpolate(progress, [0, 1], [0.97, 1], Extrapolation.CLAMP) }],
     };
   });
 
@@ -235,10 +235,10 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
         </Animated.View>
       </GestureDetector>
 
-      {/* Hints */}
-      <View style={styles.hintRow}>
+      {/* Hints — below card with breathing room, like Quizlet's bottom area */}
+      <View style={styles.bottomArea}>
         <Animated.Text style={[styles.hint, styles.hintAbs, frontHintStyle]}>
-          Tap card to reveal answer
+          Tap the card to flip it
         </Animated.Text>
         <Animated.Text style={[styles.hint, styles.hintAbs, backHintStyle]}>
           Swipe right for Know, left for Still Learning
@@ -295,14 +295,16 @@ const createStyles = (colors: ThemeColors) =>
       position: 'absolute',
       top: 0, left: 0, right: 0, bottom: 0,
     },
+    // Under card: visible offset down + inset, like Quizlet's shadow card behind
     underCard: {
       position: 'absolute',
-      top: Spacing.sm,
-      left: Spacing.sm,
-      right: Spacing.sm,
-      bottom: Spacing.sm,
+      top: Spacing.smd,
+      left: Spacing.smd,
+      right: Spacing.smd,
+      bottom: 0,
       backgroundColor: colors.card,
       borderRadius: BorderRadius.xl,
+      opacity: 0.5,
     },
     scrollContent: {
       flexGrow: 1,
@@ -321,14 +323,15 @@ const createStyles = (colors: ThemeColors) =>
       fontStyle: 'italic',
       textAlign: 'center',
     },
-    hintRow: {
-      height: sh(24),
-      marginTop: Spacing.sm,
+    // Bottom area — like Quizlet's gap between card and undo/play buttons
+    bottomArea: {
+      height: sh(48),
+      marginTop: Spacing.smd,
       alignItems: 'center',
       justifyContent: 'center',
     },
     hint: {
-      ...Typography.captionSmall,
+      ...Typography.caption,
       color: colors.secondaryText,
       textAlign: 'center',
     },
