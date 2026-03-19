@@ -310,15 +310,13 @@ export default function StudyFlashcardsScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Progress bar + counters — hidden on summary */}
-      {!finished && (
-        <>
-          <View style={styles.progressBarTrack}>
-            <Animated.View style={[styles.progressBarFill, progressBarStyle]} />
-          </View>
-          <SortingCounters knowCount={knowCount} learningCount={learningCount} />
-        </>
-      )}
+      {/* Progress bar + counters — keep space reserved on summary to prevent card jump */}
+      <View style={finished ? { opacity: 0 } : undefined}>
+        <View style={styles.progressBarTrack}>
+          <Animated.View style={[styles.progressBarFill, finished ? { width: '100%' } : progressBarStyle]} />
+        </View>
+        <SortingCounters knowCount={knowCount} learningCount={learningCount} />
+      </View>
 
       {/* Swipeable card — summary appears as final card in the stack */}
       <SwipeableCard
