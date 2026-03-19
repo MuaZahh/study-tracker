@@ -225,14 +225,15 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
         </Animated.View>
       </GestureDetector>
 
-      {/* Bottom area — hint text like Quizlet */}
+      {/* Bottom area — hint text */}
       <View style={styles.bottomArea}>
-        <Animated.Text style={[styles.hint, styles.hintAbs, frontHintStyle]}>
-          Tap the card to flip it
-        </Animated.Text>
-        <Animated.Text style={[styles.hint, styles.hintAbs, backHintStyle]}>
-          ← Still learning · Know →
-        </Animated.Text>
+        <Animated.View style={[styles.hintAbs, frontHintStyle]}>
+          <Text style={styles.hint}>Tap the card to flip it</Text>
+        </Animated.View>
+        <Animated.View style={[styles.hintAbs, styles.hintRow, backHintStyle]}>
+          <Text style={[styles.hintDirection, { color: colors.orange }]}>← Still learning</Text>
+          <Text style={[styles.hintDirection, { color: colors.green }]}>Know →</Text>
+        </Animated.View>
       </View>
     </View>
   );
@@ -322,5 +323,15 @@ const createStyles = (colors: ThemeColors) =>
     },
     hintAbs: {
       position: 'absolute',
+    },
+    hintRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      width: '100%',
+      paddingHorizontal: Spacing.lg,
+    },
+    hintDirection: {
+      ...Typography.caption,
+      fontFamily: FontFamily.semiBold,
     },
   });
