@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, forwardRef, useImperativeHandle } from 'react';
+import React, { useCallback, useMemo, useState, forwardRef, useImperativeHandle } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import Animated, {
@@ -74,13 +74,24 @@ function SingleCard({
     };
   }, []);
 
+  // Track which side is showing — swapped at animation midpoint
+  const [showingBack, setShowingBack] = useState(false);
+
+  const toggleSide = useCallback(() => {
+    setShowingBack(prev => !prev);
+  }, []);
+
   const flipCard = useCallback(() => {
     'worklet';
     if (isAnimatingOut.value) return;
     if (Math.floor(activeIndex.value) !== index) return;
     hasFlipped.value = true;
-    spin.value = withTiming(spin.value === 0 ? 1 : 0, { duration: 200, easing: EASE_OUT });
-  }, [index]);
+    // Animate to 1 (midpoint triggers content swap), then back to 0
+    spin.value = withTiming(1, { duration: 100, easing: EASE_OUT }, () => {
+      runOnJS(toggleSide)();
+      spin.value = withTiming(0, { duration: 100, easing: EASE_OUT });
+    });
+  }, [index, toggleSide]);
 
   const inputRange = useMemo(() => [-SCREEN_WIDTH / 3, 0, SCREEN_WIDTH / 3], []);
 
@@ -204,12 +215,9 @@ function SingleCard({
   });
 
   // Flip styles
-  // Simple fade crossfade — front fades out, back fades in
-  const frontFlip = useAnimatedStyle(() => ({
-    opacity: interpolate(spin.value, [0, 1], [1, 0]),
-  }));
-  const backFlip = useAnimatedStyle(() => ({
-    opacity: interpolate(spin.value, [0, 1], [0, 1]),
+  // Fade animation for content swap
+  const contentFade = useAnimatedStyle(() => ({
+    opacity: interpolate(spin.value, [0, 0.5, 1], [1, 0, 1]),
   }));
 
   // Border
@@ -256,28 +264,22 @@ function SingleCard({
         )}
 
         {isSummary ? (
-          /* Summary card — no flip, just content */
           <View style={[styles.face, { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }]}>
             {customContent}
           </View>
         ) : (
-          <>
-            {/* Front face */}
-            <Animated.View style={[styles.face, frontFlip]}>
-              <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-                <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
-              </ScrollView>
-            </Animated.View>
-
-            {/* Back face */}
-            <Animated.View style={[styles.face, styles.faceBack, backFlip]}>
-              <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-                {!backContent.trim()
+          /* Single face — content swaps at animation midpoint, no see-through */
+          <Animated.View style={[styles.face, contentFade]}>
+            <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+              {showingBack ? (
+                !backContent.trim()
                   ? <Text style={styles.noAnswer}>No answer added</Text>
-                  : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]}>{backContent}</Text>}
-              </ScrollView>
-            </Animated.View>
-          </>
+                  : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]}>{backContent}</Text>
+              ) : (
+                <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
+              )}
+            </ScrollView>
+          </Animated.View>
         )}
       </Animated.View>
     </GestureDetector>
@@ -491,7 +493,6 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: BorderRadius.xl,
       padding: Spacing.lg,
     },
-    faceBack: {},
 
     borderWrap: {
       position: 'absolute',
