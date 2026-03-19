@@ -47,20 +47,22 @@ interface SingleCardProps {
   card: Flashcard;
   index: number;
   activeIndex: SharedValue<number>;
-  swipeProgress: SharedValue<number>; // 0-1, how far the active card has been dragged
+  swipeProgress: SharedValue<number>;
   onSwipeComplete: (direction: number) => void;
   cardOrientation: 'front' | 'back';
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
+  customContent?: React.ReactNode; // for summary card
 }
 
 function SingleCard({
-  card, index, activeIndex, swipeProgress, onSwipeComplete, cardOrientation, colors, styles,
+  card, index, activeIndex, swipeProgress, onSwipeComplete, cardOrientation, colors, styles, customContent,
 }: SingleCardProps) {
   // Each card owns its own gesture state
   const translateX = useSharedValue(0);
   const spin = useSharedValue(0);
-  const hasFlipped = useSharedValue(false);
+  const isSummaryCard = !!customContent;
+  const hasFlipped = useSharedValue(isSummaryCard); // summary card is immediately swipeable
   const isAnimatingOut = useSharedValue(false);
   const gestureActiveIndex = useSharedValue(0);
 
@@ -229,6 +231,11 @@ function SingleCard({
   // Content
   const frontContent = cardOrientation === 'front' ? card.front : (card.back || '');
   const backContent = cardOrientation === 'front' ? (card.back || '') : card.front;
+  const isSummary = !!customContent;
+
+  // Summary card labels
+  const saveLabelText = isSummary ? 'Save' : 'Know';
+  const restartLabelText = isSummary ? 'Restart' : 'Still learning';
 
   return (
     <GestureDetector gesture={composedGesture}>
@@ -239,27 +246,36 @@ function SingleCard({
 
         {/* Labels */}
         <Animated.View style={[styles.sideLabel, styles.labelRight, knowLabel]}>
-          <Text style={[styles.labelText, { color: colors.green }]}>Know</Text>
+          <Text style={[styles.labelText, { color: colors.green }]}>{saveLabelText}</Text>
         </Animated.View>
         <Animated.View style={[styles.sideLabel, styles.labelLeft, learnLabel]}>
-          <Text style={[styles.labelText, { color: colors.orange }]}>Still learning</Text>
+          <Text style={[styles.labelText, { color: colors.orange }]}>{restartLabelText}</Text>
         </Animated.View>
 
-        {/* Front face */}
-        <Animated.View style={[styles.face, frontFlip]}>
-          <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-            <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
-          </ScrollView>
-        </Animated.View>
+        {isSummary ? (
+          /* Summary card — no flip, just content */
+          <View style={[styles.face, { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }]}>
+            {customContent}
+          </View>
+        ) : (
+          <>
+            {/* Front face */}
+            <Animated.View style={[styles.face, frontFlip]}>
+              <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+                <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
+              </ScrollView>
+            </Animated.View>
 
-        {/* Back face */}
-        <Animated.View style={[styles.face, styles.faceBack, backFlip]}>
-          <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-            {!backContent.trim()
-              ? <Text style={styles.noAnswer}>No answer added</Text>
-              : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]}>{backContent}</Text>}
-          </ScrollView>
-        </Animated.View>
+            {/* Back face */}
+            <Animated.View style={[styles.face, styles.faceBack, backFlip]}>
+              <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+                {!backContent.trim()
+                  ? <Text style={styles.noAnswer}>No answer added</Text>
+                  : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]}>{backContent}</Text>}
+              </ScrollView>
+            </Animated.View>
+          </>
+        )}
       </Animated.View>
     </GestureDetector>
   );
@@ -269,39 +285,109 @@ function SingleCard({
 // SwipeableCard — renders the card stack + hints
 // ══════════════════════════════════════════════════════════════════════════
 
+interface SummaryStats {
+  total: number;
+  correct: number;
+  weak: number;
+  pct: number;
+}
+
 interface SwipeableCardProps {
   deck: Flashcard[];
   currentIndex: number;
   onSwipe: (correct: boolean) => void;
   cardOrientation: 'front' | 'back';
+  summaryStats: SummaryStats;
+  onSave: () => void;
+  onRestart: () => void;
+  saving: boolean;
 }
 
-export function SwipeableCard({ deck, currentIndex, onSwipe, cardOrientation }: SwipeableCardProps) {
+// Summary card content — shown as the last "card" in the stack
+function SummaryCardContent({ stats, colors, styles }: { stats: SummaryStats; colors: ThemeColors; styles: any }) {
+  const encouragement = stats.pct === 100
+    ? 'Perfect! You nailed every card.'
+    : stats.pct >= 80
+      ? 'Great session! Almost there.'
+      : stats.pct >= 50
+        ? 'Good progress — keep going!'
+        : 'Keep at it — practice makes perfect.';
+
+  return (
+    <View style={styles.summaryContent}>
+      <Text style={styles.summaryHeadline}>{encouragement}</Text>
+      <Text style={styles.summaryPct}>{stats.pct}%</Text>
+      <Text style={styles.summarySubtext}>correct</Text>
+      <View style={styles.summaryRow}>
+        <View style={[styles.summaryBadge, { backgroundColor: colors.greenDim }]}>
+          <Text style={[styles.summaryBadgeNum, { color: colors.green }]}>{stats.correct}</Text>
+          <Text style={[styles.summaryBadgeLabel, { color: colors.green }]}>Known</Text>
+        </View>
+        <View style={[styles.summaryBadge, { backgroundColor: colors.orangeDim }]}>
+          <Text style={[styles.summaryBadgeNum, { color: colors.orange }]}>{stats.weak}</Text>
+          <Text style={[styles.summaryBadgeLabel, { color: colors.orange }]}>Learning</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export function SwipeableCard({
+  deck, currentIndex, onSwipe, cardOrientation,
+  summaryStats, onSave, onRestart, saving,
+}: SwipeableCardProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  // Shared value for activeIndex — updates on UI thread, no React re-render needed
   const activeIndex = useSharedValue(currentIndex);
-  // Tracks how far the active card has been dragged (0-1) — back cards read this to scale up live
   const swipeProgress = useSharedValue(0);
 
-  // Sync if parent resets (e.g., restart)
   React.useEffect(() => {
     activeIndex.value = currentIndex;
   }, [currentIndex]);
 
   const handleSwipeComplete = useCallback((direction: number) => {
-    onSwipe(direction > 0); // right = correct, left = incorrect
+    onSwipe(direction > 0);
   }, [onSwipe]);
 
-  // Render the visible window of cards (current + next few)
-  // Using card.id as key means cards NEVER remount — they just change position in stack
+  // Summary card swipe: right = save, left = restart
+  const handleSummarySwipe = useCallback((direction: number) => {
+    if (direction > 0) {
+      onSave();
+    } else {
+      onRestart();
+    }
+  }, [onSave, onRestart]);
+
+  const isOnSummary = currentIndex >= deck.length;
+
+  // Visible cards + summary card at the end
   const visibleSlice = deck.slice(currentIndex, currentIndex + VISIBLE_CARDS + 1);
+  // How many deck cards are in the slice
+  const deckCardsInSlice = visibleSlice.length;
+  // Should the summary card be visible in the stack?
+  const showSummaryInStack = currentIndex + VISIBLE_CARDS >= deck.length;
 
   return (
     <View style={styles.outer}>
       <View style={styles.cardArea}>
-        {/* Render cards in REVERSE so first card is on top (last in render order = highest z) */}
+        {/* Summary card — sits at position deck.length in the stack */}
+        {showSummaryInStack && (
+          <SingleCard
+            key="summary"
+            card={{ id: '__summary__', front: '', back: '', chapter_id: '', subject_id: '', user_id: '', confidence: 0, times_studied: 0, correct_count: 0, wrong_count: 0, last_studied_at: null, created_at: '', source: 'manual' } as Flashcard}
+            index={deck.length}
+            activeIndex={activeIndex}
+            swipeProgress={swipeProgress}
+            onSwipeComplete={handleSummarySwipe}
+            cardOrientation={cardOrientation}
+            colors={colors}
+            styles={styles}
+            customContent={<SummaryCardContent stats={summaryStats} colors={colors} styles={styles} />}
+          />
+        )}
+
+        {/* Regular flashcards */}
         {visibleSlice.map((card, i) => {
           const absIndex = currentIndex + i;
           return (
@@ -320,13 +406,21 @@ export function SwipeableCard({ deck, currentIndex, onSwipe, cardOrientation }: 
         }).reverse()}
       </View>
 
-      {/* Bottom hints */}
+      {/* Bottom hints — change based on whether we're on the summary */}
       <View style={styles.bottom}>
-        <View style={styles.hintSpread}>
-          <Text style={[styles.dirText, { color: colors.orange }]}>← Still learning</Text>
-          <Text style={styles.hintText}>Tap to flip</Text>
-          <Text style={[styles.dirText, { color: colors.green }]}>Know →</Text>
-        </View>
+        {isOnSummary ? (
+          <View style={styles.hintSpread}>
+            <Text style={[styles.dirText, { color: colors.orange }]}>← Restart</Text>
+            <Text style={styles.hintText}>Swipe to choose</Text>
+            <Text style={[styles.dirText, { color: colors.green }]}>Save →</Text>
+          </View>
+        ) : (
+          <View style={styles.hintSpread}>
+            <Text style={[styles.dirText, { color: colors.orange }]}>← Still learning</Text>
+            <Text style={styles.hintText}>Tap to flip</Text>
+            <Text style={[styles.dirText, { color: colors.green }]}>Know →</Text>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -393,6 +487,49 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.gray,
       fontStyle: 'italic',
       textAlign: 'center',
+    },
+
+    // Summary card content
+    summaryContent: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: Spacing.lg,
+    },
+    summaryHeadline: {
+      ...Typography.h3,
+      color: colors.primaryText,
+      textAlign: 'center',
+      marginBottom: Spacing.xl,
+    },
+    summaryPct: {
+      fontSize: ms(56, 0.3),
+      fontFamily: FontFamily.extraBold,
+      color: colors.primaryText,
+    },
+    summarySubtext: {
+      ...Typography.caption,
+      color: colors.secondaryText,
+      marginBottom: Spacing.xl,
+    },
+    summaryRow: {
+      flexDirection: 'row',
+      gap: Spacing.smd,
+      width: '100%',
+    },
+    summaryBadge: {
+      flex: 1,
+      alignItems: 'center',
+      paddingVertical: Spacing.md,
+      borderRadius: BorderRadius.lg,
+      gap: Spacing.xs,
+    },
+    summaryBadgeNum: {
+      ...Typography.h2,
+      fontFamily: FontFamily.bold,
+    },
+    summaryBadgeLabel: {
+      ...Typography.captionSmall,
     },
 
     bottom: {

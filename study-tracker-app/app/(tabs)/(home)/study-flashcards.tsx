@@ -319,28 +319,7 @@ export default function StudyFlashcardsScreen() {
     );
   }
 
-  // ── Summary screen ────────────────────────────────────────────────────
-
-  if (finished) {
-    const { total, correct, weak, pct } = summaryStats;
-    return (
-      <SafeAreaView style={styles.container}>
-        <StudySummary
-          correct={correct}
-          weak={weak}
-          total={total}
-          pct={pct}
-          saving={saving}
-          onSave={handleDone}
-          onRestart={handleRestart}
-
-          onReviewWeak={handleReviewWeak}
-        />
-      </SafeAreaView>
-    );
-  }
-
-  // ── Main study view ───────────────────────────────────────────────────
+  // ── Main study view (summary is now a swipeable card at the end) ──
 
   return (
     <SafeAreaView style={styles.container}>
@@ -367,12 +346,16 @@ export default function StudyFlashcardsScreen() {
       {/* Sorting counters */}
       <SortingCounters knowCount={knowCount} learningCount={learningCount} />
 
-      {/* Swipeable card — gets full deck + index, manages card layers internally */}
+      {/* Swipeable card — summary appears as final card in the stack */}
       <SwipeableCard
         deck={deck}
         currentIndex={currentIndex}
         onSwipe={gradeCard}
         cardOrientation={cardOrientation}
+        summaryStats={summaryStats}
+        onSave={handleDone}
+        onRestart={handleRestart}
+        saving={saving}
       />
 
       <StudyOptionsSheet
