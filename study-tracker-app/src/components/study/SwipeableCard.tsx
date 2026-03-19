@@ -92,14 +92,13 @@ function SingleCard({
     })
     .onUpdate((e) => {
       if (gestureActiveIndex.value !== index) return;
-      if (isAnimatingOut.value || !hasFlipped.value) return;
+      if (isAnimatingOut.value) return;
       translateX.value = e.translationX;
-      // Update swipe progress so back cards can scale up DURING the drag
       swipeProgress.value = Math.min(1, Math.abs(e.translationX) / SWIPE_THRESHOLD);
     })
     .onFinalize((e) => {
       if (gestureActiveIndex.value !== index) return;
-      if (isAnimatingOut.value || !hasFlipped.value) return;
+      if (isAnimatingOut.value) return;
 
       const dist = Math.abs(e.translationX);
       const vel = Math.abs(e.velocityX);
