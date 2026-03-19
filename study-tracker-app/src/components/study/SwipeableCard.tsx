@@ -4,7 +4,6 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
-  withDelay,
   interpolate,
   runOnJS,
   Extrapolation,
@@ -51,28 +50,19 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
   // Track previous card ID to detect card changes without remounting
   const prevCardId = useRef(card.id);
 
-  // Top card visibility — hidden during transition to prevent old-text flash
-  const topOpacity = useSharedValue(1);
-
-  // When card prop changes (parent advanced to next card):
-  // Hide top card, reset state, wait one frame for React to update text, then fade in
+  // When card prop changes: instant reset, no opacity tricks.
+  // React updates text content in the same render that triggers this effect,
+  // and translateX was at CARD_OUT_X (off screen) — so setting it to 0
+  // makes the card appear at center with the NEW text. No flash.
   React.useEffect(() => {
     if (card.id !== prevCardId.current) {
       prevCardId.current = card.id;
-
-      // 1. Hide top card and reset position
       cancelAnimation(translateX);
       cancelAnimation(spin);
-      cancelAnimation(topOpacity);
-      topOpacity.value = 0;
       translateX.value = 0;
       spin.value = 0;
       hasFlipped.value = false;
       isAnimatingOut.value = false;
-
-      // 2. Delay fade-in by 2 frames (~32ms) so React has re-rendered
-      //    with the new card text before we make the card visible
-      topOpacity.value = withDelay(32, withTiming(1, { duration: 200, easing: EASE_OUT }));
     }
   }, [card.id]);
 
@@ -122,9 +112,8 @@ export function SwipeableCard({ card, nextCard, onSwipe, cardOrientation }: Swip
   const tapGesture = Gesture.Tap().onEnd(() => { flipCard(); });
   const composedGesture = Gesture.Exclusive(panGesture, tapGesture);
 
-  // ── Top card — includes opacity to prevent flash during transition ──
+  // ── Top card ──
   const topStyle = useAnimatedStyle(() => ({
-    opacity: topOpacity.value,
     transform: [
       { translateX: translateX.value },
       { rotate: `${interpolate(translateX.value, [-SCREEN_WIDTH * 0.4, 0, SCREEN_WIDTH * 0.4], [-MAX_ROTATION, 0, MAX_ROTATION], Extrapolation.CLAMP)}deg` },
