@@ -55,18 +55,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Fetch profile onboarded status — called at most once per auth event
   const fetchProfile = useCallback(async (userId: string) => {
-    // Read cache first — unblocks UI immediately without waiting for network
+    // Read cache first — if found, unblock UI immediately
+    let cacheHit = false;
     try {
       const cached = await SecureStorage.getItem(PROFILE_CACHE_KEY);
       if (cached !== null) {
         setOnboarded(JSON.parse(cached));
+        cacheHit = true;
+        setLoading(false); // Unblock — we have a known onboarded value
       }
     } catch (err) {
       console.warn('[AuthContext] fetchProfile cache read failed:', err);
     }
-    setLoading(false); // Unblock after cache read — network syncs in background
 
-    // Background network sync
+    // Network sync — if cache missed, this is the ONLY way to get onboarded value
     try {
       const { data: profile, error } = await supabase
         .from('profiles')
@@ -81,18 +83,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else {
           console.warn('[AuthContext] fetchProfile network sync failed:', error.message);
         }
+        if (!cacheHit) setLoading(false); // Unblock even on error
         return;
       }
       const serverVal = profile?.onboarded ?? false;
       // Guard: never overwrite true with false from a slow background sync
-      // (race condition where network returns before completeOnboarding writes)
       setOnboarded(prev => {
         const next = prev === true && serverVal === false ? prev : serverVal;
         if (next !== prev) cacheOnboarded(next).catch(() => {});
         return next;
       });
+      if (!cacheHit) setLoading(false); // Unblock after network if cache missed
     } catch (err) {
       console.warn('[AuthContext] fetchProfile unexpected error:', err);
+      if (!cacheHit) setLoading(false); // Always unblock
     }
   }, [cacheOnboarded]);
 
