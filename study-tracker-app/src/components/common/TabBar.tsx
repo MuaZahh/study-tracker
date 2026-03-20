@@ -47,10 +47,11 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   const ROUTE_TO_VISUAL: Record<number, number> = { 0: 0, 1: 1, 2: 2 };
   const activeVisualTab = ROUTE_TO_VISUAL[state.index] ?? -1;
 
-  // Hide when studying flashcards
+  // Hide when in study modes (flashcards, learn, match)
+  const STUDY_SCREENS = new Set(['study-flashcards', 'study-learn', 'study-match']);
   const isStudyMode =
-    (state.index === 0 && focusedScreens[0] === 'study-flashcards') ||
-    (state.index === 1 && focusedScreens[1] === 'study-flashcards');
+    (state.index === 0 && STUDY_SCREENS.has(focusedScreens[0])) ||
+    (state.index === 1 && STUDY_SCREENS.has(focusedScreens[1]));
 
   // Sliding highlight
   const tabLayouts = useRef<{ x: number; y: number; width: number; height: number }[]>([]);

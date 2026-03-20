@@ -99,6 +99,15 @@ export function StudyTab({
     } as any);
   };
 
+  const matchEnabled = totalCards >= 3;
+
+  const navigateToMatch = () => {
+    router.navigate({
+      pathname: `/(tabs)/${tabGroup}/study-match`,
+      params: { subjectId },
+    } as any);
+  };
+
   // ── Chapters with flashcards (must be before any early return — Rules of Hooks) ──
 
   const chaptersWithCards = useMemo(
@@ -207,10 +216,11 @@ export function StudyTab({
 
         <View style={[styles.modeDivider, { backgroundColor: colors.border }]} />
 
-        {/* Match row — always disabled */}
+        {/* Match row */}
         <TouchableOpacity
-          style={[styles.modeRow, styles.modeDisabled]}
-          activeOpacity={1}
+          style={[styles.modeRow, !matchEnabled && styles.modeDisabled]}
+          onPress={matchEnabled ? navigateToMatch : undefined}
+          activeOpacity={matchEnabled ? 0.7 : 1}
         >
           <View style={[styles.modeIconWrap, { backgroundColor: colors.accentDim }]}>
             <Lightning size={ms(20)} color={colors.accent} weight="bold" />
@@ -218,7 +228,9 @@ export function StudyTab({
           <View style={styles.modeTextWrap}>
             <Text style={[styles.modeTitle, { color: colors.primaryText }]}>Match</Text>
             <Text style={[styles.modeSubtitle, { color: colors.secondaryText }]}>
-              Timed grid game — coming soon
+              {matchEnabled
+                ? 'Match terms to answers — beat your best time'
+                : 'Need 3+ cards'}
             </Text>
           </View>
           <CaretRight size={ms(16)} color={colors.secondaryText} />

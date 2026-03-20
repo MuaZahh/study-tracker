@@ -15,6 +15,7 @@ export default function SubjectsLayout() {
       <Stack.Screen name="subject/[id]" getId={() => String(Date.now())} />
       <Stack.Screen name="study-flashcards" />
       <Stack.Screen name="study-learn" />
+      <Stack.Screen name="study-match" />
     </Stack>
   );
 }
