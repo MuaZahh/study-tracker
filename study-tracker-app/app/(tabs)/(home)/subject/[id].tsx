@@ -180,24 +180,24 @@ export default function SubjectDetailScreen() {
       .catch(() => {});
   }, [id, chapters]);
 
-  // ── Study tab flashcards (lazy-loaded, refreshes on focus) ──────────────
+  // ── Study tab flashcards (eager load so Study tab is ready immediately) ──
   const [allFlashcards, setAllFlashcards] = useState<Flashcard[]>([]);
 
-  // Fetch when switching to Study tab
+  // Fetch on mount — not gated by activeTab
   useEffect(() => {
-    if (activeTab !== 'study' || !id) return;
+    if (!id) return;
     let cancelled = false;
     db.fetchFlashcardsBySubject(id).then((cards) => {
       if (!cancelled) setAllFlashcards(cards);
     }).catch(() => {});
     return () => { cancelled = true; };
-  }, [activeTab, id]);
+  }, [id]);
 
-  // Re-fetch when returning from a study session (screen regains focus)
+  // Re-fetch when returning from a study session
   useFocusEffect(useCallback(() => {
-    if (activeTab !== 'study' || !id) return;
+    if (!id) return;
     db.fetchFlashcardsBySubject(id).then(setAllFlashcards).catch(() => {});
-  }, [activeTab, id]));
+  }, [id]));
 
   // ── Flashcard count for Study Flashcards button ─────────────────────────
   const refreshFlashcardCount = useCallback(() => {
