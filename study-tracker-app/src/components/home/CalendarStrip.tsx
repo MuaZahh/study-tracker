@@ -17,12 +17,10 @@ export const CalendarStrip = React.memo(function CalendarStrip({ selectedDate, o
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const today = new Date();
-  const todayStr = formatLocalDate(today);
-  const todayDay = today.getDay();
-
   // Build Mon–Sun of the current week
-  const days = useMemo(() => {
+  const { days } = useMemo(() => {
+    const today = new Date();
+    const todayStr = formatLocalDate(today);
     const result = [];
     const day = today.getDay(); // 0=Sun, 1=Mon, ...
     const mondayOffset = day === 0 ? -6 : 1 - day;
@@ -38,16 +36,16 @@ export const CalendarStrip = React.memo(function CalendarStrip({ selectedDate, o
         isSelected: dateStr === selectedDate,
       });
     }
-    return result;
-  }, [todayDay, selectedDate]);
+    return { days: result, todayStr };
+  }, [selectedDate]);
 
   return (
     <View style={styles.container}>
-      {days.map((day, i) => {
+      {days.map((day) => {
         const isActive = day.isSelected;
         return (
           <TouchableOpacity
-            key={i}
+            key={day.dateStr}
             style={styles.dayColumn}
             onPress={() => onSelectDate(day.dateStr)}
             activeOpacity={0.7}

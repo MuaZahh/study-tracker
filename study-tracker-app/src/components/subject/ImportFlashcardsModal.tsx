@@ -91,7 +91,7 @@ export function ImportFlashcardsModal({
         if (__DEV__) console.log('[Import] file read success, length:', content.length);
       } catch (err) {
         if (__DEV__) console.warn('[Import] file read FAILED:', err);
-        setState({ kind: 'error', message: 'Could not read this file. Make sure it\'s a .csv or .txt file.' });
+        setState({ kind: 'error', message: 'Could not read this file. Make sure it\'s a .csv, .txt, or .tsv file.' });
         return;
       }
 
@@ -99,7 +99,7 @@ export function ImportFlashcardsModal({
       setState({ kind: 'preview', result });
     } catch (err) {
       if (__DEV__) console.warn('[ImportFlashcards] picker failed:', err);
-      setState({ kind: 'error', message: 'Could not open file picker. Try closing and reopening the app if this persists.' });
+      setState({ kind: 'error', message: 'Couldn\'t open your files. Try again — if it keeps happening, close and reopen the app.' });
     }
   }, [onClose, openPicker]);
 
@@ -166,7 +166,7 @@ export function ImportFlashcardsModal({
         return (
           <View style={styles.centered}>
             <ActivityIndicator color={colors.accent} size="large" />
-            <Text style={styles.statusText}>Opening file picker...</Text>
+            <Text style={styles.statusText}>Opening your files...</Text>
           </View>
         );
 
@@ -216,7 +216,7 @@ export function ImportFlashcardsModal({
       case 'error':
         return (
           <>
-            <Text style={styles.title}>Import Error</Text>
+            <Text style={styles.title}>Couldn't Import File</Text>
             <Text style={styles.errorText}>{state.message}</Text>
             <TouchableOpacity style={styles.submitButton} onPress={pickAndParse} activeOpacity={0.8}>
               <Text style={styles.submitButtonText}>Try Again</Text>

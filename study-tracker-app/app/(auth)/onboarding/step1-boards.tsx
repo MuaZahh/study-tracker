@@ -131,6 +131,8 @@ export default function Step1BoardsScreen() {
                                         style={[styles.tierPill, active && styles.tierPillActive]}
                                         onPress={() => toggleTier(board.id, tier.id)}
                                         activeOpacity={0.7}
+                                        accessibilityRole="radio"
+                                        accessibilityState={{ checked: active }}
                                     >
                                         <Text style={[styles.tierLabel, active && styles.tierLabelActive]}>
                                             {tier.name}
@@ -170,7 +172,7 @@ export default function Step1BoardsScreen() {
 
                         {/* Subject lists by tier */}
                         {subjectSections.length === 0 ? (
-                            <Text style={styles.emptyText}>No subjects found</Text>
+                            <Text style={styles.emptyText}>No subjects match your search</Text>
                         ) : (
                             subjectSections.map((section) => (
                                 <View key={`${section.boardId}-${section.tierId}`}>
@@ -186,6 +188,8 @@ export default function Step1BoardsScreen() {
                                                     style={[styles.row, active && styles.rowActive, !isLast && styles.rowBorder]}
                                                     onPress={() => toggleSubject(section.boardId, section.tierId, subject.id)}
                                                     activeOpacity={0.6}
+                                                    accessibilityRole="checkbox"
+                                                    accessibilityState={{ checked: active }}
                                                 >
                                                     <View style={[styles.checkbox, active && styles.checkboxSelected]}>
                                                         {active && (
@@ -216,7 +220,7 @@ export default function Step1BoardsScreen() {
             <View style={styles.footer}>
                 <View style={styles.skipSection}>
                     <Text style={styles.skipNote}>You can always add subjects later in Settings</Text>
-                    <TouchableOpacity onPress={handleSkip} activeOpacity={0.7} testID="onboarding-step1.button.skip">
+                    <TouchableOpacity onPress={handleSkip} activeOpacity={0.7} testID="onboarding-step1.button.skip" accessibilityRole="button" accessibilityLabel="Skip subject selection">
                         <Text style={styles.skipText}>Skip for now</Text>
                     </TouchableOpacity>
                 </View>
@@ -277,7 +281,7 @@ const createStyles = (colors: ThemeColors) =>
             textTransform: 'uppercase',
             letterSpacing: 0.5,
             color: colors.secondaryText,
-            marginBottom: 14,
+            marginBottom: Spacing.smd,
         },
         tierGrid: {
             flexDirection: 'row',
@@ -360,7 +364,7 @@ const createStyles = (colors: ThemeColors) =>
             letterSpacing: 0.6,
             color: colors.secondaryText,
             paddingTop: Spacing.xs,
-            paddingBottom: 6,
+            paddingBottom: Spacing.sm,
         },
         listCard: {
             backgroundColor: colors.card,
@@ -412,7 +416,7 @@ const createStyles = (colors: ThemeColors) =>
         emptyText: {
             ...Typography.bodySmall,
             textAlign: 'center',
-            paddingVertical: 40,
+            paddingVertical: Spacing.xxl,
             color: colors.secondaryText,
         },
         footer: {
@@ -446,7 +450,7 @@ const createStyles = (colors: ThemeColors) =>
             ...Typography.captionSmall,
             color: colors.gray,
             textAlign: 'center',
-            marginBottom: 8,
+            marginBottom: Spacing.sm,
         },
         skipText: {
             ...Typography.bodySmallBold,

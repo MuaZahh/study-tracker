@@ -26,6 +26,7 @@ const IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? '';
 const ANDROID_KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY ?? '';
 
 const ENTITLEMENT_ID = 'recall_plus';
+const MONTHLY_FREE_CREDITS = 5;
 
 type CreditPack = '50' | '100';
 type SubscriptionPlan = 'monthly';
@@ -45,6 +46,7 @@ interface SubscriptionContextType {
   // Subscription status
   isPro: boolean;
   proExpiresAt: string | null;
+  willRenew: boolean;
 
   // Derived
   canGenerate: boolean;
@@ -63,8 +65,6 @@ interface SubscriptionContextType {
   refreshOfferings: () => Promise<void>;
   presentPaywall: () => Promise<boolean>;
 
-  // Debug info (visible on credits screen for troubleshooting)
-  debugInfo: string[];
 }
 
 const SubscriptionContext = createContext<SubscriptionContextType>({
@@ -75,6 +75,7 @@ const SubscriptionContext = createContext<SubscriptionContextType>({
   setProfileName: () => {},
   isPro: false,
   proExpiresAt: null,
+  willRenew: true,
   canGenerate: false,
   loading: true,
   offering: null,
@@ -86,7 +87,6 @@ const SubscriptionContext = createContext<SubscriptionContextType>({
   refreshCredits: async () => {},
   refreshOfferings: async () => {},
   presentPaywall: async () => false,
-  debugInfo: [],
 });
 
 export const useSubscription = () => useContext(SubscriptionContext);
@@ -112,13 +112,12 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const [profileName, setProfileName] = useState('');
   const [isPro, setIsPro] = useState(false);
   const [proExpiresAt, setProExpiresAt] = useState<string | null>(null);
+  const [willRenew, setWillRenew] = useState(true);
   const [loading, setLoading] = useState(true);
 
   // RevenueCat state
   const [offering, setOffering] = useState<PurchasesOffering | null>(null);
   const [isRevenueCatReady, setIsRevenueCatReady] = useState(false);
-  const [debugInfo, setDebugInfo] = useState<string[]>([]);
-  const addDebug = (msg: string) => setDebugInfo(prev => [...prev, `${new Date().toLocaleTimeString()}: ${msg}`]);
 
   const totalCredits = aiCredits + purchasedCredits;
   const canGenerate = isPro || totalCredits > 0;
@@ -144,8 +143,20 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
           (data.pro_expires_at == null || new Date(data.pro_expires_at) > new Date());
 
         setProfileName(data.full_name ?? '');
-        setAiCredits(data.ai_credits ?? 0);
-        setPurchasedCredits(data.purchased_credits ?? 0);
+
+        // Client-side monthly credit reset check: if credits_reset_at is in a
+        // previous month, the Edge Function will reset to 5 on next use. Show
+        // the correct value now so users don't see stale 0.
+        const dbAiCredits = data.ai_credits ?? 0;
+        const resetAt = data.credits_reset_at ? new Date(data.credits_reset_at) : new Date(0);
+        const now = new Date();
+        const resetMonth = resetAt.getUTCFullYear() * 12 + resetAt.getUTCMonth();
+        const currentMonth = now.getUTCFullYear() * 12 + now.getUTCMonth();
+        const effectiveAiCredits = resetMonth < currentMonth ? MONTHLY_FREE_CREDITS : dbAiCredits;
+        setAiCredits(effectiveAiCredits);
+        // Never overwrite with a lower value — protects optimistic updates
+        // until the webhook catches up in the DB
+        setPurchasedCredits((prev) => Math.max(prev, data.purchased_credits ?? 0));
         setIsPro(proActive);
         setProExpiresAt(data.pro_expires_at ?? null);
       }
@@ -174,6 +185,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       const active = !!entitlement;
       setIsPro(active);
       setProExpiresAt(entitlement?.expirationDate ?? null);
+      setWillRenew(entitlement?.willRenew ?? true);
 
       // Pro status is synced via webhook (service_role) — no client-side write needed
     };
@@ -184,14 +196,11 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
       // Skip RevenueCat in Expo Go — native store not available
       if (isExpoGo()) {
-        addDebug('Expo Go detected — skipped');
         return;
       }
 
       const apiKey = Platform.OS === 'ios' ? IOS_KEY : ANDROID_KEY;
-      addDebug(`Platform: ${Platform.OS}, Key: ${apiKey ? apiKey.substring(0, 10) + '...' : 'EMPTY'}`);
       if (!apiKey) {
-        addDebug('ERROR: No API key');
         return;
       }
 
@@ -201,9 +210,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.VERBOSE);
         Purchases.configure({ apiKey, appUserID: user.id });
         configureOk = true;
-        addDebug(`Configured OK, user: ${user.id.substring(0, 8)}...`);
       } catch (err) {
-        addDebug(`Configure FAILED: ${err}`);
         if (__DEV__) console.warn('[Subscription] Purchases.configure() failed:', err);
         Sentry.captureException(err);
       }
@@ -219,19 +226,14 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         let offerings;
         try {
           offerings = await Purchases.getOfferings();
-          addDebug(`Offerings fetched: ${offerings?.current ? offerings.current.availablePackages.length + ' packages' : 'NO current offering'}`);
-          if (offerings?.all) addDebug(`All offerings: ${Object.keys(offerings.all).join(', ') || 'none'}`);
         } catch (firstErr) {
-          addDebug(`Offerings FAILED (1st): ${firstErr}`);
           if (__DEV__)
             console.warn('[Subscription] getOfferings() first attempt failed, retrying in 3s:', firstErr);
           // Retry once after 3s
           await new Promise((r) => setTimeout(r, 3000));
           try {
             offerings = await Purchases.getOfferings();
-            addDebug(`Offerings retry OK: ${offerings?.current ? offerings.current.availablePackages.length + ' packages' : 'NO current'}`);
           } catch (retryErr) {
-            addDebug(`Offerings FAILED (retry): ${retryErr}`);
             Sentry.captureException(retryErr);
             if (__DEV__) console.warn('[Subscription] getOfferings retry failed:', retryErr);
             Sentry.addBreadcrumb({
@@ -277,6 +279,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
           const entitlement = info.entitlements.active[ENTITLEMENT_ID];
           setIsPro(!!entitlement);
           setProExpiresAt(entitlement?.expirationDate ?? null);
+          setWillRenew(entitlement?.willRenew ?? true);
           setIsRevenueCatReady(true);
 
           // Pro status synced via webhook — no client-side write needed
@@ -308,6 +311,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       }
     } catch (err) {
       if (__DEV__) console.warn('[Subscription] refreshOfferings failed:', err);
+      Sentry.captureException(err);
     }
   }, []);
 
@@ -322,6 +326,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         const entitlement = customerInfo.entitlements.active[ENTITLEMENT_ID];
         setIsPro(!!entitlement);
         setProExpiresAt(entitlement?.expirationDate ?? null);
+        setWillRenew(entitlement?.willRenew ?? true);
 
         // If this was a consumable (credit pack), update Supabase credits
         // RevenueCat webhooks should handle this, but we refresh as a fallback
@@ -383,8 +388,17 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         // Do NOT call increment RPC from client to avoid double-crediting
         setPurchasedCredits((prev) => prev + creditAmount);
 
-        // Refresh from DB after a short delay to pick up webhook changes
-        setTimeout(() => { fetchProfile(); }, 3000);
+        // Refresh from DB after delays to pick up webhook changes
+        // Use multiple retries — webhook may take a few seconds to process
+        const refreshWithRetry = async (attempts: number, delay: number) => {
+          for (let i = 0; i < attempts; i++) {
+            await new Promise((r) => setTimeout(r, delay));
+            await fetchProfile();
+          }
+        };
+        refreshWithRetry(3, 3000).catch((err) => {
+          Sentry.captureException(err, { extra: { action: 'refreshWithRetry:purchaseCredits' } });
+        });
       } catch (err: any) {
         if (err?.userCancelled) return;
         if (err?.code === 'OperationAlreadyInProgressError') return;
@@ -438,6 +452,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         const entitlement = customerInfo.entitlements.active[ENTITLEMENT_ID];
         setIsPro(!!entitlement);
         setProExpiresAt(entitlement?.expirationDate ?? null);
+        setWillRenew(entitlement?.willRenew ?? true);
       } catch (err: any) {
         if (err?.userCancelled) return;
         if (err?.code === 'OperationAlreadyInProgressError') return;
@@ -465,11 +480,13 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       const entitlement = info.entitlements.active[ENTITLEMENT_ID];
       setIsPro(!!entitlement);
       setProExpiresAt(entitlement?.expirationDate ?? null);
+      setWillRenew(entitlement?.willRenew ?? true);
 
       // Refresh credits from server
       await fetchProfile();
     } catch (err: any) {
       if (err?.userCancelled) return;
+      Sentry.captureException(err, { extra: { action: 'restorePurchases' } });
       throw err;
     }
   }, [user, fetchProfile]);
@@ -497,6 +514,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
           const entitlement = info.entitlements.active[ENTITLEMENT_ID];
           setIsPro(!!entitlement);
           setProExpiresAt(entitlement?.expirationDate ?? null);
+          setWillRenew(entitlement?.willRenew ?? true);
           await fetchProfile();
           return true;
         default:
@@ -520,6 +538,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       setProfileName,
       isPro,
       proExpiresAt,
+      willRenew,
       canGenerate,
       loading,
       offering,
@@ -531,11 +550,10 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       refreshCredits,
       refreshOfferings,
       presentPaywall: presentPaywallAction,
-      debugInfo,
     }),
     [
-      aiCredits, purchasedCredits, totalCredits, profileName, isPro, proExpiresAt,
-      canGenerate, loading, offering, isRevenueCatReady, debugInfo,
+      aiCredits, purchasedCredits, totalCredits, profileName, isPro, proExpiresAt, willRenew,
+      canGenerate, loading, offering, isRevenueCatReady,
       purchasePackageAction, purchaseCreditsAction, subscribeAction,
       restorePurchasesAction, refreshCredits, refreshOfferings, presentPaywallAction,
     ],

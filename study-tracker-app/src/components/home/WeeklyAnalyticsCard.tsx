@@ -30,7 +30,7 @@ function formatHoursCompact(seconds: number): string {
   return h.toFixed(1);
 }
 
-export function WeeklyAnalyticsCard({
+function WeeklyAnalyticsCard({
   revisionsCompleted,
   revisionsTotal,
   daysActive,
@@ -140,6 +140,10 @@ export function WeeklyAnalyticsCard({
     </View>
   );
 }
+
+const WeeklyAnalyticsCardMemo = React.memo(WeeklyAnalyticsCard);
+export { WeeklyAnalyticsCardMemo as WeeklyAnalyticsCard };
+export default WeeklyAnalyticsCardMemo;
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({

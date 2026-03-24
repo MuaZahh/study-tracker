@@ -48,7 +48,10 @@ export function FlashcardList({ flashcards, chapterName, onAdd, onImport, onGene
 
   const keyExtractor = useCallback((item: Flashcard) => item.id, []);
 
-  const countLabel = flashcards.length === 1 ? '1 flashcard' : `${flashcards.length} flashcards`;
+  const countLabel = useMemo(
+    () => (flashcards.length === 1 ? '1 flashcard' : `${flashcards.length} flashcards`),
+    [flashcards.length],
+  );
 
   if (flashcards.length === 0) {
     return (

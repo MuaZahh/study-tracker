@@ -54,13 +54,13 @@ export default function CreditsScreen() {
     totalCredits,
     isPro,
     proExpiresAt,
+    willRenew,
     purchaseCredits,
     subscribe,
     restorePurchases,
     offering,
     isRevenueCatReady,
     refreshOfferings,
-    debugInfo,
   } = useSubscription();
 
   const [purchasing, setPurchasing] = useState<string | null>(null);
@@ -117,7 +117,7 @@ export default function CreditsScreen() {
     setRestoring(true);
     try {
       await restorePurchases();
-      alert('Restored', 'Your purchases have been restored successfully.');
+      alert('Purchases Restored', 'Your purchases have been restored.');
     } catch (err: any) {
       const message =
         err?.message === 'Purchases unavailable in Expo Go'
@@ -141,7 +141,13 @@ export default function CreditsScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          testID="credits.button.back"
+        >
           <CaretLeft size={ms(24)} color={colors.primaryText} weight="bold" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Credits & Purchases</Text>
@@ -187,7 +193,7 @@ export default function CreditsScreen() {
                 <Text style={styles.activePillText}>Active</Text>
               </View>
               {formattedExpiry && (
-                <Text style={styles.expiryText}>Renews {formattedExpiry}</Text>
+                <Text style={styles.expiryText}>{willRenew ? 'Renews' : 'Expires'} {formattedExpiry}</Text>
               )}
               <TouchableOpacity
                 style={styles.manageBtn}
@@ -199,6 +205,8 @@ export default function CreditsScreen() {
                   }
                 }}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Manage subscription"
               >
                 <Text style={styles.manageBtnText}>Manage Subscription</Text>
               </TouchableOpacity>
@@ -213,6 +221,9 @@ export default function CreditsScreen() {
                 onPress={() => handleSubscribe('monthly')}
                 disabled={purchasing !== null || !offering}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Subscribe to Recall Plus"
+                testID="credits.button.subscribe"
               >
                 {purchasing === 'monthly' ? (
                   <ActivityIndicator size="small" color={colors.primaryText} />
@@ -222,7 +233,7 @@ export default function CreditsScreen() {
               </TouchableOpacity>
               {!offering && isRevenueCatReady && (
                 <Text style={styles.offeringsError}>
-                  Store products unavailable. Pull down to retry.
+                  Couldn't load pricing. Pull down to refresh.
                 </Text>
               )}
             </View>
@@ -261,6 +272,9 @@ export default function CreditsScreen() {
             onPress={() => handlePurchaseCredits('50')}
             disabled={purchasing !== null || !offering}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Buy 50 credits"
+            testID="credits.button.buy-50"
           >
             <Coins size={ms(18)} color={colors.secondaryText} />
             <Text style={styles.packText}>50 Credits — <Text style={{ color: colors.purple }}>$1.99</Text></Text>
@@ -272,6 +286,9 @@ export default function CreditsScreen() {
             onPress={() => handlePurchaseCredits('100')}
             disabled={purchasing !== null || !offering}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Buy 100 credits"
+            testID="credits.button.buy-100"
           >
             <Coins size={ms(18)} color={colors.secondaryText} />
             <Text style={styles.packText}>100 Credits — <Text style={{ color: colors.purple }}>$2.99</Text></Text>
@@ -286,9 +303,12 @@ export default function CreditsScreen() {
             disabled={restoring}
             activeOpacity={0.6}
             style={[styles.restoreButton, restoring && { opacity: 0.4 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Restore purchases"
+            testID="credits.button.restore"
           >
             {restoring ? (
-              <ActivityIndicator size="small" color={colors.gray} />
+              <ActivityIndicator size="small" color={colors.secondaryText} />
             ) : (
               <>
                 <ArrowCounterClockwise size={ms(14)} color={colors.gray} />
@@ -325,15 +345,6 @@ export default function CreditsScreen() {
             </TouchableOpacity>
           )}
 
-          {/* Debug log — always visible for troubleshooting */}
-          {debugInfo.length > 0 && (
-            <View style={{ marginTop: sh(16), backgroundColor: colors.card2, borderRadius: 8, padding: 12 }}>
-              <Text style={{ ...Typography.overline, color: colors.secondaryText, marginBottom: 8 }}>INIT LOG</Text>
-              {debugInfo.map((line, i) => (
-                <Text key={i} style={{ ...Typography.captionSmall, color: colors.gray, marginBottom: 2 }}>{line}</Text>
-              ))}
-            </View>
-          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -368,7 +379,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.lg,
     },
     bannerTitle: {
-      fontSize: ms(28),
+      ...Typography.h2,
       fontFamily: FontFamily.bold,
       color: colors.primaryText,
     },
@@ -469,7 +480,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     creditNumber: {
-      fontSize: ms(28),
+      ...Typography.h2,
       fontFamily: FontFamily.extraBold,
       color: colors.primaryText,
     },

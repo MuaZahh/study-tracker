@@ -44,7 +44,7 @@ export default function AccountScreen() {
           try {
             await signOut();
           } catch {
-            alert('Error', 'Failed to sign out. Please try again.');
+            alert('Sign Out Failed', 'Unable to sign out. Please try again.');
           }
         },
       },
@@ -62,7 +62,7 @@ export default function AccountScreen() {
           try {
             await deleteAccount();
           } catch {
-            alert('Error', 'Failed to delete account. Please try again.');
+            alert('Couldn\'t Delete Account', 'Unable to delete your account. Please try again.');
           } finally {
             setDeleting(false);
           }
@@ -75,7 +75,12 @@ export default function AccountScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
           <CaretLeft size={24} color={colors.primaryText} weight="bold" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Account</Text>
@@ -106,6 +111,8 @@ export default function AccountScreen() {
             onPress={() => guardedNav(() => router.push('/(tabs)/settings/edit-profile'))}
             activeOpacity={0.6}
             testID="account.row.edit-profile"
+            accessibilityRole="button"
+            accessibilityLabel="Edit profile"
           >
             <View style={styles.rowLeft}>
               <Pencil size={18} color={colors.secondaryText} />
@@ -121,6 +128,8 @@ export default function AccountScreen() {
             onPress={() => guardedNav(() => router.push('/(tabs)/settings/change-password'))}
             activeOpacity={0.6}
             testID="account.row.change-password"
+            accessibilityRole="button"
+            accessibilityLabel="Change password"
           >
             <View style={styles.rowLeft}>
               <Lock size={18} color={colors.secondaryText} />
@@ -137,6 +146,8 @@ export default function AccountScreen() {
             onPress={handleSignOut}
             activeOpacity={0.6}
             testID="account.row.sign-out"
+            accessibilityRole="button"
+            accessibilityLabel="Sign out"
           >
             <View style={styles.rowLeft}>
               <SignOut size={18} color={colors.secondaryText} />
@@ -154,6 +165,8 @@ export default function AccountScreen() {
             activeOpacity={0.6}
             disabled={deleting}
             testID="account.row.delete-account"
+            accessibilityRole="button"
+            accessibilityLabel="Delete account"
           >
             <View style={styles.rowLeft}>
               {deleting ? (

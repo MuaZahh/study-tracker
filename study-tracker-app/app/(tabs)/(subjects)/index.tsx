@@ -22,6 +22,8 @@ import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { useFAB } from '@/src/components/common/FABContext';
 import type { HomeData } from '@/src/lib/bootPreloader';
 
+const ItemSeparator = () => <View style={{ height: sh(10) }} />;
+
 export default function SubjectsScreen() {
   const { subjects, addSubject, deleteSubject, refreshSubjects } = useSubjects();
   const { colors } = useTheme();
@@ -176,6 +178,21 @@ export default function SubjectsScreen() {
     router.push(`/(tabs)/(subjects)/subject/${subject.id}`);
   }, 500);
 
+  const renderItem = useCallback(({ item }: { item: Subject }) => {
+    const progress = chapterData.get(item.id) ?? { completed: 0, total: 0 };
+    return (
+      <SubjectCard
+        subject={item}
+        chaptersCompleted={progress.completed}
+        chaptersTotal={progress.total}
+        hoursLogged={hoursData.get(item.id) ?? 0}
+        onPress={() => handleSelectSubject(item)}
+        onLongPress={() => handleManageSubject(item)}
+        isVisible={isFocused}
+      />
+    );
+  }, [chapterData, hoursData, handleSelectSubject, handleManageSubject, isFocused]);
+
   return (
     <ScreenBackground>
       <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -211,22 +228,9 @@ export default function SubjectsScreen() {
               <Text style={styles.emptySubtext}>Tap + to add your first subject</Text>
             </View>
           }
-          ItemSeparatorComponent={() => <View style={{ height: sh(10) }} />}
-          ListFooterComponent={<View style={{ height: 80 }} />}
-          renderItem={({ item }) => {
-            const progress = chapterData.get(item.id) ?? { completed: 0, total: 0 };
-            return (
-              <SubjectCard
-                subject={item}
-                chaptersCompleted={progress.completed}
-                chaptersTotal={progress.total}
-                hoursLogged={hoursData.get(item.id) ?? 0}
-                onPress={() => handleSelectSubject(item)}
-                onLongPress={() => handleManageSubject(item)}
-                isVisible={isFocused}
-              />
-            );
-          }}
+          ItemSeparatorComponent={ItemSeparator}
+          ListFooterComponent={<View style={styles.listFooter} />}
+          renderItem={renderItem}
         />
 
         <AddSubjectModal
@@ -305,5 +309,8 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.bodySmall,
       color: colors.secondaryText,
       marginTop: 4,
+    },
+    listFooter: {
+      height: 80,
     },
   });

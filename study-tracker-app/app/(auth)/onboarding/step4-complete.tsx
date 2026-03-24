@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {Rocket} from 'phosphor-react-native';
+import * as Sentry from '@sentry/react-native';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
@@ -10,7 +11,9 @@ import { completeOnboarding } from '@/src/services/supabaseService';
 import { supabase } from '@/src/lib/supabase';
 import { getSubject } from '@/src/data/onboarding/curriculums';
 import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
+import { getGMTOffset } from '@/src/constants/timezones';
 
 function toUserMessage(error: unknown): string {
   const msg = error instanceof Error ? error.message : String(error);
@@ -25,7 +28,7 @@ function toUserMessage(error: unknown): string {
 type Status = 'saving' | 'done' | 'error';
 
 export default function Step4CompleteScreen() {
-    const { data } = useOnboarding();
+    const { data, updateData } = useOnboarding();
     const { signUp, setPendingOAuthFlow } = useAuth();
     const { colors } = useTheme();
     const router = useRouter();
@@ -44,9 +47,7 @@ export default function Step4CompleteScreen() {
         });
 
         const tz = data.timezoneOffset;
-        const tzLabel = tz
-            ? `GMT${tz.startsWith('-') ? tz : `+${tz.replace(/^\+/, '')}`}`
-            : null;
+        const tzLabel = tz ? getGMTOffset(tz) : null;
 
         return {
             subjectCount: data.selectedSubjects.length,
@@ -82,9 +83,11 @@ export default function Step4CompleteScreen() {
             if (__DEV__) console.log('[step4] alreadyAuthenticated:', alreadyAuthenticated, 'isGoogleAuth:', data.isGoogleAuth, 'credentials:', !!data.credentials);
             if (!alreadyAuthenticated) {
                 const creds = data.credentials;
-                if (!creds) throw new Error('Missing sign-up credentials. Please go back and try again.');
+                if (!creds) throw new Error('Your sign-up details were lost. Please start over.');
                 try {
                     await signUp(creds.email, creds.password, creds.fullName);
+                    // Clear password from memory after sign-up
+                    updateData({ credentials: null });
                 } catch (err: any) {
                     const msg = err?.message ?? '';
                     if (msg.toLowerCase().includes('already registered')) {
@@ -96,7 +99,7 @@ export default function Step4CompleteScreen() {
 
             // Wait for the profile row (created by DB trigger after sign-up) to exist
             const { data: { user }, error: getUserError } = await supabase.auth.getUser();
-            if (getUserError) throw new Error(`Authentication error: ${getUserError.message}`);
+            if (getUserError) throw new Error('Something went wrong during setup. Please go back and try again.');
             if (!user) throw new Error('Not authenticated. Please go back and try again.');
             let profileFound = false;
             for (let i = 0; i < 10; i++) {
@@ -106,12 +109,12 @@ export default function Step4CompleteScreen() {
                     .eq('id', user.id)
                     .single();
                 if (profileError && profileError.code !== 'PGRST116') {
-                    throw new Error(`Profile check failed: ${profileError.message}`);
+                    throw new Error('Unable to complete setup. Please try again.');
                 }
                 if (profile) { profileFound = true; break; }
                 await new Promise(r => setTimeout(r, 500));
             }
-            if (!profileFound) throw new Error('Profile setup timed out. Please try again.');
+            if (!profileFound) throw new Error('Setup is taking longer than expected. Please try again.');
 
             // Save onboarding data (user is already authenticated from sign-up screen)
             const subjectPayloads = data.selectedSubjects.map(sel => {
@@ -133,6 +136,7 @@ export default function Step4CompleteScreen() {
             setStatus('done');
         } catch (err: any) {
             if (__DEV__) console.error('Onboarding save error:', err);
+            Sentry.captureException(err);
             setErrorMsg(toUserMessage(err));
             setStatus('error');
             savingRef.current = false; // Allow retry
@@ -196,12 +200,15 @@ export default function Step4CompleteScreen() {
 
                 {status === 'error' && (
                     <>
-                        <Text style={styles.errorTitle}>Oops!</Text>
+                        <Text style={styles.errorTitle}>Setup Failed</Text>
                         <Text style={styles.errorText}>{errorMsg}</Text>
                         <TouchableOpacity
                             style={[styles.button, { backgroundColor: colors.destructiveRed }]}
                             onPress={saveOnboardingData}
                             activeOpacity={0.8}
+                            accessibilityRole="button"
+                            accessibilityLabel="Retry setup"
+                            testID="onboarding-complete.button.retry"
                         >
                             <Text style={styles.buttonText}>Try Again</Text>
                         </TouchableOpacity>
@@ -216,6 +223,8 @@ export default function Step4CompleteScreen() {
                         onPress={handleGoHome}
                         activeOpacity={0.8}
                         testID="onboarding-complete.button.start"
+                        accessibilityRole="button"
+                        accessibilityLabel="Get started"
                     >
                         <Text style={styles.buttonText}>Let's crush it!</Text>
                     </TouchableOpacity>
@@ -235,12 +244,12 @@ const createStyles = (colors: ThemeColors) =>
             flex: 1,
             justifyContent: 'center',
             alignItems: 'center',
-            paddingHorizontal: Spacing.lg * 2,
+            paddingHorizontal: Spacing.xxl,
         },
         iconCircle: {
             width: 96,
             height: 96,
-            borderRadius: 48,
+            borderRadius: BorderRadius.full,
             backgroundColor: colors.successGreen,
             alignItems: 'center',
             justifyContent: 'center',
@@ -256,7 +265,7 @@ const createStyles = (colors: ThemeColors) =>
             ...Typography.body,
             color: colors.secondaryText,
             textAlign: 'center',
-            lineHeight: 24,
+            lineHeight: ms(24, 0.3),
         },
         summaryRow: {
             flexDirection: 'row',
@@ -269,10 +278,10 @@ const createStyles = (colors: ThemeColors) =>
             flexDirection: 'row',
             alignItems: 'center',
             backgroundColor: colors.card,
-            borderRadius: 999,
-            paddingVertical: 6,
-            paddingHorizontal: 14,
-            gap: 6,
+            borderRadius: BorderRadius.full,
+            paddingVertical: Spacing.sm,
+            paddingHorizontal: Spacing.smd,
+            gap: Spacing.sm,
         },
         summaryDot: {
             width: 6,

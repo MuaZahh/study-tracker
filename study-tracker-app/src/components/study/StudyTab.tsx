@@ -1,5 +1,5 @@
 // src/components/study/StudyTab.tsx
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -85,35 +85,36 @@ export function StudyTab({
 
   const [showAllChapters, setShowAllChapters] = useState(false);
 
+  const segmentKey = (segments as string[]).join('/');
   const tabGroup = useMemo(
-    () => ((segments as string[]).includes('(subjects)') ? '(subjects)' : '(home)'),
-    [segments],
+    () => (segmentKey.includes('(subjects)') ? '(subjects)' : '(home)'),
+    [segmentKey],
   );
 
-  const navigateToFlashcards = (chapterId?: string) => {
+  const navigateToFlashcards = useCallback((chapterId?: string) => {
     const params: Record<string, string> = { subjectId };
     if (chapterId) params.chapterId = chapterId;
     router.navigate({
       pathname: `/(tabs)/${tabGroup}/study-flashcards`,
       params,
     } as any);
-  };
+  }, [router, subjectId, tabGroup]);
 
-  const navigateToLearn = () => {
+  const navigateToLearn = useCallback(() => {
     router.navigate({
       pathname: `/(tabs)/${tabGroup}/study-learn`,
       params: { subjectId },
     } as any);
-  };
+  }, [router, subjectId, tabGroup]);
 
   const matchEnabled = totalCards >= 3;
 
-  const navigateToMatch = () => {
+  const navigateToMatch = useCallback(() => {
     router.navigate({
       pathname: `/(tabs)/${tabGroup}/study-match`,
       params: { subjectId },
     } as any);
-  };
+  }, [router, subjectId, tabGroup, matchPB]);
 
   // ── Chapters with flashcards (must be before any early return — Rules of Hooks) ──
 
@@ -121,6 +122,15 @@ export function StudyTab({
     () => chapters.filter((ch) => (chapterFlashcardCounts.get(ch.id) ?? 0) > 0),
     [chapters, chapterFlashcardCounts],
   );
+
+  const chapterColorMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const ch of chaptersWithCards) {
+      const count = chapterFlashcardCounts.get(ch.id) ?? 0;
+      map.set(ch.id, chapterCardColor(ch.id, flashcards, count, colors));
+    }
+    return map;
+  }, [chaptersWithCards, flashcards, chapterFlashcardCounts, colors]);
 
   // ── Empty state ─────────────────────────────────────────────────────────
 
@@ -270,7 +280,7 @@ export function StudyTab({
           <View style={[styles.chaptersCard, { backgroundColor: colors.card }]}>
             {chaptersWithCards.slice(0, MAX_VISIBLE_CHAPTERS).map((chapter, index) => {
               const count = chapterFlashcardCounts.get(chapter.id) ?? 0;
-              const countColor = chapterCardColor(chapter.id, flashcards, count, colors);
+              const countColor = chapterColorMap.get(chapter.id) ?? colors.secondaryText;
               const sliceLen = Math.min(chaptersWithCards.length, MAX_VISIBLE_CHAPTERS);
               const isLast = index === sliceLen - 1 && chaptersWithCards.length <= MAX_VISIBLE_CHAPTERS;
 
@@ -316,7 +326,7 @@ export function StudyTab({
         >
           {chaptersWithCards.map((chapter, index) => {
             const count = chapterFlashcardCounts.get(chapter.id) ?? 0;
-            const countColor = chapterCardColor(chapter.id, flashcards, count, colors);
+            const countColor = chapterColorMap.get(chapter.id) ?? colors.secondaryText;
             const isLast = index === chaptersWithCards.length - 1;
             return (
               <React.Fragment key={chapter.id}>

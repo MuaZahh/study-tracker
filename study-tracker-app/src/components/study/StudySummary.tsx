@@ -79,7 +79,7 @@ export function StudySummary({
     <View style={styles.container}>
       {showUpsellBanner && onUpsellPress && (
         <TouchableOpacity style={styles.upsellBanner} onPress={onUpsellPress} activeOpacity={0.8}>
-          <Text style={styles.upsellText}>Power up with Recall+</Text>
+          <Text style={styles.upsellText}>Unlock unlimited AI with Recall+</Text>
         </TouchableOpacity>
       )}
       <View style={styles.content}>

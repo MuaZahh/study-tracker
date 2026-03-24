@@ -93,23 +93,23 @@ export default function SignUpScreen() {
   const handleSignUp = useDebouncePress(async () => {
     if (navigatingRef.current || checking) return;
     if (!fullName.trim() || !email.trim() || !password.trim()) {
-      alert('Error', 'Please fill in all fields.');
+      alert('Missing Info', 'Please fill in all fields.');
       return;
     }
     if (!isValidEmail(email)) {
-      alert('Error', 'Please enter a valid email address.');
+      alert('Invalid Email', 'Please enter a valid email address.');
       return;
     }
     if (password.length < 8) {
-      alert('Error', 'Password must be at least 8 characters.');
+      alert('Weak Password', 'Password must be at least 8 characters.');
       return;
     }
     if (!/[A-Z]/.test(password)) {
-      alert('Error', 'Password must contain at least one uppercase letter.');
+      alert('Weak Password', 'Password must contain at least one uppercase letter.');
       return;
     }
     if (!/[0-9]/.test(password)) {
-      alert('Error', 'Password must contain at least one number.');
+      alert('Weak Password', 'Password must contain at least one number.');
       return;
     }
 
@@ -129,7 +129,7 @@ export default function SignUpScreen() {
         return;
       }
     } catch {
-      alert('Error', 'Could not verify email. Please check your connection and try again.');
+      alert('Connection Error', 'Could not verify email. Please check your connection and try again.');
       return;
     } finally {
       setChecking(false);
@@ -243,7 +243,10 @@ export default function SignUpScreen() {
               {passwordValid && <Check size={18} color={colors.green} weight="bold" />}
               <TouchableOpacity
                 onPress={() => setShowPassword(prev => !prev)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                hitSlop={{ top: Spacing.sm, bottom: Spacing.sm, left: Spacing.sm, right: Spacing.sm }}
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+                testID="sign-up.button.toggle-password"
               >
                 {showPassword ? (
                   <EyeSlash size={18} color={colors.secondaryText} />
@@ -265,6 +268,8 @@ export default function SignUpScreen() {
           style={styles.tosRow}
           onPress={() => setEmailTosAccepted((prev) => !prev)}
           activeOpacity={0.7}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: emailTosAccepted }}
         >
           <View style={[styles.tosCheckbox, emailTosAccepted && styles.tosCheckboxChecked]}>
             {emailTosAccepted && (
@@ -275,10 +280,10 @@ export default function SignUpScreen() {
           </View>
           <Text style={styles.tosText}>
             I agree to the{' '}
-            <Text style={styles.tosLink} onPress={() => router.push('/(auth)/terms' as any)}>
+            <Text style={styles.tosLink} onPress={() => router.push('/(auth)/terms' as any)} accessibilityRole="link">
               Terms of Service
             </Text>{' '}and{' '}
-            <Text style={styles.tosLink} onPress={() => router.push('/(auth)/privacy' as any)}>
+            <Text style={styles.tosLink} onPress={() => router.push('/(auth)/privacy' as any)} accessibilityRole="link">
               Privacy Policy
             </Text>
           </Text>
@@ -312,6 +317,8 @@ export default function SignUpScreen() {
           style={styles.tosRow}
           onPress={() => setGoogleTosAccepted((prev) => !prev)}
           activeOpacity={0.7}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: googleTosAccepted }}
         >
           <View style={[styles.tosCheckbox, googleTosAccepted && styles.tosCheckboxChecked]}>
             {googleTosAccepted && (
@@ -322,10 +329,10 @@ export default function SignUpScreen() {
           </View>
           <Text style={styles.tosText}>
             I agree to the{' '}
-            <Text style={styles.tosLink} onPress={() => router.push('/(auth)/terms' as any)}>
+            <Text style={styles.tosLink} onPress={() => router.push('/(auth)/terms' as any)} accessibilityRole="link">
               Terms of Service
             </Text>{' '}and{' '}
-            <Text style={styles.tosLink} onPress={() => router.push('/(auth)/privacy' as any)}>
+            <Text style={styles.tosLink} onPress={() => router.push('/(auth)/privacy' as any)} accessibilityRole="link">
               Privacy Policy
             </Text>
           </Text>
@@ -358,6 +365,8 @@ export default function SignUpScreen() {
             onPress={() => router.replace('/(auth)/sign-in')}
             testID="sign-up.link.sign-in"
             activeOpacity={0.7}
+            accessibilityRole="link"
+            accessibilityLabel="Go to sign in"
           >
             <Text style={styles.switchLink}>Sign In</Text>
           </TouchableOpacity>
@@ -397,7 +406,7 @@ const createStyles = (colors: ThemeColors) =>
     subtitle: {
       ...Typography.captionSmall,
       color: colors.secondaryText,
-      lineHeight: 18,
+      lineHeight: ms(18, 0.3),
     },
     formArea: {
       gap: 0,
@@ -438,12 +447,12 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.captionSmall,
       color: colors.secondaryText,
       textAlign: 'right',
-      marginTop: 4,
+      marginTop: Spacing.xs,
     },
     passwordHint: {
       ...Typography.captionSmall,
       color: colors.secondaryText,
-      marginTop: 6,
+      marginTop: Spacing.sm,
     },
     // Bottom section
     bottomSection: {

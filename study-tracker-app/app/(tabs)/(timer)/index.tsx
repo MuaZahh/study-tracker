@@ -275,7 +275,7 @@ export default function TimerScreen() {
       } else {
         setTimeLeft((prev) => {
           if (prev <= 1) {
-            handlePhaseComplete();
+            handlePhaseCompleteRef.current();
             return 0;
           }
           return prev - 1;
@@ -412,6 +412,10 @@ export default function TimerScreen() {
     }
   }, [phase, currentSession, totalSessions, focusMinutes, breakMinutes, promptSaveSession]);
 
+  // Keep a stable ref to handlePhaseComplete so the timer interval never captures a stale closure
+  const handlePhaseCompleteRef = useRef(handlePhaseComplete);
+  useEffect(() => { handlePhaseCompleteRef.current = handlePhaseComplete; });
+
   const handleStart = useDebouncePress(useCallback(() => {
     if (!selectedSubject) return;
     startedAtRef.current = new Date().toISOString();
@@ -444,6 +448,58 @@ export default function TimerScreen() {
     setRunning(true);
   }, [focusMinutes]);
 
+  type SubjectItem = (typeof subjects)[number];
+  const renderSubjectPickerItem = useCallback(({ item }: { item: SubjectItem }) => {
+    const colorEntry = resolveSubjectAccent(item);
+    const Icon = resolveIcon(item.icon_name);
+    const isSelected = selectedSubject?.id === item.id;
+    return (
+      <TouchableOpacity
+        style={[styles.sheetItem, isSelected && styles.sheetItemSelected]}
+        onPress={() => setSelectedSubject(item)}
+        activeOpacity={0.7}
+      >
+        <View style={[styles.sheetItemIcon, { backgroundColor: colorEntry.accent + '1A' }]}>
+          {Icon && <Icon size={18} color={colorEntry.accent} weight="fill" />}
+        </View>
+        <Text style={styles.sheetItemName}>{item.name}</Text>
+        {isSelected && <Check size={18} color={colors.green} weight="bold" />}
+      </TouchableOpacity>
+    );
+  }, [selectedSubject?.id, styles, colors.green]);
+
+  type EnrichedSession = (typeof recentSessions)[number];
+  const renderRecentSessionItem = useCallback(({ item: session }: { item: EnrichedSession }) => {
+    const SessionIcon = resolveIcon(session.iconName);
+    return (
+      <View style={styles.recentCard}>
+        <View style={[styles.recentIcon, { backgroundColor: session.iconBg }]}>
+          {SessionIcon ? (
+            <SessionIcon size={15} color={session.iconColor} />
+          ) : (
+            <Clock size={15} color={session.iconColor} />
+          )}
+        </View>
+        <View style={styles.recentInfo}>
+          <Text style={styles.recentName} numberOfLines={1}>
+            {session.subjectName}
+          </Text>
+          {session.name && session.name !== session.subjectName ? (
+            <Text style={styles.recentSub} numberOfLines={1}>
+              {session.name} {'\u00B7'} {formatRelativeDate(session.started_at)}
+            </Text>
+          ) : (
+            <Text style={styles.recentSub} numberOfLines={1}>
+              {formatRelativeDate(session.started_at)}
+            </Text>
+          )}
+        </View>
+        <Text style={styles.recentDuration}>
+          {formatDuration(session.duration_seconds)}
+        </Text>
+      </View>
+    );
+  }, [styles]);
 
   const isActive = phase !== 'idle';
 
@@ -472,8 +528,9 @@ export default function TimerScreen() {
   const { mm, ss } = formatTime(mode === 'pomodoro' && phase === 'idle' ? focusMinutes * 60 : displaySeconds);
 
   // Filtered recent sessions for search in BottomSheet
-  const filteredRecentSessions = recentSessions.filter((s) =>
-    s.name.toLowerCase().includes(recentSearch.toLowerCase())
+  const filteredRecentSessions = useMemo(
+    () => recentSessions.filter((s) => s.name.toLowerCase().includes(recentSearch.toLowerCase())),
+    [recentSessions, recentSearch]
   );
 
   // ── ACTIVE / FOCUS VIEW ─────────────────────────────────────────────────
@@ -647,7 +704,7 @@ export default function TimerScreen() {
   return (
     <ScreenBackground>
       <View style={[styles.container, { paddingTop: insets.top }]}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} bounces={false}>
+        <ScrollView style={styles.scrollFlex} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} bounces={false}>
           <Text style={styles.screenTitle}>Timer</Text>
 
           {/* Subject selector */}
@@ -704,21 +761,21 @@ export default function TimerScreen() {
                 label="Focus" description="Time spent studying" value={focusMinutes} unit="min"
                 onInc={() => setFocusMinutes((p) => Math.min(60, p + 5))}
                 onDec={() => setFocusMinutes((p) => Math.max(5, p - 5))}
-                colors={colors}
+                styles={styles}
               />
               <View style={styles.pomoSettingsDivider} />
               <PomoSettingRow
                 label="Break" description="Rest between sessions" value={breakMinutes} unit="min"
                 onInc={() => setBreakMinutes((p) => Math.min(30, p + 1))}
                 onDec={() => setBreakMinutes((p) => Math.max(1, p - 1))}
-                colors={colors}
+                styles={styles}
               />
               <View style={styles.pomoSettingsDivider} />
               <PomoSettingRow
                 label="Sessions" description="Focus rounds to complete" value={totalSessions}
                 onInc={() => setTotalSessions((p) => Math.min(8, p + 1))}
                 onDec={() => setTotalSessions((p) => Math.max(1, p - 1))}
-                colors={colors}
+                styles={styles}
               />
             </View>
           )}
@@ -794,28 +851,7 @@ export default function TimerScreen() {
             bounces={false}
             overScrollMode="never"
             style={{ maxHeight: SCREEN_HEIGHT * 0.45 }}
-            renderItem={({ item }) => {
-              const colorEntry = resolveSubjectAccent(item);
-              const Icon = resolveIcon(item.icon_name);
-              const isSelected = selectedSubject?.id === item.id;
-              return (
-                <TouchableOpacity
-                  style={[styles.sheetItem, isSelected && styles.sheetItemSelected]}
-                  onPress={() => {
-                    setSelectedSubject(item);
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <View style={[styles.sheetItemIcon, { backgroundColor: colorEntry.accent + '1A' }]}>
-                    {Icon && <Icon size={18} color={colorEntry.accent} weight="fill" />}
-                  </View>
-                  <Text style={styles.sheetItemName}>{item.name}</Text>
-                  {isSelected && (
-                    <Check size={18} color={colors.green} weight="bold" />
-                  )}
-                </TouchableOpacity>
-              );
-            }}
+            renderItem={renderSubjectPickerItem}
           />
         </BottomSheet>
 
@@ -850,37 +886,7 @@ export default function TimerScreen() {
                 <Text style={styles.recentEmptySub}>Try a different search term</Text>
               </View>
             }
-            renderItem={({ item: session }) => {
-              const SessionIcon = resolveIcon(session.iconName);
-              return (
-                <View style={styles.recentCard}>
-                  <View style={[styles.recentIcon, { backgroundColor: session.iconBg }]}>
-                    {SessionIcon ? (
-                      <SessionIcon size={15} color={session.iconColor} />
-                    ) : (
-                      <Clock size={15} color={session.iconColor} />
-                    )}
-                  </View>
-                  <View style={styles.recentInfo}>
-                    <Text style={styles.recentName} numberOfLines={1}>
-                      {session.subjectName}
-                    </Text>
-                    {session.name && session.name !== session.subjectName ? (
-                      <Text style={styles.recentSub} numberOfLines={1}>
-                        {session.name} {'\u00B7'} {formatRelativeDate(session.started_at)}
-                      </Text>
-                    ) : (
-                      <Text style={styles.recentSub} numberOfLines={1}>
-                        {formatRelativeDate(session.started_at)}
-                      </Text>
-                    )}
-                  </View>
-                  <Text style={styles.recentDuration}>
-                    {formatDuration(session.duration_seconds)}
-                  </Text>
-                </View>
-              );
-            }}
+            renderItem={renderRecentSessionItem}
           />
         </BottomSheet>
       </View>
@@ -889,50 +895,34 @@ export default function TimerScreen() {
 }
 
 // ── Pomodoro Setting Row ────────────────────────────────────────────────────
-function PomoSettingRow({ label, description, value, unit, onInc, onDec, colors }: {
+type PomoStyles = ReturnType<typeof createStyles>;
+
+const PomoSettingRow = React.memo(function PomoSettingRow({
+  label, description, value, unit, onInc, onDec, styles,
+}: {
   label: string; description: string; value: number; unit?: string;
-  onInc: () => void; onDec: () => void; colors: ThemeColors;
+  onInc: () => void; onDec: () => void; styles: PomoStyles;
 }) {
   return (
-    <View style={{
-      flexDirection: 'row', alignItems: 'center',
-      paddingVertical: sh(14), paddingHorizontal: sw(4),
-    }}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ ...Typography.bodyLead, color: colors.primaryText }}>{label}</Text>
-        <Text style={{ ...Typography.captionSmall, color: colors.secondaryText, marginTop: sh(2) }}>{description}</Text>
+    <View style={styles.pomoRow}>
+      <View style={styles.pomoLabelWrap}>
+        <Text style={styles.pomoLabel}>{label}</Text>
+        <Text style={styles.pomoDescription}>{description}</Text>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: sw(12) }}>
-        <TouchableOpacity
-          onPress={onDec}
-          activeOpacity={0.6}
-          style={{
-            width: ms(36, 0.3), height: ms(36, 0.3), borderRadius: ms(18, 0.3),
-            backgroundColor: colors.card2, alignItems: 'center', justifyContent: 'center',
-          }}
-        >
-          <Text style={{ ...Typography.h3, color: colors.gray, marginTop: -1 }}>−</Text>
+      <View style={styles.pomoControls}>
+        <TouchableOpacity onPress={onDec} activeOpacity={0.6} style={styles.pomoBtn}>
+          <Text style={styles.pomoBtnLabel}>−</Text>
         </TouchableOpacity>
-        <Text style={{
-          ...Typography.h3, color: colors.primaryText,
-          minWidth: sw(52), textAlign: 'center', fontVariant: ['tabular-nums'] as any,
-        }}>
-          {value}{unit ? <Text style={{ ...Typography.bodySmall, color: colors.gray }}> {unit}</Text> : null}
+        <Text style={styles.pomoValue}>
+          {value}{unit ? <Text style={styles.pomoUnit}> {unit}</Text> : null}
         </Text>
-        <TouchableOpacity
-          onPress={onInc}
-          activeOpacity={0.6}
-          style={{
-            width: ms(36, 0.3), height: ms(36, 0.3), borderRadius: ms(18, 0.3),
-            backgroundColor: colors.card2, alignItems: 'center', justifyContent: 'center',
-          }}
-        >
-          <Text style={{ ...Typography.h3, color: colors.gray, marginTop: -1 }}>+</Text>
+        <TouchableOpacity onPress={onInc} activeOpacity={0.6} style={styles.pomoBtn}>
+          <Text style={styles.pomoBtnLabel}>+</Text>
         </TouchableOpacity>
       </View>
     </View>
   );
-}
+});
 
 // ── Styles ───────────────────────────────────────────────────────────────────
 const createStyles = (colors: ThemeColors) =>
@@ -1007,6 +997,31 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.border,
       marginHorizontal: sw(4),
     },
+    pomoRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      paddingVertical: sh(14),
+      paddingHorizontal: sw(4),
+    },
+    pomoLabelWrap: { flex: 1, minWidth: 0 },
+    pomoLabel: { ...Typography.bodyLead, color: colors.primaryText },
+    pomoDescription: { ...Typography.captionSmall, color: colors.secondaryText, marginTop: sh(2) },
+    pomoControls: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: sw(12),
+    },
+    pomoBtn: {
+      width: ms(36, 0.3), height: ms(36, 0.3), borderRadius: ms(18, 0.3),
+      backgroundColor: colors.card2, alignItems: 'center' as const, justifyContent: 'center' as const,
+    },
+    pomoBtnLabel: { ...Typography.h3, color: colors.secondaryText, marginTop: -1 },
+    pomoValue: {
+      ...Typography.h3, color: colors.primaryText,
+      minWidth: sw(52), textAlign: 'center' as const, fontVariant: ['tabular-nums'] as any,
+    },
+    pomoUnit: { ...Typography.bodySmall, color: colors.secondaryText },
+    scrollFlex: { flex: 1 },
 
     startBtn: {
       backgroundColor: colors.accent,

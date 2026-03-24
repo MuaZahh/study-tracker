@@ -64,6 +64,8 @@ export default function Step2TimezoneScreen() {
                 onPress={() => handleSelect(item)}
                 activeOpacity={0.7}
                 testID={`onboarding-step2.timezone.${item}`}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: isSelected }}
             >
                 <View style={styles.radioContainer}>
                     <View style={[styles.radioOuter, isSelected && styles.radioOuterActive]}>
@@ -90,7 +92,7 @@ export default function Step2TimezoneScreen() {
     const ListHeaderComponent = useMemo(() => (
         <View>
             {/* Detected timezone — always shown at top */}
-            <Text style={styles.sectionLabel}>DETECTED</Text>
+            <Text style={styles.sectionLabel}>YOUR TIMEZONE</Text>
             <TouchableOpacity
                 style={[
                     styles.detectedCard,
@@ -99,6 +101,8 @@ export default function Step2TimezoneScreen() {
                 onPress={() => handleSelect(detectedTz)}
                 activeOpacity={0.7}
                 testID="onboarding-step2.timezone.detected"
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selectedTz === detectedTz }}
             >
                 <View style={styles.radioContainer}>
                     <View style={[
@@ -154,6 +158,8 @@ export default function Step2TimezoneScreen() {
                     style={styles.backButton}
                     onPress={() => router.back()}
                     activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go back"
                 >
                     <CaretLeft size={24} color={colors.primaryText} />
                 </TouchableOpacity>

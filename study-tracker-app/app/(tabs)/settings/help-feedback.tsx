@@ -45,7 +45,7 @@ export default function HelpFeedbackScreen() {
       }
       await Linking.openURL(url);
     } catch {
-      alert('Error', 'Could not open email client. Please email recall.hotline@gmail.com directly.');
+      alert('Can\'t Open Email', 'Could not open your email app. You can email us directly at support@recallapp.com.');
     }
   });
 
@@ -58,7 +58,7 @@ export default function HelpFeedbackScreen() {
       });
       await Linking.openURL(storeUrl!);
     } catch {
-      alert('Error', 'Could not open the app store.');
+      alert('Can\'t Open Store', 'Could not open the app store. Please try again.');
     }
   });
 
@@ -129,7 +129,7 @@ export default function HelpFeedbackScreen() {
           <TouchableOpacity style={styles.row} onPress={handleRateApp} activeOpacity={0.6}>
             <View style={styles.rowLeft}>
               <Star size={18} color={colors.secondaryText} />
-              <Text style={styles.rowLabel}>Rate on App Store</Text>
+              <Text style={styles.rowLabel}>{Platform.OS === 'android' ? 'Rate on Play Store' : 'Rate on App Store'}</Text>
             </View>
             <ArrowSquareOut size={16} color={colors.secondaryText} />
           </TouchableOpacity>

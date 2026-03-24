@@ -244,7 +244,7 @@ export function GenerateFlashcardsModal({
 
   const limitText = useMemo(() => {
     if (isPro) {
-      return 'Recall+ -- Unlimited generations';
+      return 'Recall+ · Unlimited generations';
     }
     if (totalCredits > 0) {
       return `1 credit \u00B7 ${totalCredits} remaining`;
@@ -298,7 +298,7 @@ export function GenerateFlashcardsModal({
         <TouchableOpacity style={styles.pdfRow} onPress={handlePickPdf} activeOpacity={0.7}>
           <FilePdf size={ms(24)} color={colors.secondaryText} />
           <Text style={styles.pdfText} numberOfLines={1}>
-            {pdfFile ? `${pdfFile.name} (${formatFileSize(pdfFile.size)})` : 'Select PDF'}
+            {pdfFile ? `${pdfFile.name} (${formatFileSize(pdfFile.size)})` : 'Tap to choose a PDF'}
           </Text>
         </TouchableOpacity>
       )}
@@ -319,18 +319,11 @@ export function GenerateFlashcardsModal({
       ) : (
         <>
           <TouchableOpacity
-            style={[styles.generateButton, styles.buttonDisabled]}
-            disabled
-            activeOpacity={0.8}
-          >
-            <Text style={styles.generateButtonText}>No credits remaining</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
             style={[styles.generateButton, { backgroundColor: colors.purple, marginTop: Spacing.sm }]}
             onPress={handleBuyCredits}
             activeOpacity={0.8}
           >
-            <Text style={styles.generateButtonText}>Get Recall+</Text>
+            <Text style={styles.generateButtonText}>Get More Credits</Text>
           </TouchableOpacity>
         </>
       )}
@@ -344,7 +337,7 @@ export function GenerateFlashcardsModal({
       {Array.from({ length: SKELETON_ROW_COUNT }).map((_, i) => (
         <SkeletonRow key={i} index={i} styles={styles} />
       ))}
-      <Text style={styles.analyzingText}>Analyzing your notes...</Text>
+      <Text style={styles.analyzingText}>{inputTab === 'pdf' ? 'Reading your PDF...' : 'Analyzing your notes...'}</Text>
     </View>
   );
 

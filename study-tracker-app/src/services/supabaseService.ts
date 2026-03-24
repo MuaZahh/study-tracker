@@ -98,15 +98,24 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult | null> {
     },
   });
   if (error) throw error;
-  if (!data.url) throw new Error('No OAuth URL returned');
+  if (!data.url) throw new Error('Google sign-in failed. Please check your connection and try again.');
 
   const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo, { showInRecents: false });
   WebBrowser.dismissBrowser();
   if (result.type !== 'success') return null;
 
+  // Validate the callback URL starts with the expected redirect scheme
+  // and is followed only by a fragment, query, path, or nothing — prevents
+  // prefix-spoofing (e.g. "studytrackerapp://google-authevil.com/...")
+  const expectedBase = redirectTo.split('#')[0].split('?')[0];
+  const urlAfterBase = result.url.slice(expectedBase.length);
+  if (!result.url.startsWith(expectedBase) || (urlAfterBase.length > 0 && !['#', '?', '/'].includes(urlAfterBase[0]))) {
+    throw new Error('Invalid OAuth callback URL');
+  }
+
   // Extract tokens from the callback URL (fragment or query params)
   const tokens = extractTokensFromUrl(result.url);
-  if (!tokens) throw new Error('No tokens in redirect URL');
+  if (!tokens) throw new Error('Google sign-in couldn\'t complete. Please try again.');
   const { access_token, refresh_token } = tokens;
 
   // Establish the session first, then use the authenticated Supabase client
@@ -172,8 +181,12 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult | null> {
           });
       }
     }
-  } catch (err) {
-    if (__DEV__) console.warn('[signInWithGoogle] existing user check failed:', err);
+  } catch (err: any) {
+    // PGRST116 = row not found (genuinely new user) — that's fine
+    // Any other error (network, auth, etc.) should NOT default to "new user"
+    if (err?.code !== 'PGRST116') {
+      throw new Error('Unable to verify your account. Please check your connection and try again.');
+    }
   }
 
   return { name, email, isExistingUser };
@@ -306,6 +319,7 @@ export async function completeOnboarding(
   const profileUpdate: Record<string, unknown> = {
     onboarded: true,
     timezone_offset: timezoneOffset,
+    tos_accepted_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   };
   if (weeklyGoalHours != null) {
@@ -802,7 +816,7 @@ export async function updateFlashcardsBulk(
     if (saved) succeeded++;
   }
   if (succeeded === 0 && failed > 0) {
-    throw new Error(`All ${failed} flashcard updates failed`);
+    throw new Error('We couldn\'t save your study results. Please check your connection and try again.');
   }
   return { succeeded, failed };
 }

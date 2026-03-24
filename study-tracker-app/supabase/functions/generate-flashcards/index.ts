@@ -266,11 +266,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
     profile.is_pro &&
     (profile.pro_expires_at == null || new Date(profile.pro_expires_at) > new Date());
 
-  // If pro but expired, deactivate
+  // If pro but expired, deactivate (consistent state: both fields cleared)
   if (profile.is_pro && !proActive) {
     await supabase
       .from("profiles")
-      .update({ is_pro: false })
+      .update({ is_pro: false, pro_expires_at: null })
       .eq("id", user.id);
   }
 
@@ -308,39 +308,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
         .eq("id", user.id);
     }
 
-    // Atomic deduction from monthly credits: .gt("ai_credits", 0) prevents going negative.
-    // We read the current value from DB via .select() instead of relying on stale local state.
-    const { data: freshProfile } = await supabase
-      .from("profiles")
-      .select("ai_credits, purchased_credits")
-      .eq("id", user.id)
-      .single();
+    // Atomic deduction via RPC — single UPDATE with WHERE guard, no read-then-write race.
+    // Try monthly credits first, fall back to purchased credits.
+    const { data: monthlyOk } = await supabase.rpc("deduct_ai_credit", { target_user_id: user.id });
 
-    const currentAiCredits = freshProfile?.ai_credits ?? 0;
-    const currentPurchasedCredits = freshProfile?.purchased_credits ?? 0;
-
-    // Try to deduct from monthly credits first
-    const { data: monthlyResult } = await supabase
-      .from("profiles")
-      .update({ ai_credits: currentAiCredits - 1 })
-      .eq("id", user.id)
-      .gt("ai_credits", 0)
-      .select("ai_credits")
-      .single();
-
-    if (monthlyResult) {
+    if (monthlyOk) {
       refundTarget = "monthly";
     } else {
-      // Try purchased credits
-      const { data: purchasedResult } = await supabase
-        .from("profiles")
-        .update({ purchased_credits: currentPurchasedCredits - 1 })
-        .eq("id", user.id)
-        .gt("purchased_credits", 0)
-        .select("purchased_credits")
-        .single();
+      const { data: purchasedOk } = await supabase.rpc("deduct_purchased_credit", { target_user_id: user.id });
 
-      if (purchasedResult) {
+      if (purchasedOk) {
         refundTarget = "purchased";
       } else {
         return jsonResponse(

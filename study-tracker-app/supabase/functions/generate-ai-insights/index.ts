@@ -397,11 +397,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
     profile.is_pro &&
     (profile.pro_expires_at == null || new Date(profile.pro_expires_at) > new Date());
 
-  // If pro but expired, deactivate
+  // If pro but expired, deactivate (consistent state: both fields cleared)
   if (profile.is_pro && !proActive) {
     await supabase
       .from("profiles")
-      .update({ is_pro: false })
+      .update({ is_pro: false, pro_expires_at: null })
       .eq("id", user.id);
   }
 
@@ -443,49 +443,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
         .eq("id", user.id);
     }
 
-    // Atomic deduction from monthly credits: .gt("ai_credits", 0) prevents going negative.
-    // We read the current value from DB via .select() instead of relying on stale local state.
-    const { data: freshProfile } = await supabase
-      .from("profiles")
-      .select("ai_credits, purchased_credits")
-      .eq("id", user.id)
-      .single();
+    // Atomic deduction via RPC — single UPDATE with WHERE guard, no read-then-write race.
+    // Try monthly credits first (deduct 2), fall back to purchased credits.
+    const { data: monthlyOk } = await supabase.rpc("deduct_ai_credits_2", { target_user_id: user.id });
 
-    const currentAiCredits = freshProfile?.ai_credits ?? 0;
-    const currentPurchasedCredits = freshProfile?.purchased_credits ?? 0;
+    if (monthlyOk) {
+      refundTarget = "monthly";
+    } else {
+      const { data: purchasedOk } = await supabase.rpc("deduct_purchased_credits_2", { target_user_id: user.id });
 
-    // Try to deduct 2 credits from monthly credits first
-    if (currentAiCredits >= 2) {
-      const { data: monthlyResult } = await supabase
-        .from("profiles")
-        .update({ ai_credits: currentAiCredits - 2 })
-        .eq("id", user.id)
-        .gte("ai_credits", 2)
-        .select("ai_credits")
-        .single();
-
-      if (monthlyResult) {
-        refundTarget = "monthly";
-      }
-    }
-
-    if (!refundTarget) {
-      // Try purchased credits (deduct 2)
-      if (currentPurchasedCredits >= 2) {
-        const { data: purchasedResult } = await supabase
-          .from("profiles")
-          .update({ purchased_credits: currentPurchasedCredits - 2 })
-          .eq("id", user.id)
-          .gte("purchased_credits", 2)
-          .select("purchased_credits")
-          .single();
-
-        if (purchasedResult) {
-          refundTarget = "purchased";
-        }
-      }
-
-      if (!refundTarget) {
+      if (purchasedOk) {
+        refundTarget = "purchased";
+      } else {
         return jsonResponse(
           { error: "Not enough credits. AI insights cost 2 credits. Purchase more credits or subscribe to Recall+ to continue." },
           402,
@@ -500,13 +469,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (!refundTarget) return;
     try {
       const rpcName = refundTarget === "monthly"
-        ? "refund_ai_credit"
-        : "refund_purchased_credit";
-      // Refund 2 credits (call RPC twice since each call refunds 1)
-      const { error: err1 } = await supabase.rpc(rpcName, { target_user_id: user!.id });
-      if (err1) throw err1;
-      const { error: err2 } = await supabase.rpc(rpcName, { target_user_id: user!.id });
-      if (err2) throw err2;
+        ? "refund_ai_credits_2"
+        : "refund_purchased_credits_2";
+      // Single atomic refund of 2 credits
+      const { error: refundErr } = await supabase.rpc(rpcName, { target_user_id: user!.id });
+      if (refundErr) throw refundErr;
     } catch {
       console.error("Failed to refund credits for user:", user!.id);
     }
@@ -514,8 +481,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   // ── Build Claude API Request ──────────────────────────────────────────
 
-  const preferencesStr = body.preferences
-    ? `\n\nStudent preferences:\n- Exam date: ${body.preferences.exam_date ?? "not set"}\n- Board: ${body.preferences.board ?? "not set"}`
+  // Validate and cap preference strings before interpolating into the prompt
+  const examDate = typeof body.preferences?.exam_date === 'string' ? body.preferences.exam_date.slice(0, 20) : null;
+  const board = typeof body.preferences?.board === 'string' ? body.preferences.board.slice(0, 50) : null;
+
+  const preferencesStr = (examDate || board)
+    ? `\n\nStudent preferences:\n- Exam date: ${examDate ?? "not set"}\n- Board: ${board ?? "not set"}`
     : "";
 
   const userMessage = `Analyze this student's study data and generate personalized insights.${preferencesStr}\n\nStudy data:\n${studyDataStr}`;

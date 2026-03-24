@@ -27,7 +27,7 @@ export async function generateFlashcards(req: GenerateRequest): Promise<Generate
   const { data: { session }, error: sessionError } = await supabase.auth.refreshSession();
   if (sessionError || !session) {
     if (__DEV__) console.error('[aiService] Session refresh failed:', sessionError?.message);
-    throw new Error('Session expired. Please sign in again.');
+    throw new Error('Your session has expired. Please close this screen and sign in again.');
   }
   if (req.pdfBase64) {
     if (__DEV__) console.log('[aiService] PDF base64 size:', (req.pdfBase64.length / 1024 / 1024).toFixed(2) + ' MB');
@@ -113,7 +113,7 @@ export async function generateFlashcards(req: GenerateRequest): Promise<Generate
 
   const data = await response.json();
   if (!Array.isArray(data.cards)) {
-    throw new Error('Invalid response from server');
+    throw new Error('Something went wrong while generating your flashcards. Please try again.');
   }
   if (__DEV__) console.log('[aiService] Generated', data.cards.length, 'cards');
   return data.cards;

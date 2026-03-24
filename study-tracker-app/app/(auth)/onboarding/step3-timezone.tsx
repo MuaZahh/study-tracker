@@ -44,11 +44,11 @@ export default function Step3CustomizeScreen() {
     return (
         <SafeAreaView style={styles.container} edges={['bottom']}>
             <View style={styles.header}>
-                <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
+                <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Go back">
                     <CaretLeft size={24} color={colors.primaryText} />
                 </TouchableOpacity>
                 <Text style={styles.title}>Customize your experience</Text>
-                <Text style={styles.subtitle}>Set your weekly study target and pick a theme.</Text>
+                <Text style={styles.subtitle}>Set your weekly study goal and pick a theme.</Text>
             </View>
 
             <ScrollView style={styles.content} contentContainerStyle={styles.contentInner} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
@@ -60,18 +60,22 @@ export default function Step3CustomizeScreen() {
                         onPress={() => setGoalHours((h) => Math.max(MIN_GOAL_HOURS, h - 1))}
                         disabled={goalHours <= MIN_GOAL_HOURS}
                         activeOpacity={0.6}
+                        accessibilityRole="button"
+                        accessibilityLabel="Decrease weekly study goal"
                     >
                         <Minus size={ms(18)} color={goalHours <= MIN_GOAL_HOURS ? colors.grayDark : colors.primaryText} weight="bold" />
                     </TouchableOpacity>
                     <View style={styles.goalValueContainer}>
                         <Text style={styles.goalValue}>{goalHours}</Text>
-                        <Text style={styles.goalUnit}>hrs / week</Text>
+                        <Text style={styles.goalUnit}>hrs/week</Text>
                     </View>
                     <TouchableOpacity
                         style={[styles.goalBtn, goalHours >= MAX_GOAL_HOURS && styles.goalBtnDisabled]}
                         onPress={() => setGoalHours((h) => Math.min(MAX_GOAL_HOURS, h + 1))}
                         disabled={goalHours >= MAX_GOAL_HOURS}
                         activeOpacity={0.6}
+                        accessibilityRole="button"
+                        accessibilityLabel="Increase weekly study goal"
                     >
                         <Plus size={ms(18)} color={goalHours >= MAX_GOAL_HOURS ? colors.grayDark : colors.primaryText} weight="bold" />
                     </TouchableOpacity>
@@ -91,6 +95,8 @@ export default function Step3CustomizeScreen() {
                                     updateData({ themeMode: option.mode });
                                 }}
                                 activeOpacity={0.7}
+                                accessibilityRole="radio"
+                                accessibilityState={{ checked: isActive }}
                             >
                                 <option.Icon
                                     size={ms(16)}

@@ -13,7 +13,7 @@ import { useAlert } from '@/src/components/common/AlertContext';
 import { perf } from '@/src/lib/perf';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useBoot } from '@/src/lib/BootContext';
-import { Typography, Spacing, BorderRadius, ThemeColors, DarkColors } from '@/src/constants/theme';
+import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { sh } from '@/src/constants/responsive';
 import { exportAllData, pickAndReadFile, importData } from '@/src/services/dataTransferService';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
@@ -22,7 +22,7 @@ import Constants from 'expo-constants';
 const APP_VERSION = Constants.expoConfig?.version || '1.0.0';
 
 // ── Error Boundary — catches silent render crashes ──────────────────────────
-class SettingsErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+class SettingsErrorBoundary extends Component<{ children: ReactNode; colors: ThemeColors }, { error: Error | null }> {
   state = { error: null as Error | null };
 
   static getDerivedStateFromError(error: Error) {
@@ -34,16 +34,17 @@ class SettingsErrorBoundary extends Component<{ children: ReactNode }, { error: 
   }
 
   render() {
+    const { colors } = this.props;
     if (this.state.error) {
       return (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: DarkColors.offWhite }}>
-          <Text style={{ color: DarkColors.red, fontSize: 16, fontWeight: '700', marginBottom: 8 }}>Settings crashed</Text>
-          <Text style={{ color: DarkColors.secondaryText, fontSize: 13, textAlign: 'center' }}>Unable to process. Please restart the app and try again.</Text>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.xl, backgroundColor: colors.offWhite }}>
+          <Text style={{ ...Typography.bodyLead, fontFamily: FontFamily.bold, color: colors.red, marginBottom: Spacing.sm }}>Settings crashed</Text>
+          <Text style={{ ...Typography.captionSmall, color: colors.secondaryText, textAlign: 'center' }}>Unable to process. Please restart the app and try again.</Text>
           <TouchableOpacity
             onPress={() => this.setState({ error: null })}
-            style={{ marginTop: 16, paddingVertical: 10, paddingHorizontal: 20, backgroundColor: DarkColors.card2, borderRadius: 8 }}
+            style={{ marginTop: Spacing.md, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.mld, backgroundColor: colors.card2, borderRadius: BorderRadius.sm }}
           >
-            <Text style={{ color: DarkColors.primaryText, fontSize: 14 }}>Retry</Text>
+            <Text style={{ ...Typography.bodySmall, color: colors.primaryText }}>Retry</Text>
           </TouchableOpacity>
         </View>
       );
@@ -53,8 +54,9 @@ class SettingsErrorBoundary extends Component<{ children: ReactNode }, { error: 
 }
 
 export default function SettingsScreenWithBoundary() {
+  const { colors } = useTheme();
   return (
-    <SettingsErrorBoundary>
+    <SettingsErrorBoundary colors={colors}>
       <SettingsScreenInner />
     </SettingsErrorBoundary>
   );

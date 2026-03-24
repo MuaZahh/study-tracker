@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, memo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { BookOpen } from 'phosphor-react-native';
@@ -104,7 +104,7 @@ function RevisionTimeline({
             timelineStyles.box,
             status === true
               ? { backgroundColor: accentColor }
-              : { borderWidth: 1, borderColor, backgroundColor: 'transparent' },
+              : [timelineStyles.boxEmpty, { borderColor }],
           ]}
         />
       ))}
@@ -123,6 +123,10 @@ const timelineStyles = StyleSheet.create({
     height: BOX_SIZE,
     borderRadius: 3,
   },
+  boxEmpty: {
+    borderWidth: 1,
+    backgroundColor: 'transparent',
+  },
 });
 
 // ── Header ───────────────────────────────────────────────────────────────
@@ -140,11 +144,11 @@ export function RevisionCardHeader({
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const label = selectedDate ? formatDateLabel(selectedDate) : "Today's Revisions";
+  const dateLabel = useMemo(() => selectedDate ? formatDateLabel(selectedDate) : "Today's Revisions", [selectedDate]);
 
   return (
     <View style={styles.sectionHeader}>
-      <Text style={styles.sectionTitle}>{label}</Text>
+      <Text style={styles.sectionTitle}>{dateLabel}</Text>
       {canExpand && onViewAll && (
         <TouchableOpacity onPress={onViewAll} activeOpacity={0.7}>
           <Text style={styles.viewAllText}>VIEW ALL</Text>
@@ -156,7 +160,7 @@ export function RevisionCardHeader({
 
 // ── Card list ────────────────────────────────────────────────────────────
 
-export function RevisionCard({ items, onToggle, inSheet = false }: RevisionCardProps & { selectedDate?: string }) {
+function RevisionCardComponent({ items, onToggle, inSheet = false }: RevisionCardProps & { selectedDate?: string }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const cardBg = inSheet ? colors.card2 : colors.card;
@@ -230,6 +234,8 @@ export function RevisionCard({ items, onToggle, inSheet = false }: RevisionCardP
     </View>
   );
 }
+
+export const RevisionCard = memo(RevisionCardComponent);
 
 // ── Styles ───────────────────────────────────────────────────────────────
 

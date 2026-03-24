@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -62,15 +62,46 @@ export default function SignInScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [submitted, setSubmitted] = useState(false);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [lockoutUntil, setLockoutUntil] = useState<number | null>(null);
+  const [lockoutSeconds, setLockoutSeconds] = useState(0);
+  const lockoutTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isValidEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
   const emailValid = emailTouched && isValidEmail(email);
   const emailInvalid = submitted && !isValidEmail(email);
   const passwordValid = password.length >= 8;
   const passwordInvalid = submitted && !passwordValid;
+  const isLockedOut = lockoutSeconds > 0;
 
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
   }, []);
+
+  // Lockout countdown timer
+  useEffect(() => {
+    if (lockoutUntil === null) {
+      setLockoutSeconds(0);
+      return;
+    }
+    const tick = () => {
+      const remaining = Math.ceil((lockoutUntil - Date.now()) / 1000);
+      if (remaining <= 0) {
+        setLockoutUntil(null);
+        setLockoutSeconds(0);
+        setFailedAttempts(0);
+        if (lockoutTimerRef.current) clearInterval(lockoutTimerRef.current);
+        lockoutTimerRef.current = null;
+      } else {
+        setLockoutSeconds(remaining);
+      }
+    };
+    tick();
+    lockoutTimerRef.current = setInterval(tick, 1000);
+    return () => {
+      if (lockoutTimerRef.current) clearInterval(lockoutTimerRef.current);
+      lockoutTimerRef.current = null;
+    };
+  }, [lockoutUntil]);
 
   useFocusEffect(useCallback(() => {
     setLoading(false);
@@ -98,7 +129,12 @@ export default function SignInScreen() {
       if (__DEV__) console.log('[SignIn] Google OAuth: NEW user detected, redirecting to sign-up');
       // Set flag before signOut — signOut causes remount, useEffect picks up the flag
       pendingNewUserAlert = true;
-      await signOut();
+      try {
+        await signOut();
+      } catch {
+        // signOut failed — reset the flag so it doesn't stick permanently
+        pendingNewUserAlert = false;
+      }
       setPendingOAuthFlow(false);
       return;
     } catch (err: any) {
@@ -111,12 +147,21 @@ export default function SignInScreen() {
 
   const handleSignIn = useDebouncePress(async () => {
     setSubmitted(true);
-    if (!isValidEmail(email) || !passwordValid) return;
+    if (!isValidEmail(email) || !passwordValid || isLockedOut) return;
     setLoading(true);
     try {
       await signIn(email.trim(), password);
+      setFailedAttempts(0);
+      setLockoutUntil(null);
     } catch (error: any) {
       alert('Sign In Failed', toUserMessage(error));
+      setFailedAttempts(prev => {
+        const next = prev + 1;
+        if (next >= 5) {
+          setLockoutUntil(Date.now() + 30000);
+        }
+        return next;
+      });
       setLoading(false);
     }
   }, 2000);
@@ -193,7 +238,10 @@ export default function SignInScreen() {
               {passwordInvalid && <X size={18} color={colors.red} weight="bold" />}
               <TouchableOpacity
                 onPress={() => setShowPassword(!showPassword)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                hitSlop={{ top: Spacing.sm, bottom: Spacing.sm, left: Spacing.sm, right: Spacing.sm }}
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+                testID="sign-in.button.toggle-password"
               >
                 {showPassword ? (
                   <EyeSlash size={18} color={colors.secondaryText} />
@@ -208,16 +256,18 @@ export default function SignInScreen() {
 
         <View style={styles.bottomSection}>
         <TouchableOpacity
-          style={[styles.button, loading && styles.buttonDisabled]}
+          style={[styles.button, (loading || isLockedOut) && styles.buttonDisabled]}
           onPress={handleSignIn}
           activeOpacity={0.8}
-          disabled={loading}
+          disabled={loading || isLockedOut}
           testID="sign-in.button.submit"
           accessibilityLabel="Sign in"
           accessibilityRole="button"
         >
           {loading ? (
             <ActivityIndicator color={colors.accentText} />
+          ) : isLockedOut ? (
+            <Text style={styles.buttonText}>Too many attempts. Try again in {lockoutSeconds}s</Text>
           ) : (
             <Text style={styles.buttonText}>Sign In</Text>
           )}
@@ -252,10 +302,10 @@ export default function SignInScreen() {
 
         <Text style={styles.tosHint}>
           By signing in, you agree to our{' '}
-          <Text style={styles.tosLink} onPress={() => router.push('/(auth)/terms' as any)}>
+          <Text style={styles.tosLink} onPress={() => router.push('/(auth)/terms' as any)} accessibilityRole="link">
             Terms of Service
           </Text>{' '}and{' '}
-          <Text style={styles.tosLink} onPress={() => router.push('/(auth)/privacy' as any)}>
+          <Text style={styles.tosLink} onPress={() => router.push('/(auth)/privacy' as any)} accessibilityRole="link">
             Privacy Policy
           </Text>
         </Text>
@@ -270,6 +320,8 @@ export default function SignInScreen() {
           onPress={() => router.replace('/(auth)/sign-up')}
           testID="sign-in.link.sign-up"
           activeOpacity={0.7}
+          accessibilityRole="link"
+          accessibilityLabel="Go to sign up"
         >
           <Text style={styles.switchLink}>Sign Up</Text>
         </TouchableOpacity>
@@ -355,7 +407,7 @@ const createStyles = (colors: ThemeColors) =>
     button: {
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.md,
-      paddingVertical: Spacing.md + 2,
+      paddingVertical: Spacing.mld,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -390,7 +442,7 @@ const createStyles = (colors: ThemeColors) =>
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: BorderRadius.md,
-      paddingVertical: Spacing.md + 2,
+      paddingVertical: Spacing.mld,
     },
     googleButtonText: {
       ...Typography.body,

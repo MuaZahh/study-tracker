@@ -103,27 +103,23 @@ export default function SubjectDetailScreen() {
   }, [router]);
 
   const { subjects } = useSubjects();
-  const subject = subjects.find((s) => s.id === id);
+  const subject = useMemo(() => subjects.find((s) => s.id === id), [subjects, id]);
   const subjectAccent = subject ? resolveSubjectAccent(subject).accent : undefined;
   const { setFABAction, setTabBarHidden } = useFAB();
 
   // ── Initialize from cache ─────────────────────────────────────────────
-  const cachedChapters = useMemo(() => cacheGet<Chapter[]>(`chapters:${id}`), [id]);
-  const cachedPapers = useMemo(() => cacheGet<PastPaper[]>(`pastPapers:${id}`), [id]);
-  const cachedSessions = useMemo(() => cacheGet<StudySession[]>(`sessions:${id}`), [id]);
-
-  const [loadingChapters, setLoadingChapters] = useState(!cachedChapters);
-  const [loadingPapers, setLoadingPapers] = useState(!cachedPapers);
+  const [loadingChapters, setLoadingChapters] = useState(() => !cacheGet<Chapter[]>(`chapters:${id}`));
+  const [loadingPapers, setLoadingPapers] = useState(() => !cacheGet<PastPaper[]>(`pastPapers:${id}`));
 
   // ── Chapter state ──────────────────────────────────────────────────────
-  const [chapters, setChapters] = useState<Chapter[]>(cachedChapters?.data ?? []);
+  const [chapters, setChapters] = useState<Chapter[]>(() => cacheGet<Chapter[]>(`chapters:${id}`)?.data ?? []);
   const chaptersRef = useRef(chapters);
   useEffect(() => { chaptersRef.current = chapters; }, [chapters]);
   const [chapterModalVisible, setChapterModalVisible] = useState(false);
   const [editingChapter, setEditingChapter] = useState<Chapter | null>(null);
 
   // ── Past Paper state ───────────────────────────────────────────────────
-  const [pastPapers, setPastPapers] = useState<PastPaper[]>(cachedPapers?.data ?? []);
+  const [pastPapers, setPastPapers] = useState<PastPaper[]>(() => cacheGet<PastPaper[]>(`pastPapers:${id}`)?.data ?? []);
   const [paperModalVisible, setPaperModalVisible] = useState(false);
   const [editingPaper, setEditingPaper] = useState<PastPaper | null>(null);
   const [notesListPaper, setNotesListPaper] = useState<PastPaper | null>(null);
@@ -140,7 +136,7 @@ export default function SubjectDetailScreen() {
   }, [pastPapers, notesListPaper]);
 
   // ── Study Session state ────────────────────────────────────────────────
-  const [studySessions, setStudySessions] = useState<StudySession[]>(cachedSessions?.data ?? []);
+  const [studySessions, setStudySessions] = useState<StudySession[]>(() => cacheGet<StudySession[]>(`sessions:${id}`)?.data ?? []);
   const [sessionModalVisible, setSessionModalVisible] = useState(false);
   const [logChapter, setLogChapter] = useState<Chapter | null>(null);
 
@@ -172,6 +168,8 @@ export default function SubjectDetailScreen() {
 
   // ── Confidence + Insights flashcards ────────────────────────────────────
   const [confidenceMap, setConfidenceMap] = useState<Map<string, number>>(new Map());
+  // Stable key derived from chapter IDs — avoids triggering on object reference changes
+  const chapterIdKey = useMemo(() => chapters.map((c) => c.id).join(','), [chapters]);
   // Fetch confidence data whenever chapters are loaded (needed for chapter list + study)
   useEffect(() => {
     if (!id || chapters.length === 0) return;
@@ -179,7 +177,7 @@ export default function SubjectDetailScreen() {
     db.fetchChapterConfidence(chapterIds)
       .then(setConfidenceMap)
       .catch(() => {});
-  }, [id, chapters]);
+  }, [id, chapterIdKey]);
 
   // ── Study tab flashcards (eager load so Study tab is ready immediately) ──
   const [allFlashcards, setAllFlashcards] = useState<Flashcard[]>([]);
@@ -757,6 +755,29 @@ export default function SubjectDetailScreen() {
     }
   }, [studySessions, id]));
 
+  // ── Header add-button handler ──────────────────────────────────────────
+  const handleHeaderAddPress = useCallback(() => {
+    if (activeTab === 'chapters') {
+      setEditingChapter(null);
+      setChapterModalVisible(true);
+    } else if (activeTab === 'pastPapers') {
+      setEditingPaper(null);
+      setPaperModalVisible(true);
+    }
+  }, [activeTab]);
+
+  // ── FlashcardList stable handlers ─────────────────────────────────────
+  const handleFlashcardListAdd = useCallback(() => {
+    setEditingFlashcard(null);
+    setShowAddFlashcard(true);
+  }, []);
+  const handleFlashcardListImport = useCallback(() => setShowImportFlashcards(true), []);
+  const handleFlashcardListGenerate = useCallback(() => setShowGenerateFlashcards(true), []);
+  const handleFlashcardListEdit = useCallback((f: Flashcard) => {
+    setEditingFlashcard(f);
+    setShowAddFlashcard(true);
+  }, []);
+
   // ── FAB action per tab ─────────────────────────────────────────────────
   const updateFAB = useCallback(() => {
     if (activeTab === 'chapters') {
@@ -809,15 +830,7 @@ export default function SubjectDetailScreen() {
         <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.7}>{subject.name}</Text>
         {activeTab !== 'study' && !selectedChapterForFlashcards ? (
           <TouchableOpacity
-            onPress={() => {
-              if (activeTab === 'chapters') {
-                setEditingChapter(null);
-                setChapterModalVisible(true);
-              } else if (activeTab === 'pastPapers') {
-                setEditingPaper(null);
-                setPaperModalVisible(true);
-              }
-            }}
+            onPress={handleHeaderAddPress}
             style={styles.addButton}
             activeOpacity={0.8}
           >
@@ -859,7 +872,7 @@ export default function SubjectDetailScreen() {
       <View style={styles.content}>
         {activeTab === 'chapters' && (
           selectedChapterForFlashcards ? (
-            <View style={{ flex: 1 }}>
+            <View style={styles.flex1}>
               {loadingFlashcards ? (
                 <View style={styles.loadingContainer}>
                   <ActivityIndicator size="large" color={colors.accent} />
@@ -868,10 +881,10 @@ export default function SubjectDetailScreen() {
                 <FlashcardList
                   flashcards={flashcards}
                   chapterName={selectedChapterForFlashcards.name}
-                  onAdd={() => { setEditingFlashcard(null); setShowAddFlashcard(true); }}
-                  onImport={() => setShowImportFlashcards(true)}
-                  onGenerate={() => setShowGenerateFlashcards(true)}
-                  onEdit={(f) => { setEditingFlashcard(f); setShowAddFlashcard(true); }}
+                  onAdd={handleFlashcardListAdd}
+                  onImport={handleFlashcardListImport}
+                  onGenerate={handleFlashcardListGenerate}
+                  onEdit={handleFlashcardListEdit}
                   onDelete={handleDeleteFlashcard}
                   onScroll={handleContentScroll}
                 />
@@ -1106,5 +1119,8 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.secondaryText,
       textAlign: 'center',
       marginTop: Spacing.xxl,
+    },
+    flex1: {
+      flex: 1,
     },
   });

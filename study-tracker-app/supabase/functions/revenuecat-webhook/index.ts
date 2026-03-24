@@ -42,8 +42,11 @@ const SUBSCRIPTION_ACTIVATE_EVENTS = new Set([
 
 const SUBSCRIPTION_DEACTIVATE_EVENTS = new Set([
   "EXPIRATION",
-  "CANCELLATION",
 ]);
+
+// CANCELLATION means the user cancelled auto-renewal but still has access
+// until the end of the billing period. We must NOT revoke is_pro here —
+// only EXPIRATION should do that.
 
 // -- Helpers ----------------------------------------------------------------
 
@@ -189,7 +192,35 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return jsonResponse({ ok: true });
     }
 
-    // --- Subscription deactivation ---
+    // --- Subscription cancellation (auto-renewal stopped, still active) ---
+    if (eventType === "CANCELLATION") {
+      // User cancelled auto-renewal but retains access until billing period ends.
+      // Keep is_pro = true; update pro_expires_at so the client can show
+      // "Expires [date]" instead of "Renews [date]".
+      const proExpiresAt = event.expiration_at_ms
+        ? new Date(event.expiration_at_ms).toISOString()
+        : null;
+
+      const { error } = await supabase
+        .from("profiles")
+        .update({ is_pro: true, pro_expires_at: proExpiresAt })
+        .eq("id", userId);
+
+      if (error) {
+        console.error(
+          `[revenuecat-webhook] DB error handling cancellation: ${error.message}`,
+        );
+        return jsonResponse({ ok: false, error: "DB update failed" }, 500);
+      }
+
+      console.log(
+        `[revenuecat-webhook] Cancellation recorded for user: ${userId} (access until: ${proExpiresAt})`,
+      );
+
+      return jsonResponse({ ok: true });
+    }
+
+    // --- Subscription expiration (access revoked) ---
     if (SUBSCRIPTION_DEACTIVATE_EVENTS.has(eventType)) {
       const { error } = await supabase
         .from("profiles")
@@ -216,25 +247,24 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
     return jsonResponse({ ok: true, handled: false });
   } catch (err) {
-    // Always return 200 so RevenueCat does not retry endlessly
+    // Return 500 so RevenueCat retries — transient failures should be retried
     console.error(`[revenuecat-webhook] Unexpected error: ${String(err)}`);
-    return jsonResponse({ ok: true, error: "Internal error logged" });
+    return jsonResponse({ ok: false, error: "Internal error" }, 500);
   }
 });
 
 // -- Credit increment -------------------------------------------------------
 
 /**
- * Atomically increments `purchased_credits` for a user.
- * Tries the `increment_purchased_credits` RPC first (single atomic call).
- * Falls back to read-then-write if the RPC does not exist.
+ * Atomically increments `purchased_credits` for a user via RPC.
+ * Throws on failure so the webhook returns 500 and RevenueCat retries.
  */
 async function incrementCredits(
   supabase: ReturnType<typeof createClient>,
   userId: string,
   creditAmount: number,
 ): Promise<void> {
-  const { error: rpcError } = await supabase.rpc(
+  const { error } = await supabase.rpc(
     "increment_purchased_credits",
     {
       user_id_input: userId,
@@ -242,35 +272,7 @@ async function incrementCredits(
     },
   );
 
-  if (rpcError) {
-    console.warn(
-      `[revenuecat-webhook] RPC increment_purchased_credits failed (${rpcError.message}), using fallback`,
-    );
-
-    const { data: profile, error: readError } = await supabase
-      .from("profiles")
-      .select("purchased_credits")
-      .eq("id", userId)
-      .single();
-
-    if (readError) {
-      console.error(
-        `[revenuecat-webhook] Failed to read profile for credit fallback: ${readError.message}`,
-      );
-      return;
-    }
-
-    const current = profile?.purchased_credits ?? 0;
-
-    const { error: updateError } = await supabase
-      .from("profiles")
-      .update({ purchased_credits: current + creditAmount })
-      .eq("id", userId);
-
-    if (updateError) {
-      console.error(
-        `[revenuecat-webhook] Failed to update credits via fallback: ${updateError.message}`,
-      );
-    }
+  if (error) {
+    throw new Error(`increment_purchased_credits failed: ${error.message}`);
   }
 }

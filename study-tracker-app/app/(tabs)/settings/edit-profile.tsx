@@ -67,7 +67,12 @@ export default function EditProfileScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
           <CaretLeft size={24} color={colors.primaryText} weight="bold" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Edit Profile</Text>
@@ -114,6 +119,8 @@ export default function EditProfileScreen() {
           activeOpacity={0.7}
           disabled={!hasChanged || loading}
           testID="edit-profile.button.save"
+          accessibilityRole="button"
+          accessibilityLabel="Save profile"
         >
           {loading ? (
             <ActivityIndicator color={colors.accentText} />

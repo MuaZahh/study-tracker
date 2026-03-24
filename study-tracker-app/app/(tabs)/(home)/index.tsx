@@ -35,6 +35,39 @@ import * as db from '@/src/services/supabaseService';
 import { perf } from '@/src/lib/perf';
 import { HomeSkeleton } from '@/src/components/common/Skeleton';
 
+const GREETINGS = {
+  morning: [
+    'Good morning',
+    'Top of the morning',
+    'Morning, sunshine',
+    'Ahoy, early bird',
+    'Well hello there',
+    'Look who\'s up',
+    'Oh, hey you',
+    'Buenos días',
+  ],
+  afternoon: [
+    'Good afternoon',
+    'Howdy',
+    'Hey there',
+    'Well well well',
+    'Hey, stranger',
+    'Oh hi again',
+    'Bonjour',
+    'What\'s good',
+  ],
+  evening: [
+    'Good evening',
+    'Evening, scholar',
+    'Hey night owl',
+    'Hey again',
+    'Buenas noches',
+    'Greetings, human',
+    'Why hello',
+    'Look who\'s back',
+  ],
+} as const;
+
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -457,38 +490,14 @@ export default function HomeScreen() {
     setEditingSubject(null);
   };
 
-  const GREETINGS = {
-    morning: [
-      'Good morning',
-      'Top of the morning',
-      'Morning, sunshine',
-      'Ahoy, early bird',
-      'Well hello there',
-      'Look who\'s up',
-      'Oh, hey you',
-      'Buenos días',
-    ],
-    afternoon: [
-      'Good afternoon',
-      'Howdy',
-      'Hey there',
-      'Well well well',
-      'Hey, stranger',
-      'Oh hi again',
-      'Bonjour',
-      'What\'s good',
-    ],
-    evening: [
-      'Good evening',
-      'Evening, scholar',
-      'Hey night owl',
-      'Hey again',
-      'Buenas noches',
-      'Greetings, human',
-      'Why hello',
-      'Look who\'s back',
-    ],
-  } as const;
+  const handleGoToCredits = useCallback(() => {
+    router.push('/(tabs)/settings/credits');
+  }, [router]);
+
+  const handleSubscribe = useCallback((_plan: string) => {
+    upsell.dismissMilestoneModal();
+    router.push('/(tabs)/settings/credits');
+  }, [upsell.dismissMilestoneModal, router]);
 
   const greetingRef = useRef<string | null>(null);
 
@@ -502,8 +511,6 @@ export default function HomeScreen() {
         : GREETINGS.evening;
     greetingRef.current = pool[Math.floor(Math.random() * pool.length)];
   }
-
-  const getGreeting = useCallback(() => greetingRef.current ?? 'Good morning', []);
 
   const isLoading = !bootReady || subjectsLoading || (subjects.length > 0 && !bootData) || (subjects.length > 0 && aiInsights.loading);
 
@@ -523,7 +530,7 @@ export default function HomeScreen() {
           >
             {/* Header */}
             <View style={styles.header}>
-              <Text style={styles.greeting}>{getGreeting()}</Text>
+              <Text style={styles.greeting}>{greetingRef.current ?? 'Good morning'}</Text>
               <View style={styles.streakPill}>
                 <Fire size={14} color={colors.orange} weight="fill" />
                 <Text style={styles.streakText}>{streak}</Text>
@@ -586,7 +593,7 @@ export default function HomeScreen() {
             {upsell.shouldShowHomeBanner && (
               <View style={styles.section}>
                 <RecallPlusBanner
-                  onPress={() => router.push('/(tabs)/settings/credits')}
+                  onPress={handleGoToCredits}
                   onDismiss={upsell.dismissHomeBanner}
                 />
               </View>
@@ -601,7 +608,7 @@ export default function HomeScreen() {
                 generating={aiInsights.generating}
                 onGenerate={aiInsights.generate}
                 onViewAll={() => router.push('/(tabs)/(home)/ai-insights')}
-                onGetRecallPlus={() => router.push('/(tabs)/settings/credits')}
+                onGetRecallPlus={handleGoToCredits}
               />
             </View>
 
@@ -624,7 +631,7 @@ export default function HomeScreen() {
         <RecallPlusModal
           visible={upsell.shouldShowMilestoneModal}
           onClose={upsell.dismissMilestoneModal}
-          onSubscribe={(_plan) => { upsell.dismissMilestoneModal(); router.push('/(tabs)/settings/credits'); }}
+          onSubscribe={handleSubscribe}
         />
 
         {/* All Revisions Modal */}
@@ -636,7 +643,7 @@ export default function HomeScreen() {
           <ScrollView
             showsVerticalScrollIndicator={false}
             bounces={false}
-            style={{ maxHeight: sh(500) }}
+            style={styles.revisionsSheetScroll}
           >
             <RevisionCard
               items={displayedRevisions}
@@ -744,5 +751,8 @@ const createStyles = (colors: ThemeColors) =>
     emptyStateCTAText: {
       ...Typography.caption,
       color: colors.accentText,
+    },
+    revisionsSheetScroll: {
+      maxHeight: sh(500),
     },
   });
