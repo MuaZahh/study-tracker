@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Insights - V1 Revised</title>
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<style>
+  /* ===== RESET & BASE ===== */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+    background: #0B0E14;
+    color: #FFFFFF;
+    width: 393px;
+    margin: 0 auto;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  :root {
+    --bg: #0B0E14;
+    --card: #151A23;
+    --card2: #1D2430;
+    --border: #2A3441;
+    --text: #FFFFFF;
+    --secondary: #94A3B8;
+    --purple: #8B5CF6;
+    --purple-dim: rgba(139, 92, 246, 0.15);
+    --green: #22C55E;
+    --orange: #F59E0B;
+    --red: #EF4444;
+    --blue: #3B82F6;
+    --cyan: #06B6D4;
+
+    /* Subject colors */
+    --subj-biology: #22C55E;
+    --subj-physics: #3B82F6;
+    --subj-chemistry: #F59E0B;
+    --subj-mathematics: #8B5CF6;
+    --subj-english: #EF4444;
+    --subj-compsci: #06B6D4;
+  }
+
+  /* ===== HEADER ===== */
+  .header {
+    padding: 56px 20px 12px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .back-btn {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border: none;
+    background: none;
+    color: var(--text);
+    font-size: 22px;
+    border-radius: 10px;
+    transition: background 0.15s;
+    flex-shrink: 0;
+  }
+  .back-btn:hover { background: var(--card); }
+  .header-text { flex: 1; }
+  .header-text h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    line-height: 1.2;
+  }
+  .header-text .subtitle {
+    font-size: 12px;
+    color: var(--secondary);
+    margin-top: 1px;
+  }
+
+  /* ===== HERO RING SECTION ===== */
+  .hero {
+    padding: 8px 20px 0;
+  }
+  .ring-cluster {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .ring-cluster::before {
+    content: '';
+    position: absolute;
+    top: -60px;
+    right: -60px;
+    width: 160px;
+    height: 160px;
+    background: radial-gradient(circle, rgba(34, 197, 94, 0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .ring-row {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  .ring-container {
+    position: relative;
+    width: 150px;
+    height: 150px;
+    flex-shrink: 0;
+  }
+  .ring-container svg { transform: rotate(-90deg); }
+  .ring-center-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+  .ring-score {
+    font-size: 40px;
+    font-weight: 800;
+    letter-spacing: -2px;
+    line-height: 1;
+    color: var(--text);
+  }
+  .ring-label {
+    font-size: 11px;
+    color: var(--secondary);
+    margin-top: 2px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .ring-stats {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .ring-stat { display: flex; flex-direction: column; gap: 1px; }
+  .ring-stat-label {
+    font-size: 10px;
+    color: var(--secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ring-stat-label .ring-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .ring-stat-value {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+  .ring-stat-sub {
+    font-size: 11px;
+    color: var(--secondary);
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .trend-up { color: var(--green); }
+  .trend-down { color: var(--red); }
+
+  /* ===== VISUAL INDICATORS SECTION ===== */
+  .visuals-section {
+    padding: 12px 20px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .visual-card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 18px;
+  }
+  .visual-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .visual-card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .visual-card-value {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  /* --- Bar Chart --- */
+  .bar-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    height: 100px;
+    padding-top: 4px;
+  }
+  .bar-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    height: 100%;
+    justify-content: flex-end;
+  }
+  .bar-value {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--secondary);
+    min-height: 14px;
+  }
+  .bar-fill {
+    width: 100%;
+    border-radius: 5px 5px 3px 3px;
+    background: var(--purple);
+    min-height: 0;
+    transition: height 0.4s ease;
+    position: relative;
+  }
+  .bar-fill.zero {
+    background: var(--card2);
+    min-height: 4px;
+    border-radius: 3px;
+  }
+  .bar-day {
+    font-size: 10px;
+    color: var(--secondary);
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+  .bar-day.today-label {
+    color: var(--purple);
+    font-weight: 700;
+  }
+
+  /* --- Subject Time Breakdown --- */
+  .subject-time-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .subject-time-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .subject-time-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .subject-time-name {
+    font-size: 13px;
+    color: var(--secondary);
+    width: 110px;
+    flex-shrink: 0;
+  }
+  .subject-time-track {
+    flex: 1;
+    height: 6px;
+    background: var(--card2);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .subject-time-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.4s ease;
+  }
+  .subject-time-hrs {
+    font-size: 12px;
+    font-weight: 600;
+    width: 36px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* --- Heatmap --- */
+  .heatmap-card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 16px 18px;
+  }
+  .heatmap-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 12px;
+  }
+  .heatmap-days {
+    display: flex;
+    gap: 8px;
+  }
+  .heatmap-day {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+  .heatmap-square {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 7px;
+    background: var(--card2);
+    transition: background 0.3s;
+  }
+  .heatmap-square.i1 { background: rgba(139, 92, 246, 0.18); }
+  .heatmap-square.i2 { background: rgba(139, 92, 246, 0.35); }
+  .heatmap-square.i3 { background: rgba(139, 92, 246, 0.55); }
+  .heatmap-square.i4 { background: rgba(139, 92, 246, 0.78); }
+  .heatmap-square.today-sq {
+    border: 1.5px solid var(--purple);
+  }
+  .heatmap-day-label {
+    font-size: 9px;
+    color: var(--secondary);
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+  .heatmap-day-label.today-hl {
+    color: var(--purple);
+    font-weight: 700;
+  }
+
+  /* ===== INSIGHTS SECTION ===== */
+  .section-header {
+    padding: 20px 20px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .section-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+  .section-count {
+    font-size: 11px;
+    color: var(--secondary);
+    background: var(--card);
+    padding: 2px 10px;
+    border-radius: 10px;
+  }
+
+  .insights-list {
+    padding: 0 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .insight-row {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    transition: background 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .insight-row:active { background: var(--card2); }
+
+  .insight-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .icon-warning { background: rgba(245, 158, 11, 0.12); color: var(--orange); }
+  .icon-success { background: rgba(34, 197, 94, 0.12); color: var(--green); }
+  .icon-danger { background: rgba(239, 68, 68, 0.12); color: var(--red); }
+  .icon-info { background: rgba(59, 130, 246, 0.12); color: var(--blue); }
+  .icon-ai { background: var(--purple-dim); color: var(--purple); }
+  .icon-motivation { background: rgba(245, 158, 11, 0.12); color: var(--orange); }
+
+  .insight-mid {
+    flex: 1;
+    min-width: 0;
+  }
+  .insight-title {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .insight-number {
+    font-size: 15px;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-left: 4px;
+  }
+  .insight-chevron {
+    color: #475569;
+    font-size: 16px;
+    flex-shrink: 0;
+    margin-left: 2px;
+    display: flex;
+    align-items: center;
+  }
+
+  /* ===== REFRESH ===== */
+  .refresh-section {
+    padding: 24px 20px 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .refresh-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 28px;
+    background: var(--purple-dim);
+    border: 1px solid rgba(139, 92, 246, 0.25);
+    border-radius: 14px;
+    color: var(--purple);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .refresh-btn:hover { background: rgba(139, 92, 246, 0.25); }
+  .refresh-btn i { font-size: 18px; }
+  .refresh-note {
+    font-size: 12px;
+    color: var(--secondary);
+  }
+
+  /* ===== BOTTOM NAV ===== */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    width: 393px;
+    background: rgba(11, 14, 20, 0.92);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    padding: 8px 0 28px;
+    display: flex;
+    justify-content: space-around;
+    z-index: 10;
+  }
+  .nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--secondary);
+  }
+  .nav-item.active { color: var(--purple); }
+  .nav-icon { font-size: 22px; display: flex; align-items: center; }
+
+  /* ===== MODAL OVERLAY ===== */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    width: 393px;
+    margin: 0 auto;
+    background: rgba(0, 0, 0, 0);
+    z-index: 100;
+    display: flex;
+    align-items: flex-end;
+    pointer-events: none;
+    transition: background 0.3s ease;
+  }
+  .modal-overlay.active {
+    background: rgba(0, 0, 0, 0.6);
+    pointer-events: auto;
+  }
+
+  .modal-sheet {
+    width: 100%;
+    background: var(--card);
+    border-radius: 24px 24px 0 0;
+    padding: 0 24px 40px;
+    transform: translateY(100%);
+    transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+  .modal-overlay.active .modal-sheet {
+    transform: translateY(0);
+  }
+
+  .modal-handle-zone {
+    padding: 12px 0 8px;
+    display: flex;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .modal-handle {
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border);
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .modal-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    background: var(--card2);
+    border: none;
+    color: var(--secondary);
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    margin-left: auto;
+    flex-shrink: 0;
+    transition: background 0.15s;
+  }
+  .modal-close:hover { background: var(--border); }
+
+  .modal-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .modal-title {
+    font-size: 18px;
+    font-weight: 700;
+    flex: 1;
+    line-height: 1.3;
+  }
+
+  .modal-description {
+    font-size: 14px;
+    color: var(--secondary);
+    line-height: 1.65;
+    margin-bottom: 20px;
+  }
+  .modal-description strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  /* Modal visuals */
+  .modal-stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .modal-stat-box {
+    background: var(--card2);
+    border-radius: 12px;
+    padding: 14px;
+    text-align: center;
+  }
+  .modal-stat-num {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .modal-stat-label {
+    font-size: 11px;
+    color: var(--secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .modal-progress-track {
+    height: 8px;
+    background: var(--card2);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .modal-progress-fill {
+    height: 100%;
+    border-radius: 4px;
+  }
+  .modal-progress-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .modal-progress-label {
+    font-size: 11px;
+    color: var(--secondary);
+  }
+
+  /* Modal subject breakdown */
+  .modal-breakdown {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .modal-breakdown-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .modal-breakdown-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .modal-breakdown-name {
+    font-size: 13px;
+    color: var(--secondary);
+    width: 100px;
+    flex-shrink: 0;
+  }
+  .modal-breakdown-track {
+    flex: 1;
+    height: 6px;
+    background: var(--card2);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .modal-breakdown-fill {
+    height: 100%;
+    border-radius: 3px;
+  }
+  .modal-breakdown-val {
+    font-size: 13px;
+    font-weight: 600;
+    width: 40px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* Sparkline in modal */
+  .modal-sparkline {
+    background: var(--card2);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 20px;
+  }
+  .modal-sparkline-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .modal-sparkline-title { font-size: 12px; color: var(--secondary); }
+  .modal-sparkline-value { font-size: 13px; font-weight: 600; }
+
+  /* Stacked bar in modal */
+  .modal-stacked-bar {
+    display: flex;
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .modal-stacked-segment { height: 100%; }
+
+  /* Streak dots in modal */
+  .modal-streak-dots {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 20px;
+  }
+  .modal-streak-dot {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--card2);
+    color: var(--secondary);
+  }
+  .modal-streak-dot.active {
+    background: rgba(34, 197, 94, 0.15);
+    color: var(--green);
+  }
+  .modal-streak-dot.missed {
+    background: rgba(239, 68, 68, 0.1);
+    color: var(--red);
+  }
+  .modal-streak-dot.today-dot {
+    border: 1.5px solid var(--purple);
+    color: var(--purple);
+  }
+
+  /* CTA button */
+  .modal-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 14px;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .modal-cta:hover { background: var(--border); }
+  .modal-cta.primary {
+    background: var(--purple);
+    border-color: var(--purple);
+  }
+  .modal-cta.primary:hover { background: #7C4FE0; }
+
+  /* Donut in modal */
+  .modal-donut-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--card2);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 20px;
+  }
+  .modal-donut-chart { width: 60px; height: 60px; flex-shrink: 0; }
+  .modal-donut-legend { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .modal-donut-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--secondary);
+  }
+  .modal-donut-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .modal-donut-val { margin-left: auto; font-weight: 600; color: var(--text); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <button class="back-btn">
+    <i class="ph ph-caret-left"></i>
+  </button>
+  <div class="header-text">
+    <h1>AI Insights</h1>
+    <span class="subtitle">Updated 4h ago</span>
+  </div>
+</div>
+
+<!-- HERO: TRIPLE RING -->
+<div class="hero">
+  <div class="ring-cluster">
+    <div class="ring-row">
+      <div class="ring-container">
+        <!--
+          Ring math (all r values chosen for spacing with stroke-width 7):
+          Outer  r=67  C=2*pi*67 = 421.06  58% offset = 421.06 * 0.42 = 176.85
+          Middle r=54  C=2*pi*54 = 339.29  38% offset = 339.29 * 0.62 = 210.36
+          Inner  r=41  C=2*pi*41 = 257.61  63% offset = 257.61 * 0.37 = 95.32
+        -->
+        <svg width="150" height="150" viewBox="0 0 150 150">
+          <!-- Outer track -->
+          <circle cx="75" cy="75" r="67" fill="none" stroke="#1D2430" stroke-width="7"/>
+          <!-- Outer: Exam Readiness 58% -- GREEN -->
+          <circle cx="75" cy="75" r="67" fill="none" stroke="#22C55E" stroke-width="7"
+            stroke-dasharray="421.06" stroke-dashoffset="176.85" stroke-linecap="round"/>
+          <!-- Middle track -->
+          <circle cx="75" cy="75" r="54" fill="none" stroke="#1D2430" stroke-width="7"/>
+          <!-- Middle: Weekly Goal 38% (3.8/10) -- BLUE -->
+          <circle cx="75" cy="75" r="54" fill="none" stroke="#3B82F6" stroke-width="7"
+            stroke-dasharray="339.29" stroke-dashoffset="210.36" stroke-linecap="round"/>
+          <!-- Inner track -->
+          <circle cx="75" cy="75" r="41" fill="none" stroke="#1D2430" stroke-width="7"/>
+          <!-- Inner: Avg Mastery 63% -- ORANGE -->
+          <circle cx="75" cy="75" r="41" fill="none" stroke="#F59E0B" stroke-width="7"
+            stroke-dasharray="257.61" stroke-dashoffset="95.32" stroke-linecap="round"/>
+        </svg>
+        <div class="ring-center-text">
+          <div class="ring-score">58</div>
+          <div class="ring-label">Readiness</div>
+        </div>
+      </div>
+
+      <div class="ring-stats">
+        <div class="ring-stat">
+          <span class="ring-stat-label">
+            <span class="ring-dot" style="background: var(--green);"></span>
+            Exam Readiness
+          </span>
+          <span class="ring-stat-value" style="color: var(--green);">58%</span>
+          <span class="ring-stat-sub trend-up">+5% from last week</span>
+        </div>
+        <div class="ring-stat">
+          <span class="ring-stat-label">
+            <span class="ring-dot" style="background: var(--blue);"></span>
+            Weekly Goal
+          </span>
+          <span class="ring-stat-value" style="color: var(--blue);">3.8 / 10 hrs</span>
+          <span class="ring-stat-sub trend-down">-2.4 hrs behind pace</span>
+        </div>
+        <div class="ring-stat">
+          <span class="ring-stat-label">
+            <span class="ring-dot" style="background: var(--orange);"></span>
+            Avg Mastery
+          </span>
+          <span class="ring-stat-value" style="color: var(--orange);">63%</span>
+          <span class="ring-stat-sub trend-up">+8% this month</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- VISUAL INDICATORS -->
+<div class="visuals-section">
+
+  <!-- Weekly Study Hours Bar Chart -->
+  <div class="visual-card">
+    <div class="visual-card-header">
+      <span class="visual-card-title">Weekly Study Hours</span>
+      <span class="visual-card-value">3.8h total</span>
+    </div>
+    <div class="bar-chart">
+      <div class="bar-col">
+        <span class="bar-value">1.2</span>
+        <div class="bar-fill" style="height: 56px;"></div>
+        <span class="bar-day">Mon</span>
+      </div>
+      <div class="bar-col">
+        <span class="bar-value">0.8</span>
+        <div class="bar-fill" style="height: 37px;"></div>
+        <span class="bar-day">Tue</span>
+      </div>
+      <div class="bar-col">
+        <span class="bar-value">1.5</span>
+        <div class="bar-fill" style="height: 70px;"></div>
+        <span class="bar-day">Wed</span>
+      </div>
+      <div class="bar-col">
+        <span class="bar-value"></span>
+        <div class="bar-fill zero" style="height: 4px;"></div>
+        <span class="bar-day">Thu</span>
+      </div>
+      <div class="bar-col">
+        <span class="bar-value">0.3</span>
+        <div class="bar-fill" style="height: 14px;"></div>
+        <span class="bar-day">Fri</span>
+      </div>
+      <div class="bar-col">
+        <span class="bar-value"></span>
+        <div class="bar-fill zero" style="height: 4px;"></div>
+        <span class="bar-day">Sat</span>
+      </div>
+      <div class="bar-col">
+        <span class="bar-value"></span>
+        <div class="bar-fill zero" style="height: 4px; background: var(--card2); border: 1px dashed rgba(139,92,246,0.4);"></div>
+        <span class="bar-day today-label">Sun</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Subject Time Breakdown with actual subject colors -->
+  <div class="visual-card">
+    <div class="visual-card-header">
+      <span class="visual-card-title">Subject Breakdown</span>
+      <span class="visual-card-value">This week</span>
+    </div>
+    <div class="subject-time-list">
+      <div class="subject-time-row">
+        <div class="subject-time-dot" style="background: var(--subj-mathematics);"></div>
+        <span class="subject-time-name">Mathematics</span>
+        <div class="subject-time-track">
+          <div class="subject-time-fill" style="width: 70%; background: var(--subj-mathematics);"></div>
+        </div>
+        <span class="subject-time-hrs" style="color: var(--subj-mathematics);">2.7h</span>
+      </div>
+      <div class="subject-time-row">
+        <div class="subject-time-dot" style="background: var(--subj-biology);"></div>
+        <span class="subject-time-name">Biology</span>
+        <div class="subject-time-track">
+          <div class="subject-time-fill" style="width: 16%; background: var(--subj-biology);"></div>
+        </div>
+        <span class="subject-time-hrs" style="color: var(--subj-biology);">0.6h</span>
+      </div>
+      <div class="subject-time-row">
+        <div class="subject-time-dot" style="background: var(--subj-chemistry);"></div>
+        <span class="subject-time-name">Chemistry</span>
+        <div class="subject-time-track">
+          <div class="subject-time-fill" style="width: 10%; background: var(--subj-chemistry);"></div>
+        </div>
+        <span class="subject-time-hrs" style="color: var(--subj-chemistry);">0.4h</span>
+      </div>
+      <div class="subject-time-row">
+        <div class="subject-time-dot" style="background: var(--subj-english);"></div>
+        <span class="subject-time-name">English Language</span>
+        <div class="subject-time-track">
+          <div class="subject-time-fill" style="width: 3%; background: var(--subj-english);"></div>
+        </div>
+        <span class="subject-time-hrs" style="color: var(--subj-english);">0.1h</span>
+      </div>
+      <div class="subject-time-row">
+        <div class="subject-time-dot" style="background: var(--subj-physics);"></div>
+        <span class="subject-time-name">Physics</span>
+        <div class="subject-time-track">
+          <div class="subject-time-fill" style="width: 0%; background: var(--subj-physics);"></div>
+        </div>
+        <span class="subject-time-hrs" style="color: var(--secondary);">0.0h</span>
+      </div>
+      <div class="subject-time-row">
+        <div class="subject-time-dot" style="background: var(--subj-compsci);"></div>
+        <span class="subject-time-name">Computer Science</span>
+        <div class="subject-time-track">
+          <div class="subject-time-fill" style="width: 0%; background: var(--subj-compsci);"></div>
+        </div>
+        <span class="subject-time-hrs" style="color: var(--secondary);">0.0h</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7-Day Activity Heatmap -->
+  <div class="heatmap-card">
+    <span class="heatmap-title">7-Day Activity</span>
+    <div class="heatmap-days">
+      <div class="heatmap-day">
+        <div class="heatmap-square i3"></div>
+        <span class="heatmap-day-label">Mon</span>
+      </div>
+      <div class="heatmap-day">
+        <div class="heatmap-square i2"></div>
+        <span class="heatmap-day-label">Tue</span>
+      </div>
+      <div class="heatmap-day">
+        <div class="heatmap-square i4"></div>
+        <span class="heatmap-day-label">Wed</span>
+      </div>
+      <div class="heatmap-day">
+        <div class="heatmap-square"></div>
+        <span class="heatmap-day-label">Thu</span>
+      </div>
+      <div class="heatmap-day">
+        <div class="heatmap-square i1"></div>
+        <span class="heatmap-day-label">Fri</span>
+      </div>
+      <div class="heatmap-day">
+        <div class="heatmap-square"></div>
+        <span class="heatmap-day-label">Sat</span>
+      </div>
+      <div class="heatmap-day">
+        <div class="heatmap-square today-sq"></div>
+        <span class="heatmap-day-label today-hl">Sun</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- INSIGHTS SECTION -->
+<div class="section-header">
+  <span class="section-title">Insights</span>
+  <span class="section-count">7 new</span>
+</div>
+
+<div class="insights-list" id="insightsList"></div>
+
+<!-- REFRESH -->
+<div class="refresh-section">
+  <button class="refresh-btn"><i class="ph ph-arrows-clockwise"></i> Refresh Insights</button>
+  <span class="refresh-note">Uses 1 AI credit per refresh</span>
+</div>
+
+<div style="height: 80px;"></div>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav">
+  <div class="nav-item">
+    <span class="nav-icon"><i class="ph ph-house"></i></span>
+    Home
+  </div>
+  <div class="nav-item active">
+    <span class="nav-icon"><i class="ph ph-sparkle"></i></span>
+    Insights
+  </div>
+  <div class="nav-item">
+    <span class="nav-icon"><i class="ph ph-timer"></i></span>
+    Timer
+  </div>
+  <div class="nav-item">
+    <span class="nav-icon"><i class="ph ph-gear"></i></span>
+    Settings
+  </div>
+</div>
+
+<!-- MODAL OVERLAY -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-sheet" id="modalSheet">
+    <div class="modal-handle-zone" id="modalHandleZone">
+      <div class="modal-handle"></div>
+    </div>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<script>
+  // Icon class mapping for Phosphor icons
+  var iconMap = {
+    exam_readiness: 'ph ph-exam',
+    priority: 'ph ph-target',
+    study_pattern: 'ph ph-chart-line-up',
+    strategy: 'ph ph-lightbulb',
+    motivation: 'ph ph-trophy'
+  };
+
+  // All insight data
+  var insightData = [
+    {
+      iconPhosphor: iconMap.exam_readiness,
+      iconClass: 'icon-warning',
+      rowTitle: 'Biology mastery stalled',
+      rowNumber: '57%',
+      rowNumberColor: 'var(--orange)',
+      modalTitle: 'Biology mastery stalled at 57%',
+      description: 'Your Biology mastery has plateaued at <strong>57%</strong> for the past 14 days. You have <strong>29 flashcards</strong> total: 11 unseen, 10 weak, and 8 strong. Flashcard accuracy dropped from 72% to 58%, suggesting <strong>Cell Division</strong> and <strong>Genetics</strong> modules need targeted review.',
+      visual: 'donut',
+      donutSegments: [
+        { label: 'Unseen', value: 11, pct: 38, color: '#94A3B8' },
+        { label: 'Weak', value: 10, pct: 34, color: '#F59E0B' },
+        { label: 'Strong', value: 8, pct: 28, color: '#22C55E' }
+      ],
+      cta: 'Study Biology Flashcards',
+      ctaPrimary: true
+    },
+    {
+      iconPhosphor: iconMap.priority,
+      iconClass: 'icon-danger',
+      rowTitle: 'Physics not studied this week',
+      rowNumber: '0h',
+      rowNumberColor: 'var(--red)',
+      modalTitle: 'Physics: 0 hours studied this week',
+      description: 'You haven\'t studied Physics in <strong>9 days</strong>. Your past paper average is only <strong>49%</strong> and falling. Based on your exam schedule, Physics needs <strong>~12 more hours</strong> of study before your next assessment.',
+      visual: 'sparkline',
+      sparklineTitle: 'Weekly study hours (last 8 weeks)',
+      sparklineValue: '0.0 hrs',
+      sparklineValueClass: 'trend-down',
+      sparklinePoints: '0,10 43,8 86,15 129,12 172,20 215,28 258,35 300,40',
+      sparklineColor: '#EF4444',
+      cta: 'Start a Physics Session',
+      ctaPrimary: false
+    },
+    {
+      iconPhosphor: iconMap.priority,
+      iconClass: 'icon-danger',
+      rowTitle: 'Chemistry has no flashcards',
+      rowNumber: '0',
+      rowNumberColor: 'var(--red)',
+      modalTitle: 'Chemistry has zero flashcards',
+      description: 'Chemistry is one of your weakest areas, with identified gaps in <strong>Organic Chemistry</strong> and <strong>Electrochemistry</strong>. Without flashcards, active recall practice is impossible. Creating even 15-20 cards for weak chapters dramatically improves retention.',
+      visual: 'stats',
+      statsData: [
+        { num: '0', label: 'Flashcards', color: 'var(--red)' },
+        { num: '2', label: 'Weak Topics', color: 'var(--orange)' },
+        { num: '0h', label: 'This Week', color: 'var(--secondary)' },
+        { num: '--', label: 'Mastery', color: 'var(--secondary)' }
+      ],
+      cta: 'Generate Chemistry Cards',
+      ctaPrimary: true
+    },
+    {
+      iconPhosphor: iconMap.exam_readiness,
+      iconClass: 'icon-success',
+      rowTitle: 'Mathematics is your strongest',
+      rowNumber: '85%',
+      rowNumberColor: 'var(--green)',
+      modalTitle: 'Mathematics: 85% average score',
+      description: 'Mathematics is your top-performing subject with an <strong>85% average score</strong> across all study modes. Your Learn mode accuracy is particularly strong at 91%. Consider reducing review frequency and reallocating time to weaker subjects like Physics and Chemistry.',
+      visual: 'donut',
+      donutSegments: [
+        { label: 'Mastered', value: 55, pct: 55, color: '#22C55E' },
+        { label: 'Learning', value: 30, pct: 30, color: '#3B82F6' },
+        { label: 'Needs Review', value: 15, pct: 15, color: '#F59E0B' }
+      ],
+      cta: 'Review Weak Cards',
+      ctaPrimary: false
+    },
+    {
+      iconPhosphor: iconMap.motivation,
+      iconClass: 'icon-motivation',
+      rowTitle: 'Study streak broken',
+      rowNumber: '0 days',
+      rowNumberColor: 'var(--orange)',
+      modalTitle: 'Study streak broken -- 0 days',
+      description: 'Your streak has been broken. You had a <strong>3-day streak</strong> earlier this week (Mon-Wed), averaging <strong>1.2 hours/day</strong>. Thursday and Saturday had zero activity. Students who study 5+ days per week score on average <strong>23% higher</strong> on assessments.',
+      visual: 'streak',
+      cta: 'Study Now',
+      ctaPrimary: true
+    },
+    {
+      iconPhosphor: iconMap.study_pattern,
+      iconClass: 'icon-ai',
+      rowTitle: 'Peak focus: 8-10 PM',
+      rowNumber: '+18%',
+      rowNumberColor: 'var(--purple)',
+      modalTitle: 'You study best between 8-10 PM',
+      description: 'Across the last 30 days, your <strong>flashcard accuracy</strong> is 18% higher and <strong>session duration</strong> is 40% longer when studying between <strong>8:00 PM and 10:00 PM</strong>. Try scheduling your hardest subjects during this window for maximum retention.',
+      visual: 'stats',
+      statsData: [
+        { num: '+18%', label: 'Accuracy', color: 'var(--purple)' },
+        { num: '+40%', label: 'Duration', color: 'var(--purple)' },
+        { num: '8 PM', label: 'Peak Start', color: 'var(--text)' },
+        { num: '10 PM', label: 'Peak End', color: 'var(--text)' }
+      ],
+      cta: 'Set Study Reminder',
+      ctaPrimary: false
+    },
+    {
+      iconPhosphor: iconMap.strategy,
+      iconClass: 'icon-info',
+      rowTitle: 'Study time imbalanced',
+      rowNumber: '70%',
+      rowNumberColor: 'var(--subj-mathematics)',
+      modalTitle: 'Study time is 70% Mathematics',
+      description: 'This week, <strong>70%</strong> of your study time went to Mathematics, which is already your strongest subject. Meanwhile Biology (15%) and Physics (0%) are significantly under-studied relative to their mastery levels.',
+      visual: 'stacked',
+      stackedSegments: [
+        { label: 'Maths', pct: 70, color: 'var(--subj-mathematics)' },
+        { label: 'Bio', pct: 15, color: 'var(--subj-biology)' },
+        { label: 'Chem', pct: 10, color: 'var(--subj-chemistry)' },
+        { label: 'Other', pct: 5, color: 'var(--secondary)' }
+      ],
+      cta: 'Rebalance Study Plan',
+      ctaPrimary: false
+    }
+  ];
+
+  // Build insight rows using DOM methods with Phosphor icons
+  function buildInsightRows() {
+    var list = document.getElementById('insightsList');
+    insightData.forEach(function(item, idx) {
+      var row = document.createElement('div');
+      row.className = 'insight-row';
+      row.setAttribute('data-index', idx);
+      row.addEventListener('click', function() { openModal(idx); });
+
+      var icon = document.createElement('div');
+      icon.className = 'insight-icon ' + item.iconClass;
+      var iconEl = document.createElement('i');
+      iconEl.className = item.iconPhosphor;
+      icon.appendChild(iconEl);
+      row.appendChild(icon);
+
+      var mid = document.createElement('div');
+      mid.className = 'insight-mid';
+      var title = document.createElement('div');
+      title.className = 'insight-title';
+      title.textContent = item.rowTitle;
+      mid.appendChild(title);
+      row.appendChild(mid);
+
+      var num = document.createElement('span');
+      num.className = 'insight-number';
+      num.style.color = item.rowNumberColor;
+      num.textContent = item.rowNumber;
+      row.appendChild(num);
+
+      var chev = document.createElement('span');
+      chev.className = 'insight-chevron';
+      var chevIcon = document.createElement('i');
+      chevIcon.className = 'ph ph-caret-right';
+      chev.appendChild(chevIcon);
+      row.appendChild(chev);
+
+      list.appendChild(row);
+    });
+  }
+
+  // Build modal content using DOM methods with Phosphor icons
+  function buildModalContent(data) {
+    var container = document.createDocumentFragment();
+
+    // Header
+    var header = document.createElement('div');
+    header.className = 'modal-header';
+
+    var mIcon = document.createElement('div');
+    mIcon.className = 'modal-icon ' + data.iconClass;
+    var mIconEl = document.createElement('i');
+    mIconEl.className = data.iconPhosphor;
+    mIcon.appendChild(mIconEl);
+    header.appendChild(mIcon);
+
+    var mTitle = document.createElement('div');
+    mTitle.className = 'modal-title';
+    mTitle.textContent = data.modalTitle;
+    header.appendChild(mTitle);
+
+    var closeBtn = document.createElement('button');
+    closeBtn.className = 'modal-close';
+    var closeIcon = document.createElement('i');
+    closeIcon.className = 'ph ph-x';
+    closeBtn.appendChild(closeIcon);
+    closeBtn.addEventListener('click', closeModal);
+    header.appendChild(closeBtn);
+
+    container.appendChild(header);
+
+    // Description
+    var desc = document.createElement('div');
+    desc.className = 'modal-description';
+    desc.innerHTML = data.description;
+    container.appendChild(desc);
+
+    // Visual section
+    if (data.visual === 'stats') {
+      var grid = document.createElement('div');
+      grid.className = 'modal-stat-grid';
+      data.statsData.forEach(function(s) {
+        var box = document.createElement('div');
+        box.className = 'modal-stat-box';
+
+        var numEl = document.createElement('div');
+        numEl.className = 'modal-stat-num';
+        numEl.style.color = s.color;
+        numEl.textContent = s.num;
+        box.appendChild(numEl);
+
+        var labelEl = document.createElement('div');
+        labelEl.className = 'modal-stat-label';
+        labelEl.textContent = s.label;
+        box.appendChild(labelEl);
+
+        grid.appendChild(box);
+      });
+      container.appendChild(grid);
+    }
+
+    if (data.visual === 'donut') {
+      var donutRow = document.createElement('div');
+      donutRow.className = 'modal-donut-row';
+
+      var r = 24;
+      var circ = 2 * Math.PI * r;
+      var offset = 0;
+      var svgParts = '<circle cx="30" cy="30" r="24" fill="none" stroke="#1D2430" stroke-width="8"/>';
+      data.donutSegments.forEach(function(seg) {
+        var len = (seg.pct / 100) * circ;
+        svgParts += '<circle cx="30" cy="30" r="' + r + '" fill="none" stroke="' + seg.color + '" stroke-width="8" stroke-dasharray="' + len + ' ' + (circ - len) + '" stroke-dashoffset="' + (-offset) + '" transform="rotate(-90 30 30)"/>';
+        offset += len;
+      });
+
+      var svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svgEl.setAttribute('class', 'modal-donut-chart');
+      svgEl.setAttribute('viewBox', '0 0 60 60');
+      svgEl.innerHTML = svgParts;
+      donutRow.appendChild(svgEl);
+
+      var legend = document.createElement('div');
+      legend.className = 'modal-donut-legend';
+      data.donutSegments.forEach(function(seg) {
+        var item = document.createElement('div');
+        item.className = 'modal-donut-item';
+
+        var dot = document.createElement('div');
+        dot.className = 'modal-donut-dot';
+        dot.style.background = seg.color;
+        item.appendChild(dot);
+
+        var labelText = document.createTextNode(seg.label);
+        item.appendChild(labelText);
+
+        var val = document.createElement('span');
+        val.className = 'modal-donut-val';
+        val.textContent = seg.value;
+        item.appendChild(val);
+
+        legend.appendChild(item);
+      });
+      donutRow.appendChild(legend);
+      container.appendChild(donutRow);
+    }
+
+    if (data.visual === 'sparkline') {
+      var sparkContainer = document.createElement('div');
+      sparkContainer.className = 'modal-sparkline';
+
+      var sparkHeader = document.createElement('div');
+      sparkHeader.className = 'modal-sparkline-header';
+
+      var sparkTitle = document.createElement('span');
+      sparkTitle.className = 'modal-sparkline-title';
+      sparkTitle.textContent = data.sparklineTitle;
+      sparkHeader.appendChild(sparkTitle);
+
+      var sparkVal = document.createElement('span');
+      sparkVal.className = 'modal-sparkline-value ' + data.sparklineValueClass;
+      sparkVal.textContent = data.sparklineValue;
+      sparkHeader.appendChild(sparkVal);
+
+      sparkContainer.appendChild(sparkHeader);
+
+      var sparkSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      sparkSvg.setAttribute('width', '100%');
+      sparkSvg.setAttribute('height', '40');
+      sparkSvg.setAttribute('viewBox', '0 0 300 40');
+      sparkSvg.setAttribute('preserveAspectRatio', 'none');
+      sparkSvg.innerHTML = '<polyline fill="none" stroke="' + data.sparklineColor + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="' + data.sparklinePoints + '"/><circle cx="300" cy="40" r="3" fill="' + data.sparklineColor + '"/>';
+      sparkContainer.appendChild(sparkSvg);
+
+      container.appendChild(sparkContainer);
+    }
+
+    if (data.visual === 'streak') {
+      var streakDays = [
+        { label: 'M', state: 'active' },
+        { label: 'T', state: 'active' },
+        { label: 'W', state: 'active' },
+        { label: 'T', state: 'missed' },
+        { label: 'F', state: 'active' },
+        { label: 'S', state: 'missed' },
+        { label: 'S', state: 'today-dot' }
+      ];
+      var dotsRow = document.createElement('div');
+      dotsRow.className = 'modal-streak-dots';
+      streakDays.forEach(function(d) {
+        var dot = document.createElement('div');
+        dot.className = 'modal-streak-dot ' + d.state;
+        dot.textContent = d.label;
+        dotsRow.appendChild(dot);
+      });
+      container.appendChild(dotsRow);
+    }
+
+    if (data.visual === 'stacked') {
+      var bar = document.createElement('div');
+      bar.className = 'modal-stacked-bar';
+      data.stackedSegments.forEach(function(s) {
+        var seg = document.createElement('div');
+        seg.className = 'modal-stacked-segment';
+        seg.style.width = s.pct + '%';
+        seg.style.background = s.color;
+        bar.appendChild(seg);
+      });
+      container.appendChild(bar);
+
+      var labels = document.createElement('div');
+      labels.className = 'modal-progress-labels';
+      data.stackedSegments.forEach(function(s) {
+        var label = document.createElement('span');
+        label.className = 'modal-progress-label';
+        label.style.color = s.color;
+        label.textContent = s.label + ' ' + s.pct + '%';
+        labels.appendChild(label);
+      });
+      container.appendChild(labels);
+
+      var spacer = document.createElement('div');
+      spacer.style.marginBottom = '20px';
+      container.appendChild(spacer);
+    }
+
+    // CTA button
+    var cta = document.createElement('button');
+    cta.className = 'modal-cta' + (data.ctaPrimary ? ' primary' : '');
+    cta.textContent = data.cta;
+    container.appendChild(cta);
+
+    return container;
+  }
+
+  function openModal(index) {
+    var data = insightData[index];
+    var overlay = document.getElementById('modalOverlay');
+    var content = document.getElementById('modalContent');
+
+    while (content.firstChild) {
+      content.removeChild(content.firstChild);
+    }
+
+    content.appendChild(buildModalContent(data));
+
+    overlay.style.display = 'flex';
+    requestAnimationFrame(function() {
+      requestAnimationFrame(function() {
+        overlay.classList.add('active');
+      });
+    });
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeModal() {
+    var overlay = document.getElementById('modalOverlay');
+    overlay.classList.remove('active');
+    document.body.style.overflow = '';
+    setTimeout(function() {
+      overlay.style.display = 'none';
+    }, 350);
+  }
+
+  // Close when tapping overlay (not the sheet)
+  document.getElementById('modalOverlay').addEventListener('click', function(event) {
+    if (event.target === document.getElementById('modalOverlay')) {
+      closeModal();
+    }
+  });
+
+  // Close via handle zone tap
+  document.getElementById('modalHandleZone').addEventListener('click', closeModal);
+
+  // Initialize
+  document.getElementById('modalOverlay').style.display = 'none';
+  buildInsightRows();
+</script>
+
+</body>
+</html>

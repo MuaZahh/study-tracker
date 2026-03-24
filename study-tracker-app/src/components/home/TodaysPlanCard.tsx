@@ -123,7 +123,7 @@ export const TodaysPlanCard = React.memo(function TodaysPlanCard({
       </View>
 
       {/* Right: chevron */}
-      <CaretRight size={ms(18, 0.3)} color={colors.grayDark} />
+      <CaretRight size={ms(18, 0.3)} color={colors.grayDark} weight="bold" />
     </TouchableOpacity>
   );
 });

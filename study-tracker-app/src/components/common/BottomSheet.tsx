@@ -14,7 +14,7 @@ import Animated, {
   cancelAnimation,
 } from 'react-native-reanimated';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { BorderRadius, Spacing } from '@/src/constants/theme';
+import { BorderRadius, Spacing, DarkColors } from '@/src/constants/theme';
 import { sw, sh, SCREEN_HEIGHT } from '@/src/constants/responsive';
 
 // ── Thresholds ──────────────────────────────────────────────────────────────
@@ -30,7 +30,7 @@ const EASE_DRAWER = Easing.bezier(0.32, 0.72, 0, 1);      // iOS drawer entrance
 // ── Asymmetric timing: dismiss is always faster than open ────────────────
 const SPRING_SNAP_BACK = { duration: 400, dampingRatio: 0.9 };
 
-const OVERLAY_COLOR = 'rgba(0,0,0,0.6)';
+const OVERLAY_COLOR = DarkColors.overlayDim;
 
 interface BottomSheetProps {
   visible: boolean;

@@ -1,65 +1,202 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
   StyleSheet,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { Camera, X, ImageSquare } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { useAlert } from '@/src/components/common/AlertContext';
+import { useAuth } from '@/src/components/common/AuthContext';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { sh, ms } from '@/src/constants/responsive';
 import { Flashcard } from '@/src/types/database';
+import { pickImage, uploadFlashcardImage, deleteFlashcardImage } from '@/src/services/imageUploadService';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
+import * as db from '@/src/services/supabaseService';
 
 const MAX_CHARS = 200;
 
 interface AddFlashcardModalProps {
   visible: boolean;
   editingFlashcard: Flashcard | null;
-  onSubmit: (front: string, back: string) => void;
+  onSubmit: (front: string, back: string) => Promise<Flashcard>;
   onClose: () => void;
 }
 
 export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onClose }: AddFlashcardModalProps) {
   const [front, setFront] = useState('');
   const [back, setBack] = useState('');
+  const [frontImageUri, setFrontImageUri] = useState<string | null>(null);
+  const [backImageUri, setBackImageUri] = useState<string | null>(null);
+  const [frontImageChanged, setFrontImageChanged] = useState(false);
+  const [backImageChanged, setBackImageChanged] = useState(false);
+  const [saving, setSaving] = useState(false);
+
   const isEditing = editingFlashcard !== null;
   const { colors } = useTheme();
+  const { alert } = useAlert();
+  const { user } = useAuth();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   useEffect(() => {
     if (visible) {
       setFront(editingFlashcard?.front ?? '');
       setBack(editingFlashcard?.back ?? '');
+      setFrontImageUri(editingFlashcard?.front_image_url ?? null);
+      setBackImageUri(editingFlashcard?.back_image_url ?? null);
+      setFrontImageChanged(false);
+      setBackImageChanged(false);
     }
   }, [visible, editingFlashcard]);
 
   const canSubmit = front.trim().length > 0 && back.trim().length > 0;
 
-  const handleSubmit = () => {
+  const handlePickImage = useCallback((side: 'front' | 'back') => {
+    alert('Add Image', undefined, [
+      {
+        text: 'Take Photo',
+        icon: Camera,
+        onPress: async () => {
+          const picked = await pickImage('camera');
+          if (picked) {
+            if (side === 'front') {
+              setFrontImageUri(picked.uri);
+              setFrontImageChanged(true);
+            } else {
+              setBackImageUri(picked.uri);
+              setBackImageChanged(true);
+            }
+          }
+        },
+      },
+      {
+        text: 'Choose from Library',
+        icon: ImageSquare,
+        onPress: async () => {
+          const picked = await pickImage('library');
+          if (picked) {
+            if (side === 'front') {
+              setFrontImageUri(picked.uri);
+              setFrontImageChanged(true);
+            } else {
+              setBackImageUri(picked.uri);
+              setBackImageChanged(true);
+            }
+          }
+        },
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }, [alert]);
+
+  const handleRemoveImage = useCallback((side: 'front' | 'back') => {
+    if (side === 'front') {
+      setFrontImageUri(null);
+      setFrontImageChanged(true);
+    } else {
+      setBackImageUri(null);
+      setBackImageChanged(true);
+    }
+  }, []);
+
+  const handleSubmit = useDebouncePress(useCallback(async () => {
     const trimmedFront = front.trim();
     const trimmedBack = back.trim();
     if (!trimmedFront || !trimmedBack) return;
-    onSubmit(trimmedFront, trimmedBack);
-  };
+
+    setSaving(true);
+    try {
+      const flashcard = await onSubmit(trimmedFront, trimmedBack);
+      const userId = user?.id;
+      if (!userId) return;
+
+      // Handle front image upload/delete
+      if (frontImageChanged) {
+        if (frontImageUri) {
+          const url = await uploadFlashcardImage(userId, flashcard.id, 'front', frontImageUri);
+          await db.updateFlashcard(flashcard.id, { front_image_url: url });
+        } else {
+          await deleteFlashcardImage(userId, flashcard.id, 'front');
+          await db.updateFlashcard(flashcard.id, { front_image_url: null });
+        }
+      }
+
+      // Handle back image upload/delete
+      if (backImageChanged) {
+        if (backImageUri) {
+          const url = await uploadFlashcardImage(userId, flashcard.id, 'back', backImageUri);
+          await db.updateFlashcard(flashcard.id, { back_image_url: url });
+        } else {
+          await deleteFlashcardImage(userId, flashcard.id, 'back');
+          await db.updateFlashcard(flashcard.id, { back_image_url: null });
+        }
+      }
+    } catch (err: any) {
+      alert('Error', err?.message ?? 'Failed to save flashcard');
+    } finally {
+      setSaving(false);
+    }
+  }, [front, back, frontImageUri, backImageUri, frontImageChanged, backImageChanged, onSubmit, user, alert]));
 
   const handleClose = () => {
     setFront('');
     setBack('');
+    setFrontImageUri(null);
+    setBackImageUri(null);
+    setFrontImageChanged(false);
+    setBackImageChanged(false);
     onClose();
+  };
+
+  const renderImageSection = (side: 'front' | 'back') => {
+    const uri = side === 'front' ? frontImageUri : backImageUri;
+
+    if (!uri) {
+      return (
+        <TouchableOpacity
+          style={styles.addImageRow}
+          activeOpacity={0.7}
+          onPress={() => handlePickImage(side)}
+        >
+          <Camera size={ms(18)} color={colors.secondaryText} />
+          <Text style={styles.addImageText}>Add Image</Text>
+        </TouchableOpacity>
+      );
+    }
+
+    return (
+      <View style={styles.imageContainer}>
+        <Image
+          source={{ uri }}
+          style={styles.imagePreview}
+          resizeMode="contain"
+        />
+        <TouchableOpacity
+          style={styles.imageRemoveBtn}
+          activeOpacity={0.7}
+          onPress={() => handleRemoveImage(side)}
+        >
+          <X size={ms(14)} color={colors.primaryText} weight="bold" />
+        </TouchableOpacity>
+      </View>
+    );
   };
 
   return (
     <BottomSheet visible={visible} onClose={handleClose}>
-      <KeyboardAvoidingView behavior="padding">
-        <ScrollView
+      <KeyboardAwareScrollView
           bounces={false}
           overScrollMode="never"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          bottomOffset={20}
         >
           {/* Title */}
           <Text style={styles.title}>
@@ -80,6 +217,7 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onClose
             autoFocus
           />
           <Text style={styles.charCount}>{front.length} / {MAX_CHARS}</Text>
+          {renderImageSection('front')}
 
           {/* Divider */}
           <View style={styles.divider} />
@@ -97,20 +235,24 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onClose
             textAlignVertical="top"
           />
           <Text style={styles.charCount}>{back.length} / {MAX_CHARS}</Text>
+          {renderImageSection('back')}
 
           {/* Save button */}
           <TouchableOpacity
-            style={[styles.submitButton, !canSubmit && styles.submitButtonDisabled]}
+            style={[styles.submitButton, (!canSubmit || saving) && styles.submitButtonDisabled]}
             onPress={handleSubmit}
             activeOpacity={0.8}
-            disabled={!canSubmit}
+            disabled={!canSubmit || saving}
           >
-            <Text style={styles.submitButtonText}>
-              {isEditing ? 'Save Changes' : 'Save Flashcard'}
-            </Text>
+            {saving ? (
+              <ActivityIndicator color={colors.accentText} size="small" />
+            ) : (
+              <Text style={styles.submitButtonText}>
+                {isEditing ? 'Save Changes' : 'Save Flashcard'}
+              </Text>
+            )}
           </TouchableOpacity>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </BottomSheet>
   );
 }
@@ -130,6 +272,8 @@ const createStyles = (colors: ThemeColors) =>
     input: {
       backgroundColor: colors.card2,
       borderRadius: BorderRadius.md,
+      borderWidth: 1,
+      borderColor: colors.track,
       padding: Spacing.md,
       ...Typography.body,
       color: colors.primaryText,
@@ -146,6 +290,37 @@ const createStyles = (colors: ThemeColors) =>
       height: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,
       marginVertical: Spacing.sm,
+    },
+    addImageRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.sm,
+      paddingVertical: Spacing.sm,
+    },
+    addImageText: {
+      ...Typography.bodySmall,
+      color: colors.secondaryText,
+    },
+    imageContainer: {
+      marginTop: Spacing.xs,
+      marginBottom: Spacing.sm,
+    },
+    imagePreview: {
+      width: '100%',
+      height: 100,
+      borderRadius: BorderRadius.md,
+      backgroundColor: colors.card2,
+    },
+    imageRemoveBtn: {
+      position: 'absolute',
+      top: Spacing.xs,
+      right: Spacing.xs,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.overlayDim,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     submitButton: {
       backgroundColor: colors.accent,

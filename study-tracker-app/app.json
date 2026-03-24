@@ -2,7 +2,7 @@
   "expo": {
     "name": "Recall",
     "slug": "recall",
-    "version": "1.0.0",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "studytrackerapp",
@@ -70,9 +70,9 @@
         "root": "./app"
       },
       "eas": {
-        "projectId": "af94242f-bc16-4a0f-b9a9-fd211c791876"
+        "projectId": "1886d581-33fe-46f6-8762-ab04c992a215"
       }
     },
-    "owner": "muazah2s-organization"
+    "owner": "recallhotline"
   }
 }

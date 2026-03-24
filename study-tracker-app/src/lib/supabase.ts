@@ -96,8 +96,6 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 });
 
 // Generate the correct redirect URL for the current environment
-// In Expo Go: exp://192.168.x.x:8081/--/reset-password
-// In standalone: studytrackerapp://reset-password
 export function getRedirectUrl(path: string = '') {
   return Linking.createURL(path);
 }
@@ -129,25 +127,11 @@ export function extractTokensFromUrl(url: string): { access_token: string; refre
   return null;
 }
 
-// Check if a URL is a password reset deep link
-export function isResetPasswordUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    const isAppScheme = parsed.protocol === 'studytrackerapp:';
-    const isRecovery = parsed.pathname.includes('reset-password') ||
-      parsed.searchParams.get('type') === 'recovery' ||
-      new URLSearchParams(parsed.hash.slice(1)).get('type') === 'recovery';
-    return isAppScheme && isRecovery;
-  } catch {
-    return false;
-  }
-}
-
-// Process a deep link URL — handles password reset token extraction
+// Process a deep link URL — handles token extraction for auth callbacks
 async function handleDeepLink(url: string) {
   if (__DEV__) {
     const sanitizedUrl = url.replace(/(access_token|refresh_token)=[^&#]*/g, '$1=[REDACTED]');
-    console.log('[DeepLink] Received:', sanitizedUrl);
+    console.log('[DeepLink] Received:', sanitizedUrl); // __DEV__ guarded
   }
 
   // Skip Google OAuth callbacks — handled by signInWithGoogle via WebBrowser
@@ -160,7 +144,7 @@ async function handleDeepLink(url: string) {
   }
 }
 
-// Initialize deep link handler for password reset
+// Initialize deep link handler
 // Handles both cold-start (app was closed) and warm-start (app was open)
 export function initDeepLinkListener() {
   // Cold start: check for URL that opened the app

@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Typography, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { Typography, FontFamily, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 import type { MatchTile as MatchTileType } from '@/src/lib/matchEngine';
 
@@ -13,7 +13,15 @@ interface MatchTileProps {
   onPress: () => void;
 }
 
-export function MatchTile({ tile, state, onPress }: MatchTileProps) {
+function dynamicFont(length: number) {
+  if (length <= 15) return { fontSize: ms(15, 0.3), lineHeight: ms(21, 0.3) };
+  if (length <= 30) return { fontSize: ms(13, 0.3), lineHeight: ms(18, 0.3) };
+  if (length <= 50) return { fontSize: ms(12, 0.3), lineHeight: ms(17, 0.3) };
+  if (length <= 80) return { fontSize: ms(11, 0.3), lineHeight: ms(15, 0.3) };
+  return { fontSize: ms(11, 0.3), lineHeight: ms(14, 0.3) };
+}
+
+export const MatchTile = React.memo(function MatchTile({ tile, state, onPress }: MatchTileProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -27,6 +35,8 @@ export function MatchTile({ tile, state, onPress }: MatchTileProps) {
     isMatched && styles.matched,
   ];
 
+  const font = dynamicFont(tile.text.length);
+
   return (
     <TouchableOpacity
       style={tileStyle}
@@ -34,27 +44,28 @@ export function MatchTile({ tile, state, onPress }: MatchTileProps) {
       activeOpacity={0.7}
       disabled={isMatched}
     >
-      <Text style={styles.text} numberOfLines={3} ellipsizeMode="tail">
+      <Text style={[styles.text, font]} numberOfLines={7}>
         {tile.text}
       </Text>
     </TouchableOpacity>
   );
-}
+});
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     tile: {
       flex: 1,
       backgroundColor: colors.card,
-      borderRadius: BorderRadius.lg,
+      borderRadius: BorderRadius.md,
       alignItems: 'center',
       justifyContent: 'center',
-      padding: ms(8),
+      paddingHorizontal: ms(8),
+      paddingVertical: ms(6),
       borderWidth: 2,
       borderColor: 'transparent',
     },
     text: {
-      ...Typography.body,
+      fontFamily: FontFamily.medium,
       color: colors.primaryText,
       textAlign: 'center',
     },

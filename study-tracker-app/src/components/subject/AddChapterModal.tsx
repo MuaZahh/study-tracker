@@ -4,14 +4,14 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
   StyleSheet,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
 import { sh } from '@/src/constants/responsive';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { Chapter } from '@/src/types/database';
 
 interface AddChapterModalProps {
@@ -33,11 +33,11 @@ export function AddChapterModal({ visible, editingChapter, onSubmit, onClose }: 
     }
   }, [visible, editingChapter]);
 
-  const handleSubmit = () => {
+  const handleSubmit = useDebouncePress(() => {
     const trimmed = name.trim();
     if (!trimmed) return;
     onSubmit(trimmed);
-  };
+  });
 
   const handleClose = () => {
     setName('');
@@ -46,7 +46,13 @@ export function AddChapterModal({ visible, editingChapter, onSubmit, onClose }: 
 
   return (
     <BottomSheet visible={visible} onClose={handleClose}>
-      <KeyboardAvoidingView behavior="padding">
+      <KeyboardAwareScrollView
+        bounces={false}
+        overScrollMode="never"
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        bottomOffset={20}
+      >
         <Text style={styles.title}>
           {isEditing ? 'Edit Chapter' : 'Add Chapter'}
         </Text>
@@ -74,7 +80,7 @@ export function AddChapterModal({ visible, editingChapter, onSubmit, onClose }: 
             {isEditing ? 'Save' : 'Add Chapter'}
           </Text>
         </TouchableOpacity>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
     </BottomSheet>
   );
 }

@@ -1,0 +1,15 @@
+# Not needed in builds
+.vscode/
+.claude/
+.superpowers/
+.git/
+
+# Test data
+test-data*.json
+sample-*.csv
+
+# Documentation
+docs/
+
+# E2E tests
+e2e/

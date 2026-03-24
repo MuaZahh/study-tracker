@@ -1,6 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, LayoutChangeEvent } from 'react-native';
-import { CaretDown, CaretUp } from 'phosphor-react-native';
+import React, { useMemo } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
@@ -25,6 +24,13 @@ function getScoreColor(score: number, colors: ThemeColors): string {
   return colors.red;
 }
 
+function getScoreLabel(score: number): string {
+  if (score >= SCORE_THRESHOLD_HIGH) return 'EXCELLENT';
+  if (score >= 60) return 'SOLID';
+  if (score >= SCORE_THRESHOLD_MID) return 'FAIR';
+  return 'REVIEW';
+}
+
 export const PastPaperItem = React.memo(function PastPaperItem({ paper, onEdit, onDelete, onAddNote, onViewNotes }: PastPaperItemProps) {
   const { colors } = useTheme();
   const { alert } = useAlert();
@@ -37,37 +43,6 @@ export const PastPaperItem = React.memo(function PastPaperItem({ paper, onEdit, 
   const notes = paper.notes ?? [];
   const chapters = paper.difficultChapters;
 
-  // Expandable difficult chapters — compare hidden full-height vs clamped height
-  const [chaptersExpanded, setChaptersExpanded] = useState(false);
-  const [chaptersTruncated, setChaptersTruncated] = useState(false);
-  const fullHeight = React.useRef(0);
-  const clampedHeight = React.useRef(0);
-  const truncationLocked = React.useRef(false);
-
-  const checkTruncation = () => {
-    // Once we know it's truncated, lock it — expanding changes the clamped
-    // height to match full height, but the text is still truncatable.
-    if (truncationLocked.current) return;
-    if (fullHeight.current > 0 && clampedHeight.current > 0) {
-      const isTruncated = fullHeight.current > clampedHeight.current + 2;
-      if (isTruncated) truncationLocked.current = true;
-      setChaptersTruncated(isTruncated);
-    }
-  };
-
-  const onFullLayout = (e: LayoutChangeEvent) => {
-    fullHeight.current = e.nativeEvent.layout.height;
-    checkTruncation();
-  };
-
-  const onClampedLayout = (e: LayoutChangeEvent) => {
-    // Only measure clamped height when not expanded
-    if (!chaptersExpanded) {
-      clampedHeight.current = e.nativeEvent.layout.height;
-      checkTruncation();
-    }
-  };
-
   const showManageSheet = () => {
     alert('Manage Past Paper', undefined, [
       { text: 'Edit Past Paper', icon: PencilSimple, onPress: () => onEdit(paper) },
@@ -79,7 +54,7 @@ export const PastPaperItem = React.memo(function PastPaperItem({ paper, onEdit, 
   const confirmDelete = () => {
     alert(
       'Delete Past Paper',
-      `Delete ${header}?`,
+      `This will permanently delete Paper ${paper.paperNumber} (${sessionLabel} ${paper.year}) including all notes and linked chapters. This action cannot be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Delete', style: 'destructive', onPress: () => onDelete(paper.id) },
@@ -97,67 +72,47 @@ export const PastPaperItem = React.memo(function PastPaperItem({ paper, onEdit, 
       {/* Zone 1: Context overline — session + year */}
       <Text style={styles.overline}>{sessionLabel} {paper.year}</Text>
 
-      {/* Zone 2: Title + hero score */}
+      {/* Zone 2: Title + hero score with label */}
       <View style={styles.heroRow}>
         <Text style={styles.title}>Paper {paper.paperNumber}</Text>
-        <Text style={[styles.score, { color: scoreColor }]}>{paper.score}%</Text>
+        <View style={styles.scoreCol}>
+          <Text style={[styles.score, { color: scoreColor }]}>{paper.score}%</Text>
+          <Text style={[styles.scoreLabel, { color: scoreColor }]}>{getScoreLabel(paper.score)}</Text>
+        </View>
       </View>
 
-      {/* Zone 3: Difficult chapters (if any) — tap to expand if truncated */}
+      {/* Zone 3: Difficult chapters as outline chips */}
       {chapters.length > 0 && (
-        <TouchableOpacity
-          style={styles.chaptersSection}
-          activeOpacity={chaptersTruncated ? 0.6 : 1}
-          onPress={chaptersTruncated ? () => setChaptersExpanded((prev) => !prev) : undefined}
-          disabled={!chaptersTruncated}
-        >
-          <View style={styles.chaptersHeaderRow}>
-            <Text style={styles.chaptersLabel}>Difficult</Text>
-            {chaptersTruncated && (
-              chaptersExpanded
-                ? <CaretUp size={12} color={colors.gray} />
-                : <CaretDown size={12} color={colors.gray} />
-            )}
-          </View>
-          {/* Hidden full-height text for measurement */}
-          <Text
-            style={[styles.chaptersText, styles.hiddenMeasure]}
-            onLayout={onFullLayout}
-          >
-            {chapters.map((ch) => ch.name).join('  ·  ')}
-          </Text>
-          {/* Visible clamped text */}
-          <Text
-            style={styles.chaptersText}
-            numberOfLines={chaptersExpanded ? undefined : 2}
-            ellipsizeMode="tail"
-            onLayout={onClampedLayout}
-          >
-            {chapters.map((ch) => ch.name).join('  ·  ')}
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.chipsRow}>
+          {chapters.map((ch) => (
+            <View key={ch.id} style={styles.chip}>
+              <Text style={styles.chipText} numberOfLines={1}>{ch.name}</Text>
+            </View>
+          ))}
+        </View>
       )}
 
       {/* Zone 4: Action footer — notes */}
       <View style={styles.actionRow}>
-        {notes.length > 0 && (
+        {notes.length > 0 ? (
           <TouchableOpacity
             onPress={() => onViewNotes?.(paper)}
             activeOpacity={0.6}
             style={styles.actionButton}
           >
             <FileText size={15} color={colors.accent} />
-            <Text style={styles.actionLabel}>Notes</Text>
+            <Text style={styles.actionLabel}>{notes.length} Note{notes.length !== 1 ? 's' : ''}</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            onPress={() => onAddNote?.(paper)}
+            activeOpacity={0.6}
+            style={styles.actionButton}
+          >
+            <PlusCircle size={15} color={colors.gray} />
+            <Text style={styles.actionLabelDim}>Add Note</Text>
           </TouchableOpacity>
         )}
-        <TouchableOpacity
-          onPress={() => onAddNote?.(paper)}
-          activeOpacity={0.6}
-          style={styles.actionButton}
-        >
-          <PlusCircle size={15} color={colors.gray} />
-          <Text style={styles.actionLabelDim}>Add Note</Text>
-        </TouchableOpacity>
       </View>
     </TouchableOpacity>
   );
@@ -177,8 +132,8 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     card: {
       backgroundColor: colors.card,
-      borderRadius: BorderRadius.lg,
-      padding: Spacing.md,
+      borderRadius: BorderRadius.xl,
+      padding: Spacing.lg,
       marginBottom: sh(10),
     },
 
@@ -200,50 +155,50 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.h3,
       color: colors.primaryText,
     },
+    scoreCol: {
+      alignItems: 'flex-end',
+    },
     score: {
       ...Typography.h2,
     },
+    scoreLabel: {
+      fontSize: ms(9, 0.3),
+      fontFamily: FontFamily.bold,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+      marginTop: sh(2),
+    },
 
-    // Zone 3: Chapters
-    chaptersSection: {
-      marginBottom: Spacing.smd,
-      flexShrink: 1,
-    },
-    chaptersHeaderRow: {
+    // Zone 3: Chapter chips
+    chipsRow: {
       flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: 4,
+      flexWrap: 'wrap',
+      gap: Spacing.sm,
+      marginBottom: Spacing.smd,
     },
-    chaptersLabel: {
-      ...Typography.overline,
-      color: colors.red,
+    chip: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: BorderRadius.full,
+      paddingVertical: sh(4),
+      paddingHorizontal: ms(12),
     },
-    chaptersText: {
-      ...Typography.body,
+    chipText: {
+      ...Typography.captionSmall,
       color: colors.secondaryText,
-      lineHeight: ms(20, 0.3),
-    },
-    hiddenMeasure: {
-      position: 'absolute',
-      opacity: 0,
-      left: 0,
-      right: 0,
     },
 
     // Zone 4: Actions
     actionRow: {
       flexDirection: 'row',
       gap: Spacing.lg,
-      paddingTop: Spacing.smd,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
+      marginTop: Spacing.md,
     },
     actionButton: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      paddingVertical: Spacing.xs,
+      paddingVertical: Spacing.sm,
     },
     actionLabel: {
       ...Typography.captionSmall,

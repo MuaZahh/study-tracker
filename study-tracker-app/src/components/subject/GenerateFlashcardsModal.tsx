@@ -7,7 +7,7 @@ import {
   ScrollView,
   StyleSheet,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -34,6 +34,7 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -76,7 +77,7 @@ export function GenerateFlashcardsModal({
 }: GenerateFlashcardsModalProps) {
   const { colors } = useTheme();
   const router = useRouter();
-  const { aiCredits, freeGenerationsRemaining, refreshCredits } = useSubscription();
+  const { isPro, totalCredits, canGenerate: hasCredits, refreshCredits } = useSubscription();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // ── State ────────────────────────────────────────────────────────────────
@@ -103,10 +104,18 @@ export function GenerateFlashcardsModal({
 
   // ── Derived ──────────────────────────────────────────────────────────────
   const hasContent = inputTab === 'text' ? textContent.trim().length > 0 : pdfFile !== null;
-  const totalAvailable = freeGenerationsRemaining + aiCredits;
-  const canGenerate = hasContent && totalAvailable > 0;
+  const canGenerate = hasContent && (isPro || hasCredits);
   const selectedCount = cards.filter((c) => c.selected).length;
   const allSelected = cards.length > 0 && cards.every((c) => c.selected);
+
+  // Expected/informational errors (credit limits, content issues) use a softer colour;
+  // unexpected failures (network, service errors) use red.
+  const isInfoError = (msg: string) =>
+    msg.includes("free generations") ||
+    msg.includes("generation limit") ||
+    msg.includes("Please provide more content") ||
+    msg.includes("couldn't generate flashcards") ||
+    msg.includes("internet connection");
 
   // ── Handlers ─────────────────────────────────────────────────────────────
 
@@ -123,7 +132,7 @@ export function GenerateFlashcardsModal({
     }
   }, []);
 
-  const handleGenerate = useCallback(async () => {
+  const handleGenerate = useDebouncePress(useCallback(async () => {
     if (__DEV__) console.log('[AI Generate] Starting generation...', { type: inputTab, subjectName, chapterName, textLength: textContent.length, hasPdf: !!pdfFile });
     setErrorMessage(null);
     setModalState('generating');
@@ -151,18 +160,13 @@ export function GenerateFlashcardsModal({
       await refreshCredits();
       setModalState('review');
     } catch (err: unknown) {
+      // aiService.ts already maps all errors to user-friendly messages
       const msg = err instanceof Error ? err.message : 'AI generation failed. Please try again.';
-      const isOutOfCredits =
-        typeof msg === 'string' && msg.includes('No free generations or credits');
       if (__DEV__) console.warn('[AI Generate]', msg);
-      setErrorMessage(
-        isOutOfCredits
-          ? 'Out of credits. Buy more to continue generating.'
-          : msg,
-      );
+      setErrorMessage(msg);
       setModalState('idle');
     }
-  }, [inputTab, textContent, pdfFile, subjectName, chapterName, refreshCredits]);
+  }, [inputTab, textContent, pdfFile, subjectName, chapterName, refreshCredits]));
 
   const handleToggleCard = useCallback((index: number) => {
     setCards((prev) =>
@@ -193,7 +197,7 @@ export function GenerateFlashcardsModal({
     setCards((prev) => prev.map((c) => ({ ...c, selected: newValue })));
   }, [allSelected]);
 
-  const handleSave = useCallback(async () => {
+  const handleSave = useDebouncePress(useCallback(async () => {
     const selected = cards.filter((c) => c.selected);
     if (selected.length === 0) return;
 
@@ -219,7 +223,7 @@ export function GenerateFlashcardsModal({
     } finally {
       setSaving(false);
     }
-  }, [cards, chapterId, subjectId, onComplete]);
+  }, [cards, chapterId, subjectId, onComplete]));
 
   const handleClose = useCallback(() => {
     if (modalState === 'generating' || modalState === 'review') return;
@@ -239,14 +243,14 @@ export function GenerateFlashcardsModal({
   }, [onClose, router]);
 
   const limitText = useMemo(() => {
-    if (freeGenerationsRemaining > 0) {
-      return `${freeGenerationsRemaining} free generation${freeGenerationsRemaining !== 1 ? 's' : ''} remaining`;
+    if (isPro) {
+      return 'Recall+ -- Unlimited generations';
     }
-    if (aiCredits > 0) {
-      return `${aiCredits} credit${aiCredits !== 1 ? 's' : ''} remaining`;
+    if (totalCredits > 0) {
+      return `1 credit \u00B7 ${totalCredits} remaining`;
     }
-    return 'No generations remaining';
-  }, [freeGenerationsRemaining, aiCredits]);
+    return 'No credits remaining';
+  }, [isPro, totalCredits]);
 
   const renderIdleState = () => (
     <>
@@ -278,7 +282,7 @@ export function GenerateFlashcardsModal({
           <TextInput
             style={styles.textInput}
             placeholder="Paste your notes, lecture text, or textbook content..."
-            placeholderTextColor={colors.secondaryText}
+            placeholderTextColor={colors.grayDark}
             value={textContent}
             onChangeText={setTextContent}
             multiline
@@ -299,27 +303,36 @@ export function GenerateFlashcardsModal({
         </TouchableOpacity>
       )}
 
-      {/* Generate / Buy Credits button */}
-      {totalAvailable > 0 ? (
+      {/* Generate / Get Recall+ button */}
+      {(isPro || hasCredits) ? (
         <TouchableOpacity
           style={[styles.generateButton, !canGenerate && styles.buttonDisabled]}
           onPress={handleGenerate}
           disabled={!canGenerate}
           activeOpacity={0.8}
         >
-          <Sparkle size={ms(18)} color="#FFFFFF" weight="fill" />
+          <Sparkle size={ms(18)} color={colors.primaryText} weight="fill" />
           <Text style={styles.generateButtonText}>
             Generate
           </Text>
         </TouchableOpacity>
       ) : (
-        <TouchableOpacity
-          style={styles.generateButton}
-          onPress={handleBuyCredits}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.generateButtonText}>Buy Credits</Text>
-        </TouchableOpacity>
+        <>
+          <TouchableOpacity
+            style={[styles.generateButton, styles.buttonDisabled]}
+            disabled
+            activeOpacity={0.8}
+          >
+            <Text style={styles.generateButtonText}>No credits remaining</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.generateButton, { backgroundColor: colors.purple, marginTop: Spacing.sm }]}
+            onPress={handleBuyCredits}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.generateButtonText}>Get Recall+</Text>
+          </TouchableOpacity>
+        </>
       )}
 
       <Text style={styles.limitText}>{limitText}</Text>
@@ -351,6 +364,7 @@ export function GenerateFlashcardsModal({
         style={styles.reviewScroll}
         showsVerticalScrollIndicator={false}
         bounces={false}
+        overScrollMode="never"
       >
         {cards.map((card, index) => (
           <ReviewCardRow
@@ -384,12 +398,12 @@ export function GenerateFlashcardsModal({
 
   return (
     <BottomSheet visible={visible} onClose={handleClose} dismissable={modalState === 'idle'}>
-      <KeyboardAvoidingView behavior="padding" style={styles.kavContainer}>
-        <ScrollView
+      <KeyboardAwareScrollView
+          style={styles.kavContainer}
           bounces={false}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          nestedScrollEnabled
+          bottomOffset={20}
         >
           {/* Title */}
           <Text style={styles.title}>Generate with AI</Text>
@@ -397,8 +411,15 @@ export function GenerateFlashcardsModal({
           {/* Error message */}
           {errorMessage && (
             <View style={styles.errorContainer}>
-              <Text style={styles.errorText}>{errorMessage}</Text>
-              {modalState === 'idle' && (
+              <Text
+                style={[
+                  styles.errorText,
+                  isInfoError(errorMessage) && styles.infoText,
+                ]}
+              >
+                {errorMessage}
+              </Text>
+              {modalState === 'idle' && !isInfoError(errorMessage) && (
                 <TouchableOpacity onPress={handleRetry}>
                   <Text style={styles.retryText}>Try Again</Text>
                 </TouchableOpacity>
@@ -410,8 +431,7 @@ export function GenerateFlashcardsModal({
           {modalState === 'idle' && renderIdleState()}
           {modalState === 'generating' && renderGeneratingState()}
           {modalState === 'review' && renderReviewState()}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </BottomSheet>
   );
 }
@@ -463,6 +483,7 @@ const ReviewCardRow = React.memo(function ReviewCardRow({
   onEditFront: (i: number, v: string) => void;
   onEditBack: (i: number, v: string) => void;
 }) {
+  const { colors } = useTheme();
   return (
     <Animated.View
       entering={FadeIn.delay(index * STAGGER_DELAY).duration(300).easing(EASE_OUT)}
@@ -472,7 +493,7 @@ const ReviewCardRow = React.memo(function ReviewCardRow({
       <View style={styles.reviewCardHeader}>
         <TouchableOpacity
           onPress={() => onToggle(index)}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}
           style={styles.checkboxHit}
         >
           <View style={[styles.checkbox, card.selected && styles.checkboxChecked]}>
@@ -480,7 +501,7 @@ const ReviewCardRow = React.memo(function ReviewCardRow({
               <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
                 <Path
                   d="M2 6L5 9L10 3"
-                  stroke="#fff"
+                  stroke={colors.primaryText}
                   strokeWidth={2}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -569,7 +590,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
     },
     tabPillTextActive: {
-      color: '#FFFFFF',
+      color: colors.primaryText,
     },
 
     // ── Text input ─────────────────────────────────────────────────────────
@@ -581,6 +602,8 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
       backgroundColor: colors.card2,
       borderRadius: BorderRadius.md,
+      borderWidth: 1,
+      borderColor: colors.track,
       padding: Spacing.md,
       minHeight: sh(140),
       maxHeight: sh(200),
@@ -599,6 +622,8 @@ const createStyles = (colors: ThemeColors) =>
       gap: sw(10),
       backgroundColor: colors.card2,
       borderRadius: BorderRadius.md,
+      borderWidth: 1,
+      borderColor: colors.track,
       padding: Spacing.md,
       marginBottom: Spacing.md,
     },
@@ -616,7 +641,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: sw(6),
       backgroundColor: colors.purple,
       borderRadius: BorderRadius.md,
-      paddingVertical: sh(12),
+      paddingVertical: sh(14),
       marginTop: Spacing.sm,
     },
     generateButtonText: {
@@ -711,19 +736,23 @@ const createStyles = (colors: ThemeColors) =>
     editInput: {
       ...Typography.bodySmall,
       color: colors.primaryText,
-      backgroundColor: colors.card,
-      borderRadius: BorderRadius.sm,
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.md,
       padding: Spacing.sm,
       minHeight: sh(48),
     },
 
-    // ── Error ──────────────────────────────────────────────────────────────
+    // ── Error / Info ───────────────────────────────────────────────────────
     errorContainer: {
       marginBottom: Spacing.md,
     },
     errorText: {
       ...Typography.bodySmall,
       color: colors.red,
+    },
+    // Informational messages (credit limits, content too short) use a softer tone
+    infoText: {
+      color: colors.orange,
     },
     retryText: {
       ...Typography.caption,

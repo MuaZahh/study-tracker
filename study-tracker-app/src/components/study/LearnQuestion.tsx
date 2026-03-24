@@ -1,5 +1,5 @@
 // src/components/study/LearnQuestion.tsx
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
@@ -12,14 +12,14 @@ interface LearnQuestionProps {
   onAnswer: (correct: boolean) => void;
 }
 
-export function LearnQuestion({ question, isRetry, onAnswer }: LearnQuestionProps) {
+export const LearnQuestion = React.memo(function LearnQuestion({ question, isRetry, onAnswer }: LearnQuestionProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [answered, setAnswered] = useState(false);
 
-  const handleOptionPress = (option: string) => {
+  const handleOptionPress = useCallback((option: string) => {
     if (answered) return;
 
     setSelectedOption(option);
@@ -29,13 +29,13 @@ export function LearnQuestion({ question, isRetry, onAnswer }: LearnQuestionProp
     if (correct) {
       setTimeout(() => onAnswer(true), CORRECT_DELAY_MS);
     }
-  };
+  }, [answered, question.correctAnswer, onAnswer]);
 
-  const handleIncorrectContinue = () => {
+  const handleIncorrectContinue = useCallback(() => {
     if (answered && selectedOption !== question.correctAnswer) {
       onAnswer(false);
     }
-  };
+  }, [answered, selectedOption, question.correctAnswer, onAnswer]);
 
   const isCorrectAnswered = answered && selectedOption === question.correctAnswer;
   const isIncorrectAnswered = answered && selectedOption !== question.correctAnswer;
@@ -119,7 +119,7 @@ export function LearnQuestion({ question, isRetry, onAnswer }: LearnQuestionProp
       )}
     </TouchableOpacity>
   );
-}
+});
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({

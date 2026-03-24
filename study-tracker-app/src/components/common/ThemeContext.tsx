@@ -1,32 +1,93 @@
-import React, { createContext, useContext, useEffect } from 'react';
-import { Appearance } from 'react-native';
-import { DarkColors, ThemeColors, ThemeMode } from '@/src/constants/theme';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Appearance, useColorScheme } from 'react-native';
+import {
+  DarkColors,
+  LightColors,
+  DarkShadows,
+  LightShadows,
+  ThemeColors,
+  ThemeMode,
+  ThemeShadows,
+} from '@/src/constants/theme';
+import { SecureStorage } from '@/src/lib/secureStorage';
+
+const THEME_STORAGE_KEY = 'theme_mode';
 
 interface ThemeContextType {
   theme: ThemeMode;
   setTheme: (mode: ThemeMode) => void;
   colors: ThemeColors;
+  shadows: ThemeShadows;
   isDark: boolean;
   themeReady: boolean;
 }
 
-const themeValue: ThemeContextType = {
+const defaultValue: ThemeContextType = {
   theme: 'dark',
-  setTheme: () => { },
+  setTheme: () => {},
   colors: DarkColors,
+  shadows: DarkShadows,
   isDark: true,
-  themeReady: true,
+  themeReady: false,
 };
 
-const ThemeContext = createContext<ThemeContextType>(themeValue);
+const ThemeContext = createContext<ThemeContextType>(defaultValue);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const [mode, setMode] = useState<ThemeMode>('dark');
+  const [themeReady, setThemeReady] = useState(false);
+  const systemScheme = useColorScheme();
+
+  // Load persisted theme on mount
   useEffect(() => {
-    Appearance.setColorScheme('dark');
+    let mounted = true;
+    SecureStorage.getItem(THEME_STORAGE_KEY).then((stored) => {
+      if (!mounted) return;
+      if (stored === 'light' || stored === 'dark' || stored === 'system') {
+        setMode(stored);
+      }
+      setThemeReady(true);
+    });
+    return () => { mounted = false; };
   }, []);
 
+  const setTheme = useCallback((newMode: ThemeMode) => {
+    setMode(newMode);
+    // Persist asynchronously — don't block the UI
+    SecureStorage.setItem(THEME_STORAGE_KEY, newMode).catch(() => {});
+  }, []);
+
+  // Resolve effective dark/light based on mode + system preference
+  const isDark = useMemo(() => {
+    if (mode === 'system') {
+      return systemScheme !== 'light';
+    }
+    return mode === 'dark';
+  }, [mode, systemScheme]);
+
+  // Keep RN Appearance in sync so native elements (keyboard, status bar defaults) match
+  // Use ref to prevent feedback loop: setColorScheme triggers useColorScheme re-render
+  const lastSetScheme = useRef<'dark' | 'light' | null>(null);
+  useEffect(() => {
+    if (!themeReady) return;
+    const scheme = isDark ? 'dark' : 'light';
+    if (lastSetScheme.current !== scheme) {
+      lastSetScheme.current = scheme;
+      Appearance.setColorScheme(scheme);
+    }
+  }, [isDark, themeReady]);
+
+  const value = useMemo<ThemeContextType>(() => ({
+    theme: mode,
+    setTheme,
+    colors: isDark ? DarkColors : LightColors,
+    shadows: isDark ? DarkShadows : LightShadows,
+    isDark,
+    themeReady,
+  }), [mode, setTheme, isDark, themeReady]);
+
   return (
-    <ThemeContext.Provider value={themeValue}>
+    <ThemeContext.Provider value={value}>
       {children}
     </ThemeContext.Provider>
   );

@@ -8,10 +8,12 @@ import {
 } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import { UploadSimple } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
-import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
-import { sh } from '@/src/constants/responsive';
+import { Typography, FontFamily, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
+import { sh, sw, ms } from '@/src/constants/responsive';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { parseFlashcardCsv, ParseResult } from '@/src/lib/flashcardCsvImport';
 import { createFlashcardsBulk } from '@/src/services/supabaseService';
 
@@ -106,7 +108,7 @@ export function ImportFlashcardsModal({
     if (visible) setState({ kind: 'idle' });
   }, [visible]);
 
-  const handleImport = async () => {
+  const handleImport = useDebouncePress(async () => {
     if (state.kind !== 'preview') return;
     const { result } = state;
 
@@ -125,7 +127,7 @@ export function ImportFlashcardsModal({
       if (__DEV__) console.warn('[ImportFlashcards] bulk insert failed:', err);
       setState({ kind: 'error', message: 'Import failed. Some cards may have been imported — check before retrying.' });
     }
-  };
+  });
 
   const renderContent = () => {
     switch (state.kind) {
@@ -133,7 +135,27 @@ export function ImportFlashcardsModal({
         return (
           <>
             <Text style={styles.title}>Import Flashcards</Text>
-            <Text style={styles.statusText}>Select a CSV or text file with front and back columns.</Text>
+
+            <View style={styles.iconContainer}>
+              <UploadSimple size={ms(32)} color={colors.secondaryText} weight="regular" />
+            </View>
+
+            <Text style={styles.descriptionText}>
+              Import flashcards from a CSV or text file. Each row should have a front and back column, separated by a comma or tab.
+            </Text>
+
+            <View style={styles.formatBadgeRow}>
+              <View style={styles.formatBadge}>
+                <Text style={styles.formatBadgeText}>.csv</Text>
+              </View>
+              <View style={styles.formatBadge}>
+                <Text style={styles.formatBadgeText}>.txt</Text>
+              </View>
+              <View style={styles.formatBadge}>
+                <Text style={styles.formatBadgeText}>.tsv</Text>
+              </View>
+            </View>
+
             <TouchableOpacity style={styles.submitButton} onPress={pickAndParse} activeOpacity={0.8}>
               <Text style={styles.submitButtonText}>Select File</Text>
             </TouchableOpacity>
@@ -218,6 +240,41 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
       marginBottom: Spacing.md,
     },
+    iconContainer: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: ms(56),
+      height: ms(56),
+      borderRadius: BorderRadius.md,
+      backgroundColor: colors.card2,
+      alignSelf: 'center',
+      marginBottom: Spacing.md,
+    },
+    descriptionText: {
+      ...Typography.bodySmall,
+      color: colors.secondaryText,
+      textAlign: 'center',
+      marginBottom: Spacing.md,
+      lineHeight: ms(20, 0.3),
+    },
+    formatBadgeRow: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: sw(8),
+      marginBottom: Spacing.lg,
+    },
+    formatBadge: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: BorderRadius.sm,
+      paddingHorizontal: sw(10),
+      paddingVertical: sh(4),
+    },
+    formatBadgeText: {
+      ...Typography.captionSmall,
+      fontFamily: FontFamily.semiBold,
+      color: colors.secondaryText,
+    },
     centered: {
       alignItems: 'center',
       paddingVertical: Spacing.xl,
@@ -250,10 +307,10 @@ const createStyles = (colors: ThemeColors) =>
     },
     submitButton: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.full,
       paddingVertical: sh(14),
       alignItems: 'center',
-      marginBottom: Spacing.sm,
+      marginTop: Spacing.sm,
     },
     submitButtonDisabled: {
       opacity: 0.4,

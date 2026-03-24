@@ -8,14 +8,16 @@ import { CaretRight, CalendarBlank, CheckCircle, Cards, PencilSimple, Trash } fr
 import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { sh, ms } from '@/src/constants/responsive';
 import { Chapter } from '@/src/types/database';
-import { upsertChapterConfidence } from '@/src/services/supabaseService';
+import { upsertChapterConfidence, deleteChapterConfidence } from '@/src/services/supabaseService';
 
 interface ChapterItemProps {
   chapter: Chapter;
+  subjectAccentColor?: string;
   isLogged: boolean;
   isLoggedToday: boolean;
   lastLoggedDate: string | null;
   flashcardCount: number;
+  flashcardMastered: number;
   confidence: number | null;
   onToggle: (id: string) => void;
   onQuickLog: (chapterId: string, chapterName: string) => void;
@@ -29,8 +31,15 @@ function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 }
 
+function getConfidenceBadge(confidence: number | null, colors: ThemeColors): { label: string; color: string } | null {
+  if (confidence === null) return null;
+  if (confidence >= 4) return { label: 'HIGH CONFIDENCE', color: colors.green };
+  if (confidence === 3) return { label: 'MEDIUM CONFIDENCE', color: colors.orange };
+  return { label: 'REVIEW NEEDED', color: colors.red };
+}
+
 export const ChapterItem = React.memo(function ChapterItem({
-  chapter, isLogged, isLoggedToday, lastLoggedDate, flashcardCount, confidence: initialConfidence, onToggle, onQuickLog, onLog, onFlashcards, onEdit, onDelete,
+  chapter, subjectAccentColor, isLogged, isLoggedToday, lastLoggedDate, flashcardCount, flashcardMastered, confidence: initialConfidence, onToggle, onQuickLog, onLog, onFlashcards, onEdit, onDelete,
 }: ChapterItemProps) {
   const { colors } = useTheme();
   const { alert } = useAlert();
@@ -52,13 +61,20 @@ export const ChapterItem = React.memo(function ChapterItem({
     onToggle(chapter.id);
     if (becomingComplete) {
       setConfidencePromptVisible(true);
+    } else {
+      // Unticking — delete confidence rating
+      setConfidence(null);
+      deleteChapterConfidence(chapter.id).catch((err) => {
+        if (__DEV__) console.warn('[ChapterItem] confidence delete failed:', err);
+      });
     }
   }, [chapter.id, chapter.topicals_completed, onToggle]);
 
   const handleConfidenceTap = useCallback((rating: number) => {
     setConfidence(rating);
     setConfidencePromptVisible(false);
-    upsertChapterConfidence(chapter.id, rating).catch(() => {
+    upsertChapterConfidence(chapter.id, rating).catch((err) => {
+      if (__DEV__) console.warn('[ChapterItem] confidence upsert failed:', err);
       setConfidence(null);
     });
   }, [chapter.id]);
@@ -67,7 +83,7 @@ export const ChapterItem = React.memo(function ChapterItem({
     closeModal();
     alert(
       'Delete Chapter',
-      `Are you sure you want to delete "${chapter.name}"? This will also delete ${flashcardCount} flashcard${flashcardCount !== 1 ? 's' : ''}.`,
+      `This will permanently delete "${chapter.name}" and all its flashcards. This action cannot be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Delete', style: 'destructive', onPress: () => onDelete(chapter.id) },
@@ -79,11 +95,15 @@ export const ChapterItem = React.memo(function ChapterItem({
     ? 'No flashcards'
     : `${flashcardCount} flashcard${flashcardCount !== 1 ? 's' : ''}`;
 
+  const chapterIndex = chapter.sort_order + 1;
+  const badge = getConfidenceBadge(confidence, colors);
+  const masteryPct = flashcardCount > 0 ? Math.round((flashcardMastered / flashcardCount) * 100) : 0;
+
   return (
     <>
-      {/* Compact row */}
+      {/* Chapter card */}
       <TouchableOpacity
-        style={styles.row}
+        style={styles.card}
         activeOpacity={0.7}
         onPress={openModal}
         onLongPress={() => {
@@ -95,21 +115,46 @@ export const ChapterItem = React.memo(function ChapterItem({
         }}
         delayLongPress={400}
       >
-        <TouchableOpacity
-          onPress={handleCheckboxToggle}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          style={styles.checkboxHit}
-        >
-          <View style={[styles.checkbox, chapter.topicals_completed && styles.checkboxChecked]}>
-            {chapter.topicals_completed && (
-              <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
-                <Path d="M2 6L5 9L10 3" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-              </Svg>
-            )}
-          </View>
-        </TouchableOpacity>
-        <Text style={styles.name} numberOfLines={2}>{chapter.name}</Text>
-        <CaretRight size={16} color={colors.grayDark} />
+        {/* Top row: checkbox + chapter name + badge */}
+        <View style={styles.topRow}>
+          <TouchableOpacity
+            onPress={handleCheckboxToggle}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel={chapter.topicals_completed ? 'Mark chapter incomplete' : 'Mark chapter complete'}
+            accessibilityRole="checkbox"
+          >
+            <View style={[styles.checkbox, chapter.topicals_completed && styles.checkboxChecked]}>
+              {chapter.topicals_completed && (
+                <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
+                  <Path d="M2 6L5 9L10 3" stroke={colors.offWhite} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                </Svg>
+              )}
+            </View>
+          </TouchableOpacity>
+          <Text style={styles.name} numberOfLines={1}>{chapter.name}</Text>
+          {badge && (
+            <View style={[styles.badge, { borderColor: badge.color + '60' }]}>
+              <Text style={[styles.badgeText, { color: badge.color }]} numberOfLines={1}>{badge.label}</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Progress bar — flashcard mastery or empty hint */}
+        <View style={styles.progressSection}>
+          {flashcardCount > 0 ? (
+            <>
+              <View style={styles.progressTrack}>
+                <View style={[styles.progressFill, { width: `${masteryPct}%`, backgroundColor: masteryPct >= 80 ? colors.green : masteryPct >= 50 ? colors.orange : colors.red }]} />
+              </View>
+              <Text style={styles.progressPct}>{masteryPct}%</Text>
+            </>
+          ) : (
+            <>
+              <View style={styles.progressTrack} />
+              <Text style={styles.progressPct}>No cards</Text>
+            </>
+          )}
+        </View>
       </TouchableOpacity>
 
       {/* Confidence prompt — shown after marking chapter complete */}
@@ -146,12 +191,14 @@ export const ChapterItem = React.memo(function ChapterItem({
           <TouchableOpacity
             onPress={handleCheckboxToggle}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={styles.checkboxHit}
+            style={{ marginRight: Spacing.sm }}
+            accessibilityLabel={chapter.topicals_completed ? 'Mark chapter incomplete' : 'Mark chapter complete'}
+            accessibilityRole="checkbox"
           >
             <View style={[styles.checkbox, chapter.topicals_completed && styles.checkboxChecked]}>
               {chapter.topicals_completed && (
                 <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
-                  <Path d="M2 6L5 9L10 3" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                  <Path d="M2 6L5 9L10 3" stroke={colors.offWhite} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
                 </Svg>
               )}
             </View>
@@ -266,23 +313,24 @@ export const ChapterItem = React.memo(function ChapterItem({
   prev.isLoggedToday === next.isLoggedToday &&
   prev.lastLoggedDate === next.lastLoggedDate &&
   prev.flashcardCount === next.flashcardCount &&
-  prev.confidence === next.confidence
+  prev.flashcardMastered === next.flashcardMastered &&
+  prev.confidence === next.confidence &&
+  prev.subjectAccentColor === next.subjectAccentColor
 );
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    // -- Compact row --
-    row: {
+    // -- Chapter card --
+    card: {
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.xl,
+      padding: Spacing.md,
+      marginBottom: sh(12),
+    },
+    topRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.card,
-      borderRadius: BorderRadius.lg,
-      paddingVertical: sh(16),
-      paddingHorizontal: Spacing.md,
-      marginBottom: sh(10),
-    },
-    checkboxHit: {
-      marginRight: Spacing.sm,
+      gap: Spacing.sm,
     },
     checkbox: {
       width: ms(22, 0.3),
@@ -299,10 +347,45 @@ const createStyles = (colors: ThemeColors) =>
     },
     name: {
       ...Typography.body,
-      fontFamily: FontFamily.semiBold,
+      fontFamily: FontFamily.bold,
       color: colors.primaryText,
       flex: 1,
-      marginRight: Spacing.sm,
+    },
+    badge: {
+      flexShrink: 0,
+      borderWidth: 1,
+      borderRadius: BorderRadius.full,
+      paddingVertical: sh(3),
+      paddingHorizontal: ms(10),
+    },
+    badgeText: {
+      fontSize: ms(9, 0.3),
+      fontFamily: FontFamily.bold,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    progressSection: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: ms(10),
+      marginTop: sh(12),
+    },
+    progressTrack: {
+      flex: 1,
+      height: sh(4),
+      borderRadius: sh(2),
+      backgroundColor: colors.track,
+      overflow: 'hidden',
+    },
+    progressFill: {
+      height: '100%',
+      borderRadius: sh(2),
+    },
+    progressPct: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+      minWidth: ms(32),
+      textAlign: 'right',
     },
     // -- Title row --
     titleRow: {

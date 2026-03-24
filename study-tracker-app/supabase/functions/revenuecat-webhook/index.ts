@@ -1,0 +1,276 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+// ---------------------------------------------------------------------------
+// RevenueCat Webhook Handler
+// ---------------------------------------------------------------------------
+// Receives server-to-server webhook events from RevenueCat and updates the
+// user's subscription / credit status in the `profiles` table using the
+// service_role key (bypasses RLS).
+// ---------------------------------------------------------------------------
+
+// -- Types ------------------------------------------------------------------
+
+interface RevenueCatEvent {
+  type: string;
+  app_user_id: string;
+  product_id: string;
+  entitlement_ids?: string[];
+  expiration_at_ms?: number | null;
+  purchased_at_ms?: number | null;
+  store?: string;
+}
+
+interface WebhookPayload {
+  api_version: string;
+  event: RevenueCatEvent;
+}
+
+// -- Constants --------------------------------------------------------------
+
+const ENTITLEMENT_ID = "recall_plus";
+
+const CREDIT_PACK_AMOUNTS: Record<string, number> = {
+  ai_credits_50: 50,
+  ai_credits_100: 100,
+};
+
+const SUBSCRIPTION_ACTIVATE_EVENTS = new Set([
+  "INITIAL_PURCHASE",
+  "RENEWAL",
+  "PRODUCT_CHANGE",
+]);
+
+const SUBSCRIPTION_DEACTIVATE_EVENTS = new Set([
+  "EXPIRATION",
+  "CANCELLATION",
+]);
+
+// -- Helpers ----------------------------------------------------------------
+
+function unauthorizedResponse(): Response {
+  return new Response(JSON.stringify({ error: "Unauthorized" }), {
+    status: 401,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function jsonResponse(body: Record<string, unknown>, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+/**
+ * Returns true when the event carries the `recall_plus` entitlement,
+ * indicating it relates to the pro subscription (not a credit pack).
+ */
+function isProSubscriptionEvent(event: RevenueCatEvent): boolean {
+  return Array.isArray(event.entitlement_ids) &&
+    event.entitlement_ids.includes(ENTITLEMENT_ID);
+}
+
+// -- Main handler -----------------------------------------------------------
+
+Deno.serve(async (req: Request): Promise<Response> => {
+  // 1. Only accept POST requests
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "Method not allowed" }, 405);
+  }
+
+  // 2. Verify the shared webhook secret
+  const webhookSecret = Deno.env.get("REVENUECAT_WEBHOOK_SECRET");
+  if (!webhookSecret) {
+    console.error("[revenuecat-webhook] REVENUECAT_WEBHOOK_SECRET is not set");
+    // Return 200 so RevenueCat does not retry while we fix config
+    return jsonResponse({ error: "Server misconfiguration" }, 500);
+  }
+
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const token = authHeader.startsWith("Bearer ")
+    ? authHeader.slice(7)
+    : authHeader;
+
+  if (token !== webhookSecret) {
+    console.warn("[revenuecat-webhook] Invalid authorization header");
+    return unauthorizedResponse();
+  }
+
+  // 3. Parse the request body
+  let payload: WebhookPayload;
+  try {
+    payload = await req.json();
+  } catch {
+    console.error("[revenuecat-webhook] Failed to parse request body");
+    return jsonResponse({ error: "Invalid JSON" }, 400);
+  }
+
+  const event = payload?.event;
+  if (!event?.type || !event?.app_user_id) {
+    console.error("[revenuecat-webhook] Missing event type or app_user_id");
+    return jsonResponse({ error: "Invalid payload" }, 400);
+  }
+
+  const userId = event.app_user_id;
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!UUID_RE.test(userId)) {
+    return jsonResponse({ error: "Invalid user ID format" }, 400);
+  }
+  const eventType = event.type;
+
+  console.log(
+    `[revenuecat-webhook] Received event: ${eventType} for user: ${userId}`,
+  );
+
+  // 4. Create a Supabase client with the service_role key (bypasses RLS)
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.error("[revenuecat-webhook] Missing Supabase env vars");
+    return jsonResponse({ error: "Server misconfiguration" }, 500);
+  }
+
+  const supabase = createClient(supabaseUrl, serviceRoleKey);
+
+  // 5. Handle the event
+  try {
+    // --- Credit pack purchase ---
+    if (eventType === "NON_RENEWING_PURCHASE") {
+      // On Google Play, product_id may include a base plan suffix
+      // (e.g. "ai_credits_50:base"). Strip the suffix for lookup.
+      const baseProductId = event.product_id.split(":")[0];
+      const creditAmount = CREDIT_PACK_AMOUNTS[baseProductId];
+
+      if (!creditAmount) {
+        console.warn(
+          `[revenuecat-webhook] Unknown credit product: ${event.product_id} (base: ${baseProductId})`,
+        );
+        return jsonResponse({ ok: true, handled: false });
+      }
+
+      await incrementCredits(supabase, userId, creditAmount);
+
+      console.log(
+        `[revenuecat-webhook] Added ${creditAmount} credits for user: ${userId}`,
+      );
+      return jsonResponse({ ok: true });
+    }
+
+    // --- Subscription activation ---
+    if (SUBSCRIPTION_ACTIVATE_EVENTS.has(eventType)) {
+      if (!isProSubscriptionEvent(event)) {
+        console.log(
+          `[revenuecat-webhook] Event ${eventType} does not include ${ENTITLEMENT_ID} entitlement — skipping`,
+        );
+        return jsonResponse({ ok: true, handled: false });
+      }
+
+      const proExpiresAt = event.expiration_at_ms
+        ? new Date(event.expiration_at_ms).toISOString()
+        : null;
+
+      const { error } = await supabase
+        .from("profiles")
+        .update({ is_pro: true, pro_expires_at: proExpiresAt })
+        .eq("id", userId);
+
+      if (error) {
+        console.error(
+          `[revenuecat-webhook] DB error activating subscription: ${error.message}`,
+        );
+        return jsonResponse({ ok: false, error: "DB update failed" }, 500);
+      }
+
+      console.log(
+        `[revenuecat-webhook] Activated pro for user: ${userId} (expires: ${proExpiresAt})`,
+      );
+
+      return jsonResponse({ ok: true });
+    }
+
+    // --- Subscription deactivation ---
+    if (SUBSCRIPTION_DEACTIVATE_EVENTS.has(eventType)) {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ is_pro: false, pro_expires_at: null })
+        .eq("id", userId);
+
+      if (error) {
+        console.error(
+          `[revenuecat-webhook] DB error deactivating subscription: ${error.message}`,
+        );
+        return jsonResponse({ ok: false, error: "DB update failed" }, 500);
+      }
+
+      console.log(
+        `[revenuecat-webhook] Deactivated pro for user: ${userId}`,
+      );
+
+      return jsonResponse({ ok: true });
+    }
+
+    // --- Unhandled event type ---
+    console.log(
+      `[revenuecat-webhook] Unhandled event type: ${eventType} — acknowledging`,
+    );
+    return jsonResponse({ ok: true, handled: false });
+  } catch (err) {
+    // Always return 200 so RevenueCat does not retry endlessly
+    console.error(`[revenuecat-webhook] Unexpected error: ${String(err)}`);
+    return jsonResponse({ ok: true, error: "Internal error logged" });
+  }
+});
+
+// -- Credit increment -------------------------------------------------------
+
+/**
+ * Atomically increments `purchased_credits` for a user.
+ * Tries the `increment_purchased_credits` RPC first (single atomic call).
+ * Falls back to read-then-write if the RPC does not exist.
+ */
+async function incrementCredits(
+  supabase: ReturnType<typeof createClient>,
+  userId: string,
+  creditAmount: number,
+): Promise<void> {
+  const { error: rpcError } = await supabase.rpc(
+    "increment_purchased_credits",
+    {
+      user_id_input: userId,
+      amount: creditAmount,
+    },
+  );
+
+  if (rpcError) {
+    console.warn(
+      `[revenuecat-webhook] RPC increment_purchased_credits failed (${rpcError.message}), using fallback`,
+    );
+
+    const { data: profile, error: readError } = await supabase
+      .from("profiles")
+      .select("purchased_credits")
+      .eq("id", userId)
+      .single();
+
+    if (readError) {
+      console.error(
+        `[revenuecat-webhook] Failed to read profile for credit fallback: ${readError.message}`,
+      );
+      return;
+    }
+
+    const current = profile?.purchased_credits ?? 0;
+
+    const { error: updateError } = await supabase
+      .from("profiles")
+      .update({ purchased_credits: current + creditAmount })
+      .eq("id", userId);
+
+    if (updateError) {
+      console.error(
+        `[revenuecat-webhook] Failed to update credits via fallback: ${updateError.message}`,
+      );
+    }
+  }
+}

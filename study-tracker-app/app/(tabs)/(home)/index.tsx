@@ -3,11 +3,17 @@ import { Text, View, StyleSheet, ScrollView, TouchableOpacity } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
-import { Fire, CheckCircle } from 'phosphor-react-native';
+import { Fire, CheckCircle, RocketLaunch } from 'phosphor-react-native';
 import { ScreenBackground } from '@/src/components/common/ScreenBackground';
+import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { CalendarStrip } from '@/src/components/home/CalendarStrip';
 import { RevisionCard, RevisionCardHeader, type RevisionItem } from '@/src/components/home/RevisionCard';
 import { WeeklyAnalyticsCard } from '@/src/components/home/WeeklyAnalyticsCard';
+import { AIInsightsCard } from '@/src/components/home/AIInsightsCard';
+import { useAIInsights } from '@/src/lib/useAIInsights';
+import { useUpsellTriggers } from '@/src/lib/useUpsellTriggers';
+import { RecallPlusModal } from '@/src/components/common/RecallPlusModal';
+import { RecallPlusBanner } from '@/src/components/home/RecallPlusBanner';
 // TodaysPlanCard + InsightsDashboardCard moved to Settings
 import { AddSubjectModal } from '@/src/components/home/AddSubjectModal';
 import { EditSubjectModal } from '@/src/components/home/ManageSubjectModal';
@@ -17,9 +23,9 @@ import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useBoot } from '@/src/lib/BootContext';
 import { Typography, ThemeColors, BorderRadius, FontFamily } from '@/src/constants/theme';
-import { sw, sh } from '@/src/constants/responsive';
+import { sw, sh, ms } from '@/src/constants/responsive';
 import { resolveSubjectAccent } from '@/src/constants/subjectColors';
-import type { Subject, StudySession } from '@/src/types/database';
+import type { Subject, StudySession, Flashcard } from '@/src/types/database';
 import { cacheInvalidate, cacheHas, cacheGet, cacheSet, cacheUpdate, onCacheUpdate } from '@/src/lib/dataCache';
 import type { HomeData } from '@/src/lib/bootPreloader';
 // CrossSubjectInsight type no longer needed on home screen
@@ -38,24 +44,59 @@ export default function HomeScreen() {
   const { bootReady, bootData, reboot } = useBoot();
   const [modalVisible, setModalVisible] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
-  const [revisionsExpanded, setRevisionsExpanded] = useState(false);
+  const [revisionsModalVisible, setRevisionsModalVisible] = useState(false);
 
   // ── State from boot data ───────────────────────────────────────────────
   const today = todayLocal();
   const [selectedDate, setSelectedDate] = useState(today);
   const [todayRevisions, setTodayRevisions] = useState<RevisionItem[]>([]);
   const [allSessions, setAllSessions] = useState<StudySession[]>([]);
-  const [weeklyStats, setWeeklyStats] = useState({ revisionsCompleted: 0, revisionsTotal: 0, daysActive: 0, studyTimeSeconds: 0 });
+  const [weeklyStats, setWeeklyStats] = useState({ revisionsCompleted: 0, revisionsTotal: 0, daysActive: 0, studyTimeSeconds: 0, lastWeekStudyTimeSeconds: 0 });
+  const [weeklyGoalHours, setWeeklyGoalHours] = useState(10);
   const [streak, setStreak] = useState(0);
-  // activeInsight removed — InsightsDashboardCard replaces InsightCard
+  const aiInsights = useAIInsights();
+  const upsell = useUpsellTriggers();
 
-  // Build revisions for a given date from allSessions
+  // Build revisions for a given date from allSessions, enriched with flashcard data
   const buildRevisionsForDate = useCallback((sessions: StudySession[], date: string): RevisionItem[] => {
     const items: RevisionItem[] = [];
     for (const s of sessions) {
       const subject = subjects.find((sub) => sub.id === s.subject_id);
       if (!subject) continue;
       const colorEntry = resolveSubjectAccent(subject);
+
+      // Try to get flashcard data for this chapter from cache
+      const cachedFlashcards = cacheGet<Flashcard[]>(`flashcards:${subject.id}`)?.data;
+      const chapterCards = cachedFlashcards?.filter((c) => c.chapter_id === s.chapter_id);
+      const flashcardTotal = chapterCards?.length ?? 0;
+      const flashcardMastered = chapterCards?.filter((c) => c.confidence === 2).length ?? 0;
+      const flashcardWeak = chapterCards?.filter((c) => c.confidence === 1).length ?? 0;
+      const flashcardUnseen = chapterCards?.filter((c) => c.confidence === 0).length ?? 0;
+
+      // Build revision history for this chapter (oldest → newest)
+      // purgedCompletedCount = old completed revisions from prior weeks
+      // s.revisions = this week's scheduled revisions (sorted by date)
+      const purged = s.purgedCompletedCount ?? 0;
+      const sortedRevisions = [...s.revisions].sort((a, b) => a.date.localeCompare(b.date));
+      const history: boolean[] = [];
+      // Add purged completed revisions as filled squares
+      for (let i = 0; i < purged; i++) history.push(true);
+      // Add current week's revisions (up to but not including today's one being shown)
+      for (const rev of sortedRevisions) {
+        if (rev.date < date) history.push(rev.completed);
+      }
+
+      const completedRevisions = s.revisions.filter((rev) => rev.completed);
+      const totalTimesRevised = purged + completedRevisions.length;
+
+      // Find last revised date
+      let lastRevisedDate: string | null = null;
+      for (const rev of completedRevisions) {
+        if (!lastRevisedDate || rev.date > lastRevisedDate) {
+          lastRevisedDate = rev.date;
+        }
+      }
+
       for (const r of s.revisions) {
         if (r.date === date) {
           items.push({
@@ -63,11 +104,19 @@ export default function HomeScreen() {
             sessionId: s.id,
             revisionId: r.id,
             subjectId: subject.id,
+            chapterId: s.chapter_id,
             title: s.chapter_name,
             subject: subject.name,
             iconColor: colorEntry.accent,
             iconBg: colorEntry.accent + '1A',
             completed: r.completed,
+            flashcardTotal: flashcardTotal > 0 ? flashcardTotal : undefined,
+            flashcardMastered: flashcardTotal > 0 ? flashcardMastered : undefined,
+            flashcardWeak: flashcardTotal > 0 ? flashcardWeak : undefined,
+            flashcardUnseen: flashcardTotal > 0 ? flashcardUnseen : undefined,
+            totalTimesRevised,
+            lastRevisedDate,
+            revisionHistory: history,
           });
         }
       }
@@ -85,9 +134,19 @@ export default function HomeScreen() {
     setAllSessions(bootData.allSessions);
     setTodayRevisions(bootData.todayRevisions);
     setWeeklyStats(bootData.weeklyStats);
+    setWeeklyGoalHours(bootData.weeklyGoalHours);
+    cacheSet('weeklyGoalHours', bootData.weeklyGoalHours);
     setStreak(bootData.streak);
-    // activeInsight no longer needed — InsightsDashboardCard replaces InsightCard
   }, [bootData]);
+
+  // Listen for weekly goal changes from customization screen
+  useEffect(() => {
+    return onCacheUpdate((key) => {
+      if (key !== 'weeklyGoalHours') return;
+      const cached = cacheGet<number>('weeklyGoalHours');
+      if (cached) setWeeklyGoalHours(cached.data);
+    });
+  }, []);
 
   // Revisions for the selected date
   const displayedRevisions = useMemo(() => {
@@ -96,13 +155,13 @@ export default function HomeScreen() {
   }, [selectedDate, today, todayRevisions, allSessions, buildRevisionsForDate]);
 
   // Collapse revisions when switching dates
-  useEffect(() => { setRevisionsExpanded(false); }, [selectedDate]);
+  useEffect(() => { setRevisionsModalVisible(false); }, [selectedDate]);
 
   // Reset local state when subjects are cleared (e.g. sign-out / new user)
   useEffect(() => {
     if (subjects.length === 0 && !subjectsLoading) {
       setTodayRevisions([]);
-      setWeeklyStats({ revisionsCompleted: 0, revisionsTotal: 0, daysActive: 0, studyTimeSeconds: 0 });
+      setWeeklyStats({ revisionsCompleted: 0, revisionsTotal: 0, daysActive: 0, studyTimeSeconds: 0, lastWeekStudyTimeSeconds: 0 });
       setStreak(0);
     }
   }, [subjects, subjectsLoading]);
@@ -112,11 +171,12 @@ export default function HomeScreen() {
   const scrollRef = useRef<ScrollView>(null);
 
 
-  // Scroll to top when tab is focused
+  // Scroll to top when tab is focused + record app open for upsell triggers
   useFocusEffect(
     useCallback(() => {
       scrollRef.current?.scrollTo({ y: 0, animated: false });
-    }, [])
+      upsell.recordAppOpen();
+    }, [upsell.recordAppOpen])
   );
 
   // Keep a ref to subjects so callbacks don't depend on it
@@ -168,13 +228,26 @@ export default function HomeScreen() {
           }
         }
       }
+      // Compute this week + last week study time from cached timer sessions
       let weeklyStudyTime = 0;
+      let lastWeekStudyTime = 0;
+      const lastWeekStart = (() => {
+        const d = new Date(weekStart + 'T00:00:00');
+        d.setDate(d.getDate() - 7);
+        return d.toISOString().slice(0, 10);
+      })();
+      const lastWeekEnd = (() => {
+        const d = new Date(weekStart + 'T00:00:00');
+        d.setDate(d.getDate() - 1);
+        return d.toISOString().slice(0, 10);
+      })();
       for (const s of currentSubjects) {
         const cached = cacheGet<TimerSession[]>(`timerSessions:${s.id}`);
         if (cached) {
           for (const ts of cached.data) {
             const d = ts.created_at.slice(0, 10);
             if (d >= weekStart && d <= t) weeklyStudyTime += ts.duration_seconds;
+            if (d >= lastWeekStart && d <= lastWeekEnd) lastWeekStudyTime += ts.duration_seconds;
           }
         }
       }
@@ -183,6 +256,7 @@ export default function HomeScreen() {
         revisionsTotal: weekTotal,
         daysActive: activeDays.size,
         studyTimeSeconds: weeklyStudyTime,
+        lastWeekStudyTimeSeconds: lastWeekStudyTime,
       });
     });
   }, [buildRevisionsForDate, getWeekStart]);
@@ -353,7 +427,7 @@ export default function HomeScreen() {
           };
         });
       }
-      console.error('Failed to toggle revision:', msg);
+      if (__DEV__) console.error('Failed to toggle revision:', msg);
     }
   }, [displayedRevisions, selectedDate, today]);
 
@@ -363,7 +437,7 @@ export default function HomeScreen() {
       setModalVisible(false);
       reboot();
     } catch (error) {
-      console.error('Failed to add subject:', error);
+      if (__DEV__) console.error('Failed to add subject:', error);
     }
   };
 
@@ -378,12 +452,60 @@ export default function HomeScreen() {
       await refreshSubjects();
       reboot();
     } catch (error) {
-      console.error('Failed to update subject:', error);
+      if (__DEV__) console.error('Failed to update subject:', error);
     }
     setEditingSubject(null);
   };
 
-  const isLoading = !bootReady || subjectsLoading || (subjects.length > 0 && !bootData);
+  const GREETINGS = {
+    morning: [
+      'Good morning',
+      'Top of the morning',
+      'Morning, sunshine',
+      'Ahoy, early bird',
+      'Well hello there',
+      'Look who\'s up',
+      'Oh, hey you',
+      'Buenos días',
+    ],
+    afternoon: [
+      'Good afternoon',
+      'Howdy',
+      'Hey there',
+      'Well well well',
+      'Hey, stranger',
+      'Oh hi again',
+      'Bonjour',
+      'What\'s good',
+    ],
+    evening: [
+      'Good evening',
+      'Evening, scholar',
+      'Hey night owl',
+      'Hey again',
+      'Buenas noches',
+      'Greetings, human',
+      'Why hello',
+      'Look who\'s back',
+    ],
+  } as const;
+
+  const greetingRef = useRef<string | null>(null);
+
+  if (greetingRef.current === null) {
+    const hour = new Date().getHours();
+    const pool =
+      hour < 12
+        ? GREETINGS.morning
+        : hour < 17
+        ? GREETINGS.afternoon
+        : GREETINGS.evening;
+    greetingRef.current = pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  const getGreeting = useCallback(() => greetingRef.current ?? 'Good morning', []);
+
+  const isLoading = !bootReady || subjectsLoading || (subjects.length > 0 && !bootData) || (subjects.length > 0 && aiInsights.loading);
 
   return (
     <ScreenBackground>
@@ -401,61 +523,87 @@ export default function HomeScreen() {
           >
             {/* Header */}
             <View style={styles.header}>
-              <Text style={styles.appTitle}>Recall</Text>
-              {streak > 0 && (
-                <View style={styles.streakPill}>
-                  <Fire size={14} color={colors.orange} weight="fill" />
-                  <Text style={styles.streakText}>{streak}</Text>
-                </View>
-              )}
+              <Text style={styles.greeting}>{getGreeting()}</Text>
+              <View style={styles.streakPill}>
+                <Fire size={14} color={colors.orange} weight="fill" />
+                <Text style={styles.streakText}>{streak}</Text>
+              </View>
             </View>
 
             {/* Calendar */}
             <CalendarStrip selectedDate={selectedDate} onSelectDate={setSelectedDate} />
 
+            {/* Weekly Analytics */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Weekly Analytics</Text>
+              <WeeklyAnalyticsCard
+                revisionsCompleted={weeklyStats.revisionsCompleted}
+                revisionsTotal={weeklyStats.revisionsTotal}
+                daysActive={weeklyStats.daysActive}
+                studyTimeSeconds={weeklyStats.studyTimeSeconds}
+                lastWeekStudyTimeSeconds={weeklyStats.lastWeekStudyTimeSeconds}
+                weeklyGoalHours={weeklyGoalHours}
+                isVisible={true}
+              />
+            </View>
+
             {/* Today's Revisions */}
-            <View style={styles.revisionSection}>
-              <RevisionCardHeader items={displayedRevisions} selectedDate={selectedDate} />
+            <View style={styles.section}>
+              <RevisionCardHeader
+                items={displayedRevisions}
+                selectedDate={selectedDate}
+                canExpand={displayedRevisions.length > 3}
+                onViewAll={() => setRevisionsModalVisible(true)}
+              />
               {displayedRevisions.length === 0 ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 }}>
-                  <CheckCircle size={20} color={colors.green} weight="fill" />
-                  <Text style={{ ...Typography.body, fontFamily: FontFamily.semiBold, color: colors.green }}>No revisions today</Text>
+                <View style={styles.emptyStateCard}>
+                  <View style={styles.emptyStateIconCircle}>
+                    <RocketLaunch size={44} color={colors.accent} weight="duotone" />
+                  </View>
+                  <View style={styles.emptyStateContent}>
+                    <Text style={styles.emptyStateTitle}>No Revisions Today!</Text>
+                    <Text style={styles.emptyStateSubtitle}>Ready to start something new?</Text>
+                    <TouchableOpacity
+                      style={styles.emptyStateCTA}
+                      activeOpacity={0.7}
+                      onPress={() => router.push('/(tabs)/(subjects)')}
+                      testID="home.button.start-learning"
+                    >
+                      <Text style={styles.emptyStateCTAText}>Start Learning</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               ) : (
-                <>
-                  <RevisionCard
-                    items={displayedRevisions.length > 4 && !revisionsExpanded
-                      ? displayedRevisions.slice(0, 4)
-                      : displayedRevisions}
-                    onToggle={handleToggleRevision}
-                    selectedDate={selectedDate}
-                  />
-                  {displayedRevisions.length > 4 && !revisionsExpanded && (
-                    <TouchableOpacity
-                      style={styles.seeAllRevisionsBtn}
-                      onPress={() => setRevisionsExpanded(true)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={styles.seeAllRevisionsText}>
-                        See all {displayedRevisions.length} revisions
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </>
+                <RevisionCard
+                  items={displayedRevisions.slice(0, 3)}
+                  onToggle={handleToggleRevision}
+                  selectedDate={selectedDate}
+                />
               )}
             </View>
 
-            {/* Weekly Analytics */}
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Weekly Analytics</Text>
+            {/* Recall+ Home Banner */}
+            {upsell.shouldShowHomeBanner && (
+              <View style={styles.section}>
+                <RecallPlusBanner
+                  onPress={() => router.push('/(tabs)/settings/credits')}
+                  onDismiss={upsell.dismissHomeBanner}
+                />
+              </View>
+            )}
+
+            {/* AI Insights */}
+            <View style={styles.section}>
+              <AIInsightsCard
+                insights={aiInsights.insights as any}
+                loading={aiInsights.loading}
+                error={aiInsights.error}
+                generating={aiInsights.generating}
+                onGenerate={aiInsights.generate}
+                onViewAll={() => router.push('/(tabs)/(home)/ai-insights')}
+                onGetRecallPlus={() => router.push('/(tabs)/settings/credits')}
+              />
             </View>
-            <WeeklyAnalyticsCard
-              revisionsCompleted={weeklyStats.revisionsCompleted}
-              revisionsTotal={weeklyStats.revisionsTotal}
-              daysActive={weeklyStats.daysActive}
-              studyTimeSeconds={weeklyStats.studyTimeSeconds}
-              isVisible={true}
-            />
 
             {/* Bottom spacer for tab bar */}
             <View style={{ height: sh(120) }} />
@@ -473,6 +621,31 @@ export default function HomeScreen() {
           onSave={handleEditSubject}
           onClose={() => setEditingSubject(null)}
         />
+        <RecallPlusModal
+          visible={upsell.shouldShowMilestoneModal}
+          onClose={upsell.dismissMilestoneModal}
+          onSubscribe={(_plan) => { upsell.dismissMilestoneModal(); router.push('/(tabs)/settings/credits'); }}
+        />
+
+        {/* All Revisions Modal */}
+        <BottomSheet
+          visible={revisionsModalVisible}
+          onClose={() => setRevisionsModalVisible(false)}
+        >
+          <Text style={styles.modalTitle}>All Revisions</Text>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+            style={{ maxHeight: sh(500) }}
+          >
+            <RevisionCard
+              items={displayedRevisions}
+              onToggle={handleToggleRevision}
+              selectedDate={selectedDate}
+              inSheet
+            />
+          </ScrollView>
+        </BottomSheet>
       </View>
     </ScreenBackground>
   );
@@ -494,9 +667,9 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: sh(20),
+      marginBottom: sh(24),
     },
-    appTitle: {
+    greeting: {
       ...Typography.h1,
       color: colors.primaryText,
     },
@@ -519,28 +692,57 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       backgroundColor: colors.offWhite,
     },
-    sectionHeader: {
-      marginBottom: sh(12),
+    section: {
+      marginTop: sh(28),
     },
     sectionTitle: {
       ...Typography.h2,
       color: colors.primaryText,
+      marginBottom: sh(12),
     },
-    revisionSection: {
-      marginTop: sh(12),
-      marginBottom: sh(24),
+    modalTitle: {
+      ...Typography.h3,
+      color: colors.primaryText,
+      marginBottom: sh(16),
     },
-    seeAllRevisionsBtn: {
+    emptyStateCard: {
+      flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: sh(12),
-      marginTop: sh(4),
       backgroundColor: colors.card,
-      borderBottomLeftRadius: BorderRadius.lg,
-      borderBottomRightRadius: BorderRadius.lg,
+      borderRadius: BorderRadius.lg,
+      padding: sw(16),
+      gap: sw(16),
     },
-    seeAllRevisionsText: {
+    emptyStateIconCircle: {
+      width: sw(80),
+      height: sw(80),
+      borderRadius: BorderRadius.full,
+      backgroundColor: colors.accentDim,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    emptyStateContent: {
+      flex: 1,
+      gap: sh(4),
+    },
+    emptyStateTitle: {
+      ...Typography.bodyLead,
+      color: colors.primaryText,
+    },
+    emptyStateSubtitle: {
       ...Typography.captionSmall,
-      fontFamily: FontFamily.semiBold,
       color: colors.secondaryText,
+    },
+    emptyStateCTA: {
+      backgroundColor: colors.accent,
+      borderRadius: BorderRadius.full,
+      paddingVertical: sh(8),
+      paddingHorizontal: sw(16),
+      alignSelf: 'flex-start',
+      marginTop: sh(8),
+    },
+    emptyStateCTAText: {
+      ...Typography.caption,
+      color: colors.accentText,
     },
   });

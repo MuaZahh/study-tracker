@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Insights - V1 Dashboard-First</title>
+<style>
+  /* ===== RESET & BASE ===== */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+    background: #0B0E14;
+    color: #FFFFFF;
+    width: 393px;
+    margin: 0 auto;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* ===== VARIABLES ===== */
+  :root {
+    --bg: #0B0E14;
+    --card: #151A23;
+    --card2: #1D2430;
+    --border: #2A3441;
+    --text: #FFFFFF;
+    --secondary: #94A3B8;
+    --purple: #8B5CF6;
+    --purple-dim: rgba(139, 92, 246, 0.15);
+    --green: #22C55E;
+    --orange: #F59E0B;
+    --red: #EF4444;
+    --blue: #3B82F6;
+  }
+
+  /* ===== HEADER ===== */
+  .header {
+    padding: 56px 20px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .header h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+  .ai-badge {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--purple);
+    background: var(--purple-dim);
+    padding: 3px 8px;
+    border-radius: 10px;
+    letter-spacing: 0.5px;
+  }
+  .header-timestamp {
+    font-size: 12px;
+    color: var(--secondary);
+  }
+
+  /* ===== HERO RING SECTION ===== */
+  .hero {
+    padding: 8px 20px 24px;
+  }
+  .ring-cluster {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 28px 24px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .ring-cluster::before {
+    content: '';
+    position: absolute;
+    top: -60px;
+    right: -60px;
+    width: 160px;
+    height: 160px;
+    background: radial-gradient(circle, rgba(139, 92, 246, 0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .ring-row {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  .ring-container {
+    position: relative;
+    width: 140px;
+    height: 140px;
+    flex-shrink: 0;
+  }
+  .ring-container svg {
+    transform: rotate(-90deg);
+  }
+  .ring-center-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+  .ring-score {
+    font-size: 36px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+  .ring-label {
+    font-size: 11px;
+    color: var(--secondary);
+    margin-top: 2px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .ring-stats {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .ring-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .ring-stat-label {
+    font-size: 11px;
+    color: var(--secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .ring-stat-value {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+  .ring-stat-sub {
+    font-size: 12px;
+    color: var(--secondary);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .trend-up { color: var(--green); }
+  .trend-down { color: var(--red); }
+  .trend-flat { color: var(--secondary); }
+
+  /* ===== WEEKLY HEATMAP ===== */
+  .heatmap-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+  }
+  .heatmap-label {
+    font-size: 11px;
+    color: var(--secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+  .heatmap-days {
+    display: flex;
+    gap: 6px;
+    flex: 1;
+  }
+  .heatmap-day {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .heatmap-square {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 6px;
+    background: var(--card2);
+  }
+  .heatmap-square.intensity-1 { background: rgba(139, 92, 246, 0.15); }
+  .heatmap-square.intensity-2 { background: rgba(139, 92, 246, 0.3); }
+  .heatmap-square.intensity-3 { background: rgba(139, 92, 246, 0.5); }
+  .heatmap-square.intensity-4 { background: rgba(139, 92, 246, 0.75); }
+  .heatmap-square.today { border: 1.5px solid var(--purple); }
+  .heatmap-day-label {
+    font-size: 9px;
+    color: var(--secondary);
+    text-transform: uppercase;
+  }
+
+  /* ===== SECTION HEADER ===== */
+  .section-header {
+    padding: 24px 20px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .section-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+  .section-count {
+    font-size: 12px;
+    color: var(--secondary);
+    background: var(--card);
+    padding: 2px 10px;
+    border-radius: 10px;
+  }
+
+  /* ===== INSIGHT CARDS ===== */
+  .insights-list {
+    padding: 0 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .insight-card {
+    background: var(--card);
+    border-radius: 14px;
+    overflow: hidden;
+    transition: all 0.2s ease;
+  }
+  .insight-card.expanded {
+    background: var(--card);
+  }
+
+  .insight-collapsed {
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+  }
+  .insight-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .icon-warning { background: rgba(245, 158, 11, 0.12); }
+  .icon-success { background: rgba(34, 197, 94, 0.12); }
+  .icon-danger { background: rgba(239, 68, 68, 0.12); }
+  .icon-info { background: rgba(59, 130, 246, 0.12); }
+  .icon-ai { background: var(--purple-dim); }
+
+  .insight-content {
+    flex: 1;
+    min-width: 0;
+  }
+  .insight-title {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+    margin-bottom: 3px;
+  }
+  .insight-subtitle {
+    font-size: 13px;
+    color: var(--secondary);
+    line-height: 1.3;
+  }
+  .insight-chevron {
+    color: var(--secondary);
+    font-size: 14px;
+    flex-shrink: 0;
+    transition: transform 0.2s;
+  }
+  .expanded .insight-chevron {
+    transform: rotate(180deg);
+  }
+
+  /* Expanded state */
+  .insight-expanded {
+    display: none;
+    padding: 0 16px 16px;
+  }
+  .expanded .insight-expanded {
+    display: block;
+  }
+  .insight-divider {
+    height: 1px;
+    background: var(--border);
+    margin-bottom: 14px;
+  }
+  .insight-description {
+    font-size: 14px;
+    color: var(--secondary);
+    line-height: 1.6;
+    margin-bottom: 16px;
+  }
+  .insight-description strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  /* Progress bar inside expanded */
+  .progress-visual {
+    margin-bottom: 16px;
+  }
+  .progress-bar-track {
+    height: 8px;
+    background: var(--card2);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.5s ease;
+  }
+  .progress-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+  }
+  .progress-label {
+    font-size: 11px;
+    color: var(--secondary);
+  }
+
+  /* Subject breakdown bars */
+  .subject-breakdown {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .subject-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .subject-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .subject-name {
+    font-size: 13px;
+    width: 85px;
+    flex-shrink: 0;
+    color: var(--secondary);
+  }
+  .subject-bar-track {
+    flex: 1;
+    height: 6px;
+    background: var(--card2);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .subject-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+  }
+  .subject-value {
+    font-size: 13px;
+    font-weight: 600;
+    width: 38px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* Sparkline mini chart */
+  .sparkline-container {
+    background: var(--card2);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .sparkline-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .sparkline-title {
+    font-size: 12px;
+    color: var(--secondary);
+  }
+  .sparkline-value {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .sparkline-svg {
+    width: 100%;
+    height: 40px;
+  }
+
+  /* Donut chart */
+  .donut-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--card2);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .donut-chart {
+    width: 60px;
+    height: 60px;
+    flex-shrink: 0;
+  }
+  .donut-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+  }
+  .donut-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--secondary);
+  }
+  .donut-legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .donut-legend-value {
+    margin-left: auto;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  /* CTA button */
+  .insight-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 12px;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .insight-cta:hover {
+    background: var(--border);
+  }
+  .insight-cta.primary {
+    background: var(--purple);
+    border-color: var(--purple);
+  }
+  .insight-cta.primary:hover {
+    background: #7C4FE0;
+  }
+
+  /* ===== REFRESH BUTTON ===== */
+  .refresh-section {
+    padding: 24px 20px 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .refresh-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 28px;
+    background: var(--purple-dim);
+    border: 1px solid rgba(139, 92, 246, 0.25);
+    border-radius: 14px;
+    color: var(--purple);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .refresh-btn:hover {
+    background: rgba(139, 92, 246, 0.25);
+  }
+  .refresh-note {
+    font-size: 12px;
+    color: var(--secondary);
+  }
+
+  /* ===== BOTTOM NAV (decorative) ===== */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    width: 393px;
+    background: rgba(11, 14, 20, 0.92);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    padding: 8px 0 28px;
+    display: flex;
+    justify-content: space-around;
+  }
+  .nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--secondary);
+  }
+  .nav-item.active { color: var(--purple); }
+  .nav-icon { font-size: 20px; }
+
+  /* ===== STACKED BAR ===== */
+  .stacked-bar {
+    display: flex;
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .stacked-segment {
+    height: 100%;
+    transition: width 0.4s ease;
+  }
+
+  /* ===== STREAK VISUAL ===== */
+  .streak-dots {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .streak-dot {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 600;
+    background: var(--card2);
+    color: var(--secondary);
+  }
+  .streak-dot.active {
+    background: rgba(34, 197, 94, 0.15);
+    color: var(--green);
+  }
+  .streak-dot.missed {
+    background: rgba(239, 68, 68, 0.1);
+    color: var(--red);
+  }
+  .streak-dot.today {
+    border: 1.5px solid var(--purple);
+    color: var(--purple);
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-left">
+    <h1>AI Insights</h1>
+    <span class="ai-badge">BETA</span>
+  </div>
+  <span class="header-timestamp">Updated 2 hrs ago</span>
+</div>
+
+<!-- HERO: MULTI-RING DASHBOARD -->
+<div class="hero">
+  <div class="ring-cluster">
+    <div class="ring-row">
+      <!-- Triple-ring SVG -->
+      <div class="ring-container">
+        <svg width="140" height="140" viewBox="0 0 140 140">
+          <!-- Outer ring track -->
+          <circle cx="70" cy="70" r="62" fill="none" stroke="#1D2430" stroke-width="7"/>
+          <!-- Outer ring: Study Readiness (72%) -->
+          <circle cx="70" cy="70" r="62" fill="none" stroke="#8B5CF6" stroke-width="7"
+            stroke-dasharray="389.56" stroke-dashoffset="109.08" stroke-linecap="round"/>
+          <!-- Middle ring track -->
+          <circle cx="70" cy="70" r="50" fill="none" stroke="#1D2430" stroke-width="7"/>
+          <!-- Middle ring: Weekly Goal (45%) -->
+          <circle cx="70" cy="70" r="50" fill="none" stroke="#3B82F6" stroke-width="7"
+            stroke-dasharray="314.16" stroke-dashoffset="172.79" stroke-linecap="round"/>
+          <!-- Inner ring track -->
+          <circle cx="70" cy="70" r="38" fill="none" stroke="#1D2430" stroke-width="7"/>
+          <!-- Inner ring: Mastery (63%) -->
+          <circle cx="70" cy="70" r="38" fill="none" stroke="#22C55E" stroke-width="7"
+            stroke-dasharray="238.76" stroke-dashoffset="88.34" stroke-linecap="round"/>
+        </svg>
+        <div class="ring-center-text">
+          <div class="ring-score">72</div>
+          <div class="ring-label">Ready</div>
+        </div>
+      </div>
+
+      <!-- Stats beside rings -->
+      <div class="ring-stats">
+        <div class="ring-stat">
+          <span class="ring-stat-label">Study Readiness</span>
+          <span class="ring-stat-value" style="color: var(--purple);">72%</span>
+          <span class="ring-stat-sub trend-up">+5% from last week</span>
+        </div>
+        <div class="ring-stat">
+          <span class="ring-stat-label">Weekly Goal</span>
+          <span class="ring-stat-value" style="color: var(--blue);">4.5 / 10 hrs</span>
+          <span class="ring-stat-sub trend-down">-2.1 hrs behind pace</span>
+        </div>
+        <div class="ring-stat">
+          <span class="ring-stat-label">Avg Mastery</span>
+          <span class="ring-stat-value" style="color: var(--green);">63%</span>
+          <span class="ring-stat-sub trend-up">+8% this month</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Weekly Heatmap -->
+    <div class="heatmap-row">
+      <span class="heatmap-label">This Week</span>
+      <div class="heatmap-days">
+        <div class="heatmap-day">
+          <div class="heatmap-square intensity-3"></div>
+          <span class="heatmap-day-label">Mon</span>
+        </div>
+        <div class="heatmap-day">
+          <div class="heatmap-square intensity-4"></div>
+          <span class="heatmap-day-label">Tue</span>
+        </div>
+        <div class="heatmap-day">
+          <div class="heatmap-square intensity-2"></div>
+          <span class="heatmap-day-label">Wed</span>
+        </div>
+        <div class="heatmap-day">
+          <div class="heatmap-square intensity-1"></div>
+          <span class="heatmap-day-label">Thu</span>
+        </div>
+        <div class="heatmap-day">
+          <div class="heatmap-square intensity-3"></div>
+          <span class="heatmap-day-label">Fri</span>
+        </div>
+        <div class="heatmap-day">
+          <div class="heatmap-square"></div>
+          <span class="heatmap-day-label">Sat</span>
+        </div>
+        <div class="heatmap-day">
+          <div class="heatmap-square today"></div>
+          <span class="heatmap-day-label">Sun</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- INSIGHTS SECTION -->
+<div class="section-header">
+  <span class="section-title">Insights</span>
+  <span class="section-count">6 new</span>
+</div>
+
+<div class="insights-list">
+
+  <!-- CARD 1: Expanded (Biology mastery) -->
+  <div class="insight-card expanded">
+    <div class="insight-collapsed">
+      <div class="insight-icon icon-warning">&#9888;</div>
+      <div class="insight-content">
+        <div class="insight-title">Biology mastery stalled at 57%</div>
+        <div class="insight-subtitle">Flashcard accuracy declining over 2 weeks</div>
+      </div>
+      <span class="insight-chevron">&#9650;</span>
+    </div>
+    <div class="insight-expanded">
+      <div class="insight-divider"></div>
+      <div class="insight-description">
+        Your Biology mastery has plateaued at <strong>57%</strong> for the past 14 days.
+        Flashcard accuracy dropped from 72% to 58%, suggesting concepts from
+        <strong>Cell Division</strong> and <strong>Genetics</strong> modules need targeted review.
+        Students who break plateaus typically switch study modes.
+      </div>
+      <!-- Subject breakdown -->
+      <div class="subject-breakdown">
+        <div class="subject-row">
+          <div class="subject-dot" style="background: var(--green);"></div>
+          <span class="subject-name">Ecology</span>
+          <div class="subject-bar-track">
+            <div class="subject-bar-fill" style="width: 78%; background: var(--green);"></div>
+          </div>
+          <span class="subject-value" style="color: var(--green);">78%</span>
+        </div>
+        <div class="subject-row">
+          <div class="subject-dot" style="background: var(--orange);"></div>
+          <span class="subject-name">Cell Division</span>
+          <div class="subject-bar-track">
+            <div class="subject-bar-fill" style="width: 45%; background: var(--orange);"></div>
+          </div>
+          <span class="subject-value" style="color: var(--orange);">45%</span>
+        </div>
+        <div class="subject-row">
+          <div class="subject-dot" style="background: var(--red);"></div>
+          <span class="subject-name">Genetics</span>
+          <div class="subject-bar-track">
+            <div class="subject-bar-fill" style="width: 38%; background: var(--red);"></div>
+          </div>
+          <span class="subject-value" style="color: var(--red);">38%</span>
+        </div>
+      </div>
+      <button class="insight-cta primary">Study Genetics Now</button>
+    </div>
+  </div>
+
+  <!-- CARD 2: Collapsed (Physics) -->
+  <div class="insight-card">
+    <div class="insight-collapsed">
+      <div class="insight-icon icon-danger">&#128308;</div>
+      <div class="insight-content">
+        <div class="insight-title">Physics: 0 hrs studied last week</div>
+        <div class="insight-subtitle">Falling behind your 3 hr/week target</div>
+      </div>
+      <span class="insight-chevron">&#9660;</span>
+    </div>
+    <div class="insight-expanded">
+      <div class="insight-divider"></div>
+      <div class="insight-description">
+        You haven't studied Physics in <strong>9 days</strong>. Your weekly target is 3 hours
+        but you've logged zero this week. Based on your exam schedule, Physics needs
+        <strong>~12 more hours</strong> of study before your next assessment.
+      </div>
+      <!-- Sparkline chart -->
+      <div class="sparkline-container">
+        <div class="sparkline-header">
+          <span class="sparkline-title">Weekly study hours (last 8 weeks)</span>
+          <span class="sparkline-value trend-down">0.0 hrs</span>
+        </div>
+        <svg class="sparkline-svg" viewBox="0 0 300 40" preserveAspectRatio="none">
+          <polyline fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+            points="0,10 43,8 86,15 129,12 172,20 215,28 258,35 300,40"/>
+          <circle cx="300" cy="40" r="3" fill="#EF4444"/>
+        </svg>
+      </div>
+      <button class="insight-cta">Start a Physics Session</button>
+    </div>
+  </div>
+
+  <!-- CARD 3: Collapsed (Streak) -->
+  <div class="insight-card">
+    <div class="insight-collapsed">
+      <div class="insight-icon icon-warning">&#128293;</div>
+      <div class="insight-content">
+        <div class="insight-title">4-day study streak ended yesterday</div>
+        <div class="insight-subtitle">Start a session today to rebuild momentum</div>
+      </div>
+      <span class="insight-chevron">&#9660;</span>
+    </div>
+    <div class="insight-expanded">
+      <div class="insight-divider"></div>
+      <div class="insight-description">
+        Your <strong>4-day streak</strong> was your longest this month. You were averaging
+        <strong>1.2 hours/day</strong> during the streak. Students who study 5+ days per week
+        score on average 23% higher on assessments.
+      </div>
+      <div class="streak-dots">
+        <div class="streak-dot active">M</div>
+        <div class="streak-dot active">T</div>
+        <div class="streak-dot active">W</div>
+        <div class="streak-dot active">T</div>
+        <div class="streak-dot missed">F</div>
+        <div class="streak-dot">S</div>
+        <div class="streak-dot today">S</div>
+      </div>
+      <button class="insight-cta primary">Study Now</button>
+    </div>
+  </div>
+
+  <!-- CARD 4: Expanded (Mathematics) -->
+  <div class="insight-card expanded">
+    <div class="insight-collapsed">
+      <div class="insight-icon icon-success">&#9989;</div>
+      <div class="insight-content">
+        <div class="insight-title">Mathematics: 85% average score</div>
+        <div class="insight-subtitle">Strongest subject, up 12% this month</div>
+      </div>
+      <span class="insight-chevron">&#9650;</span>
+    </div>
+    <div class="insight-expanded">
+      <div class="insight-divider"></div>
+      <div class="insight-description">
+        Mathematics is your top-performing subject with an <strong>85% average score</strong>
+        across all study modes. Your Learn mode accuracy is particularly strong at 91%.
+        Consider reducing review frequency and reallocating time to weaker subjects.
+      </div>
+      <!-- Donut chart for confidence distribution -->
+      <div class="donut-row">
+        <svg class="donut-chart" viewBox="0 0 60 60">
+          <circle cx="30" cy="30" r="24" fill="none" stroke="#1D2430" stroke-width="8"/>
+          <!-- Mastered 55% -->
+          <circle cx="30" cy="30" r="24" fill="none" stroke="#22C55E" stroke-width="8"
+            stroke-dasharray="82.94 150.80" stroke-dashoffset="0" transform="rotate(-90 30 30)"/>
+          <!-- Learning 30% -->
+          <circle cx="30" cy="30" r="24" fill="none" stroke="#3B82F6" stroke-width="8"
+            stroke-dasharray="45.24 188.50" stroke-dashoffset="-82.94" transform="rotate(-90 30 30)"/>
+          <!-- Struggling 15% -->
+          <circle cx="30" cy="30" r="24" fill="none" stroke="#F59E0B" stroke-width="8"
+            stroke-dasharray="22.62 211.12" stroke-dashoffset="-128.18" transform="rotate(-90 30 30)"/>
+        </svg>
+        <div class="donut-legend">
+          <div class="donut-legend-item">
+            <div class="donut-legend-dot" style="background: var(--green);"></div>
+            Mastered
+            <span class="donut-legend-value">55%</span>
+          </div>
+          <div class="donut-legend-item">
+            <div class="donut-legend-dot" style="background: var(--blue);"></div>
+            Learning
+            <span class="donut-legend-value">30%</span>
+          </div>
+          <div class="donut-legend-item">
+            <div class="donut-legend-dot" style="background: var(--orange);"></div>
+            Needs Review
+            <span class="donut-legend-value">15%</span>
+          </div>
+        </div>
+      </div>
+      <button class="insight-cta">Review Weak Cards</button>
+    </div>
+  </div>
+
+  <!-- CARD 5: Collapsed (Study pattern) -->
+  <div class="insight-card">
+    <div class="insight-collapsed">
+      <div class="insight-icon icon-ai">&#10024;</div>
+      <div class="insight-content">
+        <div class="insight-title">You study best between 8-10 PM</div>
+        <div class="insight-subtitle">AI detected your peak focus window</div>
+      </div>
+      <span class="insight-chevron">&#9660;</span>
+    </div>
+    <div class="insight-expanded">
+      <div class="insight-divider"></div>
+      <div class="insight-description">
+        Across the last 30 days, your <strong>flashcard accuracy</strong> is 18% higher
+        and <strong>session duration</strong> is 40% longer when studying between
+        <strong>8:00 PM and 10:00 PM</strong>. Try scheduling your hardest subjects
+        during this window for maximum retention.
+      </div>
+      <button class="insight-cta">Set Study Reminder</button>
+    </div>
+  </div>
+
+  <!-- CARD 6: Collapsed (Subject balance) -->
+  <div class="insight-card">
+    <div class="insight-collapsed">
+      <div class="insight-icon icon-info">&#128202;</div>
+      <div class="insight-content">
+        <div class="insight-title">Study time is 70% Mathematics</div>
+        <div class="insight-subtitle">Consider balancing across all subjects</div>
+      </div>
+      <span class="insight-chevron">&#9660;</span>
+    </div>
+    <div class="insight-expanded">
+      <div class="insight-divider"></div>
+      <div class="insight-description">
+        This week, <strong>70%</strong> of your study time went to Mathematics, which is already
+        your strongest subject. Meanwhile Biology (15%) and Physics (0%) are significantly
+        under-studied relative to their mastery levels.
+      </div>
+      <div class="progress-visual">
+        <div class="stacked-bar">
+          <div class="stacked-segment" style="width: 70%; background: var(--blue);"></div>
+          <div class="stacked-segment" style="width: 15%; background: var(--green);"></div>
+          <div class="stacked-segment" style="width: 10%; background: var(--orange);"></div>
+          <div class="stacked-segment" style="width: 5%; background: var(--secondary);"></div>
+        </div>
+        <div class="progress-labels">
+          <span class="progress-label" style="color: var(--blue);">Maths 70%</span>
+          <span class="progress-label" style="color: var(--green);">Bio 15%</span>
+          <span class="progress-label" style="color: var(--orange);">Chem 10%</span>
+          <span class="progress-label">Phys 5%</span>
+        </div>
+      </div>
+      <button class="insight-cta">Rebalance Study Plan</button>
+    </div>
+  </div>
+
+  <!-- CARD 7: Collapsed (Flashcard velocity) -->
+  <div class="insight-card">
+    <div class="insight-collapsed">
+      <div class="insight-icon icon-success">&#9889;</div>
+      <div class="insight-content">
+        <div class="insight-title">Flashcard speed improved 22%</div>
+        <div class="insight-subtitle">Avg response time: 3.2s (was 4.1s)</div>
+      </div>
+      <span class="insight-chevron">&#9660;</span>
+    </div>
+    <div class="insight-expanded">
+      <div class="insight-divider"></div>
+      <div class="insight-description">
+        Your average flashcard response time dropped from <strong>4.1 seconds</strong> to
+        <strong>3.2 seconds</strong> this week. Faster recall is a strong indicator of
+        long-term retention. Keep it up -- you're building automaticity.
+      </div>
+      <div class="sparkline-container">
+        <div class="sparkline-header">
+          <span class="sparkline-title">Avg response time (last 8 weeks)</span>
+          <span class="sparkline-value trend-up">3.2s</span>
+        </div>
+        <svg class="sparkline-svg" viewBox="0 0 300 40" preserveAspectRatio="none">
+          <polyline fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+            points="0,5 43,8 86,12 129,18 172,15 215,22 258,28 300,35"/>
+          <circle cx="300" cy="35" r="3" fill="#22C55E"/>
+        </svg>
+      </div>
+      <button class="insight-cta">Practice Flashcards</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- REFRESH -->
+<div class="refresh-section">
+  <button class="refresh-btn">&#10024; Refresh Insights</button>
+  <span class="refresh-note">Uses 1 AI credit per refresh</span>
+</div>
+
+<!-- Spacer for bottom nav -->
+<div style="height: 80px;"></div>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav">
+  <div class="nav-item">
+    <span class="nav-icon">&#127968;</span>
+    Home
+  </div>
+  <div class="nav-item active">
+    <span class="nav-icon">&#10024;</span>
+    Insights
+  </div>
+  <div class="nav-item">
+    <span class="nav-icon">&#9201;</span>
+    Timer
+  </div>
+  <div class="nav-item">
+    <span class="nav-icon">&#9881;</span>
+    Settings
+  </div>
+</div>
+
+</body>
+</html>

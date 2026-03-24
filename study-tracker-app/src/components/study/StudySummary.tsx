@@ -6,6 +6,7 @@ import { ArrowCounterClockwise, Cards } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 // ── Donut constants ──
 const DONUT_SIZE = ms(160);
@@ -52,15 +53,20 @@ interface StudySummaryProps {
   onSave: () => void;
   onRestart: () => void;
   onReviewWeak: () => void;
+  showUpsellBanner?: boolean;
+  onUpsellPress?: () => void;
 }
 
 export function StudySummary({
   correct, weak, total, pct, saving,
   onSave, onRestart, onReviewWeak,
+  showUpsellBanner, onUpsellPress,
 }: StudySummaryProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const encouragement = useMemo(() => pickEncouragement(pct), [pct]);
+  const debouncedSave = useDebouncePress(onSave);
+  const debouncedReviewWeak = useDebouncePress(onReviewWeak);
 
   // Donut arcs
   const greenPortion = total > 0 ? correct / total : 0;
@@ -71,6 +77,11 @@ export function StudySummary({
 
   return (
     <View style={styles.container}>
+      {showUpsellBanner && onUpsellPress && (
+        <TouchableOpacity style={styles.upsellBanner} onPress={onUpsellPress} activeOpacity={0.8}>
+          <Text style={styles.upsellText}>Power up with Recall+</Text>
+        </TouchableOpacity>
+      )}
       <View style={styles.content}>
         {/* Motivational headline */}
         <Text style={styles.headline}>{encouragement}</Text>
@@ -110,13 +121,13 @@ export function StudySummary({
         {/* Primary: Save (always) or Review weak (if weak > 0) */}
         {weak > 0 ? (
           <>
-            <TouchableOpacity style={styles.primaryBtn} onPress={onReviewWeak} activeOpacity={0.8}>
-              <Cards size={ms(18)} color={colors.accentText} />
+            <TouchableOpacity style={styles.primaryBtn} onPress={debouncedReviewWeak} activeOpacity={0.8}>
+              <Cards size={ms(18)} color={colors.accentText} weight="fill" />
               <Text style={styles.primaryBtnText}>Review {weak} weak {weak === 1 ? 'term' : 'terms'}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.secondaryBtn}
-              onPress={onSave}
+              onPress={debouncedSave}
               disabled={saving}
               activeOpacity={0.8}
             >
@@ -130,7 +141,7 @@ export function StudySummary({
         ) : (
           <TouchableOpacity
             style={styles.primaryBtn}
-            onPress={onSave}
+            onPress={debouncedSave}
             disabled={saving}
             activeOpacity={0.8}
           >
@@ -157,6 +168,17 @@ const createStyles = (colors: ThemeColors) =>
     container: {
       flex: 1,
       paddingHorizontal: Spacing.lg,
+    },
+    upsellBanner: {
+      backgroundColor: colors.purpleDim,
+      borderRadius: BorderRadius.md,
+      padding: Spacing.smd,
+      alignItems: 'center',
+      marginBottom: Spacing.md,
+    },
+    upsellText: {
+      ...Typography.caption,
+      color: colors.purple,
     },
     content: {
       flex: 1,

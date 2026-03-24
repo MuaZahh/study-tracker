@@ -1,9 +1,9 @@
-import React, { useMemo, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated, Easing } from 'react-native';
+import React, { useMemo } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import {BookOpen} from 'phosphor-react-native';
+import { BookOpen } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { FontFamily, ThemeColors, Shadows, Typography, BorderRadius } from '@/src/constants/theme';
+import { FontFamily, ThemeColors, Typography, BorderRadius } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 
 export interface RevisionItem {
@@ -11,11 +11,20 @@ export interface RevisionItem {
   sessionId: string;
   revisionId: string;
   subjectId: string;
+  chapterId?: string;
   title: string;
   subject: string;
   iconColor: string;
   iconBg: string;
   completed: boolean;
+  flashcardTotal?: number;
+  flashcardMastered?: number;
+  flashcardWeak?: number;
+  flashcardUnseen?: number;
+  totalTimesRevised?: number;
+  lastRevisedDate?: string | null;
+  /** History of past revisions (oldest → newest). true = completed, false = missed. */
+  revisionHistory?: boolean[];
 }
 
 interface RevisionCardProps {
@@ -23,6 +32,8 @@ interface RevisionCardProps {
   onToggle?: (id: string) => void;
   flashcardCount?: number;
   onStudyFlashcards?: () => void;
+  /** Use card2 bg for cards inside bottom sheets where card bg blends in */
+  inSheet?: boolean;
 }
 
 function CheckIcon({ color }: { color: string }) {
@@ -30,48 +41,6 @@ function CheckIcon({ color }: { color: string }) {
     <Svg width={13} height={13} viewBox="0 0 13 13" fill="none">
       <Path d="M2 6.5L5 9.5L11 3" stroke={color} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
-  );
-}
-
-/** Single continuous progress bar that fills proportionally */
-function ProgressBar({ completedCount, totalCount, trackColor, greenColor }: {
-  completedCount: number;
-  totalCount: number;
-  trackColor: string;
-  greenColor: string;
-}) {
-  const progress = totalCount > 0 ? completedCount / totalCount : 0;
-  const fillAnim = useRef(new Animated.Value(0)).current;
-  const lastShown = useRef(0);
-
-  useEffect(() => {
-    fillAnim.setValue(lastShown.current);
-    Animated.timing(fillAnim, {
-      toValue: progress,
-      duration: progress === lastShown.current ? 0 : 250,
-      easing: Easing.bezier(0.23, 1, 0.32, 1),
-      useNativeDriver: true,
-    }).start(() => {
-      lastShown.current = progress;
-    });
-  }, [completedCount, totalCount]);
-
-  return (
-    <View style={{ height: sh(5), borderRadius: ms(2.5, 0.2), backgroundColor: trackColor, overflow: 'hidden' }}>
-      <Animated.View
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          bottom: 0,
-          right: 0,
-          backgroundColor: greenColor,
-          borderRadius: ms(2.5, 0.2),
-          transformOrigin: 'left',
-          transform: [{ scaleX: fillAnim }],
-        }}
-      />
-    </View>
   );
 }
 
@@ -87,42 +56,110 @@ function formatDateLabel(dateStr: string): string {
   return `${month} ${date.getDate()} Revisions`;
 }
 
-export function RevisionCardHeader({ items, selectedDate }: { items: RevisionItem[]; selectedDate?: string }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  const completedCount = items.filter((i) => i.completed).length;
-  const label = selectedDate ? formatDateLabel(selectedDate) : "Today's Revisions";
+function formatLastRevised(dateStr: string | null | undefined): string {
+  if (!dateStr) return 'First revision';
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (dateStr === todayStr) return 'Revised today';
+  const then = new Date(dateStr + 'T00:00:00');
+  const diffDays = Math.round((now.getTime() - then.getTime()) / 86_400_000);
+  if (diffDays === 1) return 'Last revised yesterday';
+  if (diffDays < 7) return `Last revised ${diffDays}d ago`;
+  if (diffDays < 30) return `Last revised ${Math.floor(diffDays / 7)}w ago`;
+  return `Last revised ${Math.floor(diffDays / 30)}mo ago`;
+}
+
+// ── Mini timeline: 5 boxes showing last 5 scheduled revisions ────────────
+
+const BOX_COUNT = 5;
+const BOX_SIZE = 12;
+const BOX_GAP = 4;
+
+function RevisionTimeline({
+  history,
+  accentColor,
+  borderColor,
+}: {
+  history: boolean[];
+  accentColor: string;
+  borderColor: string;
+}) {
+  // Take the last 5 entries (most recent on the right)
+  const lastFive = history.length > BOX_COUNT
+    ? history.slice(history.length - BOX_COUNT)
+    : history;
+
+  // Pad from the left with undefined (empty slots) if fewer than 5
+  const boxes: Array<boolean | undefined> = [
+    ...Array<undefined>(BOX_COUNT - lastFive.length).fill(undefined),
+    ...lastFive,
+  ];
 
   return (
-    <>
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>{label}</Text>
-        {items.length > 0 && (
-          <Text style={styles.sectionCount}>{completedCount} of {items.length}</Text>
-        )}
-      </View>
-      {items.length > 0 && (
-        <View style={styles.progressRow}>
-          <ProgressBar
-            completedCount={completedCount}
-            totalCount={items.length}
-            trackColor={colors.track}
-            greenColor={colors.green}
-          />
-        </View>
-      )}
-    </>
+    <View style={timelineStyles.row}>
+      {boxes.map((status, i) => (
+        <View
+          key={i}
+          style={[
+            timelineStyles.box,
+            status === true
+              ? { backgroundColor: accentColor }
+              : { borderWidth: 1, borderColor, backgroundColor: 'transparent' },
+          ]}
+        />
+      ))}
+    </View>
   );
 }
 
-export function RevisionCard({ items, onToggle, flashcardCount = 0, onStudyFlashcards, selectedDate }: RevisionCardProps & { selectedDate?: string }) {
+const timelineStyles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: BOX_GAP,
+  },
+  box: {
+    width: BOX_SIZE,
+    height: BOX_SIZE,
+    borderRadius: 3,
+  },
+});
+
+// ── Header ───────────────────────────────────────────────────────────────
+
+export function RevisionCardHeader({
+  items,
+  selectedDate,
+  canExpand = false,
+  onViewAll,
+}: {
+  items: RevisionItem[];
+  selectedDate?: string;
+  canExpand?: boolean;
+  onViewAll?: () => void;
+}) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const label = selectedDate ? formatDateLabel(selectedDate) : "Today's Revisions";
 
-  const isToday = !selectedDate || selectedDate === (() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  })();
+  return (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionTitle}>{label}</Text>
+      {canExpand && onViewAll && (
+        <TouchableOpacity onPress={onViewAll} activeOpacity={0.7}>
+          <Text style={styles.viewAllText}>VIEW ALL</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
+// ── Card list ────────────────────────────────────────────────────────────
+
+export function RevisionCard({ items, onToggle, inSheet = false }: RevisionCardProps & { selectedDate?: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const cardBg = inSheet ? colors.card2 : colors.card;
 
   if (items.length === 0) {
     return (
@@ -133,89 +170,111 @@ export function RevisionCard({ items, onToggle, flashcardCount = 0, onStudyFlash
   }
 
   return (
-    <View style={styles.card}>
-      {items.map((item, i) => (
-        <React.Fragment key={item.id}>
-          <TouchableOpacity
-            style={[styles.row, item.completed && styles.rowCompleted]}
-            onPress={() => onToggle?.(item.id)}
-            activeOpacity={0.7}
+    <View style={styles.cardList}>
+      {items.map((item) => {
+        const history = item.revisionHistory ?? [];
+        const timesRevised = item.totalTimesRevised ?? 0;
+        const lastRevised = formatLastRevised(item.lastRevisedDate);
+
+        return (
+          <View
+            key={item.id}
+            style={[styles.card, { backgroundColor: cardBg }, item.completed && styles.cardCompleted]}
           >
-            <View style={[styles.iconBox, { backgroundColor: item.iconBg }]}>
-              <BookOpen size={18} color={item.iconColor} />
-            </View>
-            <View style={styles.textSection}>
-              <Text
-                style={[styles.itemTitle, item.completed && styles.titleCompleted]}
-                numberOfLines={2}
+            {/* Top row: icon + text + checkbox + chevron */}
+            <View style={styles.cardRow}>
+              <View style={[styles.iconCircle, { backgroundColor: item.iconBg }]}>
+                <BookOpen size={ms(18)} color={item.iconColor} weight="fill" />
+              </View>
+              <View style={styles.textSection}>
+                <Text style={styles.itemTitle} numberOfLines={1}>{item.title}</Text>
+                <Text style={styles.itemSubtitle} numberOfLines={1}>
+                  {item.subject.toUpperCase()}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => onToggle?.(item.id)}
+                hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}
+                activeOpacity={0.7}
+                accessibilityRole="checkbox"
+                accessibilityLabel={item.completed ? 'Revision completed' : 'Mark revision complete'}
               >
-                {item.title}
-              </Text>
-              <Text style={styles.itemSubtitle} numberOfLines={1}>
-                {item.subject}
-              </Text>
+                <View style={[styles.checkbox, item.completed && styles.checkboxChecked]}>
+                  {item.completed && <CheckIcon color={colors.primaryText} />}
+                </View>
+              </TouchableOpacity>
             </View>
-            <View style={[styles.checkbox, item.completed && styles.checkboxChecked]}>
-              {item.completed && <CheckIcon color="#fff" />}
+
+            {/* Bottom: centered revision history */}
+            <View style={styles.bottomSection}>
+              {history.length > 0 ? (
+                <>
+                  <View style={styles.timelineRow}>
+                    <Text style={styles.timelineLabel}>REVISION HISTORY</Text>
+                    <RevisionTimeline
+                      history={history}
+                      accentColor={item.iconColor}
+                      borderColor={colors.border}
+                    />
+                    <Text style={styles.timelineCount}>{timesRevised}×</Text>
+                  </View>
+                  <Text style={styles.metaText}>{lastRevised}</Text>
+                </>
+              ) : (
+                <Text style={styles.metaText}>First revision for this chapter</Text>
+              )}
             </View>
-          </TouchableOpacity>
-          {i < items.length - 1 && <View style={styles.divider} />}
-        </React.Fragment>
-      ))}
-      {flashcardCount > 0 && (
-        <TouchableOpacity
-          style={styles.flashcardLink}
-          onPress={onStudyFlashcards}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.flashcardLinkText}>
-            Study {flashcardCount} flashcard{flashcardCount !== 1 ? 's' : ''} →
-          </Text>
-        </TouchableOpacity>
-      )}
+          </View>
+        );
+      })}
     </View>
   );
 }
 
+// ── Styles ───────────────────────────────────────────────────────────────
+
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
+    // Header
     sectionHeader: {
       flexDirection: 'row',
       justifyContent: 'space-between',
-      alignItems: 'baseline',
-      marginBottom: sh(10),
+      alignItems: 'center',
+      marginBottom: sh(14),
     },
     sectionTitle: {
       ...Typography.h2,
       color: colors.primaryText,
     },
-    sectionCount: {
-      ...Typography.captionSmall,
-      color: colors.secondaryText,
+    viewAllText: {
+      ...Typography.overline,
+      color: colors.purple,
+      fontSize: ms(11, 0.3),
     },
-    progressRow: {
-      marginBottom: sh(14),
+
+    // Card list
+    cardList: {
+      gap: sh(10),
     },
     card: {
       backgroundColor: colors.card,
-      borderRadius: BorderRadius.lg,
-      paddingVertical: sh(6),
-      ...Shadows.card,
+      borderRadius: BorderRadius.xl,
+      padding: sw(16),
     },
-    row: {
+    cardCompleted: {
+      opacity: 0.4,
+    },
+
+    // Top row
+    cardRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: sw(12),
-      paddingVertical: sh(12),
-      paddingHorizontal: sw(14),
     },
-    rowCompleted: {
-      opacity: 0.45,
-    },
-    iconBox: {
-      width: ms(34, 0.3),
-      height: ms(34, 0.3),
-      borderRadius: BorderRadius.sm,
+    iconCircle: {
+      width: ms(42, 0.3),
+      height: ms(42, 0.3),
+      borderRadius: ms(21, 0.3),
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -224,19 +283,18 @@ const createStyles = (colors: ThemeColors) =>
       minWidth: 0,
     },
     itemTitle: {
-      ...Typography.bodySmall,
-      fontFamily: FontFamily.semiBold,
+      ...Typography.body,
+      fontFamily: FontFamily.bold,
       color: colors.primaryText,
     },
-    titleCompleted: {
-      textDecorationLine: 'line-through',
-      color: colors.secondaryText,
-    },
     itemSubtitle: {
-      ...Typography.caption,
+      ...Typography.overline,
       color: colors.secondaryText,
-      marginTop: sh(2),
+      marginTop: sh(3),
+      fontSize: ms(11, 0.3),
     },
+
+    // Checkbox
     checkbox: {
       width: ms(22, 0.3),
       height: ms(22, 0.3),
@@ -250,33 +308,44 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.green,
       borderColor: colors.green,
     },
-    divider: {
-      height: 1,
-      backgroundColor: colors.track,
-      opacity: 0.5,
-      marginHorizontal: sw(14),
+
+    // Bottom section: centered
+    bottomSection: {
+      alignItems: 'center',
+      marginTop: sh(14),
+      paddingTop: sh(12),
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border + '40',
+      gap: sh(6),
     },
+    timelineRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: sw(10),
+    },
+    timelineLabel: {
+      ...Typography.overline,
+      color: colors.secondaryText,
+      fontSize: ms(9, 0.3),
+    },
+    timelineCount: {
+      ...Typography.captionSmall,
+      fontFamily: FontFamily.semiBold,
+      color: colors.secondaryText,
+    },
+    metaText: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+    },
+
+    // Empty state
     emptyContainer: {
-      flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
       paddingVertical: sh(24),
     },
     emptyText: {
-      ...Typography.h3,
+      ...Typography.body,
       color: colors.secondaryText,
-    },
-    emptySubtext: {
-      ...Typography.bodySmall,
-      color: colors.secondaryText,
-      marginTop: sh(4),
-    },
-    flashcardLink: {
-      paddingHorizontal: sw(14),
-      paddingVertical: sh(8),
-    },
-    flashcardLinkText: {
-      ...Typography.captionSmall,
-      color: colors.accent,
     },
   });

@@ -1,8 +1,55 @@
-import { supabase, getRedirectUrl, extractTokensFromUrl } from '@/src/lib/supabase';
+import { supabase, extractTokensFromUrl } from '@/src/lib/supabase';
 import { Subject, Chapter, Flashcard, PastPaper, PastPaperNote, Profile, StudySession, Revision, TimerSession } from '@/src/types/database';
 import { formatLocalDate } from '@/src/lib/dates';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
+
+// ── Input Validation ─────────────────────────────────────────────────────────
+
+const LIMITS = {
+  subjectName: 50,
+  chapterName: 50,
+  flashcardFront: 500,
+  flashcardBack: 1000,
+  fullName: 100,
+  timerName: 100,
+  paperNumber: 10,
+  noteTitle: 200,
+  noteBody: 5000,
+  iconName: 50,
+  customColor: 20,
+  timezoneOffset: 60,
+} as const;
+
+function trimAndLimit(value: string, maxLength: number, fieldName: string): string {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) throw new Error(`${fieldName} cannot be empty`);
+  if (trimmed.length > maxLength) throw new Error(`${fieldName} must be ${maxLength} characters or fewer`);
+  return trimmed;
+}
+
+function trimAndLimitOptional(value: string | undefined | null, maxLength: number): string | undefined {
+  if (value == null) return undefined;
+  return value.trim().slice(0, maxLength) || undefined;
+}
+
+function validateScore(score: number): number {
+  const n = Math.round(Number(score));
+  if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error('Score must be between 0 and 100');
+  return n;
+}
+
+function validateYear(year: number): number {
+  const n = Math.round(Number(year));
+  if (!Number.isFinite(n) || n < 1900 || n > 2100) throw new Error('Year must be between 1900 and 2100');
+  return n;
+}
+
+function validateDurationSeconds(duration: number): number {
+  const n = Math.round(Number(duration));
+  if (!Number.isFinite(n) || n < 0 || n > 86400 * 24) throw new Error('Duration must be between 0 and 24 hours');
+  return n;
+}
 
 // ── Auth ────────────────────────────────────────────────────────────────────
 
@@ -53,7 +100,8 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult | null> {
   if (error) throw error;
   if (!data.url) throw new Error('No OAuth URL returned');
 
-  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo, { showInRecents: true });
+  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo, { showInRecents: false });
+  WebBrowser.dismissBrowser();
   if (result.type !== 'success') return null;
 
   // Extract tokens from the callback URL (fragment or query params)
@@ -61,46 +109,72 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult | null> {
   if (!tokens) throw new Error('No tokens in redirect URL');
   const { access_token, refresh_token } = tokens;
 
-  // Decode JWT to get user info BEFORE establishing session.
-  // This lets us check onboarding status via direct REST calls
-  // without triggering onAuthStateChange prematurely.
-  const jwtPayload = JSON.parse(atob(access_token.split('.')[1]));
-  const userId = jwtPayload.sub as string;
-  const email = (jwtPayload.email as string) ?? '';
-  const userMeta = jwtPayload.user_metadata as Record<string, string> | undefined;
-  const name = userMeta?.full_name ?? userMeta?.name ?? '';
-
-  // Check if existing user via direct REST API (no setSession yet)
-  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
-  const headers = {
-    'apikey': supabaseKey,
-    'Authorization': `Bearer ${access_token}`,
-  };
-
-  let isExistingUser = false;
-  try {
-    const [profileRes, subjectRes] = await Promise.all([
-      fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${userId}&select=onboarded`, { headers }),
-      fetch(`${supabaseUrl}/rest/v1/subjects?user_id=eq.${userId}&select=id`, {
-        headers: { ...headers, 'Prefer': 'count=exact', 'Range': '0-0' },
-      }),
-    ]);
-
-    if (profileRes.ok) {
-      const profiles = await profileRes.json();
-      const hasOnboarded = profiles?.[0]?.onboarded === true;
-      const contentRange = subjectRes.headers.get('content-range') ?? '';
-      const total = parseInt(contentRange.split('/')[1] ?? '0', 10);
-      isExistingUser = hasOnboarded && total > 0;
-    }
-  } catch (err) {
-    console.warn('[signInWithGoogle] existing user check failed:', err);
-  }
-
-  // Now establish the session
+  // Establish the session first, then use the authenticated Supabase client
+  // for a reliable existing-user check. This avoids the flaky pre-session
+  // REST approach and eliminates client-side JWT decoding (H3 security issue).
   const { error: se } = await supabase.auth.setSession({ access_token, refresh_token });
   if (se) throw se;
+
+  // Read user info from the now-authenticated session
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Session established but no user found');
+
+  const email = user.email ?? '';
+  const userMeta = user.user_metadata as Record<string, string> | undefined;
+  const name = userMeta?.full_name ?? userMeta?.name ?? '';
+
+  // Post-session existing-user check.
+  // The DB trigger auto-creates a bare profile on every NEW auth user.
+  // We check profile.onboarded first, then fall back to checking if the user
+  // has any subjects (older accounts completed onboarding before the `onboarded`
+  // column existed, so it may be null/false even for legitimate existing users).
+  let isExistingUser = false;
+  try {
+    const { data: profile, error: profileErr } = await supabase
+      .from('profiles')
+      .select('onboarded')
+      .eq('id', user.id)
+      .single();
+
+    if (profileErr && profileErr.code !== 'PGRST116') {
+      if (__DEV__) console.warn('[signInWithGoogle] profile check error:', profileErr.message);
+    }
+
+    if (__DEV__) console.log('[signInWithGoogle] profile data:', JSON.stringify(profile));
+
+    if (profile?.onboarded === true) {
+      isExistingUser = true;
+    } else {
+      // Fallback: check if user has subjects (created during onboarding).
+      // This catches older accounts where onboarded was never set to true.
+      const { count, error: subErr } = await supabase
+        .from('subjects')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id);
+
+      if (subErr) {
+        if (__DEV__) console.warn('[signInWithGoogle] subjects count error:', subErr.message);
+      }
+
+      if (__DEV__) console.log('[signInWithGoogle] subjects count:', count);
+
+      if (count != null && count > 0) {
+        isExistingUser = true;
+        // Backfill: mark profile as onboarded so future checks are fast
+        await supabase
+          .from('profiles')
+          .update({ onboarded: true, updated_at: new Date().toISOString() })
+          .eq('id', user.id)
+          .then(({ error: backfillErr }) => {
+            if (backfillErr && __DEV__) {
+              console.warn('[signInWithGoogle] onboarded backfill error:', backfillErr.message);
+            }
+          });
+      }
+    }
+  } catch (err) {
+    if (__DEV__) console.warn('[signInWithGoogle] existing user check failed:', err);
+  }
 
   return { name, email, isExistingUser };
 }
@@ -126,14 +200,16 @@ export async function updateProfile(fullName: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
+  const sanitizedName = trimAndLimit(fullName, LIMITS.fullName, 'Full name');
+
   const { error } = await supabase
     .from('profiles')
-    .update({ full_name: fullName, updated_at: new Date().toISOString() })
+    .update({ full_name: sanitizedName, updated_at: new Date().toISOString() })
     .eq('id', user.id);
   if (error) throw error;
 
   // Also update auth metadata so it's available on the user object
-  await supabase.auth.updateUser({ data: { full_name: fullName } });
+  await supabase.auth.updateUser({ data: { full_name: sanitizedName } });
 }
 
 export async function updatePassword(newPassword: string) {
@@ -141,19 +217,6 @@ export async function updatePassword(newPassword: string) {
   if (error) throw error;
 }
 
-export async function resetPasswordForEmail(email: string): Promise<void> {
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: getRedirectUrl('reset-password'),
-  });
-  if (error) throw error;
-}
-
-export async function resetPassword(newPassword: string): Promise<void> {
-  const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
-  if (updateError) throw updateError;
-  const { error: signOutError } = await supabase.auth.signOut();
-  if (signOutError) throw signOutError;
-}
 
 export async function deleteAccount(): Promise<void> {
   const { error } = await supabase.rpc('delete_user');
@@ -177,7 +240,8 @@ export interface OnboardingSubjectPayload {
  */
 export async function completeOnboarding(
   subjects: OnboardingSubjectPayload[],
-  timezoneOffset: string
+  timezoneOffset: string,
+  weeklyGoalHours?: number,
 ): Promise<void> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
@@ -206,7 +270,7 @@ export async function completeOnboarding(
       board_id: s.boardId,
       tier_id: s.tierId,
       curriculum_subject_id: s.subjectId,
-      color_index: 0,
+      color_index: i % 7,
     }));
 
     const { data: newSubjects, error: subErr } = await supabase
@@ -239,13 +303,17 @@ export async function completeOnboarding(
   }
 
   // 3. Mark user as onboarded
+  const profileUpdate: Record<string, unknown> = {
+    onboarded: true,
+    timezone_offset: timezoneOffset,
+    updated_at: new Date().toISOString(),
+  };
+  if (weeklyGoalHours != null) {
+    profileUpdate.weekly_goal_hours = weeklyGoalHours;
+  }
   const { error: profileErr } = await supabase
     .from('profiles')
-    .update({
-      onboarded: true,
-      timezone_offset: timezoneOffset,
-      updated_at: new Date().toISOString(),
-    })
+    .update(profileUpdate)
     .eq('id', user.id);
   if (profileErr) throw profileErr;
 }
@@ -267,7 +335,8 @@ export async function applySubjectChanges(
     const { error } = await supabase
       .from('subjects')
       .delete()
-      .in('id', toRemoveIds);
+      .in('id', toRemoveIds)
+      .eq('user_id', user.id);
     if (error) throw error;
   }
 
@@ -282,7 +351,7 @@ export async function applySubjectChanges(
     board_id: s.boardId,
     tier_id: s.tierId,
     curriculum_subject_id: s.subjectId,
-    color_index: 0,
+    color_index: (nextSortOrder + i) % 7,
   }));
 
   const { data: newSubjects, error: subErr } = await supabase
@@ -355,7 +424,7 @@ export async function backfillCurriculumMetadata(subjects: Subject[]): Promise<b
         curriculum_subject_id: u.curriculum_subject_id,
       })
       .eq('id', u.id);
-    if (error) console.warn('[backfillCurriculumMetadata] update failed for', u.id, error.message);
+    if (error) { console.warn('[backfillCurriculumMetadata] update failed for', u.id, error.message); }
   }
 
   return true;
@@ -380,9 +449,13 @@ export async function createSubject(name: string, iconName: string, sortOrder: n
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
-  const row: Record<string, unknown> = { user_id: user.id, name, icon_name: iconName, sort_order: sortOrder };
+  const sanitizedName = trimAndLimit(name, LIMITS.subjectName, 'Subject name');
+  const sanitizedIcon = trimAndLimit(iconName, LIMITS.iconName, 'Icon name');
+  const sanitizedColor = trimAndLimitOptional(customColor, LIMITS.customColor);
+
+  const row: Record<string, unknown> = { user_id: user.id, name: sanitizedName, icon_name: sanitizedIcon, sort_order: sortOrder };
   if (colorIndex != null) row.color_index = colorIndex;
-  if (customColor) row.custom_color = customColor;
+  if (sanitizedColor) row.custom_color = sanitizedColor;
 
   const { data, error } = await supabase
     .from('subjects')
@@ -394,10 +467,25 @@ export async function createSubject(name: string, iconName: string, sortOrder: n
 }
 
 export async function updateSubject(id: string, updates: Partial<Pick<Subject, 'name' | 'icon_name' | 'sort_order' | 'color_index' | 'custom_color' | 'exam_date'>>): Promise<Subject> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
+  const sanitizedUpdates: typeof updates = { ...updates };
+  if (sanitizedUpdates.name !== undefined) {
+    sanitizedUpdates.name = trimAndLimit(sanitizedUpdates.name, LIMITS.subjectName, 'Subject name');
+  }
+  if (sanitizedUpdates.icon_name !== undefined) {
+    sanitizedUpdates.icon_name = trimAndLimit(sanitizedUpdates.icon_name, LIMITS.iconName, 'Icon name');
+  }
+  if (sanitizedUpdates.custom_color !== undefined) {
+    sanitizedUpdates.custom_color = trimAndLimitOptional(sanitizedUpdates.custom_color, LIMITS.customColor) ?? null;
+  }
+
   const { data, error } = await supabase
     .from('subjects')
-    .update({ ...updates, updated_at: new Date().toISOString() })
+    .update({ ...sanitizedUpdates, updated_at: new Date().toISOString() })
     .eq('id', id)
+    .eq('user_id', user.id)
     .select()
     .single();
   if (error) throw error;
@@ -405,8 +493,97 @@ export async function updateSubject(id: string, updates: Partial<Pick<Subject, '
 }
 
 export async function deleteSubject(id: string) {
-  const { error } = await supabase.from('subjects').delete().eq('id', id);
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+  const { error } = await supabase
+    .from('subjects')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', user.id);
   if (error) throw error;
+}
+
+// ── Boot RPC (single round trip) ──────────────────────────────────────────
+
+export interface BootDataResponse {
+  chapters: Chapter[];
+  study_sessions: StudySession[];
+  timer_sessions: TimerSession[];
+  flashcard_counts: Map<string, number>;
+  weekly_goal_hours: number;
+}
+
+interface RawBootData {
+  chapters: Array<{
+    id: string; subject_id: string; name: string;
+    topicals_completed: boolean; sort_order: number;
+    created_at: string; updated_at: string;
+  }>;
+  study_sessions: Array<{
+    id: string; subject_id: string; chapter_id: string;
+    chapter_name: string; study_date: string;
+    revisions: Revision[]; created_at: string;
+    purged_completed_count: number;
+  }>;
+  timer_sessions: Array<{
+    id: string; subject_id: string; name: string;
+    duration_seconds: number; mode: string;
+    started_at: string; created_at: string;
+  }>;
+  flashcard_counts: Array<{ subject_id: string; count: number }>;
+  profile: { weekly_goal_hours: number } | null;
+}
+
+/** Fetch all boot data in a single Supabase RPC call. */
+export async function fetchBootData(): Promise<BootDataResponse> {
+  const { data, error } = await supabase.rpc('get_boot_data');
+  if (error) throw error;
+
+  const raw = data as RawBootData;
+
+  const chapters: Chapter[] = (raw.chapters ?? []).map((c) => ({
+    id: c.id,
+    subject_id: c.subject_id,
+    name: c.name,
+    topicals_completed: c.topicals_completed,
+    sort_order: c.sort_order,
+    created_at: c.created_at,
+    updated_at: c.updated_at,
+  }));
+
+  const studySessions: StudySession[] = (raw.study_sessions ?? []).map((row) => ({
+    id: row.id,
+    subject_id: row.subject_id,
+    chapter_id: row.chapter_id,
+    chapter_name: row.chapter_name,
+    study_date: row.study_date,
+    revisions: (row.revisions as Revision[]) ?? [],
+    purgedCompletedCount: (row.purged_completed_count as number) ?? 0,
+    created_at: row.created_at,
+  }));
+
+  const timerSessions: TimerSession[] = (raw.timer_sessions ?? []).map((row) => ({
+    id: row.id,
+    subject_id: row.subject_id,
+    name: row.name ?? '',
+    duration_seconds: row.duration_seconds,
+    mode: row.mode as TimerSession['mode'],
+    started_at: row.started_at,
+    created_at: row.created_at,
+  }));
+
+  const flashcardCounts = new Map<string, number>();
+  for (const fc of raw.flashcard_counts ?? []) {
+    flashcardCounts.set(fc.subject_id, fc.count);
+  }
+
+  return {
+    chapters,
+    study_sessions: studySessions,
+    timer_sessions: timerSessions,
+    flashcard_counts: flashcardCounts,
+    weekly_goal_hours: raw.profile?.weekly_goal_hours ?? 10,
+  };
 }
 
 // ── Bulk Fetch (single call per table) ───────────────────────────────────────
@@ -471,9 +648,13 @@ export async function fetchChapters(subjectId: string): Promise<Chapter[]> {
  * Create a chapter. Pass sortOrder from client (chapters.length) to avoid an extra fetch.
  */
 export async function createChapter(subjectId: string, name: string, sortOrder: number): Promise<Chapter> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
+  const sanitizedName = trimAndLimit(name, LIMITS.chapterName, 'Chapter name');
   const { data, error } = await supabase
     .from('chapters')
-    .insert({ subject_id: subjectId, name, sort_order: sortOrder })
+    .insert({ subject_id: subjectId, name: sanitizedName, sort_order: sortOrder })
     .select()
     .single();
   if (error) throw error;
@@ -481,9 +662,16 @@ export async function createChapter(subjectId: string, name: string, sortOrder: 
 }
 
 export async function updateChapter(id: string, updates: Partial<Pick<Chapter, 'name' | 'topicals_completed' | 'sort_order'>>): Promise<Chapter> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
+  const sanitizedUpdates: typeof updates = { ...updates };
+  if (sanitizedUpdates.name !== undefined) {
+    sanitizedUpdates.name = trimAndLimit(sanitizedUpdates.name, LIMITS.chapterName, 'Chapter name');
+  }
   const { data, error } = await supabase
     .from('chapters')
-    .update({ ...updates, updated_at: new Date().toISOString() })
+    .update({ ...sanitizedUpdates, updated_at: new Date().toISOString() })
     .eq('id', id)
     .select()
     .single();
@@ -492,6 +680,9 @@ export async function updateChapter(id: string, updates: Partial<Pick<Chapter, '
 }
 
 export async function deleteChapter(id: string) {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
   const { error } = await supabase.from('chapters').delete().eq('id', id);
   if (error) throw error;
 }
@@ -524,9 +715,11 @@ export async function createFlashcard(
   front: string,
   back: string,
 ): Promise<Flashcard> {
+  const sanitizedFront = trimAndLimit(front, LIMITS.flashcardFront, 'Flashcard front');
+  const sanitizedBack = trimAndLimit(back, LIMITS.flashcardBack, 'Flashcard back');
   const { data, error } = await supabase
     .from('flashcards')
-    .insert({ chapter_id: chapterId, subject_id: subjectId, front, back })
+    .insert({ chapter_id: chapterId, subject_id: subjectId, front: sanitizedFront, back: sanitizedBack })
     .select()
     .single();
   if (error) throw error;
@@ -537,8 +730,13 @@ export async function createFlashcardsBulk(
   cards: { chapter_id: string; subject_id: string; front: string; back: string; source?: string; distractors?: string[] }[],
 ): Promise<void> {
   if (cards.length === 0) return;
-  for (let i = 0; i < cards.length; i += 100) {
-    const batch = cards.slice(i, i + 100);
+  const sanitizedCards = cards.map((c) => ({
+    ...c,
+    front: trimAndLimit(c.front, LIMITS.flashcardFront, 'Flashcard front'),
+    back: trimAndLimit(c.back, LIMITS.flashcardBack, 'Flashcard back'),
+  }));
+  for (let i = 0; i < sanitizedCards.length; i += 100) {
+    const batch = sanitizedCards.slice(i, i + 100);
     const { error } = await supabase.from('flashcards').insert(batch);
     if (error) throw error;
   }
@@ -546,8 +744,14 @@ export async function createFlashcardsBulk(
 
 export async function updateFlashcard(
   id: string,
-  updates: Partial<Pick<Flashcard, 'front' | 'back' | 'confidence' | 'times_studied' | 'last_studied_at'>>,
+  updates: Partial<Pick<Flashcard, 'front' | 'back' | 'confidence' | 'times_studied' | 'last_studied_at' | 'front_image_url' | 'back_image_url'>>,
 ): Promise<Flashcard> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
+  // Note: flashcards don't have a direct user_id column — ownership is enforced
+  // through RLS policies (flashcard -> subject -> user). The auth guard above
+  // ensures the caller is authenticated, and RLS prevents cross-user access.
   const { data, error } = await supabase
     .from('flashcards')
     .update(updates)
@@ -561,6 +765,12 @@ export async function updateFlashcard(
 export async function updateFlashcardsBulk(
   updates: { id: string; confidence: number; times_studied: number; correct_count: number; wrong_count: number; last_studied_at: string }[],
 ): Promise<{ succeeded: number; failed: number }> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
+  // Note: flashcards don't have a direct user_id column — ownership is enforced
+  // through RLS policies (flashcard -> subject -> user). The auth guard above
+  // ensures the caller is authenticated, and RLS prevents cross-user access.
   let succeeded = 0;
   let failed = 0;
   for (const u of updates) {
@@ -582,7 +792,7 @@ export async function updateFlashcardsBulk(
       } catch (err: any) {
         const isNetwork = err?.message?.includes('Network request failed');
         if (!isNetwork || attempt === 2) {
-          console.warn('[updateFlashcardsBulk] update failed for', u.id, err?.message);
+          if (__DEV__) console.warn('[updateFlashcardsBulk] update failed for', u.id, err?.message);
           failed++;
         } else {
           await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
@@ -598,8 +808,38 @@ export async function updateFlashcardsBulk(
 }
 
 export async function deleteFlashcard(id: string): Promise<void> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
+  // Fetch image URLs before deleting so we can clean up storage
+  const { data: card } = await supabase
+    .from('flashcards')
+    .select('front_image_url, back_image_url')
+    .eq('id', id)
+    .maybeSingle();
+
   const { error } = await supabase.from('flashcards').delete().eq('id', id);
   if (error) throw error;
+
+  // Fire-and-forget: clean up images from Supabase Storage
+  if (card) {
+    const paths = [card.front_image_url, card.back_image_url]
+      .filter((url): url is string => typeof url === 'string' && url.length > 0)
+      .map((url) => {
+        // Extract storage path from full URL: .../object/public/flashcard-images/<path>
+        const marker = '/object/public/flashcard-images/';
+        const idx = url.indexOf(marker);
+        return idx !== -1 ? url.slice(idx + marker.length) : null;
+      })
+      .filter((p): p is string => p !== null);
+
+    if (paths.length > 0) {
+      supabase.storage
+        .from('flashcard-images')
+        .remove(paths)
+        .catch((err) => { if (__DEV__) console.warn('[deleteFlashcard] image cleanup failed:', err); });
+    }
+  }
 }
 
 export async function countFlashcardsBySubject(subjectId: string): Promise<number> {
@@ -625,6 +865,27 @@ export async function fetchAllFlashcardCounts(): Promise<Map<string, number>> {
     counts.set(row.subject_id, (counts.get(row.subject_id) ?? 0) + 1);
   }
   return counts;
+}
+
+/** Fetch ALL flashcards for the current user (cross-subject) — used by data export */
+export async function fetchAllFlashcards(): Promise<Flashcard[]> {
+  const { data, error } = await supabase
+    .from('flashcards')
+    .select('*')
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** Fetch ALL chapter confidence ratings for the current user — used by data export */
+export async function fetchAllChapterConfidence(): Promise<Map<string, number>> {
+  const { data, error } = await supabase
+    .from('chapter_confidence')
+    .select('chapter_id, confidence');
+  if (error) throw error;
+  const map = new Map<string, number>();
+  for (const row of data ?? []) map.set(row.chapter_id, row.confidence);
+  return map;
 }
 
 // ── Past Papers ─────────────────────────────────────────────────────────────
@@ -712,8 +973,8 @@ export async function fetchAllPastPapers(): Promise<PastPaper[]> {
     supabase.from('past_paper_chapters').select('past_paper_id, chapter_id, chapters(*)').in('past_paper_id', paperIds),
     supabase.from('past_paper_notes').select('*').in('past_paper_id', paperIds),
   ]);
-  if (juncResult.error) console.warn('[fetchAllPastPapers] junction query failed:', juncResult.error.message);
-  if (notesResult.error) console.warn('[fetchAllPastPapers] notes query failed:', notesResult.error.message);
+  if (juncResult.error) { console.warn('[fetchAllPastPapers] junction query failed:', juncResult.error.message); }
+  if (notesResult.error) { console.warn('[fetchAllPastPapers] notes query failed:', notesResult.error.message); }
 
   const chaptersByPaper = new Map<string, Chapter[]>();
   for (const j of juncResult.data ?? []) {
@@ -752,15 +1013,22 @@ export async function createPastPaper(
   chapterIds: string[],
   chapters: Chapter[]
 ): Promise<PastPaper> {
+  const validSessions = ['ON', 'JN', 'MJ'] as const;
+  const sanitizedSession = data.session?.toUpperCase().trim() as typeof validSessions[number];
+  if (!validSessions.includes(sanitizedSession)) throw new Error('Session must be ON, JN, or MJ');
+  const sanitizedYear = validateYear(data.year);
+  const sanitizedPaperNumber = trimAndLimit(data.paperNumber, LIMITS.paperNumber, 'Paper number');
+  const sanitizedScore = validateScore(data.score);
+
   // Insert paper
   const { data: paper, error: paperError } = await supabase
     .from('past_papers')
     .insert({
       subject_id: subjectId,
-      session: data.session,
-      year: data.year,
-      paper_number: data.paperNumber,
-      score: data.score,
+      session: sanitizedSession,
+      year: sanitizedYear,
+      paper_number: sanitizedPaperNumber,
+      score: sanitizedScore,
     })
     .select()
     .single();
@@ -805,12 +1073,17 @@ export async function updatePastPaper(
   chapterIds?: string[],
   chapters?: Chapter[]
 ): Promise<Chapter[] | undefined> {
+  const validSessions = ['ON', 'JN', 'MJ'] as const;
   // Update paper fields
   const dbUpdates: Record<string, unknown> = {};
-  if (updates.session !== undefined) dbUpdates.session = updates.session;
-  if (updates.year !== undefined) dbUpdates.year = updates.year;
-  if (updates.paperNumber !== undefined) dbUpdates.paper_number = updates.paperNumber;
-  if (updates.score !== undefined) dbUpdates.score = updates.score;
+  if (updates.session !== undefined) {
+    const sanitizedSession = updates.session.toUpperCase().trim() as typeof validSessions[number];
+    if (!validSessions.includes(sanitizedSession)) throw new Error('Session must be ON, JN, or MJ');
+    dbUpdates.session = sanitizedSession;
+  }
+  if (updates.year !== undefined) dbUpdates.year = validateYear(updates.year);
+  if (updates.paperNumber !== undefined) dbUpdates.paper_number = trimAndLimit(updates.paperNumber, LIMITS.paperNumber, 'Paper number');
+  if (updates.score !== undefined) dbUpdates.score = validateScore(updates.score);
 
   if (Object.keys(dbUpdates).length > 0) {
     const { error } = await supabase
@@ -853,6 +1126,9 @@ export async function updatePastPaper(
 }
 
 export async function deletePastPaper(id: string) {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
   const { error } = await supabase.from('past_papers').delete().eq('id', id);
   if (error) throw error;
 }
@@ -864,9 +1140,11 @@ export async function createPastPaperNote(
   title: string,
   body: string
 ): Promise<PastPaperNote> {
+  const sanitizedTitle = title.trim().slice(0, LIMITS.noteTitle);
+  const sanitizedBody = body.trim().slice(0, LIMITS.noteBody);
   const { data, error } = await supabase
     .from('past_paper_notes')
-    .insert({ past_paper_id: pastPaperId, title, body })
+    .insert({ past_paper_id: pastPaperId, title: sanitizedTitle, body: sanitizedBody })
     .select()
     .single();
   if (error) throw error;
@@ -885,9 +1163,11 @@ export async function updatePastPaperNote(
   title: string,
   body: string
 ): Promise<void> {
+  const sanitizedTitle = title.trim().slice(0, LIMITS.noteTitle);
+  const sanitizedBody = body.trim().slice(0, LIMITS.noteBody);
   const { error } = await supabase
     .from('past_paper_notes')
-    .update({ title, body, updated_at: new Date().toISOString() })
+    .update({ title: sanitizedTitle, body: sanitizedBody, updated_at: new Date().toISOString() })
     .eq('id', noteId);
   if (error) throw error;
 }
@@ -1046,6 +1326,17 @@ export async function upsertChapterConfidence(chapterId: string, confidence: num
   if (error) throw error;
 }
 
+export async function deleteChapterConfidence(chapterId: string): Promise<void> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+  const { error } = await supabase
+    .from('chapter_confidence')
+    .delete()
+    .eq('user_id', user.id)
+    .eq('chapter_id', chapterId);
+  if (error) throw error;
+}
+
 export async function fetchChapterConfidence(chapterIds: string[]): Promise<Map<string, number>> {
   if (chapterIds.length === 0) return new Map();
   const { data, error } = await supabase
@@ -1085,12 +1376,17 @@ export async function createTimerSession(
   mode: TimerSession['mode'],
   startedAt: string
 ): Promise<TimerSession> {
+  const sanitizedName = name.trim().slice(0, LIMITS.timerName);
+  const sanitizedDuration = validateDurationSeconds(durationSeconds);
+  const validModes: Array<TimerSession['mode']> = ['countdown', 'stopwatch'];
+  if (!validModes.includes(mode)) throw new Error('Mode must be countdown or stopwatch');
+
   const { data, error } = await supabase
     .from('study_timer_sessions')
     .insert({
       subject_id: subjectId,
-      name,
-      duration_seconds: durationSeconds,
+      name: sanitizedName,
+      duration_seconds: sanitizedDuration,
       mode,
       started_at: startedAt,
     })

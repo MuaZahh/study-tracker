@@ -4,7 +4,7 @@ import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from '
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, FontFamily, Spacing, ThemeColors } from '@/src/constants/theme';
 
-const DEFAULT_STEPS = ['Basic Info', 'Subjects', 'Timezone'];
+const DEFAULT_STEPS = ['Subjects', 'Timezone', 'Customize'];
 
 interface StepProgressBarProps {
     currentStep: number; // 1-indexed

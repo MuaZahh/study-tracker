@@ -12,10 +12,11 @@ export default function HomeLayout() {
       }}
     >
       <Stack.Screen name="index" options={{ animation: 'none' }} />
-      <Stack.Screen name="subject/[id]" getId={() => String(Date.now())} />
+      <Stack.Screen name="subject/[id]" dangerouslySingular={() => String(Date.now())} />
       <Stack.Screen name="study-flashcards" />
       <Stack.Screen name="study-learn" />
       <Stack.Screen name="study-match" />
+      <Stack.Screen name="ai-insights" />
       <Stack.Screen name="insights-dashboard" />
       <Stack.Screen name="todays-plan" />
     </Stack>

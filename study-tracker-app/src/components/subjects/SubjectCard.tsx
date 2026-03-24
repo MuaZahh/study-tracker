@@ -1,25 +1,20 @@
-import React, { useMemo, useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing } from 'react-native';
+import React, { useMemo } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
-import {
-  Clock,
-  CaretRight,
-} from 'phosphor-react-native';
+import { Clock, CaretRight } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Typography, ThemeColors, Shadows, Spacing, BorderRadius, FontFamily } from '@/src/constants/theme';
+import { Typography, ThemeColors, BorderRadius, FontFamily } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 import { resolveSubjectAccent } from '@/src/constants/subjectColors';
 import { resolveIcon } from '@/src/constants/icons';
 import { Subject } from '@/src/types/database';
 
-// Progress ring constants — bigger ring, icon inside
-const RING_SIZE = ms(100, 0.3);
+// Progress ring — tall, matches card height
+const RING_SIZE = ms(72, 0.3);
 const RING_CX = RING_SIZE / 2;
 const RING_CY = RING_SIZE / 2;
-const RING_STROKE = 5;
-const RING_R = Math.round((RING_SIZE - RING_STROKE) / 2 * 0.85);
+const RING_R = Math.round(RING_SIZE * 0.42);
 const CIRCUMFERENCE = 2 * Math.PI * RING_R;
-
 
 interface SubjectCardProps {
   subject: Subject;
@@ -46,62 +41,15 @@ export const SubjectCard = React.memo(function SubjectCard({
   hoursLogged,
   onPress,
   onLongPress,
-  isVisible = false,
 }: SubjectCardProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const colorEntry = resolveSubjectAccent(subject);
-  const subjectColor = { accent: colorEntry.accent, iconBg: colorEntry.bg };
   const Icon = resolveIcon(subject.icon_name);
+  const pct = chaptersTotal > 0 ? Math.round((chaptersCompleted / chaptersTotal) * 100) : 0;
   const progress = chaptersTotal > 0 ? chaptersCompleted / chaptersTotal : 0;
-  const targetOffset = CIRCUMFERENCE * (1 - progress);
-  const isComplete = chaptersTotal > 0 && chaptersCompleted === chaptersTotal;
-
-  // Animate ring — only when screen becomes visible
-  const [dashOffset, setDashOffset] = useState(CIRCUMFERENCE);
-  const animVal = useRef(new Animated.Value(CIRCUMFERENCE)).current;
-  const lastShownTarget = useRef(CIRCUMFERENCE);
-  const wasVisible = useRef(false);
-  useEffect(() => {
-    const id = animVal.addListener(({ value }) => setDashOffset(value));
-    return () => animVal.removeListener(id);
-  }, []);
-  useEffect(() => {
-    if (!isVisible) {
-      wasVisible.current = false;
-      return;
-    }
-    if (chaptersTotal === 0) {
-      animVal.setValue(CIRCUMFERENCE);
-      lastShownTarget.current = CIRCUMFERENCE;
-      return;
-    }
-    const justBecameVisible = !wasVisible.current;
-    wasVisible.current = true;
-    if (justBecameVisible) {
-      // Screen just became visible — animate from last shown position
-      animVal.setValue(lastShownTarget.current);
-      Animated.timing(animVal, {
-        toValue: targetOffset,
-        duration: targetOffset === lastShownTarget.current ? 0 : 400,
-        easing: Easing.bezier(0.23, 1, 0.32, 1),
-        useNativeDriver: false,
-      }).start(() => {
-        lastShownTarget.current = targetOffset;
-      });
-    } else if (targetOffset !== lastShownTarget.current) {
-      // Data changed while screen is already visible — animate the delta
-      Animated.timing(animVal, {
-        toValue: targetOffset,
-        duration: 400,
-        easing: Easing.bezier(0.23, 1, 0.32, 1),
-        useNativeDriver: false,
-      }).start(() => {
-        lastShownTarget.current = targetOffset;
-      });
-    }
-  }, [isVisible, chaptersCompleted, chaptersTotal]);
+  const dashOffset = CIRCUMFERENCE * (1 - progress);
 
   return (
     <TouchableOpacity
@@ -110,80 +58,45 @@ export const SubjectCard = React.memo(function SubjectCard({
       onLongPress={onLongPress}
       activeOpacity={0.7}
     >
-      {/* Top info row — name, code, icon, chevron */}
-      <View style={styles.infoRow}>
-        <View style={[styles.iconBox, { backgroundColor: subjectColor.iconBg }]}>
-          {Icon && <Icon size={16} color={subjectColor.accent} />}
+      {/* Icon circle */}
+      <View style={[styles.iconCircle, { backgroundColor: colorEntry.accent + '30' }]}>
+        {Icon && <Icon size={ms(20)} color={colorEntry.accent} weight="fill" />}
+      </View>
+
+      {/* Name + time */}
+      <View style={styles.textArea}>
+        <Text style={styles.name} numberOfLines={1}>{subject.name}</Text>
+        <View style={styles.timeRow}>
+          <Clock size={ms(12)} color={colors.secondaryText} />
+          <Text style={styles.timeText}>{formatHours(hoursLogged)}</Text>
         </View>
-        <View style={styles.textArea}>
-          <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail">{subject.name}</Text>
-          {subject.syllabus_year && (
-            <Text style={styles.code}>{subject.syllabus_year}</Text>
+      </View>
+
+      {/* Progress ring with % + fraction inside */}
+      <View style={styles.ringWrapper}>
+        <Svg width={RING_SIZE} height={RING_SIZE}>
+          <SvgCircle
+            cx={RING_CX} cy={RING_CY} r={RING_R}
+            fill="none" stroke={colors.track} strokeWidth={4}
+          />
+          {progress > 0 && (
+            <SvgCircle
+              cx={RING_CX} cy={RING_CY} r={RING_R}
+              fill="none" stroke={colorEntry.accent} strokeWidth={4}
+              strokeLinecap="round"
+              strokeDasharray={CIRCUMFERENCE} strokeDashoffset={dashOffset}
+              rotation={-90} origin={`${RING_CX}, ${RING_CY}`}
+            />
           )}
-        </View>
-        <CaretRight size={16} color={colors.grayDark} />
-      </View>
-
-      {/* Inner stats card */}
-      <View style={[styles.innerCard, { backgroundColor: subjectColor.iconBg }]}>
-        <View style={styles.statsRow}>
-          {/* Progress ring with book icon inside */}
-          <View style={styles.ringContainer}>
-            <Svg width={RING_SIZE} height={RING_SIZE} viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}>
-              <SvgCircle
-                cx={RING_CX}
-                cy={RING_CY}
-                r={RING_R}
-                fill="none"
-                stroke={subjectColor.accent + '26'}
-                strokeWidth={RING_STROKE}
-              />
-              {chaptersCompleted > 0 && chaptersTotal > 0 && (
-                <SvgCircle
-                  cx={RING_CX}
-                  cy={RING_CY}
-                  r={RING_R}
-                  fill="none"
-                  stroke={subjectColor.accent}
-                  strokeWidth={RING_STROKE}
-                  strokeLinecap="round"
-                  strokeDasharray={CIRCUMFERENCE}
-                  strokeDashoffset={dashOffset}
-                  rotation={-90}
-                  origin={`${RING_CX}, ${RING_CY}`}
-                />
-              )}
-            </Svg>
-            <View style={styles.ringCenter}>
-              <Text style={[styles.ringPercent, { color: chaptersCompleted > 0 && chaptersCompleted === chaptersTotal ? subjectColor.accent : subjectColor.accent + '60' }]}>
-                {chaptersTotal > 0 ? Math.round((chaptersCompleted / chaptersTotal) * 100) : 0}%
-              </Text>
-            </View>
-          </View>
-
-          {/* Stats rows */}
-          <View style={styles.statsColumn}>
-            <View style={styles.statRow}>
-              <Icon size={14} color={subjectColor.accent} />
-              <View>
-                <Text style={styles.statLabel}>Chapters</Text>
-                <Text style={styles.statValue}>
-                  {chaptersCompleted} <Text style={styles.statDim}>of {chaptersTotal}</Text>
-                </Text>
-              </View>
-            </View>
-            <View style={styles.statRow}>
-              <Clock size={14} color={subjectColor.accent} />
-              <View>
-                <Text style={styles.statLabel}>Time Logged</Text>
-                <Text style={styles.statValue}>
-                  {formatHours(hoursLogged)}
-                </Text>
-              </View>
-            </View>
-          </View>
+        </Svg>
+        <View style={styles.ringCenter}>
+          <Text style={[styles.ringPct, { color: colorEntry.accent }]}>{pct}%</Text>
+          <Text style={styles.ringFraction}>{chaptersCompleted}/{chaptersTotal}</Text>
         </View>
       </View>
+
+      {/* Chevron */}
+      <CaretRight size={ms(16)} color={colors.secondaryText} weight="bold" />
     </TouchableOpacity>
   );
 }, (prev, next) => {
@@ -194,8 +107,7 @@ export const SubjectCard = React.memo(function SubjectCard({
     && prev.subject.custom_color === next.subject.custom_color
     && prev.chaptersCompleted === next.chaptersCompleted
     && prev.chaptersTotal === next.chaptersTotal
-    && prev.hoursLogged === next.hoursLogged
-    && prev.isVisible === next.isVisible;
+    && prev.hoursLogged === next.hoursLogged;
 });
 
 const createStyles = (colors: ThemeColors) =>
@@ -203,87 +115,66 @@ const createStyles = (colors: ThemeColors) =>
     card: {
       backgroundColor: colors.card,
       borderRadius: BorderRadius.xl,
-      overflow: 'hidden',
-      ...Shadows.card,
-    },
-    innerCard: {
-      marginHorizontal: Spacing.sm,
-      marginBottom: Spacing.sm,
-      borderRadius: BorderRadius.lg,
-      padding: Spacing.md,
-    },
-    statsRow: {
+      paddingVertical: sh(14),
+      paddingHorizontal: sw(16),
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Spacing.lg,
+      gap: sw(14),
     },
-    ringContainer: {
-      width: RING_SIZE,
-      height: RING_SIZE,
+
+    // Icon
+    iconCircle: {
+      width: ms(44, 0.3),
+      height: ms(44, 0.3),
+      borderRadius: ms(22, 0.3),
       alignItems: 'center',
       justifyContent: 'center',
     },
-    ringCenter: {
-      ...StyleSheet.absoluteFillObject,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    ringPercent: {
-      fontSize: ms(22, 0.3),
-      fontFamily: FontFamily.bold,
-    },
-    statsColumn: {
-      flex: 1,
-      gap: sw(10),
-    },
-    statRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: sw(8),
-    },
-    statLabel: {
-      fontSize: ms(12, 0.3),
-      fontFamily: FontFamily.medium,
-      color: colors.gray,
-    },
-    statValue: {
-      fontSize: ms(21, 0.3),
-      fontFamily: FontFamily.bold,
-      color: colors.primaryText,
-    },
-    statDim: {
-      fontSize: ms(16, 0.3),
-      fontFamily: FontFamily.medium,
-      color: colors.gray,
-    },
-    infoRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Spacing.smd,
-      paddingHorizontal: Spacing.md,
-      paddingTop: Spacing.md,
-      paddingBottom: Spacing.sm,
-    },
-    iconBox: {
-      width: ms(36, 0.3),
-      height: ms(36, 0.3),
-      borderRadius: ms(12),
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexShrink: 0,
-    },
+
+    // Name + time
     textArea: {
       flex: 1,
       minWidth: 0,
     },
     name: {
-      fontSize: ms(17, 0.3),
+      ...Typography.body,
       fontFamily: FontFamily.bold,
       color: colors.primaryText,
     },
-    code: {
-      ...Typography.caption,
+    timeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: sw(4),
+      marginTop: sh(4),
+    },
+    timeText: {
+      ...Typography.captionSmall,
       color: colors.secondaryText,
-      marginTop: sh(2),
+    },
+
+    // Ring
+    ringWrapper: {
+      width: RING_SIZE,
+      height: RING_SIZE,
+    },
+    ringCenter: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    ringPct: {
+      fontSize: ms(14, 0.3),
+      fontFamily: FontFamily.bold,
+      lineHeight: ms(16, 0.3),
+    },
+    ringFraction: {
+      fontSize: ms(9, 0.3),
+      fontFamily: FontFamily.medium,
+      color: colors.secondaryText,
+      marginTop: sh(1),
     },
   });

@@ -7,10 +7,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Circle as SvgCircle, Path } from 'react-native-svg';
-import {Play, Pause, Square, SkipForward, CaretRight, BookOpen, Clock, MagnifyingGlass, FloppyDisk, Trash} from 'phosphor-react-native';
+import {Play, Pause, Square, SkipForward, CaretRight, BookOpen, Clock, MagnifyingGlass, FloppyDisk, Trash, Check} from 'phosphor-react-native';
 import { ScreenBackground } from '@/src/components/common/ScreenBackground';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { useAuth } from '@/src/components/common/AuthContext';
 import { useFAB } from '@/src/components/common/FABContext';
 import { FontFamily, ThemeColors, BorderRadius, Typography, Spacing } from '@/src/constants/theme';
 import { sw, sh, ms, SCREEN_HEIGHT } from '@/src/constants/responsive';
@@ -20,6 +21,7 @@ import { cacheSet, cacheGet } from '@/src/lib/dataCache';
 import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
 import * as db from '@/src/services/supabaseService';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import type { Subject, TimerSession } from '@/src/types/database';
 
 // Allow sound to play even in silent mode
@@ -61,6 +63,23 @@ function formatTime(seconds: number): { mm: string; ss: string } {
   return { mm: String(m).padStart(2, '0'), ss: String(s).padStart(2, '0') };
 }
 
+function formatTimeAgo(isoDate: string): string {
+  const diffMs = Date.now() - new Date(isoDate).getTime();
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return hrs === 1 ? '1 hour ago' : `${hrs} hours ago`;
+  const days = Math.floor(hrs / 24);
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return `${days} days ago`;
+  const weeks = Math.floor(days / 7);
+  if (weeks === 1) return '1 week ago';
+  if (weeks < 4) return `${weeks} weeks ago`;
+  const months = Math.floor(days / 30);
+  return months === 1 ? '1 month ago' : `${months} months ago`;
+}
+
 function formatDuration(seconds: number): string {
   if (seconds < 60) return `${seconds}s`;
   const h = Math.floor(seconds / 3600);
@@ -83,6 +102,7 @@ function formatRelativeDate(dateStr: string): string {
 export default function TimerScreen() {
   const { subjects } = useSubjects();
   const { colors } = useTheme();
+  const { user } = useAuth();
   const { setTabBarHidden } = useFAB();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -123,66 +143,89 @@ export default function TimerScreen() {
   const [saveDialogName, setSaveDialogName] = useState('');
   const pendingSessionRef = useRef<PendingSession | null>(null);
 
-  // Recent sessions
-  const [recentSessions, setRecentSessions] = useState<(TimerSession & { subjectName: string; iconName: string; iconColor: string; iconBg: string })[]>(() => {
-    const cached = cacheGet<any>('recentTimerSessions', 60000);
-    const real = cached?.data ?? [];
-    // TODO: REMOVE — mock data for testing scroll
-    const mockSessions = Array.from({ length: 10 }, (_, i) => ({
-      id: `mock-${i}`,
-      subject_id: 'mock',
-      name: `Study Session ${i + 1}`,
-      duration_seconds: (i + 1) * 600,
-      mode: 'countdown' as const,
-      started_at: new Date(Date.now() - (i + 1) * 86400000).toISOString(),
-      created_at: new Date(Date.now() - (i + 1) * 86400000).toISOString(),
-      subjectName: ['Physics', 'Mathematics', 'Biology', 'Chemistry', 'English'][i % 5],
-      iconName: 'BookOpen',
-      iconColor: '#10B981',
-      iconBg: '#10B9811A',
-    }));
-    return [...real, ...mockSessions];
+  // Recent sessions — raw TimerSession[] from DB/cache, enriched reactively via useMemo
+  const [rawRecentSessions, setRawRecentSessions] = useState<TimerSession[]>(() => {
+    const cached = cacheGet<TimerSession[]>('recentTimerSessions', 60000);
+    return cached?.data ?? [];
   });
   const [recentModalVisible, setRecentModalVisible] = useState(false);
   const [recentSearch, setRecentSearch] = useState('');
 
-  const loadRecentSessions = useCallback(async () => {
+  // Build a subject lookup map for O(1) enrichment
+  const subjectMap = useMemo(() => {
+    const map = new Map<string, Subject>();
+    for (const s of subjects) map.set(s.id, s);
+    return map;
+  }, [subjects]);
+
+  // Enrich raw sessions with live subject metadata, filtering out deleted subjects
+  const recentSessions = useMemo(() => {
+    return rawRecentSessions
+      .filter((s) => subjectMap.has(s.subject_id))
+      .map((s) => {
+        const subj = subjectMap.get(s.subject_id)!;
+        const colorEntry = resolveSubjectAccent(subj);
+        return {
+          ...s,
+          subjectName: subj.name,
+          iconName: subj.icon_name,
+          iconColor: colorEntry.accent,
+          iconBg: colorEntry.accent + '1A',
+        };
+      });
+  }, [rawRecentSessions, subjectMap]);
+
+  const loadRecentSessions = useCallback(async (skipCache = false) => {
     if (subjects.length === 0) return;
 
     // Check cache first
-    const cached = cacheGet<any>('recentTimerSessions', 60000); // 60s TTL
-    if (cached && !cached.isStale) {
-      setRecentSessions(cached.data);
-      return;
+    if (!skipCache) {
+      const cached = cacheGet<TimerSession[]>('recentTimerSessions', 60000); // 60s TTL
+      if (cached && !cached.isStale) {
+        setRawRecentSessions(cached.data);
+        return;
+      }
     }
 
     try {
       const results = await Promise.all(
         subjects.map(async (s) => {
           const sessions = await db.fetchTimerSessions(s.id);
-          const colorEntry = resolveSubjectAccent(s);
-          return sessions.slice(0, 5).map((ts) => ({
-            ...ts,
-            subjectName: s.name,
-            iconName: s.icon_name,
-            iconColor: colorEntry.accent,
-            iconBg: colorEntry.accent + '1A',
-          }));
+          return sessions.slice(0, 10);
         })
       );
       const allSessions = results.flat();
       allSessions.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-      const top10 = allSessions.slice(0, 10);
-      setRecentSessions(top10);
-      cacheSet('recentTimerSessions', top10);
+      const top20 = allSessions.slice(0, 20);
+      setRawRecentSessions(top20);
+      cacheSet('recentTimerSessions', top20);
     } catch (e) {
-      console.error('Failed to load recent sessions:', e);
+      if (__DEV__) console.error('Failed to load recent sessions:', e);
     }
   }, [subjects]);
 
+  // Clear stale cached sessions when the signed-in user changes (e.g. sign-out/sign-in)
   useEffect(() => {
-    loadRecentSessions();
-  }, [subjects]);
+    setRawRecentSessions([]);
+  }, [user?.id]);
+
+  // Sync selectedSubject with context — update on edit, clear on delete
+  useEffect(() => {
+    if (!selectedSubject) return;
+    const current = subjectMap.get(selectedSubject.id);
+    if (!current) {
+      // Subject was deleted
+      setSelectedSubject(null);
+    } else if (
+      current.name !== selectedSubject.name ||
+      current.icon_name !== selectedSubject.icon_name ||
+      current.color_index !== selectedSubject.color_index ||
+      current.custom_color !== selectedSubject.custom_color
+    ) {
+      // Subject was edited — update local copy
+      setSelectedSubject(current);
+    }
+  }, [subjectMap, selectedSubject]);
 
   // Reset setup fields and refresh recent sessions when tab gains focus while idle
   useFocusEffect(
@@ -253,7 +296,7 @@ export default function TimerScreen() {
   }, [running, phase]);
 
   const resetTimer = useCallback(() => {
-    console.log('[TIMER] resetTimer called');
+    if (__DEV__) console.log('[TIMER] resetTimer called');
     setPhase('idle');
     setRunning(false);
     setTimeLeft(0);
@@ -292,14 +335,14 @@ export default function TimerScreen() {
     setSaveDialogVisible(true);
   }, [selectedSubject, mode, elapsed, totalFocusTime, resetTimer]);
 
-  const confirmSaveSession = useCallback(async () => {
+  const confirmSaveSession = useDebouncePress(useCallback(async () => {
     const pending = pendingSessionRef.current;
     if (!pending) return;
-    const title = saveDialogName.trim();
     const { subjectId, subjectName, iconName, colorEntry, timerMode, startedAt, duration } = pending;
+    const title = saveDialogName.trim() || subjectName;
 
-    // Optimistically add to recent list
-    const optimisticSession = {
+    // Optimistically add to recent list (raw TimerSession — enrichment is derived)
+    const optimisticSession: TimerSession = {
       id: `temp-${Date.now()}`,
       subject_id: subjectId,
       name: title,
@@ -307,13 +350,9 @@ export default function TimerScreen() {
       mode: (timerMode === 'pomodoro' ? 'countdown' : 'stopwatch') as TimerSession['mode'],
       started_at: startedAt,
       created_at: new Date().toISOString(),
-      subjectName,
-      iconName,
-      iconColor: colorEntry.accent,
-      iconBg: colorEntry.accent + '1A',
     };
-    setRecentSessions((prev) => {
-      const next = [optimisticSession, ...prev].slice(0, 3);
+    setRawRecentSessions((prev) => {
+      const next = [optimisticSession, ...prev].slice(0, 20);
       cacheSet('recentTimerSessions', next);
       return next;
     });
@@ -344,9 +383,9 @@ export default function TimerScreen() {
       }
       cacheSet('homeDirty', true, { notify: true });
     } catch (e) {
-      console.error('[TIMER] saveSession ERROR:', e);
+      if (__DEV__) console.error('[TIMER] saveSession ERROR:', e);
     }
-  }, [saveDialogName, resetTimer]);
+  }, [saveDialogName, resetTimer]));
 
   const discardSession = useCallback(() => {
     setSaveDialogVisible(false);
@@ -373,7 +412,7 @@ export default function TimerScreen() {
     }
   }, [phase, currentSession, totalSessions, focusMinutes, breakMinutes, promptSaveSession]);
 
-  const handleStart = useCallback(() => {
+  const handleStart = useDebouncePress(useCallback(() => {
     if (!selectedSubject) return;
     startedAtRef.current = new Date().toISOString();
     setTotalFocusTime(0);
@@ -386,7 +425,7 @@ export default function TimerScreen() {
       setElapsed(0);
     }
     setRunning(true);
-  }, [selectedSubject, mode, focusMinutes]);
+  }, [selectedSubject, mode, focusMinutes]));
 
   const handlePauseResume = useCallback(() => {
     setRunning((prev) => !prev);
@@ -422,7 +461,7 @@ export default function TimerScreen() {
   } else if (mode === 'pomodoro' && phase === 'break') {
     const total = breakMinutes * 60;
     ringProgress = total > 0 ? (total - timeLeft) / total : 0;
-    ringColor = '#60A5FA'; // break stays blue to differentiate
+    ringColor = colors.breakBlue; // break stays blue to differentiate
   } else if (mode === 'stopwatch') {
     ringProgress = (elapsed % 3600) / 3600;
   }
@@ -481,9 +520,9 @@ export default function TimerScreen() {
                 </Svg>
                 <View style={styles.timerDisplay}>
                   <Text style={[styles.timerTime, { color: ringColor }]}>
-                    {mm}<Text style={{ color: ringColor, opacity: 0.5 }}>:{ss}</Text>
+                    {mm}<Text style={{ color: ringColor, opacity: 0.4 }}>:{ss}</Text>
                   </Text>
-                  <Text style={[styles.timerLabel, phase === 'break' && { color: '#60A5FA' }]}>
+                  <Text style={[styles.timerLabel, phase === 'break' && { color: colors.breakBlue }]}>
                     {phase === 'break' ? 'BREAK' : mode === 'stopwatch' ? 'STOPWATCH' : 'FOCUS'}
                   </Text>
                 </View>
@@ -519,6 +558,7 @@ export default function TimerScreen() {
                 style={styles.btnSecondary}
                 onPress={phase === 'break' ? handleSkipBreak : handleStop}
                 activeOpacity={0.7}
+                testID="timer.button.stop"
               >
                 {phase === 'break' ? (
                   <SkipForward size={18} color={colors.gray} />
@@ -589,8 +629,9 @@ export default function TimerScreen() {
                     style={styles.saveSaveBtn}
                     onPress={confirmSaveSession}
                     activeOpacity={0.8}
+                    testID="timer.button.save"
                   >
-                    <FloppyDisk size={16} color={colors.accentText} />
+                    <FloppyDisk size={16} color={colors.accentText} weight="fill" />
                     <Text style={styles.saveSaveText}>Save Session</Text>
                   </TouchableOpacity>
                 </View>
@@ -620,7 +661,7 @@ export default function TimerScreen() {
               { backgroundColor: subjectAccent ? subjectAccent.accent + '1A' : colors.card2 },
             ]}>
               {SubjectIcon ? (
-                <SubjectIcon size={18} color={subjectAccent!.accent} />
+                <SubjectIcon size={18} color={subjectAccent!.accent} weight="fill" />
               ) : (
                 <BookOpen size={18} color={colors.grayDark} />
               )}
@@ -633,7 +674,7 @@ export default function TimerScreen() {
                 <Text style={styles.selectorPlaceholder}>Select a subject...</Text>
               )}
             </View>
-            <CaretRight size={16} color={colors.grayDark} />
+            <CaretRight size={16} color={colors.grayDark} weight="bold" />
           </TouchableOpacity>
 
           {/* Mode toggle */}
@@ -688,6 +729,7 @@ export default function TimerScreen() {
             onPress={handleStart}
             activeOpacity={0.8}
             disabled={!selectedSubject}
+            testID="timer.button.start"
           >
             <Play size={20} color={colors.accentText} weight="fill" />
             <Text style={styles.startBtnText}>
@@ -695,20 +737,44 @@ export default function TimerScreen() {
             </Text>
           </TouchableOpacity>
 
-          {/* Recent Timers — data pre-loaded during boot */}
+          {/* Recent Timers — inline preview + VIEW ALL */}
           {recentSessions.length > 0 && (
-            <TouchableOpacity
-              style={styles.recentRow}
-              onPress={() => {
-                setRecentSearch('');
-                setRecentModalVisible(true);
-              }}
-              activeOpacity={0.7}
-            >
-              <Clock size={16} color={colors.secondaryText} />
-              <Text style={styles.recentRowText}>Recent Timers</Text>
-              <CaretRight size={16} color={colors.secondaryText} />
-            </TouchableOpacity>
+            <View style={styles.recentSection}>
+              <View style={styles.recentHeader}>
+                <Text style={styles.recentTitle}>Recent Timers</Text>
+                {recentSessions.length > 2 && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setRecentSearch('');
+                      setRecentModalVisible(true);
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.recentViewAll}>VIEW ALL</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+              {recentSessions.slice(0, 2).map((session) => {
+                const Icon = resolveIcon(session.iconName);
+                const duration = formatDuration(session.duration_seconds);
+                const timeAgo = formatTimeAgo(session.started_at);
+                const hasDistinctName = session.name && session.name !== session.subjectName;
+                return (
+                  <View key={session.id} style={styles.previewCard}>
+                    <View style={[styles.previewIcon, { backgroundColor: session.iconColor + '1A' }]}>
+                      {Icon && <Icon size={ms(16)} color={session.iconColor} weight="fill" />}
+                    </View>
+                    <View style={styles.previewText}>
+                      <Text style={styles.previewName} numberOfLines={1}>{session.subjectName}</Text>
+                      <Text style={styles.previewMeta} numberOfLines={1}>
+                        {hasDistinctName ? `${session.name} · ${timeAgo}` : timeAgo}
+                      </Text>
+                    </View>
+                    <Text style={styles.previewDuration}>{duration}</Text>
+                  </View>
+                );
+              })}
+            </View>
           )}
 
           {/* Bottom spacer for tab bar */}
@@ -727,6 +793,7 @@ export default function TimerScreen() {
             keyExtractor={(item) => item.id}
             bounces={false}
             overScrollMode="never"
+            style={{ maxHeight: SCREEN_HEIGHT * 0.45 }}
             renderItem={({ item }) => {
               const colorEntry = resolveSubjectAccent(item);
               const Icon = resolveIcon(item.icon_name);
@@ -736,18 +803,15 @@ export default function TimerScreen() {
                   style={[styles.sheetItem, isSelected && styles.sheetItemSelected]}
                   onPress={() => {
                     setSelectedSubject(item);
-                    setPickerVisible(false);
                   }}
                   activeOpacity={0.7}
                 >
                   <View style={[styles.sheetItemIcon, { backgroundColor: colorEntry.accent + '1A' }]}>
-                    {Icon && <Icon size={18} color={colorEntry.accent} />}
+                    {Icon && <Icon size={18} color={colorEntry.accent} weight="fill" />}
                   </View>
                   <Text style={styles.sheetItemName}>{item.name}</Text>
                   {isSelected && (
-                    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                      <Path d="M20 6L9 17L4 12" stroke={colors.green} strokeLinecap="round" strokeLinejoin="round" />
-                    </Svg>
+                    <Check size={18} color={colors.green} weight="bold" />
                   )}
                 </TouchableOpacity>
               );
@@ -803,11 +867,11 @@ export default function TimerScreen() {
                     </Text>
                     {session.name && session.name !== session.subjectName ? (
                       <Text style={styles.recentSub} numberOfLines={1}>
-                        {session.name} {'\u00B7'} {formatRelativeDate(session.created_at)}
+                        {session.name} {'\u00B7'} {formatRelativeDate(session.started_at)}
                       </Text>
                     ) : (
                       <Text style={styles.recentSub} numberOfLines={1}>
-                        {formatRelativeDate(session.created_at)}
+                        {formatRelativeDate(session.started_at)}
                       </Text>
                     )}
                   </View>
@@ -836,7 +900,7 @@ function PomoSettingRow({ label, description, value, unit, onInc, onDec, colors 
     }}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ ...Typography.bodyLead, color: colors.primaryText }}>{label}</Text>
-        <Text style={{ ...Typography.captionSmall, color: colors.grayDark, marginTop: sh(2) }}>{description}</Text>
+        <Text style={{ ...Typography.captionSmall, color: colors.secondaryText, marginTop: sh(2) }}>{description}</Text>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: sw(12) }}>
         <TouchableOpacity
@@ -1034,22 +1098,60 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center',
     },
 
-    // ── Recent row (opens modal) ──────────────────────────────────────────
+    // ── Recent timers section ─────────────────────────────────────────────
 
-    recentRow: {
+    recentSection: {
+      marginTop: sh(28),
+    },
+    recentHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: sh(12),
+    },
+    recentTitle: {
+      ...Typography.h2,
+      color: colors.primaryText,
+    },
+    recentViewAll: {
+      ...Typography.overline,
+      color: colors.purple,
+      fontSize: ms(11, 0.3),
+    },
+    previewCard: {
       backgroundColor: colors.card,
       borderRadius: BorderRadius.lg,
       paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.md,
+      paddingVertical: sh(14),
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Spacing.smd,
-      marginTop: sh(24),
+      gap: sw(12),
+      marginBottom: sh(8),
     },
-    recentRowText: {
-      ...Typography.h3,
-      color: colors.primaryText,
+    previewIcon: {
+      width: ms(36, 0.3),
+      height: ms(36, 0.3),
+      borderRadius: ms(18, 0.3),
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    previewText: {
       flex: 1,
+      minWidth: 0,
+    },
+    previewName: {
+      ...Typography.body,
+      fontFamily: FontFamily.semiBold,
+      color: colors.primaryText,
+    },
+    previewMeta: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+      marginTop: sh(2),
+    },
+    previewDuration: {
+      ...Typography.bodyLead,
+      color: colors.primaryText,
     },
 
     // ── Recent sessions (in BottomSheet) ──────────────────────────────────
@@ -1070,12 +1172,17 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: Spacing.smd,
     },
     recentCard: {
-      backgroundColor: colors.card, borderRadius: BorderRadius.lg,
-      padding: sw(14), flexDirection: 'row', alignItems: 'center', gap: sw(12),
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.lg,
+      paddingHorizontal: Spacing.md,
+      paddingVertical: sh(14),
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: sw(12),
       marginBottom: sh(8),
     },
     recentIcon: {
-      width: ms(36, 0.3), height: ms(36, 0.3), borderRadius: BorderRadius.sm,
+      width: ms(36, 0.3), height: ms(36, 0.3), borderRadius: ms(18, 0.3),
       alignItems: 'center', justifyContent: 'center',
     },
     recentInfo: { flex: 1, minWidth: 0 },
@@ -1101,8 +1208,10 @@ const createStyles = (colors: ThemeColors) =>
     sheetItem: {
       flexDirection: 'row', alignItems: 'center', gap: sw(12),
       paddingVertical: sh(12),
+      paddingHorizontal: sw(12),
+      borderRadius: BorderRadius.md,
     },
-    sheetItemSelected: { backgroundColor: 'rgba(255,255,255,0.05)' },
+    sheetItemSelected: { backgroundColor: colors.accentDim },
     sheetItemIcon: {
       width: ms(36, 0.3), height: ms(36, 0.3), borderRadius: BorderRadius.sm,
       alignItems: 'center', justifyContent: 'center',
@@ -1113,7 +1222,7 @@ const createStyles = (colors: ThemeColors) =>
 
     saveOverlay: {
       flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.6)',
+      backgroundColor: colors.overlayDim,
       justifyContent: 'center',
       alignItems: 'center',
       padding: Spacing.md,

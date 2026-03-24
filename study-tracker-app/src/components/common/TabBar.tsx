@@ -4,9 +4,9 @@ import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from '
 import { House, Books, Timer, Gear } from 'phosphor-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from './ThemeContext';
-import { FontFamily, ThemeColors } from '@/src/constants/theme';
+import { FontFamily, ThemeColors, ThemeShadows } from '@/src/constants/theme';
 import { tabBarTranslateY } from './FABContext';
-import { getFocusedRouteNameFromRoute, StackActions } from '@react-navigation/native';
+import { getFocusedRouteNameFromRoute, CommonActions } from '@react-navigation/native';
 import { sw, ms } from '@/src/constants/responsive';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 
@@ -25,7 +25,7 @@ const TIMING_CONFIG = { duration: 250, easing: Easing.bezier(0.23, 1, 0.32, 1) }
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { colors, shadows } = useTheme();
 
   // Tab bar slides down + fades when hidden
   const tabBarAnimStyle = useAnimatedStyle(() => ({
@@ -36,7 +36,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   }));
 
   const bottomOffset = Math.max(insets.bottom - 8, 12);
-  const styles = useMemo(() => createStyles(colors, bottomOffset), [colors, bottomOffset]);
+  const styles = useMemo(() => createStyles(colors, bottomOffset, shadows), [colors, bottomOffset, shadows]);
 
   // Get focused screen names for each tab
   const focusedScreens = useMemo(() => {
@@ -103,35 +103,42 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
     opacity: highlightOpacity.value,
   }));
 
-  // ── Simple, safe tab switching ──────────────────────────────────────────────
-  // popToTop is safe — it just pops screens, never corrupts state.
-  // We ONLY pop the tab we're navigating TO (so it shows its index).
-  // We do NOT touch other tabs — they keep their state until visited.
+  // ── Tab switching with instant reset ────────────────────────────────────────
+  // Reset a tab's nested stack to its root instantly (no animation).
+  // CommonActions.reset targeted at the nested stack key replaces state in-place.
+  const resetTabToRoot = useCallback((route: typeof state.routes[number]) => {
+    const nestedState = route.state;
+    if (nestedState && (nestedState.index ?? 0) > 0 && nestedState.key) {
+      const firstRoute = nestedState.routes[0];
+      navigation.dispatch({
+        ...CommonActions.reset({
+          index: 0,
+          routes: [{ name: firstRoute.name }],
+        }),
+        target: nestedState.key,
+      });
+    }
+  }, [navigation]);
+
   const switchTab = useCallback((tabIndex: number) => {
     const targetRoute = state.routes[tabIndex];
-    const targetStack = targetRoute.state;
-    const isNested = targetStack && (targetStack.index ?? 0) > 0;
 
     if (tabIndex === state.index) {
-      // Same tab — pop to root if nested
-      if (isNested && targetStack?.key) {
-        navigation.dispatch({
-          ...StackActions.popToTop(),
-          target: targetStack.key,
-        });
-      }
+      // Same tab — reset to root if nested
+      resetTabToRoot(targetRoute);
       return;
     }
 
-    // Different tab — navigate to it, pop it to root
-    if (isNested && targetStack?.key) {
-      navigation.dispatch({
-        ...StackActions.popToTop(),
-        target: targetStack.key,
-      });
+    // Different tab — reset ALL other tabs to root, then navigate
+    for (let i = 0; i < state.routes.length; i++) {
+      if (i !== tabIndex) {
+        resetTabToRoot(state.routes[i]);
+      }
     }
+    // Also reset target tab if it has nested screens
+    resetTabToRoot(targetRoute);
     navigation.navigate(targetRoute.name);
-  }, [state, navigation]);
+  }, [state, navigation, resetTabToRoot]);
 
   const lastPressTime = useRef(0);
   const handleTabPress = useCallback((visualIndex: number) => {
@@ -159,8 +166,10 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
               onLayout={(e) => handleTabLayout(i, e)}
               activeOpacity={0.7}
               testID={tab.testID}
+              accessibilityLabel={tab.label}
+              accessibilityRole="tab"
             >
-              <Icon size={ICON_SIZE} color={isActive ? colors.accent : colors.gray} />
+              <Icon size={ICON_SIZE} color={isActive ? colors.accent : colors.gray} weight={isActive ? 'fill' : 'regular'} />
               <Text style={[styles.label, isActive ? styles.labelActive : styles.labelInactive]}>
                 {tab.label}
               </Text>
@@ -174,14 +183,16 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
         onPress={() => switchTab(3)}
         activeOpacity={0.7}
         testID="tab.settings"
+        accessibilityLabel="Settings"
+        accessibilityRole="tab"
       >
-        <Gear size={ms(30, 0.3)} color={'#555555'} />
+        <Gear size={ms(30, 0.3)} color={colors.accentText} weight="regular" />
       </TouchableOpacity>
     </Animated.View>
   );
 }
 
-const createStyles = (colors: ThemeColors, bottomOffset: number) =>
+const createStyles = (colors: ThemeColors, bottomOffset: number, shadows: ThemeShadows) =>
   StyleSheet.create({
     wrapper: {
       position: 'absolute',
@@ -204,7 +215,7 @@ const createStyles = (colors: ThemeColors, bottomOffset: number) =>
       paddingHorizontal: sw(20),
       paddingVertical: ms(12, 0.3),
       gap: sw(20),
-      shadowColor: '#000',
+      shadowColor: colors.shadow,
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.5,
       shadowRadius: 24,
@@ -220,7 +231,7 @@ const createStyles = (colors: ThemeColors, bottomOffset: number) =>
       borderRadius: ms(24),
     },
     label: {
-      fontSize: ms(10, 0.3),
+      fontSize: ms(11, 0.3),
       fontFamily: FontFamily.medium,
     },
     labelActive: {
@@ -237,11 +248,7 @@ const createStyles = (colors: ThemeColors, bottomOffset: number) =>
       borderRadius: ms(36, 0.3),
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: '#FFFFFF',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.5,
-      shadowRadius: 24,
-      elevation: 8,
+      backgroundColor: colors.accent,
+      ...shadows.cardLifted,
     },
   });

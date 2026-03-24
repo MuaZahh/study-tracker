@@ -68,14 +68,14 @@ function PriorityIcon({ priority, color }: { priority: InsightPriority; color: s
 
 function getPriorityColor(priority: InsightPriority, colors: ThemeColors): string {
   switch (priority) {
-    case 'critical': return colors.destructiveRed;
+    case 'critical': return colors.red;
     case 'warning': return colors.orange;
     case 'info': return colors.purple;
     case 'positive': return colors.green;
   }
 }
 
-export function InsightCard({ insight, onPress }: InsightCardProps) {
+export const InsightCard = React.memo(function InsightCard({ insight, onPress }: InsightCardProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const iconColor = insight ? getPriorityColor(insight.priority, colors) : colors.purple;
@@ -110,11 +110,11 @@ export function InsightCard({ insight, onPress }: InsightCardProps) {
           <Text style={styles.title} numberOfLines={1}>{insight.title}</Text>
           <Text style={styles.subtitle} numberOfLines={1}>{insight.subtitle}</Text>
         </View>
-        {hasAction && <CaretRight size={16} color={colors.grayDark} />}
+        {hasAction && <CaretRight size={16} color={colors.grayDark} weight="bold" />}
       </TouchableOpacity>
     </View>
   );
-}
+});
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({

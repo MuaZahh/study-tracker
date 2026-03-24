@@ -24,6 +24,7 @@ import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { CURRICULUMS, getBoard, getTier, getSubject } from '@/src/data/onboarding/curriculums';
 import { OnboardingSubjectPayload, applySubjectChanges, backfillCurriculumMetadata } from '@/src/services/supabaseService';
+import { supabase } from '@/src/lib/supabase';
 import { Typography, Spacing, BorderRadius, FontFamily, ThemeColors } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 import StepProgressBar from '@/src/components/onboarding/StepProgressBar';
@@ -44,7 +45,10 @@ interface SelectedSubject {
 
 type Step = 'boards' | 'subjects' | 'review';
 
-const WARNING_COLOR = '#F59E0B';
+// WARNING_COLOR removed — use colors.orange from theme directly
+
+const MIN_GOAL_HOURS = 1;
+const MAX_GOAL_HOURS = 40;
 
 const STEP_LABELS = ['Boards', 'Subjects', 'Review'];
 
@@ -122,8 +126,52 @@ export default function ManageSubjectsScreen() {
     const [searchQuery, setSearchQuery] = useState('');
     const [activeTier, setActiveTier] = useState('all');
 
+    // ── Weekly goal state ────────────────────────────────────────────────
+    const [goalHours, setGoalHours] = useState<number | null>(null);
+    const goalSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
     useEffect(() => {
-        return () => { mountedRef.current = false; };
+        return () => {
+            mountedRef.current = false;
+            if (goalSaveTimer.current) clearTimeout(goalSaveTimer.current);
+        };
+    }, []);
+
+    // Load current weekly goal from profile
+    useEffect(() => {
+        (async () => {
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user) return;
+                const { data } = await supabase
+                    .from('profiles')
+                    .select('weekly_goal_hours')
+                    .eq('id', user.id)
+                    .single();
+                if (data?.weekly_goal_hours != null && mountedRef.current) {
+                    setGoalHours(data.weekly_goal_hours);
+                }
+            } catch (error) {
+                if (__DEV__) console.error('Failed to load weekly goal:', error);
+            }
+        })();
+    }, []);
+
+    const handleGoalChange = useCallback((newHours: number) => {
+        setGoalHours(newHours);
+        if (goalSaveTimer.current) clearTimeout(goalSaveTimer.current);
+        goalSaveTimer.current = setTimeout(async () => {
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user) return;
+                await supabase
+                    .from('profiles')
+                    .update({ weekly_goal_hours: newHours })
+                    .eq('id', user.id);
+            } catch (error) {
+                if (__DEV__) console.error('Failed to save weekly goal:', error);
+            }
+        }, 500);
     }, []);
 
     // Backfill metadata, then seed selection state from DB subjects
@@ -135,7 +183,7 @@ export default function ManageSubjectsScreen() {
                     refreshSubjects(),
                 ]);
             } catch (error) {
-                console.error('Failed to backfill metadata:', error);
+                if (__DEV__) console.error('Failed to backfill metadata:', error);
             } finally {
                 if (mountedRef.current) setLoading(false);
             }
@@ -149,7 +197,8 @@ export default function ManageSubjectsScreen() {
         const tiers = deriveTiersFromSubjects(existing);
         setInitialSubjects(existing);
         setSelectedSubjects(existing);
-        setSelectedTiers(tiers);
+        // Don't auto-select tiers — user expands boards manually
+        setSelectedTiers([]);
     }, [loading, contextSubjects]);
 
     // ── Tier helpers ───────────────────────────────────────────────────────
@@ -243,10 +292,8 @@ export default function ManageSubjectsScreen() {
         const removed: SelectedSubject[] = [];
         let unchanged = 0;
 
-        // Only count subjects from SELECTED tiers as "kept"
-        // Subjects from deselected tiers are ignored (implicitly removed)
+        // Count ALL selected subjects regardless of tier selection state
         for (const s of selectedSubjects) {
-            if (!selectedTierKeys.has(`${s.boardId}|${s.tierId}`)) continue; // tier deselected — skip
             if (!initialSubjectKeys.has(subjectKey(s))) {
                 added.push(s);
             } else {
@@ -254,18 +301,15 @@ export default function ManageSubjectsScreen() {
             }
         }
 
-        // Removed = initial subjects that are either:
-        // 1. In a deselected tier (implicit removal)
-        // 2. In a selected tier but unchecked by the user
+        // Removed = initial subjects that the user explicitly unchecked
         for (const s of initialSubjects) {
-            const tierActive = selectedTierKeys.has(`${s.boardId}|${s.tierId}`);
-            if (!tierActive || !selectedSubjectKeys.has(subjectKey(s))) {
+            if (!selectedSubjectKeys.has(subjectKey(s))) {
                 removed.push(s);
             }
         }
 
         return { toAdd: added, toRemove: removed, unchangedCount: unchanged };
-    }, [selectedSubjects, initialSubjects, selectedSubjectKeys, initialSubjectKeys, selectedTierKeys]);
+    }, [selectedSubjects, initialSubjects, selectedSubjectKeys, initialSubjectKeys]);
 
     const hasChanges = toAdd.length > 0 || toRemove.length > 0;
 
@@ -304,7 +348,7 @@ export default function ManageSubjectsScreen() {
             router.back();
         } catch (error) {
             alert('Error', 'Failed to save changes. Please try again.');
-            console.error('Failed to save subject changes:', error);
+            if (__DEV__) console.error('Failed to save subject changes:', error);
         } finally {
             if (mountedRef.current) setSaving(false);
         }
@@ -315,7 +359,7 @@ export default function ManageSubjectsScreen() {
     const handleBack = () => {
         switch (step) {
             case 'boards': router.back(); break;
-            case 'subjects': setStep('boards'); setSearchQuery(''); setActiveTier('all'); break;
+            case 'subjects': router.back(); break;
             case 'review': setStep('subjects'); break;
         }
     };
@@ -334,6 +378,15 @@ export default function ManageSubjectsScreen() {
 
     return (
         <View style={[styles.container, { paddingTop: insets.top }]}>
+            {/* Header */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm }}>
+                <TouchableOpacity style={{ width: ms(44), height: ms(44), alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()} activeOpacity={0.7}>
+                    <CaretLeft size={24} color={colors.primaryText} weight="bold" />
+                </TouchableOpacity>
+                <Text style={{ ...Typography.h3, color: colors.primaryText, textAlign: 'center', flex: 1 }}>Manage Subjects</Text>
+                <View style={{ width: ms(44) }} />
+            </View>
+
             <StepProgressBar currentStep={stepToNumber(step)} steps={STEP_LABELS} />
 
             {step === 'boards' && (
@@ -405,15 +458,8 @@ function BoardsStep({
 }) {
     return (
         <>
-            <View style={styles.header}>
-                <TouchableOpacity style={styles.backButton} onPress={onBack} activeOpacity={0.7}>
-                    <CaretLeft size={24} color={colors.primaryText} />
-                </TouchableOpacity>
-                <Text style={styles.title}>What are you studying?</Text>
-                <Text style={styles.subtitle}>Select the exam boards and levels you're taking.</Text>
-            </View>
-
             <ScrollView style={styles.body} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+                <Text style={styles.subtitle}>Select the exam boards and levels you're taking.</Text>
                 {CURRICULUMS.map(board => (
                     <View key={board.id} style={styles.boardCard}>
                         <Text style={styles.boardName}>{board.name}</Text>
@@ -459,7 +505,7 @@ function BoardsStep({
                     activeOpacity={0.8}
                 >
                     <Text style={styles.buttonText}>Continue</Text>
-                    <CaretRight size={20} color={colors.accentText} />
+                    <CaretRight size={20} color={colors.accentText} weight="bold" />
                 </TouchableOpacity>
             </View>
         </>
@@ -493,13 +539,7 @@ function SubjectsStep({
 
     return (
         <>
-            <View style={styles.header}>
-                <TouchableOpacity style={styles.backButton} onPress={onBack} activeOpacity={0.7}>
-                    <CaretLeft size={24} color={colors.primaryText} />
-                </TouchableOpacity>
-                <Text style={styles.title}>Pick your subjects</Text>
-                <Text style={styles.subtitle}>Tick subjects to add, untick to remove.</Text>
-            </View>
+            <Text style={[styles.subtitle, { marginHorizontal: Spacing.lg, marginTop: Spacing.sm }]}>Tick subjects to add, untick to remove.</Text>
 
             <View style={styles.searchContainer}>
                 <MagnifyingGlass size={16} color={colors.secondaryText} />
@@ -553,7 +593,7 @@ function SubjectsStep({
                 overScrollMode="never"
             >
                 {filteredSections.length === 0 ? (
-                    <Text style={styles.emptyText}>No subjects found</Text>
+                    <Text style={styles.emptyText}>No subjects matching your search</Text>
                 ) : (
                     filteredSections.map(section => (
                         <View key={`${section.boardId}-${section.tierId}`}>
@@ -585,7 +625,7 @@ function SubjectsStep({
                                                 active && styles.checkboxSelected,
                                                 isBeingRemoved && styles.checkboxRemoving,
                                             ]}>
-                                                {active && <Check size={11} color={colors.offWhite} />}
+                                                {active && <Check size={14} color={colors.accentText} weight="bold" />}
                                             </View>
                                             <Text
                                                 style={[
@@ -623,7 +663,7 @@ function SubjectsStep({
                     <Text style={styles.buttonText}>
                         Review Changes
                     </Text>
-                    <CaretRight size={20} color={colors.accentText} />
+                    <CaretRight size={20} color={colors.accentText} weight="bold" />
                 </TouchableOpacity>
             </View>
         </>
@@ -661,18 +701,6 @@ function ReviewStep({
 
     return (
         <>
-            <View style={styles.header}>
-                <TouchableOpacity style={styles.backButton} onPress={onBack} activeOpacity={0.7}>
-                    <CaretLeft size={24} color={colors.primaryText} />
-                </TouchableOpacity>
-                <Text style={styles.title}>Review Changes</Text>
-                <Text style={styles.subtitle}>
-                    {hasChanges
-                        ? 'Confirm the changes to your subjects.'
-                        : 'No changes detected. Go back to edit.'}
-                </Text>
-            </View>
-
             <ScrollView
                 style={styles.body}
                 contentContainerStyle={styles.reviewContent}
@@ -724,7 +752,7 @@ function ReviewStep({
                             ))}
                         </View>
                         <View style={styles.warningBox}>
-                            <Warning size={16} color={WARNING_COLOR} />
+                            <Warning size={16} color={colors.orange} />
                             <Text style={styles.warningText}>
                                 Removing a subject deletes all its chapters, flashcards, past papers, and study sessions.
                             </Text>
@@ -846,30 +874,32 @@ const createStyles = (colors: ThemeColors) =>
             color: colors.accentText,
         },
         tierCount: {
-            backgroundColor: 'rgba(255,255,255,0.06)',
-            paddingHorizontal: 8,
-            paddingVertical: 2,
+            borderWidth: 1,
+            borderColor: colors.border,
+            paddingHorizontal: ms(10),
+            paddingVertical: sh(3),
             borderRadius: BorderRadius.full,
         },
         tierCountActive: {
-            backgroundColor: 'rgba(0,0,0,0.1)',
+            borderColor: colors.accentText + '50',
         },
         tierCountText: {
             ...Typography.captionSmall,
             color: colors.secondaryText,
         },
         tierCountTextActive: {
-            color: 'rgba(0,0,0,0.5)',
+            color: colors.accentText,
         },
         existingBadge: {
-            backgroundColor: 'rgba(0,0,0,0.55)',
-            paddingHorizontal: 6,
-            paddingVertical: 2,
+            borderWidth: 1,
+            borderColor: colors.accent + '40',
+            paddingHorizontal: ms(10),
+            paddingVertical: sh(3),
             borderRadius: BorderRadius.full,
         },
         existingBadgeText: {
             ...Typography.overline,
-            color: '#FFFFFF',
+            color: colors.accent,
         },
 
         // ── Step 2: Subjects ──────────────────────────────────────────────
@@ -955,17 +985,17 @@ const createStyles = (colors: ThemeColors) =>
             borderBottomColor: colors.border,
         },
         checkbox: {
-            width: ms(20, 0.3),
-            height: ms(20, 0.3),
+            width: ms(22, 0.3),
+            height: ms(22, 0.3),
             borderRadius: ms(6),
-            borderWidth: 1.5,
+            borderWidth: 2,
             borderColor: colors.border,
             alignItems: 'center',
             justifyContent: 'center',
         },
         checkboxSelected: {
-            backgroundColor: colors.primaryText,
-            borderColor: colors.primaryText,
+            backgroundColor: colors.accent,
+            borderColor: colors.accent,
         },
         checkboxRemoving: {
             borderColor: colors.destructiveRed,
@@ -1054,22 +1084,71 @@ const createStyles = (colors: ThemeColors) =>
         },
         warningBox: {
             flexDirection: 'row',
-            alignItems: 'flex-start',
+            alignItems: 'center',
             gap: sw(8),
-            backgroundColor: '#F59E0B15',
+            backgroundColor: colors.orangeDim,
             borderRadius: BorderRadius.sm,
             padding: Spacing.md,
         },
         warningText: {
             flex: 1,
             ...Typography.caption,
-            color: WARNING_COLOR,
+            color: colors.orange,
         },
         unchangedText: {
             ...Typography.body,
             color: colors.secondaryText,
             textAlign: 'center',
             paddingVertical: Spacing.md,
+        },
+
+        // ── Weekly Goal ────────────────────────────────────────────────────
+        weeklyGoalSection: {
+            paddingHorizontal: Spacing.lg,
+        },
+        weeklyGoalHeader: {
+            paddingTop: Spacing.xs,
+            paddingBottom: Spacing.sm,
+        },
+        weeklyGoalLabel: {
+            ...Typography.overline,
+            color: colors.gray,
+            marginBottom: Spacing.smd,
+        },
+        weeklyGoalCard: {
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: BorderRadius.md,
+            flexDirection: 'row' as const,
+            alignItems: 'center' as const,
+            justifyContent: 'space-between' as const,
+            paddingVertical: Spacing.md,
+            paddingHorizontal: Spacing.md,
+            marginBottom: Spacing.lg,
+        },
+        weeklyGoalBtn: {
+            width: ms(40, 0.3),
+            height: ms(40, 0.3),
+            borderRadius: ms(20, 0.3),
+            backgroundColor: colors.card2,
+            alignItems: 'center' as const,
+            justifyContent: 'center' as const,
+        },
+        weeklyGoalBtnDisabled: {
+            opacity: 0.4,
+        },
+        weeklyGoalValueContainer: {
+            alignItems: 'center' as const,
+        },
+        weeklyGoalValue: {
+            ...Typography.h2,
+            color: colors.primaryText,
+        },
+        weeklyGoalUnit: {
+            ...Typography.captionSmall,
+            color: colors.secondaryText,
+            marginTop: 2,
         },
 
         // ── Shared ────────────────────────────────────────────────────────

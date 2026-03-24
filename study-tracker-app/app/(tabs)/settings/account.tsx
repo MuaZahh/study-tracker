@@ -1,26 +1,28 @@
-import React, { useState, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { CaretLeft, CaretRight, Pencil, Lock, SignOut, Trash, User } from 'phosphor-react-native';
+import { CaretLeft, CaretRight, Pencil, Lock, SignOut, Trash } from 'phosphor-react-native';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
+import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { ms, sh } from '@/src/constants/responsive';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, signOut, deleteAccount } = useAuth();
   const [deleting, setDeleting] = useState(false);
-  const lastNavTime = useRef(0);
   const { colors } = useTheme();
   const { alert } = useAlert();
+  const { profileName } = useSubscription();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const fullName = user?.user_metadata?.full_name ?? 'User';
   const email = user?.email ?? '';
+  const fullName = profileName || user?.user_metadata?.full_name || 'User';
 
   const initials = (() => {
     const parts = fullName.trim().split(/\s+/);
@@ -28,14 +30,11 @@ export default function AccountScreen() {
     return (parts[0]?.[0] ?? '?').toUpperCase();
   })();
 
-  const guardedNav = useCallback((cb: () => void) => {
-    const now = Date.now();
-    if (now - lastNavTime.current < 500) return;
-    lastNavTime.current = now;
+  const guardedNav = useDebouncePress(useCallback((cb: () => void) => {
     cb();
-  }, []);
+  }, []), 500);
 
-  const handleSignOut = () => {
+  const handleSignOut = useDebouncePress(() => {
     alert('Sign Out', 'Are you sure you want to sign out?', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -50,9 +49,9 @@ export default function AccountScreen() {
         },
       },
     ]);
-  };
+  });
 
-  const handleDeleteAccount = () => {
+  const handleDeleteAccount = useDebouncePress(() => {
     alert('Delete Account', 'Are you sure? This will permanently delete your account and all your data. This action cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -70,14 +69,14 @@ export default function AccountScreen() {
         },
       },
     ]);
-  };
+  });
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <CaretLeft size={24} color={colors.primaryText} />
+          <CaretLeft size={24} color={colors.primaryText} weight="bold" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Account</Text>
         <View style={styles.backButton} />
@@ -90,18 +89,16 @@ export default function AccountScreen() {
         bounces={false}
         overScrollMode="never"
       >
-        {/* Profile row — Spotify-style horizontal */}
-        <View style={styles.profileRow}>
+        {/* ── Profile hero ── */}
+        <View style={styles.profileHero}>
           <View style={styles.avatar}>
-            <User size={32} color={colors.secondaryText} />
+            <Text style={styles.initials}>{initials}</Text>
           </View>
-          <View style={styles.profileInfo}>
-            <Text style={styles.name} numberOfLines={1}>{fullName}</Text>
-            <Text style={styles.email} numberOfLines={1}>{email}</Text>
-          </View>
+          <Text style={styles.name}>{fullName}</Text>
+          <Text style={styles.email}>{email}</Text>
         </View>
 
-        {/* Profile section */}
+        {/* ── Profile section ── */}
         <Text style={styles.sectionLabel}>PROFILE</Text>
         <View style={styles.card}>
           <TouchableOpacity
@@ -114,7 +111,7 @@ export default function AccountScreen() {
               <Pencil size={18} color={colors.secondaryText} />
               <Text style={styles.rowLabel}>Edit Profile</Text>
             </View>
-            <CaretRight size={16} color={colors.secondaryText} />
+            <CaretRight size={16} color={colors.secondaryText} weight="bold" />
           </TouchableOpacity>
 
           <View style={styles.divider} />
@@ -129,13 +126,12 @@ export default function AccountScreen() {
               <Lock size={18} color={colors.secondaryText} />
               <Text style={styles.rowLabel}>Change Password</Text>
             </View>
-            <CaretRight size={16} color={colors.secondaryText} />
+            <CaretRight size={16} color={colors.secondaryText} weight="bold" />
           </TouchableOpacity>
         </View>
 
-        {/* Account management */}
-        <Text style={styles.sectionLabel}>ACCOUNT</Text>
-        <View style={styles.card}>
+        {/* ── Sign out ── */}
+        <View style={[styles.card, { marginTop: Spacing.xl }]}>
           <TouchableOpacity
             style={styles.row}
             onPress={handleSignOut}
@@ -146,11 +142,12 @@ export default function AccountScreen() {
               <SignOut size={18} color={colors.secondaryText} />
               <Text style={styles.rowLabel}>Sign Out</Text>
             </View>
-            <CaretRight size={16} color={colors.secondaryText} />
+            <CaretRight size={16} color={colors.secondaryText} weight="bold" />
           </TouchableOpacity>
+        </View>
 
-          <View style={styles.divider} />
-
+        {/* ── Delete account ── */}
+        <View style={[styles.card, { marginTop: Spacing.smd }]}>
           <TouchableOpacity
             style={[styles.row, deleting && { opacity: 0.4 }]}
             onPress={handleDeleteAccount}
@@ -166,6 +163,7 @@ export default function AccountScreen() {
               )}
               <Text style={[styles.rowLabel, { color: colors.red }]}>Delete Account</Text>
             </View>
+            <CaretRight size={16} color={colors.red} weight="bold" />
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -206,41 +204,44 @@ const createStyles = (colors: ThemeColors) =>
       paddingBottom: sh(120),
     },
 
-    // Profile — horizontal row (Spotify pattern)
-    profileRow: {
-      flexDirection: 'row',
+    // Profile hero — centered avatar + name + email
+    profileHero: {
       alignItems: 'center',
-      gap: Spacing.md,
-      paddingVertical: Spacing.lg,
+      paddingTop: Spacing.lg,
+      paddingBottom: Spacing.xl,
     },
     avatar: {
-      width: ms(56),
-      height: ms(56),
+      width: ms(80),
+      height: ms(80),
       borderRadius: BorderRadius.full,
-      backgroundColor: colors.card2,
-      borderWidth: 1,
-      borderColor: colors.border,
+      backgroundColor: colors.card,
+      borderWidth: 2,
+      borderColor: colors.track,
       alignItems: 'center',
       justifyContent: 'center',
+      marginBottom: Spacing.md,
     },
-    profileInfo: {
-      flex: 1,
+    initials: {
+      fontSize: ms(28),
+      fontFamily: FontFamily.bold,
+      color: colors.primaryText,
     },
     name: {
-      ...Typography.h3,
+      ...Typography.h2,
       color: colors.primaryText,
+      textAlign: 'center',
     },
     email: {
       ...Typography.bodySmall,
       color: colors.secondaryText,
-      marginTop: 2,
+      marginTop: Spacing.xs,
+      textAlign: 'center',
     },
 
     // Section labels
     sectionLabel: {
       ...Typography.overline,
       color: colors.secondaryText,
-      marginTop: Spacing.lg,
       marginBottom: Spacing.xs,
     },
 
@@ -272,4 +273,6 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.border,
       marginHorizontal: Spacing.md,
     },
+
+    // Sign out — standalone button
   });

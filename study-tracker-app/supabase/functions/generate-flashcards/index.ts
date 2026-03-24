@@ -26,15 +26,17 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const FREE_MONTHLY_LIMIT = 5;
-const DEFAULT_CARD_COUNT = 12;
+const RATE_LIMIT_SECONDS = 10;
+const MONTHLY_FREE_CREDITS = 5;
+const PRO_MONTHLY_CAP = 40;
+const DEFAULT_CARD_COUNT = 50;
 const MIN_CARD_COUNT = 1;
-const MAX_CARD_COUNT = 30;
+const MAX_CARD_COUNT = 50;
 const MAX_TEXT_LENGTH = 50_000;       // ~12k tokens
 const MAX_NAME_LENGTH = 100;
 const MAX_PDF_BASE64_LENGTH = 28_000_000; // ~20MB raw
-const CLAUDE_MODEL = "claude-sonnet-4-20250514";
-const CLAUDE_MAX_TOKENS = 4096;
+const CLAUDE_MODEL = "claude-haiku-4-5-20251001";
+const CLAUDE_MAX_TOKENS = 8192;
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -53,6 +55,7 @@ const SYSTEM_PROMPT = `You are an expert flashcard creator for students.
 RULES:
 - Generate flashcards from the content the user provides. Base all questions and answers on the provided material.
 - The subject and chapter names give context for difficulty level — but generate cards from the CONTENT, not from the names alone.
+- Generate as many high-quality flashcards as the content supports. Aim for comprehensive coverage of the material — do not stop early if there is more content to cover.
 - If the provided content is random characters, keyboard mashing, or completely meaningless gibberish (not real words or sentences), return an empty JSON array: []
 - If the content is real study material (even if it doesn't match the subject/chapter name), generate flashcards from it.
 
@@ -142,6 +145,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse({ error: "Method not allowed" }, 405);
   }
 
+  // ── Content-Type Validation ──────────────────────────────────────────────
+  const contentType = req.headers.get("content-type") ?? "";
+  if (!contentType.includes("application/json")) {
+    return jsonResponse({ error: "Content-Type must be application/json" }, 415);
+  }
+
   // ── Auth ────────────────────────────────────────────────────────────────
 
   const authHeader = req.headers.get("authorization");
@@ -219,86 +228,139 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse({ error: "Chapter name is too long." }, 400);
   }
 
-  // ── Rate Limit & Credits Check ───────────────────────────────────────
+  // ── Rate Limiting ─────────────────────────────────────────────────────
 
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
-
-  const { count, error: countError } = await supabase
+  const { data: lastGen } = await supabase
     .from("ai_generations")
-    .select("*", { count: "exact", head: true })
+    .select("created_at")
     .eq("user_id", user.id)
-    .gte("created_at", monthStart.toISOString());
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
 
-  if (countError) {
-    return jsonResponse({ error: "Failed to check rate limit." }, 500);
+  if (lastGen?.created_at) {
+    const secondsSinceLast = (Date.now() - new Date(lastGen.created_at).getTime()) / 1000;
+    if (secondsSinceLast < RATE_LIMIT_SECONDS) {
+      return jsonResponse(
+        { error: `Please wait ${Math.ceil(RATE_LIMIT_SECONDS - secondsSinceLast)} seconds before generating again.` },
+        429,
+      );
+    }
   }
 
-  const freeGenerationsUsed = count ?? 0;
-  let creditDeducted = false;
+  // ── Credit Check & Deduction ──────────────────────────────────────────
 
-  if (freeGenerationsUsed >= FREE_MONTHLY_LIMIT) {
-    // Free tier exhausted — attempt to use a credit
-    const { data: profile, error: profileError } = await supabase
+  // Fetch profile
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("is_pro, pro_expires_at, ai_credits, purchased_credits, credits_reset_at")
+    .eq("id", user.id)
+    .single();
+
+  if (profileError || !profile) {
+    return jsonResponse({ error: "Failed to check credit balance." }, 500);
+  }
+
+  // Check if user is a Recall+ subscriber
+  const proActive =
+    profile.is_pro &&
+    (profile.pro_expires_at == null || new Date(profile.pro_expires_at) > new Date());
+
+  // If pro but expired, deactivate
+  if (profile.is_pro && !proActive) {
+    await supabase
       .from("profiles")
-      .select("ai_credits")
-      .eq("id", user.id)
-      .single();
+      .update({ is_pro: false })
+      .eq("id", user.id);
+  }
 
-    if (profileError) {
-      return jsonResponse({ error: "Failed to check credit balance." }, 500);
-    }
+  // Pro users: check monthly generation cap
+  if (proActive) {
+    const now = new Date();
+    const monthStart = new Date(now.getUTCFullYear(), now.getUTCMonth(), 1).toISOString();
+    const { count, error: countError } = await supabase
+      .from("ai_generations")
+      .select("*", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .gte("created_at", monthStart);
 
-    if ((profile?.ai_credits ?? 0) <= 0) {
+    if (!countError && (count ?? 0) >= PRO_MONTHLY_CAP) {
       return jsonResponse(
-        {
-          error:
-            "No free generations or credits remaining. Purchase more credits to continue.",
-        },
+        { error: `You've reached your monthly limit of ${PRO_MONTHLY_CAP} generations. Purchase credit packs for more.` },
         402,
       );
     }
+  }
 
-    // Deduct 1 credit atomically (WHERE guard prevents going negative)
-    const { data: updated, error: deductError } = await supabase
+  let refundTarget: "monthly" | "purchased" | null = null;
+
+  if (!proActive) {
+    // Check monthly reset: if credits_reset_at is in a previous month, reset ai_credits to 5
+    const creditsResetAt = profile.credits_reset_at ? new Date(profile.credits_reset_at) : new Date(0);
+    const now = new Date();
+    const resetMonth = creditsResetAt.getUTCFullYear() * 12 + creditsResetAt.getUTCMonth();
+    const currentMonth = now.getUTCFullYear() * 12 + now.getUTCMonth();
+
+    if (resetMonth < currentMonth) {
+      await supabase
+        .from("profiles")
+        .update({ ai_credits: MONTHLY_FREE_CREDITS, credits_reset_at: now.toISOString() })
+        .eq("id", user.id);
+    }
+
+    // Atomic deduction from monthly credits: .gt("ai_credits", 0) prevents going negative.
+    // We read the current value from DB via .select() instead of relying on stale local state.
+    const { data: freshProfile } = await supabase
       .from("profiles")
-      .update({ ai_credits: profile.ai_credits - 1 })
+      .select("ai_credits, purchased_credits")
+      .eq("id", user.id)
+      .single();
+
+    const currentAiCredits = freshProfile?.ai_credits ?? 0;
+    const currentPurchasedCredits = freshProfile?.purchased_credits ?? 0;
+
+    // Try to deduct from monthly credits first
+    const { data: monthlyResult } = await supabase
+      .from("profiles")
+      .update({ ai_credits: currentAiCredits - 1 })
       .eq("id", user.id)
       .gt("ai_credits", 0)
       .select("ai_credits")
       .single();
 
-    if (deductError || !updated) {
-      return jsonResponse(
-        {
-          error:
-            "No free generations or credits remaining. Purchase more credits to continue.",
-        },
-        402,
-      );
-    }
+    if (monthlyResult) {
+      refundTarget = "monthly";
+    } else {
+      // Try purchased credits
+      const { data: purchasedResult } = await supabase
+        .from("profiles")
+        .update({ purchased_credits: currentPurchasedCredits - 1 })
+        .eq("id", user.id)
+        .gt("purchased_credits", 0)
+        .select("purchased_credits")
+        .single();
 
-    creditDeducted = true;
+      if (purchasedResult) {
+        refundTarget = "purchased";
+      } else {
+        return jsonResponse(
+          { error: "No credits remaining. Purchase more credits or subscribe to Recall+ to continue." },
+          402,
+        );
+      }
+    }
   }
 
   // ── Credit Refund Helper ─────────────────────────────────────────────
 
   async function refundCreditIfDeducted(): Promise<void> {
-    if (!creditDeducted) return;
+    if (!refundTarget) return;
     try {
-      // Read current balance and add 1 back
-      const { data: curr } = await supabase
-        .from("profiles")
-        .select("ai_credits")
-        .eq("id", user!.id)
-        .single();
-      if (curr) {
-        await supabase
-          .from("profiles")
-          .update({ ai_credits: curr.ai_credits + 1 })
-          .eq("id", user!.id);
-      }
+      const rpcName = refundTarget === "monthly"
+        ? "refund_ai_credit"
+        : "refund_purchased_credit";
+      const { error } = await supabase.rpc(rpcName, { target_user_id: user!.id });
+      if (error) throw error;
     } catch {
       // Best-effort refund — log but don't block the error response
       console.error("Failed to refund credit for user:", user!.id);
@@ -308,7 +370,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // ── Build Claude API Request ──────────────────────────────────────────
 
   // Subject/chapter context goes in user turn (not system prompt) to prevent prompt injection
-  const contextPrefix = `Generate ${cardCount} flashcards.\nSubject: ${subject_name.trim()}\nChapter: ${chapter_name.trim()}\n\n`;
+  const contextPrefix = `Generate as many flashcards as the content supports (up to ${MAX_CARD_COUNT}).\nSubject: ${subject_name.trim()}\nChapter: ${chapter_name.trim()}\n\n`;
 
   const userContent =
     type === "text"
@@ -338,6 +400,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   for (let attempt = 0; attempt < 2; attempt++) {
     let claudeResponse: Response;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 55_000); // 55s, under Edge Function limit
     try {
       claudeResponse = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
@@ -348,6 +412,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           "content-type": "application/json",
         },
         body: JSON.stringify(claudeRequestBody),
+        signal: controller.signal,
       });
     } catch {
       await refundCreditIfDeducted();
@@ -355,6 +420,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
         { error: "AI service is temporarily unavailable. Please try again later." },
         503,
       );
+    } finally {
+      clearTimeout(timeout);
     }
 
     if (!claudeResponse.ok) {
@@ -364,18 +431,17 @@ Deno.serve(async (req: Request): Promise<Response> => {
       await refundCreditIfDeducted();
       if (status === 529 || status >= 500) {
         return jsonResponse(
-          { error: "AI service is temporarily unavailable. Please try again later.", debug: claudeError },
+          { error: "AI service is temporarily unavailable. Please try again later." },
           503,
         );
       }
       return jsonResponse(
-        { error: "AI generation failed. Please try again.", debug: claudeError },
+        { error: "AI generation failed. Please try again." },
         500,
       );
     }
 
     const claudeData = await claudeResponse.json();
-    console.log("[generate-flashcards] Claude response:", JSON.stringify(claudeData).substring(0, 500));
     const textBlock = claudeData.content?.find(
       (b: { type: string }) => b.type === "text",
     );
@@ -384,18 +450,17 @@ Deno.serve(async (req: Request): Promise<Response> => {
       if (attempt === 0) continue;
       await refundCreditIfDeducted();
       return jsonResponse(
-        { error: "AI returned an empty response. Please try again.", debug_response: JSON.stringify(claudeData.content?.map((b: any) => b.type)).substring(0, 200) },
+        { error: "AI returned an empty response. Please try again." },
         422,
       );
     }
-    console.log("[generate-flashcards] Claude text (first 200):", textBlock.text.substring(0, 200));
 
     const parsed = parseCardsFromResponse(textBlock.text);
     if (!parsed) {
       if (attempt === 0) continue;
       await refundCreditIfDeducted();
       return jsonResponse(
-        { error: "AI returned malformed data. Please try again.", debug_response: textBlock.text.substring(0, 300) },
+        { error: "AI returned malformed data. Please try again." },
         422,
       );
     }
@@ -409,7 +474,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (cards.length === 0) {
     await refundCreditIfDeducted();
     return jsonResponse(
-      { error: "No valid flashcards could be generated. Please try different content or paste the text directly.", debug_response: "cards array was empty after validation" },
+      { error: "No valid flashcards could be generated. Please try different content or paste the text directly." },
       422,
     );
   }

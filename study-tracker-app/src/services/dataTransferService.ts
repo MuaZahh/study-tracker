@@ -2,16 +2,29 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { supabase } from '@/src/lib/supabase';
-import { Subject, Chapter, PastPaper, StudySession, Revision } from '@/src/types/database';
+import { Subject, Chapter, Flashcard, PastPaper, PastPaperNote, StudySession, TimerSession, Revision } from '@/src/types/database';
 import { todayLocal } from '@/src/lib/dates';
 import * as db from './supabaseService';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-interface ExportSubject extends Subject {
-  chapters: Chapter[];
-  pastPapers: ExportPastPaper[];
-  studySessions: StudySession[];
+interface ExportFlashcard {
+  front: string;
+  back: string;
+  confidence: Flashcard['confidence'];
+  times_studied: number;
+  correct_count: number;
+  wrong_count: number;
+  last_studied_at: string | null;
+  source?: 'manual' | 'ai' | 'import';
+  distractors?: string[] | null;
+  /** Index into the parent subject's chapters array — links to the owning chapter */
+  chapterIndex: number;
+}
+
+interface ExportPastPaperNote {
+  title: string;
+  body: string;
 }
 
 interface ExportPastPaper {
@@ -20,12 +33,42 @@ interface ExportPastPaper {
   paperNumber: string;
   score: number;
   chapterIndices: number[]; // indices into the chapters array
+  notes: ExportPastPaperNote[];
+}
+
+interface ExportTimerSession {
+  subjectName: string; // resolved on import via subject name -> new id map
+  name: string;
+  duration_seconds: number;
+  mode: TimerSession['mode'];
+  started_at: string;
+}
+
+interface ExportChapter extends Omit<Chapter, 'id' | 'subject_id'> {
+  confidence?: number; // 1-5 rating, if set
+}
+
+interface ExportSubject {
+  name: string;
+  icon_name: string;
+  color_index?: number | null;
+  custom_color?: string | null;
+  sort_order: number;
+  board_id?: string | null;
+  tier_id?: string | null;
+  curriculum_subject_id?: string | null;
+  exam_date: string | null;
+  chapters: ExportChapter[];
+  pastPapers: ExportPastPaper[];
+  studySessions: StudySession[];
+  flashcards: ExportFlashcard[];
 }
 
 interface ExportData {
   version: number;
   exportedAt: string;
   subjects: ExportSubject[];
+  timerSessions: ExportTimerSession[];
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -52,26 +95,33 @@ async function retryInsert<T>(
 
 // ── Export ────────────────────────────────────────────────────────────────────
 
-export async function exportAllData(): Promise<void> {
-  // 4 bulk calls instead of N*5 per-subject calls
-  const [subjects, allChapters, allSessions] = await Promise.all([
+export async function exportAllData(): Promise<{ success: boolean; error?: string }> {
+  try {
+  // Bulk calls instead of N per-subject calls
+  const [subjects, allChapters, allSessions, allTimerSessions, allFlashcards, allConfidence] = await Promise.all([
     db.fetchSubjects(),
     db.fetchAllChapters(),
     db.fetchAllStudySessions(),
+    db.fetchAllTimerSessions(),
+    db.fetchAllFlashcards(),
+    db.fetchAllChapterConfidence(),
   ]);
 
   // Group by subject
   const chaptersBySubject = new Map<string, Chapter[]>();
   const sessionsBySubject = new Map<string, StudySession[]>();
+  const flashcardsBySubject = new Map<string, Flashcard[]>();
   for (const c of allChapters) {
     const list = chaptersBySubject.get(c.subject_id) ?? [];
-    list.push(c);
-    chaptersBySubject.set(c.subject_id, list);
+    chaptersBySubject.set(c.subject_id, [...list, c]);
   }
   for (const s of allSessions) {
     const list = sessionsBySubject.get(s.subject_id) ?? [];
-    list.push(s);
-    sessionsBySubject.set(s.subject_id, list);
+    sessionsBySubject.set(s.subject_id, [...list, s]);
+  }
+  for (const f of allFlashcards) {
+    const list = flashcardsBySubject.get(f.subject_id) ?? [];
+    flashcardsBySubject.set(f.subject_id, [...list, f]);
   }
 
   const exportSubjects: ExportSubject[] = [];
@@ -81,8 +131,9 @@ export async function exportAllData(): Promise<void> {
     // Past papers need junctions+notes — still per-subject but only 3 calls each
     const pastPapers = await db.fetchPastPapers(subject.id);
     const studySessions = sessionsBySubject.get(subject.id) ?? [];
+    const flashcards = flashcardsBySubject.get(subject.id) ?? [];
 
-    // Convert past papers: store chapter references as indices
+    // Convert past papers: store chapter references as indices + notes
     const exportPapers: ExportPastPaper[] = pastPapers.map((paper) => ({
       session: paper.session,
       year: paper.year,
@@ -91,20 +142,72 @@ export async function exportAllData(): Promise<void> {
       chapterIndices: paper.difficultChapters
         .map((dc) => chapters.findIndex((ch) => ch.id === dc.id))
         .filter((i) => i !== -1),
+      notes: paper.notes.map((n) => ({ title: n.title, body: n.body })),
+    }));
+
+    // Convert chapters: strip id/subject_id, attach confidence
+    const exportChapters: ExportChapter[] = chapters.map((ch) => {
+      const conf = allConfidence.get(ch.id);
+      return {
+        name: ch.name,
+        topicals_completed: ch.topicals_completed,
+        sort_order: ch.sort_order,
+        created_at: ch.created_at,
+        updated_at: ch.updated_at,
+        ...(conf !== undefined ? { confidence: conf } : {}),
+      };
+    });
+
+    // Convert flashcards: store chapter reference as index
+    const exportFlashcards: ExportFlashcard[] = flashcards.map((fc) => ({
+      front: fc.front,
+      back: fc.back,
+      confidence: fc.confidence,
+      times_studied: fc.times_studied,
+      correct_count: fc.correct_count,
+      wrong_count: fc.wrong_count,
+      last_studied_at: fc.last_studied_at,
+      source: fc.source,
+      distractors: fc.distractors,
+      chapterIndex: chapters.findIndex((ch) => ch.id === fc.chapter_id),
     }));
 
     exportSubjects.push({
-      ...subject,
-      chapters,
+      name: subject.name,
+      icon_name: subject.icon_name,
+      color_index: subject.color_index,
+      custom_color: subject.custom_color,
+      sort_order: subject.sort_order,
+      board_id: subject.board_id,
+      tier_id: subject.tier_id,
+      curriculum_subject_id: subject.curriculum_subject_id,
+      exam_date: subject.exam_date,
+      chapters: exportChapters,
       pastPapers: exportPapers,
       studySessions,
+      flashcards: exportFlashcards,
     });
   }
 
+  // Timer sessions — store subject name for mapping on import
+  const subjectNameById = new Map<string, string>();
+  for (const s of subjects) subjectNameById.set(s.id, s.name);
+
+  const exportTimerSessions: ExportTimerSession[] = allTimerSessions
+    .filter((ts) => subjectNameById.has(ts.subject_id))
+    .map((ts) => ({
+      subjectName: subjectNameById.get(ts.subject_id)!,
+      name: ts.name,
+      duration_seconds: ts.duration_seconds,
+      mode: ts.mode,
+      started_at: ts.started_at,
+    }));
+
   const exportData: ExportData = {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     subjects: exportSubjects,
+    timerSessions: exportTimerSessions,
   };
 
   const json = JSON.stringify(exportData, null, 2);
@@ -120,6 +223,13 @@ export async function exportAllData(): Promise<void> {
     dialogTitle: 'Export Study Data',
     UTI: 'public.json',
   });
+
+  return { success: true };
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error('[dataTransferService] Export failed:', msg);
+    return { success: false, error: 'Export failed. Please try again.' };
+  }
 }
 
 // ── Sanitize & Validate ──────────────────────────────────────────────────────
@@ -129,6 +239,8 @@ const MAX_SUBJECTS = 50;
 const MAX_CHAPTERS_PER_SUBJECT = 200;
 const MAX_PAPERS_PER_SUBJECT = 500;
 const MAX_SESSIONS_PER_SUBJECT = 5000;
+const MAX_FLASHCARDS_PER_SUBJECT = 10000;
+const MAX_TIMER_SESSIONS = 10000;
 
 /** Trim and truncate a string field to a safe length. */
 function sanitizeString(value: unknown, maxLength = MAX_NAME_LENGTH): string {
@@ -156,7 +268,7 @@ function sanitizeRevision(r: unknown): { id: string; date: string; cycle: string
 function validateImportData(data: unknown): data is ExportData {
   if (!data || typeof data !== 'object') return false;
   const d = data as Record<string, unknown>;
-  if (d.version !== 1) return false;
+  if (d.version !== 1 && d.version !== 2) return false;
   if (!Array.isArray(d.subjects)) return false;
   if (d.subjects.length > MAX_SUBJECTS) return false;
   for (const s of d.subjects) {
@@ -167,7 +279,9 @@ function validateImportData(data: unknown): data is ExportData {
     if ((sub.chapters as unknown[]).length > MAX_CHAPTERS_PER_SUBJECT) return false;
     if (Array.isArray(sub.pastPapers) && (sub.pastPapers as unknown[]).length > MAX_PAPERS_PER_SUBJECT) return false;
     if (Array.isArray(sub.studySessions) && (sub.studySessions as unknown[]).length > MAX_SESSIONS_PER_SUBJECT) return false;
+    if (Array.isArray(sub.flashcards) && (sub.flashcards as unknown[]).length > MAX_FLASHCARDS_PER_SUBJECT) return false;
   }
+  if (Array.isArray(d.timerSessions) && (d.timerSessions as unknown[]).length > MAX_TIMER_SESSIONS) return false;
   return true;
 }
 
@@ -226,11 +340,20 @@ export async function importData(jsonString: string): Promise<{ success: boolean
       .eq('user_id', user.id);
     const existingIds = existingSubjects?.map((s) => s.id) ?? [];
 
+    // Also fetch existing timer session IDs for cleanup
+    const { data: existingTimers } = await supabase
+      .from('study_timer_sessions')
+      .select('id');
+    const existingTimerIds = existingTimers?.map((t) => t.id) ?? [];
+
+    // Map from old subject_id -> new subject_id (for timer session mapping)
+    const subjectIdMap = new Map<string, string>();
+
     // Import each subject with its children
     for (let si = 0; si < data.subjects.length; si++) {
       const exportSubject = data.subjects[si];
 
-      // Create subject
+      // Create subject with all fields
       const newSubject = await retryInsert(() =>
         supabase
           .from('subjects')
@@ -238,7 +361,13 @@ export async function importData(jsonString: string): Promise<{ success: boolean
             user_id: user.id,
             name: sanitizeString(exportSubject.name, 50),
             icon_name: sanitizeString(exportSubject.icon_name, 50),
+            color_index: typeof exportSubject.color_index === 'number' ? exportSubject.color_index : null,
+            custom_color: typeof exportSubject.custom_color === 'string' ? exportSubject.custom_color : null,
             sort_order: si,
+            board_id: typeof exportSubject.board_id === 'string' ? exportSubject.board_id : null,
+            tier_id: typeof exportSubject.tier_id === 'string' ? exportSubject.tier_id : null,
+            curriculum_subject_id: typeof exportSubject.curriculum_subject_id === 'string' ? exportSubject.curriculum_subject_id : null,
+            exam_date: typeof exportSubject.exam_date === 'string' ? exportSubject.exam_date : null,
           })
           .select()
           .single()
@@ -247,6 +376,14 @@ export async function importData(jsonString: string): Promise<{ success: boolean
             return data;
           })
       );
+
+      // Store mapping for v1 format (which used real subject ids) — also store by name for v2 timer sessions
+      const rawSubject = exportSubject as unknown as Record<string, unknown>;
+      if (typeof rawSubject.id === 'string') {
+        subjectIdMap.set(rawSubject.id, newSubject.id);
+      }
+      // Also map by subject name for timer session resolution
+      subjectIdMap.set(`name:${exportSubject.name}`, newSubject.id);
 
       // Batch-insert all chapters at once
       const chapterRows = exportSubject.chapters.map((ch, ci) => ({
@@ -271,14 +408,37 @@ export async function importData(jsonString: string): Promise<{ success: boolean
         chapterIdMap = (newChapters || []).map((c) => c.id);
       }
 
-      // Create past papers with chapter links
-      for (const paper of exportSubject.pastPapers) {
+      // Upsert chapter confidence ratings
+      const confidenceRows: { user_id: string; chapter_id: string; confidence: number }[] = [];
+      for (let ci = 0; ci < exportSubject.chapters.length; ci++) {
+        const ch = exportSubject.chapters[ci] as ExportChapter;
+        if (ch.confidence != null && ch.confidence >= 1 && ch.confidence <= 5 && ci < chapterIdMap.length) {
+          confidenceRows.push({ user_id: user.id, chapter_id: chapterIdMap[ci], confidence: ch.confidence });
+        }
+      }
+      if (confidenceRows.length > 0) {
+        await retryInsert(() =>
+          supabase
+            .from('chapter_confidence')
+            .upsert(confidenceRows, { onConflict: 'user_id,chapter_id' })
+            .then(({ error }) => {
+              if (error) throw new Error(`Upsert chapter confidence: ${error.message} (${error.code})`);
+            })
+        );
+      }
+
+      // Create past papers with chapter links and notes
+      const papers: ExportPastPaper[] = Array.isArray(exportSubject.pastPapers) ? exportSubject.pastPapers : [];
+      for (const paper of papers) {
+        const rawSession = sanitizeString(paper.session, 30).toUpperCase();
+        const validSession = rawSession === 'ON' ? 'ON' : rawSession === 'JN' ? 'JN' : rawSession === 'MJ' ? 'MJ' : null;
+        if (!validSession) continue; // skip papers with invalid session values
         const newPaper = await retryInsert(() =>
           supabase
             .from('past_papers')
             .insert({
               subject_id: newSubject.id,
-              session: sanitizeString(paper.session, 30),
+              session: validSession,
               year: Number(paper.year) || 0,
               paper_number: sanitizeString(paper.paperNumber, 10),
               score: Number(paper.score) || 0,
@@ -292,7 +452,7 @@ export async function importData(jsonString: string): Promise<{ success: boolean
         );
 
         // Link difficult chapters
-        const junctions = paper.chapterIndices
+        const junctions = (paper.chapterIndices ?? [])
           .filter((idx) => idx >= 0 && idx < chapterIdMap.length)
           .map((idx) => ({
             past_paper_id: newPaper.id,
@@ -305,6 +465,22 @@ export async function importData(jsonString: string): Promise<{ success: boolean
               .insert(junctions)
               .then(({ error }) => {
                 if (error) throw new Error(`Link chapters to paper: ${error.message} (${error.code})`);
+              })
+          );
+        }
+
+        // Insert past paper notes
+        const notes: ExportPastPaperNote[] = Array.isArray(paper.notes) ? paper.notes : [];
+        for (const note of notes) {
+          const title = sanitizeString(note.title, 200);
+          const body = sanitizeString(note.body, 5000);
+          if (!title && !body) continue;
+          await retryInsert(() =>
+            supabase
+              .from('past_paper_notes')
+              .insert({ past_paper_id: newPaper.id, title, body })
+              .then(({ error }) => {
+                if (error) throw new Error(`Create past paper note: ${error.message} (${error.code})`);
               })
           );
         }
@@ -338,6 +514,7 @@ export async function importData(jsonString: string): Promise<{ success: boolean
               revisions: Array.isArray(session.revisions)
                 ? session.revisions.map(sanitizeRevision).filter((r): r is NonNullable<typeof r> => r !== null)
                 : [],
+              purged_completed_count: typeof session.purgedCompletedCount === 'number' ? session.purgedCompletedCount : 0,
             })
             .then(({ error }) => {
               if (error) throw new Error(`Create session "${session.chapter_name}": ${error.message} (${error.code})`);
@@ -347,6 +524,69 @@ export async function importData(jsonString: string): Promise<{ success: boolean
         // Small delay every 5 inserts to avoid rate limiting
         if (i > 0 && i % 5 === 0) await delay(200);
       }
+
+      // Insert flashcards in batches
+      const flashcards: ExportFlashcard[] = Array.isArray(exportSubject.flashcards) ? exportSubject.flashcards : [];
+      if (flashcards.length > 0 && chapterIdMap.length > 0) {
+        const flashcardRows = flashcards.map((fc) => {
+          const chIdx = typeof fc.chapterIndex === 'number' && fc.chapterIndex >= 0 && fc.chapterIndex < chapterIdMap.length
+            ? fc.chapterIndex
+            : 0;
+          return {
+            chapter_id: chapterIdMap[chIdx],
+            subject_id: newSubject.id,
+            front: sanitizeString(fc.front, 2000),
+            back: sanitizeString(fc.back, 5000),
+            confidence: [0, 1, 2].includes(fc.confidence) ? fc.confidence : 0,
+            times_studied: typeof fc.times_studied === 'number' ? fc.times_studied : 0,
+            correct_count: typeof fc.correct_count === 'number' ? fc.correct_count : 0,
+            wrong_count: typeof fc.wrong_count === 'number' ? fc.wrong_count : 0,
+            last_studied_at: typeof fc.last_studied_at === 'string' ? fc.last_studied_at : null,
+            source: fc.source === 'ai' || fc.source === 'manual' ? fc.source : 'import',
+            distractors: Array.isArray(fc.distractors) ? fc.distractors : null,
+          };
+        });
+
+        // Batch insert in chunks of 100
+        for (let i = 0; i < flashcardRows.length; i += 100) {
+          const batch = flashcardRows.slice(i, i + 100);
+          await retryInsert(() =>
+            supabase
+              .from('flashcards')
+              .insert(batch)
+              .then(({ error }) => {
+                if (error) throw new Error(`Create flashcards for "${exportSubject.name}": ${error.message} (${error.code})`);
+              })
+          );
+          if (i + 100 < flashcardRows.length) await delay(200);
+        }
+      }
+    }
+
+    // Import timer sessions — resolve subject by name
+    const timerSessions: ExportTimerSession[] = Array.isArray(data.timerSessions) ? data.timerSessions : [];
+    for (let i = 0; i < timerSessions.length; i++) {
+      const ts = timerSessions[i];
+      const subjectName = typeof ts.subjectName === 'string' ? ts.subjectName : '';
+      const newSubjectId = subjectIdMap.get(`name:${subjectName}`);
+      if (!newSubjectId) continue; // skip if subject wasn't imported
+
+      await retryInsert(() =>
+        supabase
+          .from('study_timer_sessions')
+          .insert({
+            subject_id: newSubjectId,
+            name: sanitizeString(ts.name, 100),
+            duration_seconds: typeof ts.duration_seconds === 'number' ? ts.duration_seconds : 0,
+            mode: ts.mode === 'countdown' ? 'countdown' : 'stopwatch',
+            started_at: typeof ts.started_at === 'string' ? ts.started_at : new Date().toISOString(),
+          })
+          .then(({ error }) => {
+            if (error) throw new Error(`Create timer session: ${error.message} (${error.code})`);
+          })
+      );
+
+      if (i > 0 && i % 5 === 0) await delay(200);
     }
 
     // All inserts succeeded — now safe to remove the old subjects (cascade deletes their children)
@@ -358,11 +598,20 @@ export async function importData(jsonString: string): Promise<{ success: boolean
       if (deleteError) throw new Error(`Delete old subjects: ${deleteError.message} (${deleteError.code})`);
     }
 
+    // Delete old timer sessions
+    if (existingTimerIds.length > 0) {
+      const { error: deleteTimerError } = await supabase
+        .from('study_timer_sessions')
+        .delete()
+        .in('id', existingTimerIds);
+      if (deleteTimerError) throw new Error(`Delete old timer sessions: ${deleteTimerError.message} (${deleteTimerError.code})`);
+    }
+
     return { success: true };
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
-    console.error('Import failed:', msg);
-    return { success: false, error: msg };
+    console.error('[dataTransferService] Import failed:', msg);
+    return { success: false, error: 'Import failed. Please check the file and try again.' };
   }
 }
 
@@ -386,6 +635,10 @@ async function importFirestoreBackup(raw: Record<string, unknown>): Promise<{ su
   const backupData = raw.data as { subjects: any[] };
   if (!Array.isArray(backupData.subjects) || backupData.subjects.length === 0) {
     return { success: false, error: 'No subjects found in backup' };
+  }
+
+  if (backupData.subjects.length > MAX_SUBJECTS) {
+    return { success: false, error: `Backup contains too many subjects (max ${MAX_SUBJECTS}).` };
   }
 
   try {
@@ -547,7 +800,7 @@ async function importFirestoreBackup(raw: Record<string, unknown>): Promise<{ su
     return { success: true };
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
-    console.error('Firestore import failed:', msg);
-    return { success: false, error: msg };
+    console.error('[dataTransferService] Firestore import failed:', msg);
+    return { success: false, error: 'Import failed. Please check the file and try again.' };
   }
 }

@@ -1,0 +1,51 @@
+appId: com.muazah.studytrackerapp
+name: "Email Sign-Up -> Onboarding -> Home"
+---
+
+# Starting from Sign In screen -- tap Sign Up link
+- tapOn:
+    id: "sign-in.link.sign-up"
+
+# Sign Up Screen -- wait for it to load
+- extendedWaitUntil:
+    visible:
+      id: "sign-up.input.name"
+    timeout: 5000
+- tapOn:
+    id: "sign-up.input.name"
+- inputText: "Test User"
+- tapOn:
+    id: "sign-up.input.email"
+- inputText: "testuser123@test.com"
+- tapOn:
+    id: "sign-up.input.password"
+- inputText: "TestPass123"
+
+# Dismiss keyboard by tapping title
+- tapOn: "Create Account"
+
+- tapOn:
+    id: "sign-up.button.submit"
+
+# Onboarding Step 1: Boards -- skip
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-step1.button.skip"
+    timeout: 10000
+- tapOn:
+    id: "onboarding-step1.button.skip"
+
+# Onboarding Step 4: Complete
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-complete.button.start"
+    timeout: 15000
+- tapOn:
+    id: "onboarding-complete.button.start"
+
+# Verify home screen loaded
+- extendedWaitUntil:
+    visible:
+      id: "tab.settings"
+    timeout: 10000
+- takeScreenshot: "home-after-signup"

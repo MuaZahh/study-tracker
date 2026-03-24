@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
+import Svg, { Path } from 'react-native-svg';
 import {
   View,
   Text,
@@ -12,13 +13,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {User, Envelope, Lock, Eye, EyeSlash, Check} from 'phosphor-react-native';
 import GoogleLogo from '@/src/components/common/GoogleLogo';
+import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
-import { checkEmailExists } from '@/src/services/supabaseService';
+import { checkEmailExists, signOut as dbSignOut } from '@/src/services/supabaseService';
 import * as db from '@/src/services/supabaseService';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 
 function toUserMessage(error: unknown): string {
@@ -27,11 +30,12 @@ function toUserMessage(error: unknown): string {
   if (msg.includes('Email not confirmed')) return 'Please verify your email before signing in.';
   if (msg.includes('User already registered')) return 'An account with this email already exists.';
   if (msg.includes('Password should be')) return 'Password does not meet requirements.';
-  return 'Something went wrong. Please try again.';
+  return 'Unable to create account. Please check your connection and try again.';
 }
 
 export default function SignUpScreen() {
   const router = useRouter();
+  const { setPendingOAuthFlow } = useAuth();
   const { colors } = useTheme();
   const { alert } = useAlert();
   const { updateData, reset } = useOnboarding();
@@ -43,8 +47,9 @@ export default function SignUpScreen() {
   const [checking, setChecking] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [emailTosAccepted, setEmailTosAccepted] = useState(false);
+  const [googleTosAccepted, setGoogleTosAccepted] = useState(false);
   const navigatingRef = useRef(false);
-  const lastGoogleSignInTime = useRef<number>(0);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const isValidEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
@@ -52,30 +57,40 @@ export default function SignUpScreen() {
   const emailValid = emailTouched && isValidEmail(email);
   const passwordValid = password.length >= 8;
 
-  const handleGoogleSignIn = async () => {
-    if (Date.now() - lastGoogleSignInTime.current < 2000) return;
-    lastGoogleSignInTime.current = Date.now();
+  const handleGoogleSignIn = useDebouncePress(async () => {
     if (googleLoading) return;
     setGoogleLoading(true);
+    // Block auto-routing while we handle the OAuth result
+    setPendingOAuthFlow(true);
     try {
       const result = await db.signInWithGoogle();
-      if (!result) return; // user cancelled
-      if (result.isExistingUser) {
-        router.replace('/(tabs)' as any);
+      if (!result) {
+        // User cancelled — release the lock
+        setPendingOAuthFlow(false);
         return;
       }
-      // New user or deleted-account re-signup — proceed through onboarding
+      if (result.isExistingUser) {
+        // Existing user on sign-up — session is already valid from Google OAuth.
+        // Just release the lock and let routing handle it (routes to tabs).
+        if (__DEV__) console.log('[SignUp] Google OAuth: existing user, signing in directly');
+        setPendingOAuthFlow(false);
+        return;
+      }
+      // Flow 2: New user — keep pendingOAuthFlow=true to prevent auto-routing
+      // during onboarding. The session is active (Google created it).
+      // Step 4 will clear pendingOAuthFlow when onboarding completes.
       reset();
       updateData({ isGoogleAuth: true });
       router.push('/(auth)/onboarding/step1-boards');
     } catch (err: any) {
-      alert('Google Sign-In Failed', toUserMessage(err));
+      setPendingOAuthFlow(false);
+      alert('Google Sign-Up Failed', toUserMessage(err));
     } finally {
       setGoogleLoading(false);
     }
-  };
+  }, 2000);
 
-  const handleSignUp = async () => {
+  const handleSignUp = useDebouncePress(async () => {
     if (navigatingRef.current || checking) return;
     if (!fullName.trim() || !email.trim() || !password.trim()) {
       alert('Error', 'Please fill in all fields.');
@@ -131,7 +146,7 @@ export default function SignUpScreen() {
     navigatingRef.current = true;
     router.push('/(auth)/onboarding/step1-boards');
     setTimeout(() => { navigatingRef.current = false; }, 1000);
-  };
+  }, 2000);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -222,7 +237,7 @@ export default function SignUpScreen() {
                 autoCapitalize="none"
                 onFocus={() => setFocusedField('password')}
                 onBlur={() => setFocusedField(null)}
-                maxLength={20}
+                maxLength={128}
                 testID="sign-up.input.password"
               />
               {passwordValid && <Check size={18} color={colors.green} weight="bold" />}
@@ -244,12 +259,39 @@ export default function SignUpScreen() {
         </View>
 
         <View style={styles.bottomSection}>
+
+        {/* Email ToS consent checkbox */}
         <TouchableOpacity
-          style={[styles.button, (checking || googleLoading) && styles.buttonDisabled]}
+          style={styles.tosRow}
+          onPress={() => setEmailTosAccepted((prev) => !prev)}
+          activeOpacity={0.7}
+        >
+          <View style={[styles.tosCheckbox, emailTosAccepted && styles.tosCheckboxChecked]}>
+            {emailTosAccepted && (
+              <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
+                <Path d="M2 6L5 9L10 3" stroke={colors.accentText} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            )}
+          </View>
+          <Text style={styles.tosText}>
+            I agree to the{' '}
+            <Text style={styles.tosLink} onPress={() => router.push('/(auth)/terms' as any)}>
+              Terms of Service
+            </Text>{' '}and{' '}
+            <Text style={styles.tosLink} onPress={() => router.push('/(auth)/privacy' as any)}>
+              Privacy Policy
+            </Text>
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.button, (!nameValid || !emailValid || !passwordValid || !emailTosAccepted || checking || googleLoading) && styles.buttonDisabled]}
           onPress={handleSignUp}
           activeOpacity={0.8}
-          disabled={checking || googleLoading}
+          disabled={!nameValid || !emailValid || !passwordValid || !emailTosAccepted || checking || googleLoading}
           testID="sign-up.button.submit"
+          accessibilityLabel="Sign up"
+          accessibilityRole="button"
         >
           {checking ? (
             <ActivityIndicator color={colors.accentText} />
@@ -265,13 +307,39 @@ export default function SignUpScreen() {
           <View style={styles.dividerLine} />
         </View>
 
+        {/* Google ToS consent checkbox */}
+        <TouchableOpacity
+          style={styles.tosRow}
+          onPress={() => setGoogleTosAccepted((prev) => !prev)}
+          activeOpacity={0.7}
+        >
+          <View style={[styles.tosCheckbox, googleTosAccepted && styles.tosCheckboxChecked]}>
+            {googleTosAccepted && (
+              <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
+                <Path d="M2 6L5 9L10 3" stroke={colors.accentText} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            )}
+          </View>
+          <Text style={styles.tosText}>
+            I agree to the{' '}
+            <Text style={styles.tosLink} onPress={() => router.push('/(auth)/terms' as any)}>
+              Terms of Service
+            </Text>{' '}and{' '}
+            <Text style={styles.tosLink} onPress={() => router.push('/(auth)/privacy' as any)}>
+              Privacy Policy
+            </Text>
+          </Text>
+        </TouchableOpacity>
+
         {/* Google button */}
         <TouchableOpacity
-          style={[styles.googleButton, (googleLoading || checking) && styles.buttonDisabled]}
+          style={[styles.googleButton, (!googleTosAccepted || googleLoading || checking) && styles.buttonDisabled]}
           onPress={handleGoogleSignIn}
           activeOpacity={0.85}
-          disabled={googleLoading || checking}
+          disabled={!googleTosAccepted || googleLoading || checking}
           testID="sign-up.button.google"
+          accessibilityLabel="Continue with Google"
+          accessibilityRole="button"
         >
           {googleLoading ? (
             <ActivityIndicator size="small" color={colors.secondaryText} />
@@ -283,20 +351,20 @@ export default function SignUpScreen() {
           )}
         </TouchableOpacity>
 
+        {/* Switch link */}
+        <View style={styles.switchRow}>
+          <Text style={styles.switchText}>Already have an account?{' '}</Text>
+          <TouchableOpacity
+            onPress={() => router.replace('/(auth)/sign-in')}
+            testID="sign-up.link.sign-in"
+            activeOpacity={0.7}
+          >
+            <Text style={styles.switchLink}>Sign In</Text>
+          </TouchableOpacity>
+        </View>
+
         </View>
       </KeyboardAwareScrollView>
-
-      {/* Switch link — pinned to bottom */}
-      <View style={styles.switchRow}>
-        <Text style={styles.switchText}>Already have an account?{' '}</Text>
-        <TouchableOpacity
-          onPress={() => router.replace('/(auth)/sign-in')}
-          testID="sign-up.link.sign-in"
-          activeOpacity={0.7}
-        >
-          <Text style={styles.switchLink}>Sign In</Text>
-        </TouchableOpacity>
-      </View>
     </SafeAreaView>
   );
 }
@@ -309,17 +377,17 @@ const createStyles = (colors: ThemeColors) =>
     },
     scrollContent: {
       paddingHorizontal: Spacing.lg,
-      paddingTop: Spacing.xl + Spacing.md,
+      paddingTop: Spacing.md,
       paddingBottom: Spacing.lg,
     },
     brand: {
       ...Typography.overline,
       color: colors.primaryText,
       letterSpacing: 0.1 * ms(11, 0.3),
-      marginBottom: Spacing.xl,
+      marginBottom: Spacing.smd,
     },
     titleArea: {
-      marginBottom: Spacing.lg,
+      marginBottom: Spacing.smd,
     },
     heading: {
       ...Typography.h1,
@@ -327,15 +395,15 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.xs,
     },
     subtitle: {
-      ...Typography.body,
+      ...Typography.captionSmall,
       color: colors.secondaryText,
-      lineHeight: 22,
+      lineHeight: 18,
     },
     formArea: {
       gap: 0,
     },
     inputGroup: {
-      marginBottom: Spacing.md,
+      marginBottom: Spacing.smd,
     },
     label: {
       ...Typography.overline,
@@ -362,7 +430,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     input: {
       flex: 1,
-      paddingVertical: Spacing.md,
+      paddingVertical: Spacing.smd,
       ...Typography.body,
       color: colors.primaryText,
     },
@@ -379,13 +447,13 @@ const createStyles = (colors: ThemeColors) =>
     },
     // Bottom section
     bottomSection: {
-      marginTop: Spacing.lg,
-      paddingBottom: Spacing.lg,
+      marginTop: Spacing.smd,
+      paddingBottom: Spacing.sm,
     },
     button: {
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.md,
-      paddingVertical: Spacing.md + 2,
+      paddingVertical: Spacing.smd,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -399,7 +467,7 @@ const createStyles = (colors: ThemeColors) =>
     divider: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginVertical: Spacing.md,
+      marginVertical: Spacing.smd,
       gap: Spacing.sm,
     },
     dividerLine: {
@@ -411,14 +479,45 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.captionSmall,
       color: colors.secondaryText,
     },
+    tosRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.sm,
+      marginBottom: Spacing.smd,
+    },
+    tosCheckbox: {
+      width: 22,
+      height: 22,
+      borderRadius: 6,
+      borderWidth: 2,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tosCheckboxChecked: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    tosText: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+      flex: 1,
+      lineHeight: ms(18, 0.3),
+    },
+    tosLink: {
+      color: colors.accent,
+      fontFamily: FontFamily.semiBold,
+    },
     googleButton: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: Spacing.sm,
-      backgroundColor: colors.card2,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
       borderRadius: BorderRadius.md,
-      paddingVertical: Spacing.md + 2,
+      paddingVertical: Spacing.smd,
     },
     googleButtonText: {
       ...Typography.body,
@@ -429,7 +528,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       justifyContent: 'center',
       alignItems: 'center',
-      paddingVertical: Spacing.lg,
+      marginTop: Spacing.md,
       gap: Spacing.xs,
     },
     switchText: {

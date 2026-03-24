@@ -12,6 +12,7 @@ import { useTheme } from '@/src/components/common/ThemeContext';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { Typography, BorderRadius, Spacing, ThemeColors } from '@/src/constants/theme';
 import { sh, ms } from '@/src/constants/responsive';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { Chapter } from '@/src/types/database';
 
 interface AddStudySessionModalProps {
@@ -58,10 +59,10 @@ export function AddStudySessionModal({
     }
   }, [visible]);
 
-  const handleSubmit = useCallback(() => {
+  const handleSubmit = useDebouncePress(useCallback(() => {
     if (!chapter) return;
     onSubmit(chapter.id, chapter.name, toDateString(studyDate));
-  }, [chapter, onSubmit, studyDate]);
+  }, [chapter, onSubmit, studyDate]));
 
   return (
     <BottomSheet visible={visible} onClose={onClose}>

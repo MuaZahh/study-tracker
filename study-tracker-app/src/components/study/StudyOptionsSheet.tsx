@@ -14,9 +14,10 @@ interface StudyOptionsSheetProps {
   onClose: () => void;
   shuffled: boolean;
   onToggleShuffle: () => void;
-  cardOrientation: CardOrientation;
-  onChangeOrientation: (orientation: CardOrientation) => void;
+  cardOrientation?: CardOrientation;
+  onChangeOrientation?: (orientation: CardOrientation) => void;
   onRestart: () => void;
+  restartLabel?: string;
 }
 
 export function StudyOptionsSheet({
@@ -27,9 +28,12 @@ export function StudyOptionsSheet({
   cardOrientation,
   onChangeOrientation,
   onRestart,
+  restartLabel = 'Restart Flashcards',
 }: StudyOptionsSheetProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+
+  const showOrientation = cardOrientation !== undefined && onChangeOrientation !== undefined;
 
   return (
     <BottomSheet visible={visible} onClose={onClose}>
@@ -45,42 +49,44 @@ export function StudyOptionsSheet({
           <Shuffle
             size={ms(22)}
             color={shuffled ? colors.accent : colors.secondaryText}
-            weight={shuffled ? 'bold' : 'regular'}
+            weight={shuffled ? 'fill' : 'regular'}
           />
         </TouchableOpacity>
         <Text style={styles.rowLabel}>Shuffle</Text>
       </View>
 
-      {/* Card Orientation */}
-      <View style={styles.section}>
-        <Text style={styles.sectionLabel}>CARD ORIENTATION</Text>
-        <Text style={styles.sectionHint}>Which side shows first</Text>
-        <View style={styles.segmentedControl}>
-          <TouchableOpacity
-            style={[styles.segment, cardOrientation === 'front' && styles.segmentActive]}
-            onPress={() => onChangeOrientation('front')}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.segmentText, cardOrientation === 'front' && styles.segmentTextActive]}>
-              Front
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.segment, cardOrientation === 'back' && styles.segmentActive]}
-            onPress={() => onChangeOrientation('back')}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.segmentText, cardOrientation === 'back' && styles.segmentTextActive]}>
-              Back
-            </Text>
-          </TouchableOpacity>
+      {/* Card Orientation — only for modes that support it */}
+      {showOrientation && (
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>CARD ORIENTATION</Text>
+          <Text style={styles.sectionHint}>Which side shows first</Text>
+          <View style={styles.segmentedControl}>
+            <TouchableOpacity
+              style={[styles.segment, cardOrientation === 'front' && styles.segmentActive]}
+              onPress={() => onChangeOrientation!('front')}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.segmentText, cardOrientation === 'front' && styles.segmentTextActive]}>
+                Front
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.segment, cardOrientation === 'back' && styles.segmentActive]}
+              onPress={() => onChangeOrientation!('back')}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.segmentText, cardOrientation === 'back' && styles.segmentTextActive]}>
+                Back
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
+      )}
 
       {/* Restart */}
       <TouchableOpacity style={styles.restartRow} onPress={onRestart} activeOpacity={0.7}>
         <ArrowCounterClockwise size={ms(18)} color={colors.orange} />
-        <Text style={styles.restartText}>Restart Flashcards</Text>
+        <Text style={styles.restartText}>{restartLabel}</Text>
       </TouchableOpacity>
     </BottomSheet>
   );
@@ -91,7 +97,6 @@ const createStyles = (colors: ThemeColors) =>
     title: {
       ...Typography.h3,
       color: colors.primaryText,
-      textAlign: 'center',
       marginBottom: Spacing.lg,
     },
     row: {
@@ -151,7 +156,6 @@ const createStyles = (colors: ThemeColors) =>
     restartRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
       gap: Spacing.sm,
       paddingVertical: Spacing.md,
       borderTopWidth: 1,

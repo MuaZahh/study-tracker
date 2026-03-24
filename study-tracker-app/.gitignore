@@ -40,3 +40,10 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Editor / AI tooling (not needed in builds)
+.vscode/
+.claude/
+
+# EAS build — exclude non-essential folders
+.superpowers/

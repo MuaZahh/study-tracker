@@ -2,13 +2,14 @@
 // Populates the in-memory cache for all subjects so every screen
 // renders instantly from cache with zero network calls.
 
+import * as Sentry from '@sentry/react-native';
 import { SecureStorage } from '@/src/lib/secureStorage';
 import { cacheGet, cacheSet, cacheHas } from '@/src/lib/dataCache';
 import { resolveSubjectAccent } from '@/src/constants/subjectColors';
 import { todayLocal } from '@/src/lib/dates';
 import { perf } from '@/src/lib/perf';
 import * as db from '@/src/services/supabaseService';
-import type { Subject, StudySession, Chapter, PastPaper, TimerSession } from '@/src/types/database';
+import type { Subject, StudySession, Chapter, TimerSession } from '@/src/types/database';
 import type { RevisionItem } from '@/src/components/home/RevisionCard';
 import { computeInsights, selectTopInsight, type CrossSubjectInsight, type InsightRotationState } from '@/src/lib/crossSubjectInsights';
 
@@ -25,7 +26,8 @@ export interface BootResult {
   homeData: HomeData;
   todayRevisions: RevisionItem[];
   allSessions: StudySession[];
-  weeklyStats: { revisionsCompleted: number; revisionsTotal: number; daysActive: number; studyTimeSeconds: number };
+  weeklyStats: { revisionsCompleted: number; revisionsTotal: number; daysActive: number; studyTimeSeconds: number; lastWeekStudyTimeSeconds: number };
+  weeklyGoalHours: number;
   streak: number;
   insights: CrossSubjectInsight[];
   activeInsight: CrossSubjectInsight | null;
@@ -148,8 +150,8 @@ async function purgeOldRevisionsFromDb(
 }
 
 /**
- * Preload all subject data with BULK queries.
- * Only 3 Supabase calls total: chapters, sessions, timer_sessions.
+ * Preload all subject data with a single RPC call (get_boot_data).
+ * Fetches chapters, sessions, timers, flashcard counts, and profile in one round trip.
  * Falls back to per-subject cache when forceNetwork=false and data exists.
  */
 export async function preloadAllSubjectData(subjects: Subject[], forceNetwork = false): Promise<BootResult> {
@@ -159,7 +161,8 @@ export async function preloadAllSubjectData(subjects: Subject[], forceNetwork = 
       homeData: empty,
       todayRevisions: [],
       allSessions: [],
-      weeklyStats: { revisionsCompleted: 0, revisionsTotal: 0, daysActive: 0, studyTimeSeconds: 0 },
+      weeklyStats: { revisionsCompleted: 0, revisionsTotal: 0, daysActive: 0, studyTimeSeconds: 0, lastWeekStudyTimeSeconds: 0 },
+      weeklyGoalHours: 10,
       streak: 0,
       insights: [],
       activeInsight: null,
@@ -173,81 +176,73 @@ export async function preloadAllSubjectData(subjects: Subject[], forceNetwork = 
 
   // Determine if we can use cache for everything
   const allCached = !forceNetwork && subjects.every(s =>
-    cacheHas(`sessions:${s.id}`) && cacheHas(`chapters:${s.id}`) && cacheHas(`timerSessions:${s.id}`) && cacheHas(`pastPapers:${s.id}`)
+    cacheHas(`sessions:${s.id}`) && cacheHas(`chapters:${s.id}`) && cacheHas(`timerSessions:${s.id}`)
   );
 
   let allChapters: Chapter[];
   let allSessions: StudySession[];
   let allTimerSessions: TimerSession[];
-  let allPastPapers: PastPaper[];
-
+  let weeklyGoalHours = 10; // default; overwritten by RPC on network path
   if (allCached) {
     // Read everything from in-memory cache — zero network calls
     allChapters = [];
     allSessions = [];
     allTimerSessions = [];
-    allPastPapers = [];
     for (const s of subjects) {
       allChapters.push(...(cacheGet<Chapter[]>(`chapters:${s.id}`)!.data));
       allSessions.push(...(cacheGet<StudySession[]>(`sessions:${s.id}`)!.data));
       allTimerSessions.push(...(cacheGet<TimerSession[]>(`timerSessions:${s.id}`)!.data));
-      allPastPapers.push(...(cacheGet<PastPaper[]>(`pastPapers:${s.id}`)!.data));
     }
 
     // Clean up old incomplete revisions from cached data.
     const cutoff = getCurrentWeekMonday(today);
     allSessions = stripOldRevisions(allSessions, cutoff);
   } else {
-    // 4 bulk Supabase calls — fetch ALL data for this user at once
-    let flashcardCounts: Map<string, number>;
-    [allChapters, allSessions, allTimerSessions, allPastPapers, flashcardCounts] = await Promise.all([
-      db.fetchAllChapters(),
-      db.fetchAllStudySessions(),
-      db.fetchAllTimerSessions(),
-      db.fetchAllPastPapers(),
-      db.fetchAllFlashcardCounts(),
-    ]);
+    // Single RPC call — fetch chapters, sessions, timers, flashcard counts, profile
+    const bootData = await db.fetchBootData();
+
+    allChapters = bootData.chapters;
+    allSessions = bootData.study_sessions;
+    allTimerSessions = bootData.timer_sessions;
+    weeklyGoalHours = bootData.weekly_goal_hours;
+
     // Cache flashcard counts per subject so the Study button renders instantly
     for (const s of subjects) {
-      cacheSet(`flashcardCount:${s.id}`, flashcardCounts.get(s.id) ?? 0);
+      cacheSet(`flashcardCount:${s.id}`, bootData.flashcard_counts.get(s.id) ?? 0);
     }
 
     // Filter to only subjects we know about & populate per-subject cache
     allChapters = allChapters.filter(c => subjectIds.has(c.subject_id));
     allSessions = allSessions.filter(s => subjectIds.has(s.subject_id));
     allTimerSessions = allTimerSessions.filter(t => subjectIds.has(t.subject_id));
-    allPastPapers = allPastPapers.filter(p => subjectIds.has(p.subject_id));
 
     // Populate per-subject cache for future use
     const chaptersBySubject = new Map<string, Chapter[]>();
     const sessionsBySubject = new Map<string, StudySession[]>();
     const timerBySubject = new Map<string, TimerSession[]>();
-    const papersBySubject = new Map<string, PastPaper[]>();
 
     for (const s of subjects) {
       chaptersBySubject.set(s.id, []);
       sessionsBySubject.set(s.id, []);
       timerBySubject.set(s.id, []);
-      papersBySubject.set(s.id, []);
     }
     for (const c of allChapters) chaptersBySubject.get(c.subject_id)?.push(c);
     for (const s of allSessions) sessionsBySubject.get(s.subject_id)?.push(s);
     for (const t of allTimerSessions) timerBySubject.get(t.subject_id)?.push(t);
-    for (const p of allPastPapers) papersBySubject.get(p.subject_id)?.push(p);
 
     for (const s of subjects) {
       cacheSet(`chapters:${s.id}`, chaptersBySubject.get(s.id)!);
       cacheSet(`sessions:${s.id}`, sessionsBySubject.get(s.id)!);
       cacheSet(`timerSessions:${s.id}`, timerBySubject.get(s.id)!);
-      cacheSet(`pastPapers:${s.id}`, papersBySubject.get(s.id)!);
     }
 
     // Purge old revisions: strip entries before this week's Monday,
     // roll up completed counts into purgedCompletedCount, then persist to DB.
     const cutoff = getCurrentWeekMonday(today);
-    purgeOldRevisionsFromDb(allSessions, cutoff).catch((err) =>
-      console.warn('[boot] revision purge failed:', err),
-    );
+    purgeOldRevisionsFromDb(allSessions, cutoff).catch((err) => {
+      if (__DEV__) console.warn('[boot] revision purge failed:', err);
+      Sentry.captureException(err);
+    });
     allSessions = stripOldRevisions(allSessions, cutoff);
   }
 
@@ -318,22 +313,9 @@ export async function preloadAllSubjectData(subjects: Subject[], forceNetwork = 
   cacheSet<HomeData>('homeData', homeData);
   SecureStorage.setItem(HOME_DATA_STORAGE_KEY, JSON.stringify(homeData)).catch(() => {});
 
-  // Pre-compute recent timer sessions for the timer tab (avoids layout shift on first visit)
-  const recentTimers = allTimerSessions
-    .map((t) => {
-      const subject = subjects.find((s) => s.id === t.subject_id);
-      if (!subject) return null;
-      const colorEntry = resolveSubjectAccent(subject);
-      return {
-        ...t,
-        subjectName: subject.name,
-        iconName: subject.icon_name,
-        iconColor: colorEntry.accent,
-        iconBg: colorEntry.accent + '1A',
-      };
-    })
-    .filter(Boolean)
-    .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+  // Pre-compute recent timer sessions for the timer tab (raw TimerSession[], enriched reactively)
+  const recentTimers = [...allTimerSessions]
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
     .slice(0, 10);
   cacheSet('recentTimerSessions', recentTimers);
 
@@ -359,12 +341,22 @@ export async function preloadAllSubjectData(subjects: Subject[], forceNetwork = 
     }
   }
 
-  // Weekly study time
+  // Weekly study time (this week + last week for comparison)
   let weeklyStudyTimeSeconds = 0;
+  let lastWeekStudyTimeSeconds = 0;
+  const lastWeekStartDate = new Date(weekStart + 'T00:00:00');
+  lastWeekStartDate.setDate(lastWeekStartDate.getDate() - 7);
+  const lastWeekStart = lastWeekStartDate.toISOString().slice(0, 10);
+  const lastWeekEndDate = new Date(weekStart + 'T00:00:00');
+  lastWeekEndDate.setDate(lastWeekEndDate.getDate() - 1);
+  const lastWeekEnd = lastWeekEndDate.toISOString().slice(0, 10);
   for (const t of allTimerSessions) {
     const sessionDate = t.created_at.slice(0, 10);
     if (sessionDate >= weekStart && sessionDate <= today) {
       weeklyStudyTimeSeconds += t.duration_seconds;
+    }
+    if (sessionDate >= lastWeekStart && sessionDate <= lastWeekEnd) {
+      lastWeekStudyTimeSeconds += t.duration_seconds;
     }
   }
 
@@ -372,7 +364,7 @@ export async function preloadAllSubjectData(subjects: Subject[], forceNetwork = 
 
   // Cross-subject insights engine
   const insights = computeInsights({
-    subjects, allSessions, allChapters, allPastPapers, allTimerSessions, today,
+    subjects, allSessions, allChapters, allPastPapers: [], allTimerSessions, today,
   });
 
   // Read rotation state and pick top insight
@@ -380,7 +372,9 @@ export async function preloadAllSubjectData(subjects: Subject[], forceNetwork = 
   try {
     const raw = await SecureStorage.getItem(INSIGHT_ROTATION_KEY);
     if (raw) rotationState = JSON.parse(raw);
-  } catch {}
+  } catch (err) {
+    if (__DEV__) console.warn('[boot] insight rotation state parse failed:', err);
+  }
 
   const activeInsight = selectTopInsight(insights, rotationState);
 
@@ -398,7 +392,8 @@ export async function preloadAllSubjectData(subjects: Subject[], forceNetwork = 
     homeData,
     todayRevisions: revisionItems,
     allSessions,
-    weeklyStats: { revisionsCompleted: weekCompleted, revisionsTotal: weekTotal, daysActive: activeDays.size, studyTimeSeconds: weeklyStudyTimeSeconds },
+    weeklyStats: { revisionsCompleted: weekCompleted, revisionsTotal: weekTotal, daysActive: activeDays.size, studyTimeSeconds: weeklyStudyTimeSeconds, lastWeekStudyTimeSeconds },
+    weeklyGoalHours,
     streak,
     insights,
     activeInsight,

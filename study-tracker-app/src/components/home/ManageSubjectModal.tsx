@@ -1,14 +1,13 @@
-import React, { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, memo } from 'react';
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  ScrollView,
   FlatList,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/src/components/common/ThemeContext';
@@ -19,6 +18,7 @@ import { SUBJECT_COLORS, FROSTED_GLASS, PICKER_COLORS } from '@/src/constants/su
 import { ICON_MAP, ICON_NAMES, resolveIcon } from '@/src/constants/icons';
 import { resolveSubjectAccent } from '@/src/constants/subjectColors';
 import { Subject } from '@/src/types/database';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 // Hue gradient: full rainbow spectrum
 const HUE_GRADIENT_COLORS = [
@@ -170,7 +170,12 @@ export function EditSubjectModal({ visible, subject, onSave, onClose }: EditSubj
     }
   }, [visible, subject]);
 
-  const handleHueTouch = (locationX: number) => {
+  const lastHueUpdateRef = useRef(0);
+  const handleHueTouch = useCallback((locationX: number) => {
+    const now = Date.now();
+    if (now - lastHueUpdateRef.current < 60) return;
+    lastHueUpdateRef.current = now;
+
     const pct = Math.max(0, Math.min(100, (locationX / hueBarWidth) * 100));
     setHuePosition(pct);
     const hue = (pct / 100) * 360;
@@ -178,7 +183,7 @@ export function EditSubjectModal({ visible, subject, onSave, onClose }: EditSubj
     const hex = rgbToHex(r, g, b);
     setCustomHex(hex);
     setSelectedColorIndex(-1);
-  };
+  }, [hueBarWidth]);
 
   const isCustom = selectedColorIndex === -1;
   const accentColor = isCustom && isValidHex(customHex)
@@ -193,7 +198,7 @@ export function EditSubjectModal({ visible, subject, onSave, onClose }: EditSubj
     setSelectedIconName(iconName);
   }, []);
 
-  const handleSubmit = () => {
+  const handleSubmit = useDebouncePress(() => {
     const trimmed = name.trim();
     if (!trimmed || !subject) return;
     const isCustomColor = selectedColorIndex === -1 && isValidHex(customHex);
@@ -203,7 +208,7 @@ export function EditSubjectModal({ visible, subject, onSave, onClose }: EditSubj
       color_index: isCustomColor ? undefined : selectedColorIndex,
       custom_color: isCustomColor ? normalizeHex(customHex) : undefined,
     });
-  };
+  });
 
   const handleClose = () => {
     onClose();
@@ -226,12 +231,12 @@ export function EditSubjectModal({ visible, subject, onSave, onClose }: EditSubj
 
   return (
     <BottomSheet visible={visible} onClose={handleClose}>
-      <KeyboardAvoidingView behavior="padding">
-        <ScrollView
+      <KeyboardAwareScrollView
           bounces={false}
           overScrollMode="never"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          bottomOffset={20}
         >
           {/* Title */}
           <Text style={styles.title}>Edit Subject</Text>
@@ -347,7 +352,7 @@ export function EditSubjectModal({ visible, subject, onSave, onClose }: EditSubj
             <View style={[styles.hexPreview, { backgroundColor: isValidHex(customHex) ? normalizeHex(customHex) : colors.card2 }]} />
             <TextInput
               style={styles.hexInput}
-              placeholder="#60A5FA"
+              placeholder="e.g. #60A5FA"
               placeholderTextColor={colors.secondaryText}
               value={customHex}
               onChangeText={(text) => {
@@ -369,8 +374,7 @@ export function EditSubjectModal({ visible, subject, onSave, onClose }: EditSubj
           >
             <Text style={styles.submitButtonText}>Save Changes</Text>
           </TouchableOpacity>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </BottomSheet>
   );
 }
@@ -469,10 +473,10 @@ const createStyles = (colors: ThemeColors) =>
       height: ms(28, 0.3),
       borderRadius: ms(14, 0.2),
       borderWidth: 3,
-      borderColor: '#FFFFFF',
+      borderColor: colors.accent,
       marginLeft: ms(-14, 0.3),
       top: 2,
-      shadowColor: '#000',
+      shadowColor: colors.shadow,
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.3,
       shadowRadius: 4,

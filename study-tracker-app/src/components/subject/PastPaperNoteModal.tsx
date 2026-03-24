@@ -7,12 +7,13 @@ import {
   ScrollView,
   StyleSheet,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { sh, ms } from '@/src/constants/responsive';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { PastPaper, PastPaperNote } from '@/src/types/database';
 
 interface PastPaperNoteModalProps {
@@ -56,10 +57,10 @@ export function PastPaperNoteModal({
 
   const canSubmit = body.trim().length > 0;
 
-  const handleSubmit = () => {
+  const handleSubmit = useDebouncePress(() => {
     if (!canSubmit || !paper) return;
     onSave(paper.id, title.trim(), body.trim(), note?.id);
-  };
+  });
 
   const handleDelete = () => {
     if (!note || !paper) return;
@@ -81,13 +82,12 @@ export function PastPaperNoteModal({
 
   return (
     <BottomSheet visible={visible} onClose={handleClose}>
-      <KeyboardAvoidingView behavior="padding">
         {readOnly ? (
           <>
             {/* View mode header: just "Done" right-aligned */}
             <View style={styles.headerRow}>
               <View style={{ flex: 1 }} />
-              <TouchableOpacity onPress={handleClose} hitSlop={12}>
+              <TouchableOpacity onPress={handleClose} hitSlop={12} activeOpacity={0.7}>
                 <Text style={styles.headerAction}>Done</Text>
               </TouchableOpacity>
             </View>
@@ -126,7 +126,14 @@ export function PastPaperNoteModal({
             </View>
           </>
         ) : (
-          <>
+          <KeyboardAwareScrollView
+            style={styles.scrollArea}
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+            overScrollMode="never"
+            keyboardShouldPersistTaps="handled"
+            bottomOffset={20}
+          >
             {/* Edit/Create mode header */}
             <View style={styles.headerRow}>
               <Text style={styles.headerTitle}>
@@ -135,34 +142,26 @@ export function PastPaperNoteModal({
             </View>
 
             {/* Borderless inputs -- title flows into body */}
-            <ScrollView
-              style={styles.scrollArea}
-              showsVerticalScrollIndicator={false}
-              bounces={false}
-              overScrollMode="never"
-              keyboardShouldPersistTaps="handled"
-            >
-              <TextInput
-                style={styles.titleInput}
-                placeholder="Title"
-                placeholderTextColor={colors.secondaryText}
-                value={title}
-                onChangeText={setTitle}
-                returnKeyType="next"
-                maxLength={200}
-              />
-              <TextInput
-                style={styles.bodyInput}
-                placeholder="Write your notes here..."
-                placeholderTextColor={colors.secondaryText}
-                value={body}
-                onChangeText={setBody}
-                multiline
-                textAlignVertical="top"
-                autoFocus={!isEditing}
-                maxLength={5000}
-              />
-            </ScrollView>
+            <TextInput
+              style={styles.titleInput}
+              placeholder="Title"
+              placeholderTextColor={colors.secondaryText}
+              value={title}
+              onChangeText={setTitle}
+              returnKeyType="next"
+              maxLength={200}
+            />
+            <TextInput
+              style={styles.bodyInput}
+              placeholder="Write your notes here..."
+              placeholderTextColor={colors.secondaryText}
+              value={body}
+              onChangeText={setBody}
+              multiline
+              textAlignVertical="top"
+              autoFocus={!isEditing}
+              maxLength={5000}
+            />
 
             {/* Delete only visible in edit mode, subtle at bottom */}
             {isEditing && (
@@ -184,9 +183,8 @@ export function PastPaperNoteModal({
             >
               <Text style={styles.saveButtonText}>Save</Text>
             </TouchableOpacity>
-          </>
+          </KeyboardAwareScrollView>
         )}
-      </KeyboardAvoidingView>
     </BottomSheet>
   );
 }
@@ -250,7 +248,9 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: FontFamily.bold,
       color: colors.primaryText,
       backgroundColor: colors.card2,
-      borderRadius: BorderRadius.lg,
+      borderRadius: BorderRadius.md,
+      borderWidth: 1,
+      borderColor: colors.track,
       padding: Spacing.md,
       marginBottom: Spacing.sm,
     },
@@ -258,7 +258,9 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.body,
       color: colors.primaryText,
       backgroundColor: colors.card2,
-      borderRadius: BorderRadius.lg,
+      borderRadius: BorderRadius.md,
+      borderWidth: 1,
+      borderColor: colors.track,
       padding: Spacing.md,
       lineHeight: ms(24, 0.3),
       minHeight: sh(160),
@@ -283,7 +285,7 @@ const createStyles = (colors: ThemeColors) =>
     // Shared
     deleteText: {
       ...Typography.bodyLead,
-      color: colors.destructiveRed,
+      color: colors.red,
     },
     footerDelete: {
       alignItems: 'center',

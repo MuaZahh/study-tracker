@@ -1,22 +1,21 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { ThemeColors, Typography } from '@/src/constants/theme';
+import { ThemeColors, Typography, BorderRadius } from '@/src/constants/theme';
 import { formatLocalDate } from '@/src/lib/dates';
-import { sw } from '@/src/constants/responsive';
+import { sw, sh, ms } from '@/src/constants/responsive';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const CIRCLE_SIZE = sw(42);
+const CARD_HEIGHT = ms(46, 0.3);
 
 interface CalendarStripProps {
   selectedDate: string; // YYYY-MM-DD
   onSelectDate: (date: string) => void;
 }
 
-export function CalendarStrip({ selectedDate, onSelectDate }: CalendarStripProps) {
-  const { colors, isDark } = useTheme();
-  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+export const CalendarStrip = React.memo(function CalendarStrip({ selectedDate, onSelectDate }: CalendarStripProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const today = new Date();
   const todayStr = formatLocalDate(today);
@@ -26,13 +25,13 @@ export function CalendarStrip({ selectedDate, onSelectDate }: CalendarStripProps
   const days = useMemo(() => {
     const result = [];
     const day = today.getDay(); // 0=Sun, 1=Mon, ...
-    const mondayOffset = day === 0 ? -6 : 1 - day; // how many days back to Monday
+    const mondayOffset = day === 0 ? -6 : 1 - day;
     for (let i = 0; i < 7; i++) {
       const d = new Date(today);
       d.setDate(d.getDate() + mondayOffset + i);
       const dateStr = formatLocalDate(d);
       result.push({
-        label: DAYS[d.getDay()],
+        label: DAYS[d.getDay()].toUpperCase(),
         date: d.getDate(),
         dateStr,
         isToday: dateStr === todayStr,
@@ -45,7 +44,7 @@ export function CalendarStrip({ selectedDate, onSelectDate }: CalendarStripProps
   return (
     <View style={styles.container}>
       {days.map((day, i) => {
-        const isHighlighted = day.isSelected;
+        const isActive = day.isSelected;
         return (
           <TouchableOpacity
             key={i}
@@ -53,94 +52,73 @@ export function CalendarStrip({ selectedDate, onSelectDate }: CalendarStripProps
             onPress={() => onSelectDate(day.dateStr)}
             activeOpacity={0.7}
           >
-            <Text style={[styles.dayLabel, (isHighlighted || day.isToday) && styles.dayLabelToday]}>{day.label}</Text>
-            {isHighlighted ? (
-              <View style={[styles.todayCircle, !day.isToday && styles.selectedCircle]}>
-                <Text style={[styles.todayText, !day.isToday && styles.selectedText]}>{day.date}</Text>
-              </View>
-            ) : day.isToday ? (
-              <View style={styles.circleWrapper}>
-                <View style={styles.todayOutline} />
-                <Text style={[styles.dateText, styles.todayUnselectedText]}>{day.date}</Text>
-              </View>
-            ) : (
-              <View style={styles.circleWrapper}>
-                <Svg width={CIRCLE_SIZE} height={CIRCLE_SIZE} style={StyleSheet.absoluteFill}>
-                  <SvgCircle
-                    cx={CIRCLE_SIZE / 2}
-                    cy={CIRCLE_SIZE / 2}
-                    r={CIRCLE_SIZE / 2 - 1}
-                    stroke={colors.border}
-                    strokeWidth={1.5}
-                    strokeDasharray="5 4"
-                    fill="transparent"
-                  />
-                </Svg>
-                <Text style={styles.dateText}>{day.date}</Text>
-              </View>
-            )}
+            <Text style={[
+              styles.dayLabel,
+              isActive && styles.dayLabelActive,
+            ]}>
+              {day.label}
+            </Text>
+            <View style={[
+              styles.dateCard,
+              isActive && styles.dateCardActive,
+              !isActive && day.isToday && styles.dateCardToday,
+            ]}>
+              <Text style={[
+                styles.dateText,
+                isActive && styles.dateTextActive,
+                !isActive && day.isToday && styles.dateTextToday,
+              ]}>
+                {day.date}
+              </Text>
+            </View>
           </TouchableOpacity>
         );
       })}
     </View>
   );
-}
+});
 
-const createStyles = (colors: ThemeColors, isDark: boolean) =>
+const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
-      marginBottom: sw(20),
+      width: '100%',
     },
     dayColumn: {
+      flex: 1,
       alignItems: 'center',
-      gap: sw(4),
+      gap: sh(6),
     },
     dayLabel: {
       ...Typography.overline,
       color: colors.secondaryText,
     },
-    dayLabelToday: {
+    dayLabelActive: {
       color: colors.primaryText,
     },
-    todayCircle: {
-      width: CIRCLE_SIZE,
-      height: CIRCLE_SIZE,
-      borderRadius: CIRCLE_SIZE / 2,
+    dateCard: {
+      height: CARD_HEIGHT,
+      aspectRatio: 1,
+      borderRadius: BorderRadius.md,
+      backgroundColor: colors.card,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    dateCardActive: {
       backgroundColor: colors.accent,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
-    todayText: {
-      ...Typography.bodyLead,
-      color: colors.accentText,
-    },
-    selectedCircle: {
-      backgroundColor: colors.card2,
+    dateCardToday: {
       borderWidth: 1.5,
-      borderColor: colors.border,
-    },
-    selectedText: {
-      color: colors.primaryText,
-    },
-    circleWrapper: {
-      width: CIRCLE_SIZE,
-      height: CIRCLE_SIZE,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    dateText: {
-      ...Typography.body,
-      color: colors.secondaryText,
-    },
-    todayOutline: {
-      ...StyleSheet.absoluteFillObject,
-      borderRadius: CIRCLE_SIZE / 2,
-      borderWidth: 2,
       borderColor: colors.accent,
     },
-    todayUnselectedText: {
+    dateText: {
+      ...Typography.bodyLead,
+      color: colors.secondaryText,
+    },
+    dateTextActive: {
+      color: colors.accentText,
+    },
+    dateTextToday: {
       color: colors.accent,
     },
   });

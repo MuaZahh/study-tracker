@@ -3,17 +3,22 @@ import {
   View,
   Text,
   TouchableOpacity,
+  ScrollView,
   StyleSheet,
   ActivityIndicator,
+  Linking,
+  Platform,
+  RefreshControl,
 } from 'react-native';
+// SVG removed — credits use card layout now
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   CaretLeft,
-  CheckCircle,
+  SealCheck,
   Sparkle,
-  Lightning,
   ArrowCounterClockwise,
+  Coins,
 } from 'phosphor-react-native';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
@@ -25,15 +30,19 @@ import {
   FontFamily,
   ThemeColors,
 } from '@/src/constants/theme';
-import { ms, sh } from '@/src/constants/responsive';
+import { sw, ms, sh } from '@/src/constants/responsive';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
-const FREE_GENERATION_LIMIT = 5;
+const MONTHLY_FREE_CREDITS = 5;
 
-// Derived from theme tokens — only purpleGlow and goldDim are local as they have no design-system token
-const DERIVED_COLORS = {
-  purpleGlow: '#8B5CF640',
-  goldDim: '#F59E0B1A',
-};
+const BENEFITS = [
+  '40 AI flashcard generations/month',
+  '4 AI insights per week',
+  'Cross-subject analysis',
+  'Premium themes',
+] as const;
+
+// (gauge removed — using card layout for credits)
 
 export default function CreditsScreen() {
   const router = useRouter();
@@ -41,19 +50,34 @@ export default function CreditsScreen() {
   const { alert } = useAlert();
   const {
     aiCredits,
-    hasInsights,
-    freeGenerationsUsed,
-    freeGenerationsRemaining,
+    purchasedCredits,
+    totalCredits,
+    isPro,
+    proExpiresAt,
     purchaseCredits,
-    purchaseInsights,
+    subscribe,
     restorePurchases,
+    offering,
+    isRevenueCatReady,
+    refreshOfferings,
+    debugInfo,
   } = useSubscription();
 
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const handlePurchaseCredits = useCallback(
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await refreshOfferings();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshOfferings]);
+
+  const handlePurchaseCredits = useDebouncePress(useCallback(
     async (pack: '50' | '100') => {
       setPurchasing(pack);
       try {
@@ -62,31 +86,34 @@ export default function CreditsScreen() {
         const message =
           err?.message === 'Purchases unavailable in Expo Go'
             ? 'In-app purchases are not available in Expo Go. Please use a development or production build.'
-            : 'Something went wrong with the purchase. Please try again.';
+            : 'Purchase could not be completed. Please try again.';
         alert('Purchase Failed', message);
       } finally {
         setPurchasing(null);
       }
     },
     [purchaseCredits, alert],
-  );
+  ));
 
-  const handlePurchaseInsights = useCallback(async () => {
-    setPurchasing('insights');
-    try {
-      await purchaseInsights();
-    } catch (err: any) {
-      const message =
-        err?.message === 'Purchases unavailable in Expo Go'
-          ? 'In-app purchases are not available in Expo Go. Please use a development or production build.'
-          : 'Something went wrong with the purchase. Please try again.';
-      alert('Purchase Failed', message);
-    } finally {
-      setPurchasing(null);
-    }
-  }, [purchaseInsights, alert]);
+  const handleSubscribe = useDebouncePress(useCallback(
+    async (plan: 'monthly') => {
+      setPurchasing(plan);
+      try {
+        await subscribe(plan);
+      } catch (err: any) {
+        const message =
+          err?.message === 'Purchases unavailable in Expo Go'
+            ? 'In-app purchases are not available in Expo Go. Please use a development or production build.'
+            : 'Purchase could not be completed. Please try again.';
+        alert('Purchase Failed', message);
+      } finally {
+        setPurchasing(null);
+      }
+    },
+    [subscribe, alert],
+  ));
 
-  const handleRestore = useCallback(async () => {
+  const handleRestore = useDebouncePress(useCallback(async () => {
     setRestoring(true);
     try {
       await restorePurchases();
@@ -100,127 +127,159 @@ export default function CreditsScreen() {
     } finally {
       setRestoring(false);
     }
-  }, [restorePurchases, alert]);
+  }, [restorePurchases, alert]));
 
-  const freeDots = Array.from({ length: FREE_GENERATION_LIMIT }, (_, i) => {
-    const isFilled = i < FREE_GENERATION_LIMIT - freeGenerationsRemaining;
-    return (
-      <View
-        key={i}
-        style={[
-          styles.dot,
-          isFilled ? styles.dotFilled : styles.dotEmpty,
-        ]}
-      />
-    );
-  });
+  const formattedExpiry = useMemo(() => {
+    if (!proExpiresAt) return null;
+    const d = new Date(proExpiresAt);
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  }, [proExpiresAt]);
+
+  const freeCredits = Math.min(aiCredits, MONTHLY_FREE_CREDITS);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <CaretLeft size={ms(24)} color={colors.primaryText} />
+          <CaretLeft size={ms(24)} color={colors.primaryText} weight="bold" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Credits & Purchases</Text>
         <View style={styles.backButton} />
       </View>
 
-      <View style={styles.innerContent}>
-        {/* Credits Balance Hero Card */}
-        <View style={styles.heroCard}>
-          <Sparkle size={ms(32)} color={colors.purple} weight="fill" />
-          <Text style={styles.heroCreditsNumber}>{aiCredits}</Text>
-          <Text style={styles.heroCreditsLabel}>AI Credits</Text>
-
-          {freeGenerationsRemaining > 0 && (
-            <>
-              <View style={styles.heroDivider} />
-              <Text style={styles.freeGenText}>
-                {freeGenerationsRemaining} of {FREE_GENERATION_LIMIT} free this month
-              </Text>
-              <View style={styles.dotsRow}>{freeDots}</View>
-            </>
-          )}
-        </View>
-
-        {/* Credit Packs Section */}
-        <Text style={styles.sectionLabel}>GET MORE CREDITS</Text>
-        <View style={styles.packRow}>
-          {/* Pack 1: 50 Credits */}
-          <View style={styles.packCard}>
-            <Text style={styles.packTitle}>50 Credits</Text>
-            <Text style={styles.packPrice}>$2.99</Text>
-            <Text style={styles.packSubtitle}>Best for light use</Text>
-            <TouchableOpacity
-              style={[styles.buyButton, purchasing !== null && { opacity: 0.4 }]}
-              onPress={() => handlePurchaseCredits('50')}
-              disabled={purchasing !== null}
-              activeOpacity={0.7}
-            >
-              {purchasing === '50' ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Text style={styles.buyButtonText}>Buy</Text>
-              )}
-            </TouchableOpacity>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={!refreshing}
+        overScrollMode="never"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.secondaryText}
+            colors={[colors.purple]}
+          />
+        }
+      >
+        {/* ── Banner Card ── */}
+        <View style={styles.bannerCard}>
+          <View style={styles.bannerTitleRow}>
+            <Text style={styles.bannerTitle}>Recall+</Text>
+            <Sparkle size={ms(20)} color={colors.purple} weight="fill" />
           </View>
 
-          {/* Pack 2: 100 Credits */}
-          <View style={styles.packCard}>
-            <View style={styles.popularBadge}>
-              <Text style={styles.popularBadgeText}>POPULAR</Text>
-            </View>
-            <Text style={styles.packTitle}>100 Credits</Text>
-            <Text style={styles.packPrice}>$4.99</Text>
-            <Text style={styles.packSubtitleGold}>Best value</Text>
-            <TouchableOpacity
-              style={[styles.buyButton, purchasing !== null && { opacity: 0.4 }]}
-              onPress={() => handlePurchaseCredits('100')}
-              disabled={purchasing !== null}
-              activeOpacity={0.7}
-            >
-              {purchasing === '100' ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Text style={styles.buyButtonText}>Buy</Text>
-              )}
-            </TouchableOpacity>
+          <View style={styles.benefitsList}>
+            {BENEFITS.map((benefit) => (
+              <View key={benefit} style={styles.benefitRow}>
+                <SealCheck size={ms(20)} color={colors.green} weight="fill" />
+                <Text style={styles.benefitText}>{benefit}</Text>
+              </View>
+            ))}
           </View>
-        </View>
 
-        {/* Advanced Insights Section */}
-        <Text style={styles.sectionLabel}>ADVANCED INSIGHTS</Text>
-        <View style={styles.insightsCard}>
-          {hasInsights ? (
-            <View style={styles.insightsUnlocked}>
-              <CheckCircle size={ms(24)} color={colors.green} weight="fill" />
-              <Text style={styles.insightsUnlockedText}>Unlocked</Text>
-            </View>
-          ) : (
-            <View style={styles.insightsLocked}>
-              <Lightning size={ms(28)} color={colors.purple} weight="fill" />
-              <Text style={styles.insightsDescription}>
-                Unlock cross-subject analytics
-              </Text>
-              <Text style={styles.insightsPrice}>$1.99 one-time</Text>
+          {/* Active state or subscribe CTA — inside the card */}
+          {isPro ? (
+            <View style={styles.activeSection}>
+              <View style={styles.activePill}>
+                <SealCheck size={ms(16)} color={colors.green} weight="fill" />
+                <Text style={styles.activePillText}>Active</Text>
+              </View>
+              {formattedExpiry && (
+                <Text style={styles.expiryText}>Renews {formattedExpiry}</Text>
+              )}
               <TouchableOpacity
-                style={[styles.buyButton, purchasing !== null && { opacity: 0.4 }]}
-                onPress={handlePurchaseInsights}
-                disabled={purchasing !== null}
+                style={styles.manageBtn}
+                onPress={() => {
+                  if (Platform.OS === 'android') {
+                    Linking.openURL('https://play.google.com/store/account/subscriptions');
+                  } else {
+                    Linking.openURL('https://apps.apple.com/account/subscriptions');
+                  }
+                }}
                 activeOpacity={0.7}
               >
-                {purchasing === 'insights' ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                <Text style={styles.manageBtnText}>Manage Subscription</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.subscribeSection}>
+              <Text style={styles.priceText}>
+                <Text style={styles.priceBold}>$1.99</Text>/month
+              </Text>
+              <TouchableOpacity
+                style={[styles.subscribeButton, (purchasing !== null || !offering) && { opacity: 0.4 }]}
+                onPress={() => handleSubscribe('monthly')}
+                disabled={purchasing !== null || !offering}
+                activeOpacity={0.7}
+              >
+                {purchasing === 'monthly' ? (
+                  <ActivityIndicator size="small" color={colors.primaryText} />
                 ) : (
-                  <Text style={styles.buyButtonText}>Unlock</Text>
+                  <Text style={styles.subscribeButtonText}>{offering ? 'Subscribe Monthly' : 'Loading...'}</Text>
                 )}
               </TouchableOpacity>
+              {!offering && isRevenueCatReady && (
+                <Text style={styles.offeringsError}>
+                  Store products unavailable. Pull down to retry.
+                </Text>
+              )}
             </View>
           )}
         </View>
 
-        {/* Restore Purchases */}
+        {/* ── Credits Section ── */}
+        <Text style={styles.sectionLabel}>YOUR CREDITS</Text>
+        <View style={styles.creditCard}>
+          <View style={styles.creditRow}>
+            <View style={styles.creditNumberWrap}>
+              <Text style={styles.creditNumber}>{totalCredits}</Text>
+            </View>
+            <View style={styles.creditInfo}>
+              <Text style={styles.creditInfoTitle}>Credits Available</Text>
+              {!isPro && (
+                <Text style={styles.creditDetail}>
+                  {freeCredits} free + {purchasedCredits} purchased
+                </Text>
+              )}
+              {isPro && (
+                <View style={styles.unlimitedPill}>
+                  <Sparkle size={ms(12)} color={colors.purple} weight="fill" />
+                  <Text style={styles.unlimitedPillText}>Unlimited usage</Text>
+                </View>
+              )}
+            </View>
+          </View>
+        </View>
+
+        {/* ── Buy Credits ── */}
+        <Text style={styles.sectionLabel}>BUY MORE CREDITS</Text>
+        <View style={styles.packRow}>
+          <TouchableOpacity
+            style={[styles.packCard, (purchasing !== null || !offering) && { opacity: 0.4 }]}
+            onPress={() => handlePurchaseCredits('50')}
+            disabled={purchasing !== null || !offering}
+            activeOpacity={0.7}
+          >
+            <Coins size={ms(18)} color={colors.secondaryText} />
+            <Text style={styles.packText}>50 Credits — <Text style={{ color: colors.purple }}>$1.99</Text></Text>
+            {purchasing === '50' && <ActivityIndicator size="small" color={colors.purple} />}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.packCard, (purchasing !== null || !offering) && { opacity: 0.4 }]}
+            onPress={() => handlePurchaseCredits('100')}
+            disabled={purchasing !== null || !offering}
+            activeOpacity={0.7}
+          >
+            <Coins size={ms(18)} color={colors.secondaryText} />
+            <Text style={styles.packText}>100 Credits — <Text style={{ color: colors.purple }}>$2.99</Text></Text>
+            {purchasing === '100' && <ActivityIndicator size="small" color={colors.purple} />}
+          </TouchableOpacity>
+        </View>
+
+        {/* ── Footer ── */}
         <View style={styles.footer}>
           <TouchableOpacity
             onPress={handleRestore}
@@ -237,212 +296,227 @@ export default function CreditsScreen() {
               </>
             )}
           </TouchableOpacity>
+
+          {/* Debug: RevenueCat status (dev only) */}
+          {__DEV__ && (
+            <TouchableOpacity
+              onPress={() => {
+                const packages = offering?.availablePackages.map((p) => ({
+                  id: p.identifier,
+                  product: p.product.identifier,
+                  price: p.product.priceString,
+                  type: p.packageType,
+                })) ?? [];
+
+                alert('RevenueCat Debug', [
+                  `Ready: ${isRevenueCatReady}`,
+                  `Pro: ${isPro}`,
+                  `Expires: ${proExpiresAt ?? 'n/a'}`,
+                  `Credits: ${aiCredits} free + ${purchasedCredits} purchased`,
+                  `Offering: ${offering ? offering.identifier : 'none'}`,
+                  `Packages (${packages.length}):`,
+                  ...packages.map((p) => `  ${p.id} — ${p.product} @ ${p.price}`),
+                ].join('\n'));
+              }}
+              activeOpacity={0.6}
+              style={{ marginTop: sh(16) }}
+            >
+              <Text style={[styles.restoreText, { color: colors.purple }]}>Debug RevenueCat Status</Text>
+            </TouchableOpacity>
+          )}
+
+          {/* Debug log — always visible for troubleshooting */}
+          {debugInfo.length > 0 && (
+            <View style={{ marginTop: sh(16), backgroundColor: colors.card2, borderRadius: 8, padding: 12 }}>
+              <Text style={{ ...Typography.overline, color: colors.secondaryText, marginBottom: 8 }}>INIT LOG</Text>
+              {debugInfo.map((line, i) => (
+                <Text key={i} style={{ ...Typography.captionSmall, color: colors.gray, marginBottom: 2 }}>{line}</Text>
+              ))}
+            </View>
+          )}
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: colors.offWhite,
-    },
+    container: { flex: 1, backgroundColor: colors.offWhite },
     header: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
+    },
+    backButton: { width: ms(44), height: ms(44), alignItems: 'center', justifyContent: 'center' },
+    headerTitle: { ...Typography.h3, color: colors.primaryText, textAlign: 'center', flex: 1 },
+    scroll: { flex: 1 },
+    scrollContent: { paddingHorizontal: Spacing.md, paddingBottom: sh(100) },
+
+    // ── Banner ──
+    bannerCard: {
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.xl,
+      borderWidth: 1,
+      borderColor: colors.purple + '30',
+      padding: Spacing.lg,
+      marginTop: Spacing.md,
+    },
+    bannerTitleRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.sm,
+      gap: sw(6),
+      marginBottom: Spacing.lg,
     },
-    backButton: {
-      width: ms(44),
-      height: ms(44),
+    bannerTitle: {
+      fontSize: ms(28),
+      fontFamily: FontFamily.bold,
+      color: colors.primaryText,
+    },
+    benefitsList: { gap: sh(12) },
+    benefitRow: { flexDirection: 'row', alignItems: 'center', gap: sw(10) },
+    benefitText: { ...Typography.body, color: colors.primaryText },
+
+    // ── Active state (inside card) ──
+    activeSection: {
+      marginTop: Spacing.lg,
+      paddingTop: Spacing.md,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+      alignItems: 'center',
+      gap: sh(6),
+    },
+    activePill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: sw(6),
+      backgroundColor: colors.greenDim,
+      paddingHorizontal: Spacing.md,
+      paddingVertical: sh(8),
+      borderRadius: BorderRadius.full,
+    },
+    activePillText: {
+      ...Typography.bodyLead,
+      color: colors.green,
+    },
+    expiryText: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+    },
+    manageBtn: {
+      marginTop: Spacing.smd,
+    },
+    manageBtnText: {
+      ...Typography.captionSmall,
+      fontFamily: FontFamily.semiBold,
+      color: colors.accent,
+    },
+
+    // ── Subscribe state (inside card) ──
+    subscribeSection: {
+      marginTop: Spacing.lg,
+      paddingTop: Spacing.md,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+      gap: sh(12),
+    },
+    priceText: {
+      ...Typography.h3,
+      color: colors.secondaryText,
+      textAlign: 'center',
+    },
+    priceBold: {
+      color: colors.primaryText,
+      fontFamily: FontFamily.extraBold,
+    },
+    subscribeButton: {
+      backgroundColor: colors.purple,
+      borderRadius: BorderRadius.full,
+      height: ms(52),
       alignItems: 'center',
       justifyContent: 'center',
     },
-    headerTitle: {
-      ...Typography.h3,
-      color: colors.primaryText,
+    subscribeButtonText: { ...Typography.button, color: '#FFFFFF' },
+    offeringsError: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
       textAlign: 'center',
-      flex: 1,
-    },
-    innerContent: {
-      flex: 1,
-      paddingHorizontal: Spacing.md,
+      marginTop: sh(4),
     },
 
-    // Section labels
+    // ── Credits ──
     sectionLabel: {
       ...Typography.overline,
       color: colors.secondaryText,
-      marginTop: Spacing.lg,
-      marginBottom: Spacing.xs,
-    },
-
-    // Hero Card
-    heroCard: {
-      backgroundColor: colors.purpleDim,
-      borderRadius: BorderRadius.lg,
-      borderWidth: 1,
-      borderColor: DERIVED_COLORS.purpleGlow,
-      alignItems: 'center',
-      paddingVertical: Spacing.xl,
-      paddingHorizontal: Spacing.md,
-      marginTop: Spacing.md,
-    },
-    heroCreditsNumber: {
-      ...Typography.display,
-      color: colors.primaryText,
-      marginTop: Spacing.sm,
-    },
-    heroCreditsLabel: {
-      ...Typography.bodySmall,
-      color: colors.secondaryText,
-      marginTop: Spacing.xs,
-    },
-    heroDivider: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: DERIVED_COLORS.purpleGlow,
-      alignSelf: 'stretch',
-      marginHorizontal: Spacing.lg,
-      marginVertical: Spacing.md,
-    },
-    freeGenText: {
-      ...Typography.captionSmall,
-      color: colors.gray,
+      marginTop: Spacing.xl,
       marginBottom: Spacing.sm,
     },
-    dotsRow: {
-      flexDirection: 'row',
-      gap: Spacing.sm,
-    },
-    dot: {
-      width: ms(10),
-      height: ms(10),
-      borderRadius: ms(5),
-    },
-    dotFilled: {
-      backgroundColor: colors.green,
-    },
-    dotEmpty: {
-      backgroundColor: colors.track,
-    },
-
-    // Pack cards
-    packRow: {
-      flexDirection: 'row',
-      gap: Spacing.smd,
-    },
-    packCard: {
-      flex: 1,
+    creditCard: {
       backgroundColor: colors.card,
-      borderRadius: BorderRadius.md,
-      borderWidth: 1,
-      borderColor: colors.purple + '40',
+      borderRadius: BorderRadius.lg,
+      padding: Spacing.md,
+    },
+    creditRow: {
+      flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: Spacing.lg,
-      paddingHorizontal: Spacing.md,
-      overflow: 'hidden',
+      gap: sw(16),
     },
-    popularBadge: {
-      position: 'absolute',
-      top: Spacing.sm,
-      right: Spacing.sm,
-      backgroundColor: colors.orange,
-      borderRadius: BorderRadius.full,
-      paddingHorizontal: Spacing.sm,
-      paddingVertical: 2,
+    creditNumberWrap: {
+      width: ms(72),
+      height: ms(72),
+      borderRadius: BorderRadius.lg,
+      backgroundColor: colors.card2,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    popularBadgeText: {
-      ...Typography.overline,
-      color: colors.accentText,
+    creditNumber: {
+      fontSize: ms(28),
+      fontFamily: FontFamily.extraBold,
+      color: colors.primaryText,
     },
-    packTitle: {
+    creditInfo: {
+      flex: 1,
+      gap: sh(6),
+    },
+    creditInfoTitle: {
       ...Typography.bodyLead,
       color: colors.primaryText,
     },
-    packPrice: {
-      ...Typography.h2,
-      color: colors.purple,
-      marginTop: Spacing.xs,
-    },
-    packSubtitle: {
+    creditDetail: {
       ...Typography.captionSmall,
       color: colors.secondaryText,
-      marginTop: Spacing.xs,
     },
-    packSubtitleGold: {
-      ...Typography.captionSmall,
-      color: colors.orange,
-      marginTop: Spacing.xs,
-    },
-    buyButton: {
-      backgroundColor: colors.purple,
-      borderRadius: BorderRadius.md,
-      height: ms(48),
-      minWidth: ms(100),
+    unlimitedPill: {
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: Spacing.lg,
-      marginTop: Spacing.smd,
-      alignSelf: 'stretch',
+      gap: sw(4),
     },
-    buyButtonText: {
-      ...Typography.button,
-      color: colors.primaryText,
-    },
+    unlimitedPillText: { ...Typography.captionSmall, color: colors.purple },
 
-    // Insights card
-    insightsCard: {
+    // ── Credit Packs ──
+    packRow: { gap: Spacing.sm },
+    packCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: sw(10),
       backgroundColor: colors.card,
       borderRadius: BorderRadius.md,
       borderWidth: 1,
-      borderColor: colors.purple + '40',
-    },
-    insightsUnlocked: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Spacing.smd,
-      paddingHorizontal: Spacing.md,
+      borderColor: colors.border,
       paddingVertical: Spacing.smd,
-      opacity: 0.6,
-    },
-    insightsUnlockedText: {
-      ...Typography.body,
-      color: colors.green,
-    },
-    insightsLocked: {
-      alignItems: 'center',
-      paddingVertical: Spacing.lg,
       paddingHorizontal: Spacing.md,
     },
-    insightsDescription: {
+    packText: {
       ...Typography.body,
       color: colors.primaryText,
-      textAlign: 'center',
-      marginTop: Spacing.sm,
-    },
-    insightsPrice: {
-      ...Typography.caption,
-      color: colors.secondaryText,
-      marginTop: Spacing.xs,
+      flex: 1,
     },
 
-    // Footer
+    // ── Footer ──
     footer: {
       marginTop: Spacing.xl,
       alignItems: 'center',
       paddingBottom: Spacing.lg,
     },
-    restoreButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Spacing.sm,
-    },
-    restoreText: {
-      ...Typography.bodySmall,
-      color: colors.gray,
-    },
+    restoreButton: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+    restoreText: { ...Typography.bodySmall, color: colors.gray },
   });

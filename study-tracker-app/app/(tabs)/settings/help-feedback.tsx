@@ -7,6 +7,7 @@ import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms, sh } from '@/src/constants/responsive';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 const FAQ_ITEMS = [
   {
@@ -34,7 +35,7 @@ export default function HelpFeedbackScreen() {
   const { alert } = useAlert();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const handleSendFeedback = async () => {
+  const handleSendFeedback = useDebouncePress(async () => {
     try {
       const url = 'mailto:recall.hotline@gmail.com?subject=Recall%20Feedback';
       const supported = await Linking.canOpenURL(url);
@@ -46,9 +47,9 @@ export default function HelpFeedbackScreen() {
     } catch {
       alert('Error', 'Could not open email client. Please email recall.hotline@gmail.com directly.');
     }
-  };
+  });
 
-  const handleRateApp = async () => {
+  const handleRateApp = useDebouncePress(async () => {
     try {
       // TODO: Replace with actual App Store link
       const storeUrl = Platform.select({
@@ -59,9 +60,9 @@ export default function HelpFeedbackScreen() {
     } catch {
       alert('Error', 'Could not open the app store.');
     }
-  };
+  });
 
-  const handleShareApp = async () => {
+  const handleShareApp = useDebouncePress(async () => {
     try {
       await Share.share({
         message: 'Check out Recall — it helps you study smarter with spaced repetition and past paper tracking!',
@@ -69,14 +70,14 @@ export default function HelpFeedbackScreen() {
     } catch {
       // User dismissed share dialog — not a real error
     }
-  };
+  });
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <CaretLeft size={24} color={colors.primaryText} />
+          <CaretLeft size={24} color={colors.primaryText} weight="bold" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Help & Feedback</Text>
         <View style={styles.backButton} />

@@ -1,5 +1,5 @@
 // src/components/study/StudyTab.tsx
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,13 +8,14 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
-import { Cards, Brain, Lightning, CaretRight } from 'phosphor-react-native';
+import { Cards, Brain, Lightning, CaretRight, Trophy, Clock } from 'phosphor-react-native';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
-import { ms } from '@/src/constants/responsive';
+import { ms, sh } from '@/src/constants/responsive';
 import { Flashcard, Chapter } from '@/src/types/database';
 import { getLearnEligibleCards } from '@/src/lib/learnEngine';
+import { getPersonalBest } from '@/src/lib/matchEngine';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -74,6 +75,12 @@ export function StudyTab({
   const learnEligibleCount = useMemo(() => getLearnEligibleCards(flashcards).length, [flashcards]);
   const learnEnabled = learnEligibleCount > 0;
 
+  // ── Match personal best ───────────────────────────────────────────────
+  const [matchPB, setMatchPB] = useState<number | null>(null);
+  useEffect(() => {
+    getPersonalBest(subjectId).then(setMatchPB).catch(() => {});
+  }, [subjectId]);
+
   // ── Navigation ──────────────────────────────────────────────────────────
 
   const [showAllChapters, setShowAllChapters] = useState(false);
@@ -120,7 +127,9 @@ export function StudyTab({
   if (totalCards === 0) {
     return (
       <View style={styles.emptyContainer}>
-        <Cards size={ms(52)} color={colors.secondaryText} weight="light" />
+        <View style={styles.emptyIconCircle}>
+          <Cards size={ms(32)} color={colors.accent} weight="duotone" />
+        </View>
         <Text style={styles.emptyTitle}>No flashcards yet</Text>
         <Text style={styles.emptySubtitle}>
           Add flashcards from the Chapters tab to start studying
@@ -181,7 +190,7 @@ export function StudyTab({
           activeOpacity={0.7}
         >
           <View style={[styles.modeIconWrap, { backgroundColor: colors.accentDim }]}>
-            <Cards size={ms(20)} color={colors.accent} weight="bold" />
+            <Cards size={ms(20)} color={colors.accent} weight="fill" />
           </View>
           <View style={styles.modeTextWrap}>
             <Text style={[styles.modeTitle, { color: colors.primaryText }]}>Flashcards</Text>
@@ -189,7 +198,7 @@ export function StudyTab({
               Swipe to sort — know or still learning
             </Text>
           </View>
-          <CaretRight size={ms(16)} color={colors.secondaryText} />
+          <CaretRight size={ms(16)} color={colors.secondaryText} weight="bold" />
         </TouchableOpacity>
 
         <View style={[styles.modeDivider, { backgroundColor: colors.border }]} />
@@ -201,17 +210,17 @@ export function StudyTab({
           activeOpacity={learnEnabled ? 0.7 : 1}
         >
           <View style={[styles.modeIconWrap, { backgroundColor: colors.accentDim }]}>
-            <Brain size={ms(20)} color={colors.accent} weight="bold" />
+            <Brain size={ms(20)} color={colors.accent} weight="fill" />
           </View>
           <View style={styles.modeTextWrap}>
             <Text style={[styles.modeTitle, { color: colors.primaryText }]}>Learn</Text>
             <Text style={[styles.modeSubtitle, { color: colors.secondaryText }]}>
               {learnEnabled
-                ? `${learnEligibleCount} AI-generated ${learnEligibleCount === 1 ? 'card' : 'cards'} ready`
+                ? `Multiple-choice quiz \u00B7 ${learnEligibleCount} ${learnEligibleCount === 1 ? 'card' : 'cards'}`
                 : 'Generate flashcards with AI to unlock'}
             </Text>
           </View>
-          <CaretRight size={ms(16)} color={colors.secondaryText} />
+          <CaretRight size={ms(16)} color={colors.secondaryText} weight="bold" />
         </TouchableOpacity>
 
         <View style={[styles.modeDivider, { backgroundColor: colors.border }]} />
@@ -223,28 +232,41 @@ export function StudyTab({
           activeOpacity={matchEnabled ? 0.7 : 1}
         >
           <View style={[styles.modeIconWrap, { backgroundColor: colors.accentDim }]}>
-            <Lightning size={ms(20)} color={colors.accent} weight="bold" />
+            <Lightning size={ms(20)} color={colors.accent} weight="fill" />
           </View>
           <View style={styles.modeTextWrap}>
             <Text style={[styles.modeTitle, { color: colors.primaryText }]}>Match</Text>
             <Text style={[styles.modeSubtitle, { color: colors.secondaryText }]}>
               {matchEnabled
-                ? 'Match terms to answers — beat your best time'
+                ? `${Math.min(totalCards, 6)} pairs \u00B7 beat your best time`
                 : 'Need 3+ cards'}
             </Text>
           </View>
-          <CaretRight size={ms(16)} color={colors.secondaryText} />
+          {matchEnabled && matchPB !== null && (
+            <View style={styles.pbBadge}>
+              <Trophy size={ms(12)} color={colors.orange} weight="fill" />
+              <Text style={[styles.pbBadgeText, { color: colors.orange }]}>
+                {(matchPB / 1000).toFixed(1)}s
+              </Text>
+            </View>
+          )}
+          <CaretRight size={ms(16)} color={colors.secondaryText} weight="bold" />
         </TouchableOpacity>
       </View>
 
       {/* ── Section C: By Chapter ── */}
       {chaptersWithCards.length > 0 && (
         <>
-          <Text
-            style={[styles.sectionLabel, { color: colors.secondaryText, marginTop: Spacing.md }]}
-          >
-            By Chapter
-          </Text>
+          <View style={[styles.sectionRow, { marginTop: Spacing.md }]}>
+            <Text style={[styles.sectionLabel, { color: colors.secondaryText }]}>
+              By Chapter
+            </Text>
+            {chaptersWithCards.length > MAX_VISIBLE_CHAPTERS && (
+              <TouchableOpacity onPress={() => setShowAllChapters(true)} activeOpacity={0.7}>
+                <Text style={[styles.viewAllText, { color: colors.purple }]}>VIEW ALL</Text>
+              </TouchableOpacity>
+            )}
+          </View>
           <View style={[styles.chaptersCard, { backgroundColor: colors.card }]}>
             {chaptersWithCards.slice(0, MAX_VISIBLE_CHAPTERS).map((chapter, index) => {
               const count = chapterFlashcardCounts.get(chapter.id) ?? 0;
@@ -270,7 +292,7 @@ export function StudyTab({
                       <Text style={[styles.chapterCount, { color: countColor }]}>
                         {count} {count === 1 ? 'card' : 'cards'}
                       </Text>
-                      <CaretRight size={ms(14)} color={colors.secondaryText} />
+                      <CaretRight size={ms(14)} color={colors.secondaryText} weight="bold" />
                     </View>
                   </TouchableOpacity>
                   {!isLast && (
@@ -279,20 +301,6 @@ export function StudyTab({
                 </React.Fragment>
               );
             })}
-            {chaptersWithCards.length > MAX_VISIBLE_CHAPTERS && (
-              <>
-                <View style={[styles.chapterDivider, { backgroundColor: colors.border }]} />
-                <TouchableOpacity
-                  style={styles.showAllBtn}
-                  onPress={() => setShowAllChapters(true)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.showAllText}>
-                    Show all {chaptersWithCards.length} chapters
-                  </Text>
-                </TouchableOpacity>
-              </>
-            )}
           </View>
         </>
       )}
@@ -364,18 +372,26 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: Spacing.xl,
-      gap: Spacing.smd,
+      paddingBottom: sh(100),
+    },
+    emptyIconCircle: {
+      width: ms(64),
+      height: ms(64),
+      borderRadius: 9999,
+      backgroundColor: colors.accentDim,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: Spacing.md,
     },
     emptyTitle: {
       ...Typography.h3,
-      color: colors.secondaryText,
-      textAlign: 'center',
+      color: colors.primaryText,
+      marginTop: 0,
     },
     emptySubtitle: {
       ...Typography.bodySmall,
       color: colors.secondaryText,
-      textAlign: 'center',
+      marginTop: Spacing.xs,
     },
 
     // ── Section label ──
@@ -438,6 +454,19 @@ const createStyles = (colors: ThemeColors) =>
     modeSubtitle: {
       ...Typography.captionSmall,
     },
+    pbBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      backgroundColor: colors.orangeDim,
+      paddingHorizontal: Spacing.sm,
+      paddingVertical: Spacing.xs,
+      borderRadius: BorderRadius.full,
+    },
+    pbBadgeText: {
+      ...Typography.captionSmall,
+      fontFamily: FontFamily.semiBold,
+    },
     modeDivider: {
       height: StyleSheet.hairlineWidth,
       marginLeft: Spacing.md + ms(40) + Spacing.smd,
@@ -476,10 +505,14 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       paddingVertical: Spacing.smd,
     },
-    showAllText: {
-      ...Typography.captionSmall,
-      fontFamily: FontFamily.semiBold,
-      color: colors.secondaryText,
+    sectionRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    viewAllText: {
+      ...Typography.overline,
+      fontSize: ms(11, 0.3),
     },
     sheetTitle: {
       ...Typography.h3,

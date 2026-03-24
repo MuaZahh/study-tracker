@@ -23,6 +23,8 @@ interface OnboardingData {
     selectedTiers: SelectedTier[];
     selectedSubjects: SelectedSubject[];
     timezoneOffset: string;
+    weeklyGoalHours: number;
+    themeMode: 'light' | 'dark' | 'system';
     isGoogleAuth: boolean;
 }
 
@@ -37,6 +39,8 @@ const defaultData: OnboardingData = {
     selectedTiers: [],
     selectedSubjects: [],
     timezoneOffset: '',
+    weeklyGoalHours: 10,
+    themeMode: 'dark',
     isGoogleAuth: false,
 };
 

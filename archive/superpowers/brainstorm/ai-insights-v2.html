@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Insights - V2 Card-Heavy</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+    background: #0B0E14;
+    color: #FFFFFF;
+    width: 393px;
+    margin: 0 auto;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  :root {
+    --bg: #0B0E14;
+    --card: #151A23;
+    --card2: #1D2430;
+    --border: #2A3441;
+    --text: #FFFFFF;
+    --secondary: #94A3B8;
+    --purple: #8B5CF6;
+    --purple-dim: rgba(139, 92, 246, 0.15);
+    --green: #22C55E;
+    --orange: #F59E0B;
+    --red: #EF4444;
+    --blue: #3B82F6;
+  }
+
+  /* ===== HEADER ===== */
+  .header {
+    padding: 56px 20px 8px;
+  }
+  .header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .header h1 {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  .header h1 span {
+    color: var(--purple);
+  }
+  .refresh-icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--purple-dim);
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 18px;
+  }
+  .header-sub {
+    font-size: 13px;
+    color: var(--secondary);
+    margin-top: 4px;
+  }
+
+  /* ===== CARDS CONTAINER ===== */
+  .cards {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* ===== BIG INSIGHT CARD ===== */
+  .big-card {
+    background: var(--card);
+    border-radius: 18px;
+    overflow: hidden;
+  }
+  .big-card-header {
+    padding: 20px 20px 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .big-card-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .big-card-text {
+    flex: 1;
+    min-width: 0;
+  }
+  .big-card-category {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--secondary);
+    margin-bottom: 4px;
+  }
+  .big-card-title {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.3;
+    margin-bottom: 6px;
+  }
+  .big-card-desc {
+    font-size: 14px;
+    color: var(--secondary);
+    line-height: 1.5;
+  }
+  .big-card-desc strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  /* Visual area inside card */
+  .big-card-visual {
+    padding: 16px 20px 0;
+  }
+  .big-card-footer {
+    padding: 16px 20px 18px;
+  }
+
+  /* ===== GAUGE / ARC ===== */
+  .gauge-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 0;
+  }
+  .gauge-wrapper {
+    position: relative;
+    width: 200px;
+    height: 110px;
+    overflow: hidden;
+  }
+  .gauge-wrapper svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+  .gauge-text {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+  }
+  .gauge-value {
+    font-size: 40px;
+    font-weight: 800;
+    letter-spacing: -2px;
+    line-height: 1;
+  }
+  .gauge-label {
+    font-size: 12px;
+    color: var(--secondary);
+    margin-top: 2px;
+  }
+
+  /* ===== PROGRESS ROWS ===== */
+  .progress-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .progress-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .progress-subject {
+    font-size: 13px;
+    color: var(--secondary);
+    width: 80px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .progress-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .progress-track {
+    flex: 1;
+    height: 8px;
+    background: var(--card2);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 4px;
+    position: relative;
+  }
+  .progress-fill::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 16px;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15));
+    border-radius: 0 4px 4px 0;
+  }
+  .progress-pct {
+    font-size: 14px;
+    font-weight: 700;
+    width: 40px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* ===== WEEKLY BAR CHART ===== */
+  .bar-chart {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    height: 80px;
+    gap: 8px;
+    padding: 0 4px;
+  }
+  .bar-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    height: 100%;
+    justify-content: flex-end;
+  }
+  .bar {
+    width: 100%;
+    border-radius: 4px 4px 2px 2px;
+    min-height: 4px;
+    transition: height 0.4s ease;
+  }
+  .bar-label {
+    font-size: 10px;
+    color: var(--secondary);
+    text-transform: uppercase;
+  }
+  .bar-value {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--secondary);
+  }
+  .bar-col.today .bar-value { color: var(--purple); }
+  .bar-col.today .bar-label { color: var(--purple); }
+
+  /* ===== STREAK ROW ===== */
+  .streak-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .streak-day {
+    flex: 1;
+    aspect-ratio: 1;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    background: var(--card2);
+  }
+  .streak-day-letter {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--secondary);
+  }
+  .streak-day-icon {
+    font-size: 14px;
+    opacity: 0.4;
+  }
+  .streak-day.active {
+    background: rgba(34, 197, 94, 0.12);
+  }
+  .streak-day.active .streak-day-icon {
+    opacity: 1;
+  }
+  .streak-day.active .streak-day-letter {
+    color: var(--green);
+  }
+  .streak-day.missed {
+    background: rgba(239, 68, 68, 0.08);
+  }
+  .streak-day.missed .streak-day-icon { opacity: 1; }
+  .streak-day.missed .streak-day-letter { color: var(--red); }
+  .streak-day.current {
+    border: 1.5px solid var(--purple);
+  }
+  .streak-day.current .streak-day-letter { color: var(--purple); }
+
+  /* ===== CONFIDENCE DONUT ===== */
+  .confidence-row {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  .confidence-donut {
+    width: 80px;
+    height: 80px;
+    flex-shrink: 0;
+  }
+  .confidence-stats {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .confidence-stat {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .conf-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .conf-label {
+    font-size: 13px;
+    color: var(--secondary);
+    flex: 1;
+  }
+  .conf-value {
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .conf-count {
+    font-size: 12px;
+    color: var(--secondary);
+    margin-left: 4px;
+    font-weight: 400;
+  }
+
+  /* ===== MINI STAT ROW ===== */
+  .mini-stats {
+    display: flex;
+    gap: 8px;
+  }
+  .mini-stat {
+    flex: 1;
+    background: var(--card2);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+  .mini-stat-value {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  .mini-stat-label {
+    font-size: 11px;
+    color: var(--secondary);
+    margin-top: 2px;
+  }
+
+  /* ===== CTA BUTTONS ===== */
+  .card-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 12px;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .card-cta.primary {
+    background: var(--purple);
+    border-color: var(--purple);
+  }
+
+  /* ===== COLLAPSED CARD ===== */
+  .compact-card {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+  }
+  .compact-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .compact-content {
+    flex: 1;
+    min-width: 0;
+  }
+  .compact-title {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .compact-sub {
+    font-size: 13px;
+    color: var(--secondary);
+    margin-top: 2px;
+  }
+  .compact-arrow {
+    color: var(--secondary);
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  /* Icon backgrounds */
+  .icon-warn { background: rgba(245, 158, 11, 0.12); }
+  .icon-good { background: rgba(34, 197, 94, 0.12); }
+  .icon-bad { background: rgba(239, 68, 68, 0.12); }
+  .icon-info { background: rgba(59, 130, 246, 0.12); }
+  .icon-ai { background: var(--purple-dim); }
+
+  /* ===== HORIZONTAL SCROLL CHIPS ===== */
+  .chip-scroll {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 0 20px 4px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .chip-scroll::-webkit-scrollbar { display: none; }
+  .chip {
+    flex-shrink: 0;
+    padding: 8px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    background: var(--card);
+    color: var(--secondary);
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .chip.active {
+    background: var(--purple-dim);
+    color: var(--purple);
+    border-color: rgba(139, 92, 246, 0.3);
+  }
+
+  /* ===== REFRESH ===== */
+  .refresh-area {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .refresh-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 32px;
+    background: var(--purple);
+    border: none;
+    border-radius: 14px;
+    color: white;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .refresh-sub {
+    font-size: 12px;
+    color: var(--secondary);
+  }
+
+  /* Spacer */
+  .spacer { height: 80px; }
+
+  /* ===== BOTTOM NAV ===== */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    width: 393px;
+    background: rgba(11, 14, 20, 0.92);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    padding: 8px 0 28px;
+    display: flex;
+    justify-content: space-around;
+  }
+  .nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--secondary);
+  }
+  .nav-item.active { color: var(--purple); }
+  .nav-icon { font-size: 20px; }
+
+  /* ===== TREND INDICATOR ===== */
+  .trend {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .trend.up { color: var(--green); }
+  .trend.down { color: var(--red); }
+  .trend.flat { color: var(--secondary); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-row">
+    <h1>AI <span>Insights</span></h1>
+    <button class="refresh-icon-btn">&#10024;</button>
+  </div>
+  <div class="header-sub">Analyzing 47 study sessions across 4 subjects</div>
+</div>
+
+<!-- FILTER CHIPS -->
+<div style="padding-top: 12px;">
+  <div class="chip-scroll">
+    <div class="chip active">All Insights</div>
+    <div class="chip">Warnings</div>
+    <div class="chip">Achievements</div>
+    <div class="chip">Patterns</div>
+    <div class="chip">Suggestions</div>
+  </div>
+</div>
+
+<div class="cards">
+
+  <!-- ====== CARD 1: STUDY READINESS (BIG) ====== -->
+  <div class="big-card">
+    <div class="big-card-header">
+      <div class="big-card-icon icon-ai">&#10024;</div>
+      <div class="big-card-text">
+        <div class="big-card-category">Overall Assessment</div>
+        <div class="big-card-title">Your Study Readiness Score</div>
+      </div>
+    </div>
+    <div class="big-card-visual">
+      <div class="gauge-container">
+        <div class="gauge-wrapper">
+          <svg width="200" height="110" viewBox="0 0 200 110">
+            <!-- Track -->
+            <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#1D2430" stroke-width="12" stroke-linecap="round"/>
+            <!-- Fill (72%) - arc from left to ~72% of semicircle -->
+            <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="url(#gaugeGrad)" stroke-width="12" stroke-linecap="round"
+              stroke-dasharray="251.33" stroke-dashoffset="70.37"/>
+            <defs>
+              <linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#8B5CF6"/>
+                <stop offset="100%" stop-color="#22C55E"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="gauge-text">
+            <div class="gauge-value">72</div>
+            <div class="gauge-label">out of 100</div>
+          </div>
+        </div>
+      </div>
+      <div class="mini-stats">
+        <div class="mini-stat">
+          <div class="mini-stat-value">4.5<span style="font-size: 13px; font-weight: 400; color: var(--secondary);">h</span></div>
+          <div class="mini-stat-label">This Week</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-value">63<span style="font-size: 13px; font-weight: 400; color: var(--secondary);">%</span></div>
+          <div class="mini-stat-label">Avg Mastery</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-value" style="color: var(--orange);">0</div>
+          <div class="mini-stat-label">Day Streak</div>
+        </div>
+      </div>
+    </div>
+    <div class="big-card-footer"></div>
+  </div>
+
+  <!-- ====== CARD 2: BIOLOGY MASTERY (BIG, EXPANDED) ====== -->
+  <div class="big-card">
+    <div class="big-card-header">
+      <div class="big-card-icon icon-warn">&#9888;</div>
+      <div class="big-card-text">
+        <div class="big-card-category">Mastery Alert</div>
+        <div class="big-card-title">Biology mastery stalled at 57%</div>
+        <div class="big-card-desc" style="margin-top: 6px;">
+          Flashcard accuracy dropped from <strong>72%</strong> to <strong>58%</strong> over 14 days.
+          <strong>Cell Division</strong> and <strong>Genetics</strong> modules need the most attention.
+        </div>
+      </div>
+    </div>
+    <div class="big-card-visual">
+      <div class="progress-rows">
+        <div class="progress-row">
+          <div class="progress-subject">
+            <div class="progress-dot" style="background: var(--green);"></div>
+            Ecology
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width: 78%; background: var(--green);"></div>
+          </div>
+          <div class="progress-pct" style="color: var(--green);">78%</div>
+        </div>
+        <div class="progress-row">
+          <div class="progress-subject">
+            <div class="progress-dot" style="background: var(--orange);"></div>
+            Cell Div.
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width: 45%; background: var(--orange);"></div>
+          </div>
+          <div class="progress-pct" style="color: var(--orange);">45%</div>
+        </div>
+        <div class="progress-row">
+          <div class="progress-subject">
+            <div class="progress-dot" style="background: var(--red);"></div>
+            Genetics
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width: 38%; background: var(--red);"></div>
+          </div>
+          <div class="progress-pct" style="color: var(--red);">38%</div>
+        </div>
+        <div class="progress-row">
+          <div class="progress-subject">
+            <div class="progress-dot" style="background: var(--blue);"></div>
+            Evolution
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width: 62%; background: var(--blue);"></div>
+          </div>
+          <div class="progress-pct" style="color: var(--blue);">62%</div>
+        </div>
+      </div>
+    </div>
+    <div class="big-card-footer">
+      <button class="card-cta primary">Study Genetics Now</button>
+    </div>
+  </div>
+
+  <!-- ====== CARD 3: PHYSICS ABSENCE (BIG) ====== -->
+  <div class="big-card">
+    <div class="big-card-header">
+      <div class="big-card-icon icon-bad">&#128308;</div>
+      <div class="big-card-text">
+        <div class="big-card-category">Inactivity Warning</div>
+        <div class="big-card-title">Physics: 0 hours studied last week</div>
+        <div class="big-card-desc" style="margin-top: 6px;">
+          You need <strong>~12 more hours</strong> before your next Physics assessment.
+          At your current pace, you won't hit your target. Even 30 minutes today helps.
+        </div>
+      </div>
+    </div>
+    <div class="big-card-visual">
+      <div class="bar-chart">
+        <div class="bar-col">
+          <span class="bar-value">2.1</span>
+          <div class="bar" style="height: 52px; background: var(--purple);"></div>
+          <span class="bar-label">W1</span>
+        </div>
+        <div class="bar-col">
+          <span class="bar-value">1.8</span>
+          <div class="bar" style="height: 45px; background: var(--purple);"></div>
+          <span class="bar-label">W2</span>
+        </div>
+        <div class="bar-col">
+          <span class="bar-value">2.5</span>
+          <div class="bar" style="height: 62px; background: var(--purple);"></div>
+          <span class="bar-label">W3</span>
+        </div>
+        <div class="bar-col">
+          <span class="bar-value">1.2</span>
+          <div class="bar" style="height: 30px; background: var(--purple); opacity: 0.6;"></div>
+          <span class="bar-label">W4</span>
+        </div>
+        <div class="bar-col">
+          <span class="bar-value">0.8</span>
+          <div class="bar" style="height: 20px; background: var(--purple); opacity: 0.4;"></div>
+          <span class="bar-label">W5</span>
+        </div>
+        <div class="bar-col">
+          <span class="bar-value">0.3</span>
+          <div class="bar" style="height: 8px; background: var(--red); opacity: 0.6;"></div>
+          <span class="bar-label">W6</span>
+        </div>
+        <div class="bar-col today">
+          <span class="bar-value">0.0</span>
+          <div class="bar" style="height: 4px; background: var(--red);"></div>
+          <span class="bar-label">Now</span>
+        </div>
+      </div>
+    </div>
+    <div class="big-card-footer">
+      <button class="card-cta">Start a Physics Session</button>
+    </div>
+  </div>
+
+  <!-- ====== CARD 4: STREAK (BIG) ====== -->
+  <div class="big-card">
+    <div class="big-card-header">
+      <div class="big-card-icon icon-warn">&#128293;</div>
+      <div class="big-card-text">
+        <div class="big-card-category">Consistency</div>
+        <div class="big-card-title">4-day study streak ended yesterday</div>
+        <div class="big-card-desc" style="margin-top: 6px;">
+          You averaged <strong>1.2 hrs/day</strong> during the streak. Students who maintain
+          5+ day streaks score <strong>23% higher</strong> on assessments. Rebuild today.
+        </div>
+      </div>
+    </div>
+    <div class="big-card-visual">
+      <div class="streak-row">
+        <div class="streak-day active">
+          <span class="streak-day-icon">&#10003;</span>
+          <span class="streak-day-letter">M</span>
+        </div>
+        <div class="streak-day active">
+          <span class="streak-day-icon">&#10003;</span>
+          <span class="streak-day-letter">T</span>
+        </div>
+        <div class="streak-day active">
+          <span class="streak-day-icon">&#10003;</span>
+          <span class="streak-day-letter">W</span>
+        </div>
+        <div class="streak-day active">
+          <span class="streak-day-icon">&#10003;</span>
+          <span class="streak-day-letter">T</span>
+        </div>
+        <div class="streak-day missed">
+          <span class="streak-day-icon">&#10007;</span>
+          <span class="streak-day-letter">F</span>
+        </div>
+        <div class="streak-day">
+          <span class="streak-day-icon">-</span>
+          <span class="streak-day-letter">S</span>
+        </div>
+        <div class="streak-day current">
+          <span class="streak-day-icon">?</span>
+          <span class="streak-day-letter">S</span>
+        </div>
+      </div>
+    </div>
+    <div class="big-card-footer">
+      <button class="card-cta primary">Study Now to Restart Streak</button>
+    </div>
+  </div>
+
+  <!-- ====== CARD 5: MATHS CONFIDENCE (BIG) ====== -->
+  <div class="big-card">
+    <div class="big-card-header">
+      <div class="big-card-icon icon-good">&#9989;</div>
+      <div class="big-card-text">
+        <div class="big-card-category">Achievement</div>
+        <div class="big-card-title">Mathematics: 85% average score</div>
+        <div class="big-card-desc" style="margin-top: 6px;">
+          Your strongest subject. Learn mode accuracy is at <strong>91%</strong>.
+          Consider reallocating some Maths time to Biology or Physics.
+        </div>
+      </div>
+    </div>
+    <div class="big-card-visual">
+      <div class="confidence-row">
+        <svg class="confidence-donut" viewBox="0 0 80 80">
+          <circle cx="40" cy="40" r="32" fill="none" stroke="#1D2430" stroke-width="10"/>
+          <!-- Mastered 55% = 110.6 of 201.06 -->
+          <circle cx="40" cy="40" r="32" fill="none" stroke="#22C55E" stroke-width="10"
+            stroke-dasharray="110.6 201.06" stroke-dashoffset="0" transform="rotate(-90 40 40)"/>
+          <!-- Learning 30% = 60.3 -->
+          <circle cx="40" cy="40" r="32" fill="none" stroke="#3B82F6" stroke-width="10"
+            stroke-dasharray="60.3 251.36" stroke-dashoffset="-110.6" transform="rotate(-90 40 40)"/>
+          <!-- Needs review 15% = 30.2 -->
+          <circle cx="40" cy="40" r="32" fill="none" stroke="#F59E0B" stroke-width="10"
+            stroke-dasharray="30.2 281.56" stroke-dashoffset="-170.9" transform="rotate(-90 40 40)"/>
+        </svg>
+        <div class="confidence-stats">
+          <div class="confidence-stat">
+            <div class="conf-dot" style="background: var(--green);"></div>
+            <span class="conf-label">Mastered</span>
+            <span class="conf-value">55%<span class="conf-count">(44)</span></span>
+          </div>
+          <div class="confidence-stat">
+            <div class="conf-dot" style="background: var(--blue);"></div>
+            <span class="conf-label">Learning</span>
+            <span class="conf-value">30%<span class="conf-count">(24)</span></span>
+          </div>
+          <div class="confidence-stat">
+            <div class="conf-dot" style="background: var(--orange);"></div>
+            <span class="conf-label">Needs Review</span>
+            <span class="conf-value">15%<span class="conf-count">(12)</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="big-card-footer">
+      <button class="card-cta">Review 12 Weak Cards</button>
+    </div>
+  </div>
+
+  <!-- ====== COLLAPSED CARDS ====== -->
+  <div class="compact-card">
+    <div class="compact-icon icon-ai">&#10024;</div>
+    <div class="compact-content">
+      <div class="compact-title">You study best between 8-10 PM</div>
+      <div class="compact-sub">18% higher accuracy during this window</div>
+    </div>
+    <span class="compact-arrow">&#8250;</span>
+  </div>
+
+  <div class="compact-card">
+    <div class="compact-icon icon-info">&#128202;</div>
+    <div class="compact-content">
+      <div class="compact-title">70% of study time on Mathematics</div>
+      <div class="compact-sub">Rebalancing could improve weaker subjects</div>
+    </div>
+    <span class="compact-arrow">&#8250;</span>
+  </div>
+
+  <div class="compact-card">
+    <div class="compact-icon icon-good">&#9889;</div>
+    <div class="compact-content">
+      <div class="compact-title">Flashcard speed improved 22%</div>
+      <div class="compact-sub">Avg 3.2s response, down from 4.1s</div>
+    </div>
+    <span class="compact-arrow">&#8250;</span>
+  </div>
+
+</div>
+
+<!-- REFRESH -->
+<div class="refresh-area">
+  <button class="refresh-btn">&#10024; Regenerate Insights</button>
+  <span class="refresh-sub">Last refreshed 2 hours ago</span>
+</div>
+
+<div class="spacer"></div>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav">
+  <div class="nav-item">
+    <span class="nav-icon">&#127968;</span>
+    Home
+  </div>
+  <div class="nav-item active">
+    <span class="nav-icon">&#10024;</span>
+    Insights
+  </div>
+  <div class="nav-item">
+    <span class="nav-icon">&#9201;</span>
+    Timer
+  </div>
+  <div class="nav-item">
+    <span class="nav-icon">&#9881;</span>
+    Settings
+  </div>
+</div>
+
+</body>
+</html>

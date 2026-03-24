@@ -11,7 +11,7 @@ export function EmptyInsightsState() {
 
     return (
         <View style={styles.emptyContainer}>
-            <ChartBar size={48} color={colors.secondaryText} />
+            <ChartBar size={48} color={colors.secondaryText} weight="duotone" />
             <Text style={styles.emptyTitle}>No Insights Yet</Text>
             <Text style={styles.emptySubtitle}>
                 Add past papers or study sessions to see analytics

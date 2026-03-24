@@ -10,11 +10,11 @@ interface SortingCountersProps {
 }
 
 // Pill-shaped (wider than tall), partially clipped at screen edges
-const PILL_H = ms(26);
-const PILL_W = ms(46);
+const PILL_H = ms(34);
+const PILL_W = ms(48);
 const CUT = ms(12); // extends past screen edge
 
-export function SortingCounters({ knowCount, learningCount }: SortingCountersProps) {
+export const SortingCounters = React.memo(function SortingCounters({ knowCount, learningCount }: SortingCountersProps) {
   const { colors } = useTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
@@ -28,7 +28,7 @@ export function SortingCounters({ knowCount, learningCount }: SortingCountersPro
       </View>
     </View>
   );
-}
+});
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
@@ -43,7 +43,7 @@ const createStyles = (colors: ThemeColors) =>
       width: PILL_W,
       height: PILL_H,
       borderRadius: PILL_H / 2,
-      borderWidth: 1.5,
+      borderWidth: 1,
       backgroundColor: 'transparent',
       alignItems: 'center',
       justifyContent: 'center',

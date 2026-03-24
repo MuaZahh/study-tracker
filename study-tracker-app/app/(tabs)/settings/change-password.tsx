@@ -6,31 +6,35 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  ScrollView,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { CaretLeft, Lock } from 'phosphor-react-native';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
+import { supabase } from '@/src/lib/supabase';
 import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { ms, sh } from '@/src/constants/responsive';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 export default function ChangePasswordScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { updatePassword } = useAuth();
+  const { user, updatePassword } = useAuth();
   const { colors } = useTheme();
   const { alert } = useAlert();
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const handleUpdate = async () => {
-    if (!newPassword || !confirmPassword) {
+  const allFieldsFilled = currentPassword.length > 0 && newPassword.length > 0 && confirmPassword.length > 0;
+
+  const handleUpdate = useDebouncePress(async () => {
+    if (!currentPassword || !newPassword || !confirmPassword) {
       alert('Error', 'Please fill in all fields.');
       return;
     }
@@ -52,7 +56,22 @@ export default function ChangePasswordScreen() {
     }
     setLoading(true);
     try {
+      // Verify current password before updating
+      const email = user?.email;
+      if (!email) {
+        alert('Error', 'Unable to verify account. Please try again.');
+        return;
+      }
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email,
+        password: currentPassword,
+      });
+      if (signInError) {
+        alert('Error', 'Current password is incorrect.');
+        return;
+      }
       await updatePassword(newPassword);
+      setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       alert('Success', 'Password updated successfully.');
@@ -66,30 +85,46 @@ export default function ChangePasswordScreen() {
     } finally {
       setLoading(false);
     }
-  };
+  });
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.container, { paddingTop: insets.top }]}
-      behavior="padding"
-    >
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <CaretLeft size={24} color={colors.primaryText} />
+          <CaretLeft size={24} color={colors.primaryText} weight="bold" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Change Password</Text>
         <View style={styles.backButton} />
       </View>
 
-      <ScrollView
+      <KeyboardAwareScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"
         keyboardShouldPersistTaps="handled"
+        bottomOffset={20}
       >
+        {/* Current password */}
+        <Text style={styles.sectionLabel}>CURRENT PASSWORD</Text>
+        <View style={styles.inputWrapper}>
+          <Lock size={20} color={colors.secondaryText} />
+          <TextInput
+            style={styles.input}
+            value={currentPassword}
+            onChangeText={setCurrentPassword}
+            placeholder="Enter current password"
+            placeholderTextColor={colors.secondaryText}
+            secureTextEntry
+            autoCorrect={false}
+            autoCapitalize="none"
+            maxLength={128}
+            testID="change-password.input.current"
+          />
+        </View>
+
         {/* New password */}
         <Text style={styles.sectionLabel}>NEW PASSWORD</Text>
         <View style={styles.inputWrapper}>
@@ -104,6 +139,7 @@ export default function ChangePasswordScreen() {
             autoCorrect={false}
             autoCapitalize="none"
             maxLength={128}
+            testID="change-password.input.new"
           />
         </View>
         <Text style={styles.hint}>At least 8 characters, one uppercase, one number</Text>
@@ -122,15 +158,17 @@ export default function ChangePasswordScreen() {
             autoCorrect={false}
             autoCapitalize="none"
             maxLength={128}
+            testID="change-password.input.confirm"
           />
         </View>
 
         {/* Update button */}
         <TouchableOpacity
-          style={[styles.updateButton, loading && styles.updateButtonDisabled]}
+          style={[styles.updateButton, (!allFieldsFilled || loading) && styles.updateButtonDisabled]}
           onPress={handleUpdate}
           activeOpacity={0.7}
-          disabled={loading}
+          disabled={!allFieldsFilled || loading}
+          testID="change-password.button.update"
         >
           {loading ? (
             <ActivityIndicator color={colors.accentText} />
@@ -138,8 +176,8 @@ export default function ChangePasswordScreen() {
             <Text style={styles.updateButtonText}>Update Password</Text>
           )}
         </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
+    </View>
   );
 }
 

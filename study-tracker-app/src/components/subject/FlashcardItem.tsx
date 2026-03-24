@@ -61,7 +61,6 @@ export const FlashcardItem = React.memo(function FlashcardItem({
     <TouchableOpacity
       style={styles.container}
       activeOpacity={0.7}
-      onPress={() => onEdit(flashcard)}
       onLongPress={showManageSheet}
       delayLongPress={400}
     >

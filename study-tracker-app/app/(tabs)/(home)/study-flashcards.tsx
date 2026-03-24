@@ -56,17 +56,20 @@ export default function StudyFlashcardsScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [allCards, setAllCards] = useState<Flashcard[]>([]);
   const [deck, setDeck] = useState<Flashcard[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [finished, setFinished] = useState(false);
   const [knowCount, setKnowCount] = useState(0);
   const [learningCount, setLearningCount] = useState(0);
+  const [started, setStarted] = useState(false);
 
   // New state for options sheet and card orientation
   const [optionsVisible, setOptionsVisible] = useState(false);
   const [cardOrientation, setCardOrientation] = useState<'front' | 'back'>('front');
   const [shuffled, setShuffled] = useState(true);
 
+  const studyStartTimeRef = useRef<number>(0);
   const deckRef = useRef<Flashcard[]>([]);
   const gradesRef = useRef<Grade[]>([]);
   const savedRef = useRef(false);
@@ -88,12 +91,13 @@ export default function StudyFlashcardsScreen() {
           ? await db.fetchFlashcards(chapterId)
           : await db.fetchFlashcardsBySubject(subjectId!);
         if (cancelled) return;
+        setAllCards(cards);
         const shuffledDeck = buildDeck(cards);
         deckRef.current = shuffledDeck;
         setDeck(shuffledDeck);
         progressAnim.value = 1 / shuffledDeck.length; // card 1 of N
       } catch (err) {
-        console.warn('[study-flashcards] fetch failed:', err);
+        if (__DEV__) console.warn('[study-flashcards] fetch failed:', err);
         if (!cancelled) setLoadError(true);
       } finally {
         if (!cancelled) setLoading(false);
@@ -107,9 +111,9 @@ export default function StudyFlashcardsScreen() {
   useEffect(() => {
     return () => {
       if (!savedRef.current && gradesRef.current.length > 0) {
-        db.updateFlashcardsBulk(gradesRef.current).catch((err) =>
-          console.error('[study-flashcards] cleanup save failed:', err)
-        );
+        db.updateFlashcardsBulk(gradesRef.current).catch((err) => {
+          if (__DEV__) console.error('[study-flashcards] cleanup save failed:', err);
+        });
       }
     };
   }, []);
@@ -219,9 +223,20 @@ export default function StudyFlashcardsScreen() {
       alert('Save Failed', 'Your study progress could not be saved. Please try again.');
       return;
     }
+    // Auto-save timer session (fire-and-forget)
+    const studyDuration = Math.round((Date.now() - studyStartTimeRef.current) / 1000);
+    if (studyDuration > 10) {
+      db.createTimerSession(
+        subjectId!,
+        'Flashcards',
+        studyDuration,
+        'stopwatch',
+        new Date(studyStartTimeRef.current).toISOString(),
+      ).catch((err) => { if (__DEV__) console.warn('[study-flashcards] auto-timer save failed:', err); });
+    }
     setSaving(false);
     goBack();
-  }, [goBack, alert]);
+  }, [goBack, alert, subjectId]);
 
   // ── Summary stats ─────────────────────────────────────────────────────
 
@@ -240,20 +255,14 @@ export default function StudyFlashcardsScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={{ flex: 1, paddingHorizontal: sw(22), paddingTop: sh(16) }}>
-          {/* Header skeleton */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: sh(20) }}>
-            <SkeletonBox width={ms(24)} height={ms(24)} borderRadius={6} />
-            <SkeletonBox width="40%" height={ms(18)} borderRadius={6} />
-            <SkeletonBox width={ms(24)} height={ms(24)} borderRadius={6} />
-          </View>
-          {/* Progress bar skeleton */}
-          <SkeletonBox width="100%" height={sh(6)} borderRadius={3} style={{ marginBottom: sh(30) }} />
-          {/* Card skeleton */}
-          <SkeletonBox width="100%" height={sh(300)} borderRadius={ms(18)} style={{ marginBottom: sh(20) }} />
-          {/* Buttons skeleton */}
-          <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: sh(20) }}>
-            <SkeletonBox width={ms(60)} height={ms(60)} borderRadius={ms(30)} />
-            <SkeletonBox width={ms(60)} height={ms(60)} borderRadius={ms(30)} />
+          {/* Back button skeleton */}
+          <SkeletonBox width={ms(24)} height={ms(24)} borderRadius={6} style={{ marginBottom: sh(40) }} />
+          {/* Pregame skeleton — icon, title, subtitle, button */}
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: sh(80) }}>
+            <SkeletonBox width={ms(56)} height={ms(56)} borderRadius={ms(28)} style={{ marginBottom: sh(16) }} />
+            <SkeletonBox width="50%" height={ms(24)} borderRadius={8} style={{ marginBottom: sh(10) }} />
+            <SkeletonBox width="70%" height={ms(14)} borderRadius={6} style={{ marginBottom: sh(24) }} />
+            <SkeletonBox width="60%" height={ms(48)} borderRadius={ms(24)} />
           </View>
         </View>
       </SafeAreaView>
@@ -278,11 +287,41 @@ export default function StudyFlashcardsScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.emptyContainer}>
-          <Cards size={ms(48)} color={colors.gray} weight="light" />
-          <Text style={styles.emptyText}>No flashcards to study</Text>
+          <Cards size={ms(48)} color={colors.gray} weight="duotone" />
+          <Text style={styles.emptyText}>No flashcards to study yet. Add some from the Chapters tab.</Text>
           <TouchableOpacity style={styles.backButton} onPress={goBack}>
-            <CaretLeft size={ms(18)} color={colors.accentText} />
+            <CaretLeft size={ms(18)} color={colors.accentText} weight="bold" />
             <Text style={styles.backButtonText}>Go back</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // ── Pregame screen ───────────────────────────────────────────────────
+
+  if (!started) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={goBack} hitSlop={12} style={styles.headerBackBtn}>
+            <CaretLeft size={24} color={colors.primaryText} weight="bold" />
+          </TouchableOpacity>
+          <View style={{ flex: 1 }} />
+        </View>
+        <View style={styles.pregameCentered}>
+          <Cards size={ms(56)} color={colors.accent} weight="fill" />
+          <Text style={styles.pregameHeading}>Flashcards</Text>
+          <Text style={styles.pregameSubtitle}>
+            Swipe right if you know it, left if you're still learning
+          </Text>
+
+          <TouchableOpacity
+            style={styles.pregameBtn}
+            onPress={() => { studyStartTimeRef.current = Date.now(); setStarted(true); }}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.pregameBtnText}>Start flashcards</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -385,6 +424,42 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
       height: '100%',
       backgroundColor: colors.accent,
       borderRadius: ms(2, 0.2),
+    },
+
+    // ── Pregame ──
+    pregameCentered: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: Spacing.xl,
+    },
+    pregameHeading: {
+      ...Typography.h1,
+      color: colors.primaryText,
+      textAlign: 'center',
+      marginTop: Spacing.md,
+    },
+    pregameSubtitle: {
+      ...Typography.body,
+      color: colors.secondaryText,
+      textAlign: 'center',
+      marginTop: Spacing.sm,
+    },
+    pregameCardCount: {
+      ...Typography.body,
+      color: colors.secondaryText,
+      marginTop: Spacing.lg,
+    },
+    pregameBtn: {
+      backgroundColor: colors.accent,
+      paddingHorizontal: Spacing.xl,
+      paddingVertical: Spacing.smd,
+      borderRadius: BorderRadius.full,
+      marginTop: Spacing.md,
+    },
+    pregameBtnText: {
+      ...Typography.button,
+      color: colors.accentText,
     },
 
     // ── Empty state ──

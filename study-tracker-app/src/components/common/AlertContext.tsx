@@ -23,6 +23,7 @@ interface AlertButton {
   style?: 'default' | 'cancel' | 'destructive';
   onPress?: () => void;
   icon?: React.ComponentType<IconProps>;
+  color?: string;
 }
 
 interface AlertState {
@@ -163,8 +164,7 @@ export function AlertProvider({ children }: { children: ReactNode }) {
                 { transform: [{ scale: scaleAnim }], opacity: opacityAnim },
               ]}
             >
-              {/* Handle bar */}
-              <View style={styles.handle} />
+              {/* No handle bar — this is a floating centered modal, not a real bottom sheet */}
 
               {/* Title */}
               {state.title ? (
@@ -187,8 +187,8 @@ export function AlertProvider({ children }: { children: ReactNode }) {
                   {visibleButtons.map((button, index) => {
                     const isDestructive = button.style === 'destructive';
                     const IconComponent = button.icon;
-                    const iconColor = isDestructive ? colors.red : colors.secondaryText;
-                    const textColor = isDestructive ? colors.red : colors.primaryText;
+                    const iconColor = isDestructive ? colors.red : (button.color ?? colors.secondaryText);
+                    const textColor = isDestructive ? colors.red : (button.color ?? colors.primaryText);
 
                     return (
                       <TouchableOpacity
@@ -218,7 +218,7 @@ export function AlertProvider({ children }: { children: ReactNode }) {
                     const isDestructive = button.style === 'destructive';
                     return (
                       <React.Fragment key={index}>
-                        {index > 0 && <View style={styles.dialogDivider} />}
+                        {/* No dividers between dialog buttons */}
                         <TouchableOpacity
                           style={[
                             styles.dialogButton,
@@ -258,7 +258,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     overlay: {
       ...StyleSheet.absoluteFillObject,
-      backgroundColor: 'rgba(0,0,0,0.6)',
+      backgroundColor: colors.overlayDim,
     },
     card: {
       backgroundColor: colors.card,
@@ -268,7 +268,7 @@ const createStyles = (colors: ThemeColors) =>
       overflow: 'hidden',
       width: SCREEN_WIDTH * 0.82,
       maxWidth: sw(310),
-      shadowColor: '#000',
+      shadowColor: colors.shadow,
       shadowOffset: { width: 0, height: 12 },
       shadowOpacity: 0.4,
       shadowRadius: 24,
@@ -288,21 +288,19 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.h3,
       color: colors.primaryText,
       textAlign: 'center',
-      paddingTop: Spacing.md,
+      paddingTop: Spacing.lg,
       paddingHorizontal: Spacing.lg,
-      marginBottom: Spacing.xs,
+      marginBottom: Spacing.smd,
     },
     dialogMessage: {
-      ...Typography.body,
+      ...Typography.bodySmall,
       color: colors.secondaryText,
       textAlign: 'center',
       paddingHorizontal: Spacing.lg,
-      paddingBottom: Spacing.md,
+      marginBottom: Spacing.smd,
       lineHeight: ms(20, 0.3),
     },
     dialogButtonArea: {
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
     },
     dialogDivider: {
       height: StyleSheet.hairlineWidth,
@@ -313,16 +311,14 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
     },
     dialogButtonDestructive: {
-      backgroundColor: colors.red,
-      marginHorizontal: Spacing.md,
-      marginVertical: Spacing.sm,
-      borderRadius: BorderRadius.md,
+      // No background fill — red text only, matching iOS destructive button pattern
     },
     dialogButtonText: {
       ...Typography.button,
     },
     dialogButtonTextDestructive: {
-      color: colors.primaryText,
+      color: colors.red,
+      fontFamily: FontFamily.bold,
     },
 
     // ── Action sheet ────────────────────────────────────────────────────────
@@ -347,10 +343,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: Spacing.lg,
     },
     actionRowDestructive: {
-      backgroundColor: colors.redDim,
-      borderRadius: BorderRadius.md,
-      marginHorizontal: Spacing.md,
-      marginVertical: Spacing.xs,
+      // No background — just red text + icon (handled inline)
     },
     actionRowText: {
       ...Typography.body,

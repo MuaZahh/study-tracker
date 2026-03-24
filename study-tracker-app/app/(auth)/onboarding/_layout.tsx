@@ -6,10 +6,10 @@ import { useTheme } from '@/src/components/common/ThemeContext';
 import StepProgressBar from '@/src/components/onboarding/StepProgressBar';
 
 const STEP_MAP: Record<string, number> = {
-    'step1-boards': 1,
-    'step2-subjects': 2,
-    'step3-timezone': 3,
-    'step4-complete': 3, // step4 keeps bar at 3 (final step)
+    'step1-boards': 1,    // Boards + Subjects
+    'step2-subjects': 2,  // Timezone (content moved)
+    'step3-timezone': 3,  // Customize (content moved)
+    'step4-complete': 3,  // Complete — keeps bar at 3 (final content step)
 };
 
 export default function OnboardingLayout() {

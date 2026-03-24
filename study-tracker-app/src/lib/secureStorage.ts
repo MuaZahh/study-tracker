@@ -75,7 +75,7 @@ export const SecureStorage = {
     }
   },
   clear: async (): Promise<void> => {
-    const KNOWN_KEYS = ['auth:onboarded', 'insight_rotation_state', 'revision_purge_week'];
+    const KNOWN_KEYS = ['auth:onboarded', 'insight_rotation_state', 'revision_purge_week', 'ai_insights_local_cache'];
     for (const key of KNOWN_KEYS) {
       try { await SecureStore.deleteItemAsync(key); } catch { /* silent */ }
     }

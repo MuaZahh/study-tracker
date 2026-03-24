@@ -1,0 +1,405 @@
+// Pure data aggregation for AI insights.
+// No React, no side effects. Transforms boot/cache data into a compact
+// payload suitable for the generate-ai-insights Edge Function.
+
+import type { Subject, Chapter, Flashcard, PastPaper, StudySession, TimerSession } from '@/src/types/database';
+
+// ── Exported Types ──────────────────────────────────────────────────────────
+
+export interface AggregatedStudyData {
+  readonly generated_for: string; // ISO date (YYYY-MM-DD)
+  readonly subjects: readonly SubjectStats[];
+  readonly global: GlobalStats;
+}
+
+export interface SubjectStats {
+  readonly subject_id: string;
+  readonly subject_name: string;
+  readonly total_chapters: number;
+  readonly completed_chapters: number;
+  readonly chapters: readonly ChapterStats[];
+  readonly flashcard_summary: FlashcardSummary;
+  readonly past_papers: readonly PastPaperSummary[];
+  readonly timer_hours_total: number;
+  readonly timer_hours_last_7d: number;
+  readonly last_studied_date: string | null;
+}
+
+export interface ChapterStats {
+  readonly chapter_id: string;
+  readonly chapter_name: string;
+  readonly is_complete: boolean;
+  readonly flashcard_count: number;
+  readonly confidence_distribution: ConfidenceDistribution;
+  readonly pct_correct: number | null;
+  readonly study_session_count: number;
+  readonly last_revision_date: string | null;
+  readonly days_since_last_revision: number | null;
+}
+
+export interface ConfidenceDistribution {
+  readonly 0: number; // unseen
+  readonly 1: number; // weak
+  readonly 2: number; // strong
+}
+
+export interface FlashcardSummary {
+  readonly total: number;
+  readonly by_confidence: ConfidenceDistribution;
+  readonly pct_correct_overall: number | null;
+  readonly studied_count: number;
+  readonly never_studied_count: number;
+}
+
+export interface PastPaperSummary {
+  readonly year: number;
+  readonly session: string;
+  readonly score_pct: number | null;
+  readonly difficult_chapters: readonly string[];
+}
+
+export interface GlobalStats {
+  readonly total_subjects: number;
+  readonly total_study_hours_7d: number;
+  readonly total_study_hours_30d: number;
+  readonly active_revision_streak: number;
+  readonly days_since_first_session: number;
+}
+
+// ── Input ───────────────────────────────────────────────────────────────────
+
+export interface AggregatorInput {
+  readonly subjects: readonly Subject[];
+  readonly chaptersBySubject: ReadonlyMap<string, readonly Chapter[]>;
+  readonly flashcardsBySubject: ReadonlyMap<string, readonly Flashcard[]>;
+  readonly pastPapersBySubject: ReadonlyMap<string, readonly PastPaper[]>;
+  readonly sessionsBySubject: ReadonlyMap<string, readonly StudySession[]>;
+  readonly timerSessionsBySubject: ReadonlyMap<string, readonly TimerSession[]>;
+  readonly today: string; // YYYY-MM-DD
+}
+
+// ── Constants ───────────────────────────────────────────────────────────────
+
+const MAX_PAYLOAD_BYTES = 50_000;
+const MAX_SUBJECTS = 50;
+const MAX_CHAPTERS_PER_SUBJECT = 100;
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+function daysAgo(dateStr: string, todayStr: string): number {
+  const d = new Date(dateStr + 'T00:00:00');
+  const t = new Date(todayStr + 'T00:00:00');
+  return Math.max(0, Math.round((t.getTime() - d.getTime()) / 86_400_000));
+}
+
+function nDaysAgoStr(todayStr: string, n: number): string {
+  const d = new Date(todayStr + 'T00:00:00');
+  d.setDate(d.getDate() - n);
+  return d.toISOString().slice(0, 10);
+}
+
+function emptyConfidence(): ConfidenceDistribution {
+  return { 0: 0, 1: 0, 2: 0 };
+}
+
+function buildConfidenceDistribution(cards: readonly Flashcard[]): ConfidenceDistribution {
+  let c0 = 0;
+  let c1 = 0;
+  let c2 = 0;
+  for (const card of cards) {
+    if (card.confidence === 0) c0++;
+    else if (card.confidence === 1) c1++;
+    else c2++;
+  }
+  return { 0: c0, 1: c1, 2: c2 };
+}
+
+function computePctCorrect(cards: readonly Flashcard[]): number | null {
+  let totalCorrect = 0;
+  let totalWrong = 0;
+  for (const card of cards) {
+    totalCorrect += card.correct_count;
+    totalWrong += card.wrong_count;
+  }
+  const totalAttempts = totalCorrect + totalWrong;
+  if (totalAttempts === 0) return null;
+  return Math.round((totalCorrect / totalAttempts) * 100);
+}
+
+function computeRevisionStreak(
+  allSessions: readonly StudySession[],
+  todayStr: string,
+): number {
+  const completedDates = new Set<string>();
+  for (const session of allSessions) {
+    for (const r of session.revisions) {
+      if (r.completed) completedDates.add(r.date);
+    }
+  }
+  if (completedDates.size === 0) return 0;
+
+  // Check yesterday first, then go backwards
+  const d = new Date(todayStr + 'T00:00:00');
+  // Include today if it has completions
+  let streak = 0;
+  if (completedDates.has(todayStr)) {
+    streak = 1;
+    d.setDate(d.getDate() - 1);
+  } else {
+    d.setDate(d.getDate() - 1);
+  }
+
+  while (completedDates.has(d.toISOString().slice(0, 10))) {
+    streak++;
+    d.setDate(d.getDate() - 1);
+  }
+  return streak;
+}
+
+function computeTimerHours(
+  sessions: readonly TimerSession[],
+  sinceDate: string | null,
+): number {
+  let totalSeconds = 0;
+  for (const t of sessions) {
+    if (sinceDate !== null) {
+      const sessionDate = t.created_at.slice(0, 10);
+      if (sessionDate < sinceDate) continue;
+    }
+    totalSeconds += t.duration_seconds;
+  }
+  return Math.round((totalSeconds / 3600) * 100) / 100;
+}
+
+function findLastStudiedDate(
+  sessions: readonly StudySession[],
+  timerSessions: readonly TimerSession[],
+): string | null {
+  let latest: string | null = null;
+  for (const s of sessions) {
+    for (const r of s.revisions) {
+      if (r.completed && (latest === null || r.date > latest)) {
+        latest = r.date;
+      }
+    }
+  }
+  for (const t of timerSessions) {
+    const d = t.created_at.slice(0, 10);
+    if (latest === null || d > latest) {
+      latest = d;
+    }
+  }
+  return latest;
+}
+
+function findDaysSinceFirstSession(
+  allSessions: readonly StudySession[],
+  allTimerSessions: readonly TimerSession[],
+  todayStr: string,
+): number {
+  let earliest: string | null = null;
+  for (const s of allSessions) {
+    if (earliest === null || s.study_date < earliest) {
+      earliest = s.study_date;
+    }
+  }
+  for (const t of allTimerSessions) {
+    const d = t.created_at.slice(0, 10);
+    if (earliest === null || d < earliest) {
+      earliest = d;
+    }
+  }
+  if (earliest === null) return 0;
+  return daysAgo(earliest, todayStr);
+}
+
+function findLastRevisionDateForChapter(
+  sessions: readonly StudySession[],
+  chapterId: string,
+): string | null {
+  let latest: string | null = null;
+  for (const s of sessions) {
+    if (s.chapter_id !== chapterId) continue;
+    for (const r of s.revisions) {
+      if (r.completed && (latest === null || r.date > latest)) {
+        latest = r.date;
+      }
+    }
+  }
+  return latest;
+}
+
+// ── Aggregation ─────────────────────────────────────────────────────────────
+
+function buildChapterStats(
+  chapter: Chapter,
+  chapterFlashcards: readonly Flashcard[],
+  sessions: readonly StudySession[],
+  todayStr: string,
+): ChapterStats {
+  const sessionCount = sessions.filter(s => s.chapter_id === chapter.id).length;
+  const lastRevDate = findLastRevisionDateForChapter(sessions, chapter.id);
+
+  return {
+    chapter_id: chapter.id,
+    chapter_name: chapter.name,
+    is_complete: chapter.topicals_completed,
+    flashcard_count: chapterFlashcards.length,
+    confidence_distribution: buildConfidenceDistribution(chapterFlashcards),
+    pct_correct: computePctCorrect(chapterFlashcards),
+    study_session_count: sessionCount,
+    last_revision_date: lastRevDate,
+    days_since_last_revision: lastRevDate !== null ? daysAgo(lastRevDate, todayStr) : null,
+  };
+}
+
+function buildSubjectStats(
+  subject: Subject,
+  chapters: readonly Chapter[],
+  flashcards: readonly Flashcard[],
+  pastPapers: readonly PastPaper[],
+  sessions: readonly StudySession[],
+  timerSessions: readonly TimerSession[],
+  todayStr: string,
+): SubjectStats {
+  // Group flashcards by chapter
+  const flashcardsByChapter = new Map<string, Flashcard[]>();
+  for (const card of flashcards) {
+    const list = flashcardsByChapter.get(card.chapter_id) ?? [];
+    list.push(card);
+    flashcardsByChapter.set(card.chapter_id, list);
+  }
+
+  // Only include chapters that have flashcards or sessions (signal)
+  const cappedChapters = chapters.slice(0, MAX_CHAPTERS_PER_SUBJECT);
+  const chapterStats: ChapterStats[] = [];
+  for (const ch of cappedChapters) {
+    const chCards = flashcardsByChapter.get(ch.id) ?? [];
+    const hasSessions = sessions.some(s => s.chapter_id === ch.id);
+    if (chCards.length === 0 && !hasSessions) continue;
+    chapterStats.push(buildChapterStats(ch, chCards, sessions, todayStr));
+  }
+
+  const sevenDaysAgo = nDaysAgoStr(todayStr, 7);
+
+  // Flashcard summary
+  const studiedCount = flashcards.filter(c => c.times_studied > 0).length;
+  const flashcardSummary: FlashcardSummary = {
+    total: flashcards.length,
+    by_confidence: buildConfidenceDistribution(flashcards),
+    pct_correct_overall: computePctCorrect(flashcards),
+    studied_count: studiedCount,
+    never_studied_count: flashcards.length - studiedCount,
+  };
+
+  // Past paper summaries
+  const paperSummaries: PastPaperSummary[] = pastPapers.map(p => ({
+    year: p.year,
+    session: p.session,
+    score_pct: p.score,
+    difficult_chapters: p.difficultChapters.map(ch => ch.name),
+  }));
+
+  return {
+    subject_id: subject.id,
+    subject_name: subject.name,
+    total_chapters: chapters.length,
+    completed_chapters: chapters.filter(ch => ch.topicals_completed).length,
+    chapters: chapterStats,
+    flashcard_summary: flashcardSummary,
+    past_papers: paperSummaries,
+    timer_hours_total: computeTimerHours(timerSessions, null),
+    timer_hours_last_7d: computeTimerHours(timerSessions, sevenDaysAgo),
+    last_studied_date: findLastStudiedDate(sessions, timerSessions),
+  };
+}
+
+// ── Main Export ─────────────────────────────────────────────────────────────
+
+/**
+ * Aggregate study data from boot/cache into a compact payload for AI insights.
+ * Pure function — no side effects, no network calls.
+ */
+export function aggregateStudyData(input: AggregatorInput): AggregatedStudyData {
+  const { subjects, chaptersBySubject, flashcardsBySubject, pastPapersBySubject, sessionsBySubject, timerSessionsBySubject, today } = input;
+
+  // Collect all sessions for global stats
+  const allSessions: StudySession[] = [];
+  const allTimerSessions: TimerSession[] = [];
+  for (const s of subjects) {
+    const sessions = sessionsBySubject.get(s.id) ?? [];
+    const timers = timerSessionsBySubject.get(s.id) ?? [];
+    allSessions.push(...sessions);
+    allTimerSessions.push(...timers);
+  }
+
+  // Build per-subject stats (capped)
+  const cappedSubjects = subjects.slice(0, MAX_SUBJECTS);
+  let subjectStatsList: SubjectStats[] = cappedSubjects.map(subject =>
+    buildSubjectStats(
+      subject,
+      [...(chaptersBySubject.get(subject.id) ?? [])],
+      [...(flashcardsBySubject.get(subject.id) ?? [])],
+      [...(pastPapersBySubject.get(subject.id) ?? [])],
+      [...(sessionsBySubject.get(subject.id) ?? [])],
+      [...(timerSessionsBySubject.get(subject.id) ?? [])],
+      today,
+    ),
+  );
+
+  const sevenDaysAgo = nDaysAgoStr(today, 7);
+  const thirtyDaysAgo = nDaysAgoStr(today, 30);
+
+  const global: GlobalStats = {
+    total_subjects: subjects.length,
+    total_study_hours_7d: computeTimerHours(allTimerSessions, sevenDaysAgo),
+    total_study_hours_30d: computeTimerHours(allTimerSessions, thirtyDaysAgo),
+    active_revision_streak: computeRevisionStreak(allSessions, today),
+    days_since_first_session: findDaysSinceFirstSession(allSessions, allTimerSessions, today),
+  };
+
+  let result: AggregatedStudyData = {
+    generated_for: today,
+    subjects: subjectStatsList,
+    global,
+  };
+
+  // Hard cap: if serialized > 50KB, truncate least-active subjects
+  let serialized = JSON.stringify(result);
+  if (serialized.length > MAX_PAYLOAD_BYTES) {
+    // Sort by activity: subjects with more recent study dates first
+    const sorted = [...subjectStatsList].sort((a, b) => {
+      if (a.last_studied_date === null && b.last_studied_date === null) return 0;
+      if (a.last_studied_date === null) return 1;
+      if (b.last_studied_date === null) return -1;
+      return b.last_studied_date.localeCompare(a.last_studied_date);
+    });
+
+    // Remove subjects from least active until under limit
+    let trimmed = [...sorted];
+    while (trimmed.length > 1) {
+      trimmed = trimmed.slice(0, trimmed.length - 1);
+      const candidate: AggregatedStudyData = {
+        generated_for: today,
+        subjects: trimmed,
+        global,
+      };
+      serialized = JSON.stringify(candidate);
+      if (serialized.length <= MAX_PAYLOAD_BYTES) {
+        result = candidate;
+        break;
+      }
+    }
+
+    // If still too large with 1 subject, use what we have
+    if (serialized.length > MAX_PAYLOAD_BYTES) {
+      result = {
+        generated_for: today,
+        subjects: trimmed,
+        global,
+      };
+    }
+  }
+
+  return result;
+}

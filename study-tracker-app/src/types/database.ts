@@ -51,8 +51,13 @@ export interface Profile {
   full_name: string;
   onboarded: boolean;
   ai_credits: number;
+  purchased_credits: number;
   has_insights: boolean;
+  is_pro: boolean;
+  pro_expires_at: string | null;
+  credits_reset_at: string;
   timezone_offset: string | null;
+  weekly_goal_hours: number;
   created_at: string;
   updated_at: string;
 }
@@ -100,6 +105,8 @@ export interface Flashcard {
   last_studied_at: string | null;
   source?: 'manual' | 'ai' | 'import';
   distractors?: string[] | null;
+  front_image_url?: string | null;
+  back_image_url?: string | null;
   created_at: string;
 }
 

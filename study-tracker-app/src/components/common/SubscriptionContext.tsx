@@ -9,213 +9,464 @@ import React, {
 } from 'react';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import Purchases, {
+  LOG_LEVEL,
+  PACKAGE_TYPE,
+  CustomerInfo,
+  PurchasesOffering,
+  PurchasesPackage,
+} from 'react-native-purchases';
+import * as Sentry from '@sentry/react-native';
 import { useAuth } from './AuthContext';
 import { supabase } from '@/src/lib/supabase';
 
-const FREE_GENERATION_LIMIT = 5;
+// ── Constants ────────────────────────────────────────────────────────────────
 
 const IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? '';
 const ANDROID_KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY ?? '';
 
-const PRODUCT_IDS = {
-  credits50: 'ai_credits_50',
-  credits100: 'ai_credits_100',
-  insights: 'unlock_insights',
-} as const;
+const ENTITLEMENT_ID = 'recall_plus';
 
 type CreditPack = '50' | '100';
+type SubscriptionPlan = 'monthly';
+
+// ── Context type ─────────────────────────────────────────────────────────────
 
 interface SubscriptionContextType {
+  // Credit pools (from Supabase)
   aiCredits: number;
-  hasInsights: boolean;
-  freeGenerationsUsed: number;
-  freeGenerationsRemaining: number;
+  purchasedCredits: number;
+  totalCredits: number;
+
+  // Profile name (fetched once at auth, updated on edit)
+  profileName: string;
+  setProfileName: (name: string) => void;
+
+  // Subscription status
+  isPro: boolean;
+  proExpiresAt: string | null;
+
+  // Derived
+  canGenerate: boolean;
+  loading: boolean;
+
+  // RevenueCat state
+  offering: PurchasesOffering | null;
+  isRevenueCatReady: boolean;
+
+  // Actions
+  purchasePackage: (pkg: PurchasesPackage) => Promise<void>;
   purchaseCredits: (pack: CreditPack) => Promise<void>;
-  purchaseInsights: () => Promise<void>;
+  subscribe: (plan: SubscriptionPlan) => Promise<void>;
   restorePurchases: () => Promise<void>;
   refreshCredits: () => Promise<void>;
+  refreshOfferings: () => Promise<void>;
+  presentPaywall: () => Promise<boolean>;
+
+  // Debug info (visible on credits screen for troubleshooting)
+  debugInfo: string[];
 }
 
 const SubscriptionContext = createContext<SubscriptionContextType>({
   aiCredits: 0,
-  hasInsights: false,
-  freeGenerationsUsed: 0,
-  freeGenerationsRemaining: FREE_GENERATION_LIMIT,
+  purchasedCredits: 0,
+  totalCredits: 0,
+  profileName: '',
+  setProfileName: () => {},
+  isPro: false,
+  proExpiresAt: null,
+  canGenerate: false,
+  loading: true,
+  offering: null,
+  isRevenueCatReady: false,
+  purchasePackage: async () => {},
   purchaseCredits: async () => {},
-  purchaseInsights: async () => {},
+  subscribe: async () => {},
   restorePurchases: async () => {},
   refreshCredits: async () => {},
+  refreshOfferings: async () => {},
+  presentPaywall: async () => false,
+  debugInfo: [],
 });
 
 export const useSubscription = () => useContext(SubscriptionContext);
 
-/**
- * Try to import and configure RevenueCat.
- * Returns null if the SDK is unavailable (e.g. Expo Go).
- */
-async function getRevenueCat() {
-  // RevenueCat disabled until production API keys are configured
-  return null;
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+function isExpoGo(): boolean {
+  return Constants.appOwnership === 'expo';
 }
 
-async function configureRevenueCat(userId: string): Promise<void> {
-  // Skip RevenueCat entirely in Expo Go — native store is not available
-  const isExpoGo = Constants.appOwnership === 'expo';
-  if (isExpoGo) return;
+// Note: is_pro and pro_expires_at are now synced exclusively via the RevenueCat
+// webhook (service_role). The RLS trigger prevents client-side writes to these
+// columns. The client only reads pro status from the Supabase profile.
 
-  const Purchases = await getRevenueCat();
-  if (!Purchases) return;
-
-  try {
-    const apiKey = Platform.OS === 'ios' ? IOS_KEY : ANDROID_KEY;
-    if (!apiKey || apiKey.startsWith('test_')) return;
-    Purchases.configure({ apiKey });
-    await Purchases.logIn(userId);
-  } catch (err) {
-    if (__DEV__) console.warn('[Subscription] RevenueCat configure failed:', err);
-  }
-}
+// ── Provider ─────────────────────────────────────────────────────────────────
 
 export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+
+  // Supabase profile state
   const [aiCredits, setAiCredits] = useState(0);
-  const [hasInsights, setHasInsights] = useState(false);
-  const [freeGenerationsUsed, setFreeGenerationsUsed] = useState(0);
+  const [purchasedCredits, setPurchasedCredits] = useState(0);
+  const [profileName, setProfileName] = useState('');
+  const [isPro, setIsPro] = useState(false);
+  const [proExpiresAt, setProExpiresAt] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const freeGenerationsRemaining = Math.max(
-    0,
-    FREE_GENERATION_LIMIT - freeGenerationsUsed,
-  );
+  // RevenueCat state
+  const [offering, setOffering] = useState<PurchasesOffering | null>(null);
+  const [isRevenueCatReady, setIsRevenueCatReady] = useState(false);
+  const [debugInfo, setDebugInfo] = useState<string[]>([]);
+  const addDebug = (msg: string) => setDebugInfo(prev => [...prev, `${new Date().toLocaleTimeString()}: ${msg}`]);
 
-  // Fetch profile credits & insights from Supabase
+  const totalCredits = aiCredits + purchasedCredits;
+  const canGenerate = isPro || totalCredits > 0;
+
+  // ── Fetch profile from Supabase ──────────────────────────────────────
+
   const fetchProfile = useCallback(async () => {
     if (!user) return;
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('ai_credits, has_insights')
+        .select('full_name, ai_credits, purchased_credits, is_pro, pro_expires_at, credits_reset_at')
         .eq('id', user.id)
         .single();
       if (error) {
-        if (__DEV__) console.warn('[Subscription] fetchProfile error:', error.message);
+        console.warn('[Subscription] fetchProfile error:', error.message);
+        Sentry.captureException(new Error(`fetchProfile failed: ${error.message}`));
         return;
       }
       if (data) {
+        const proActive =
+          (data.is_pro ?? false) &&
+          (data.pro_expires_at == null || new Date(data.pro_expires_at) > new Date());
+
+        setProfileName(data.full_name ?? '');
         setAiCredits(data.ai_credits ?? 0);
-        setHasInsights(data.has_insights ?? false);
+        setPurchasedCredits(data.purchased_credits ?? 0);
+        setIsPro(proActive);
+        setProExpiresAt(data.pro_expires_at ?? null);
       }
     } catch (err) {
       if (__DEV__) console.warn('[Subscription] fetchProfile failed:', err);
+      Sentry.captureException(err);
+    } finally {
+      setLoading(false);
     }
   }, [user]);
 
-  // Count free generations this month
-  const fetchFreeGenerations = useCallback(async () => {
-    if (!user) return;
-    try {
-      const now = new Date();
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-      const { count, error } = await supabase
-        .from('ai_generations')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-        .gte('created_at', monthStart);
-      if (error) {
-        if (__DEV__) console.warn('[Subscription] fetchFreeGenerations error:', error.message);
+  // ── Configure RevenueCat + fetch offerings ───────────────────────────
+
+  useEffect(() => {
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    // Named listener reference — hoisted so cleanup can remove it
+    const customerInfoListener = (info: CustomerInfo) => {
+      if (cancelled) return;
+      const entitlement = info.entitlements.active[ENTITLEMENT_ID];
+      const active = !!entitlement;
+      setIsPro(active);
+      setProExpiresAt(entitlement?.expirationDate ?? null);
+
+      // Pro status is synced via webhook (service_role) — no client-side write needed
+    };
+
+    (async () => {
+      // Always fetch Supabase profile
+      await fetchProfile();
+
+      // Skip RevenueCat in Expo Go — native store not available
+      if (isExpoGo()) {
+        addDebug('Expo Go detected — skipped');
         return;
       }
-      setFreeGenerationsUsed(count ?? 0);
-    } catch (err) {
-      if (__DEV__) console.warn('[Subscription] fetchFreeGenerations failed:', err);
-    }
-  }, [user]);
 
-  // Initialize RevenueCat + fetch data on mount
-  useEffect(() => {
-    if (!user) return;
-    configureRevenueCat(user.id);
-    fetchProfile();
-    fetchFreeGenerations();
-  }, [user, fetchProfile, fetchFreeGenerations]);
-
-  const refreshCredits = useCallback(async () => {
-    await Promise.all([fetchProfile(), fetchFreeGenerations()]);
-  }, [fetchProfile, fetchFreeGenerations]);
-
-  const purchaseCredits = useCallback(
-    async (pack: CreditPack) => {
-      const Purchases = await getRevenueCat();
-      if (!Purchases) {
-        throw new Error('Purchases unavailable in Expo Go');
+      const apiKey = Platform.OS === 'ios' ? IOS_KEY : ANDROID_KEY;
+      addDebug(`Platform: ${Platform.OS}, Key: ${apiKey ? apiKey.substring(0, 10) + '...' : 'EMPTY'}`);
+      if (!apiKey) {
+        addDebug('ERROR: No API key');
+        return;
       }
-      const productId =
-        pack === '50' ? PRODUCT_IDS.credits50 : PRODUCT_IDS.credits100;
+
+      // Configure RevenueCat — failure here should not crash the app
+      let configureOk = false;
       try {
-        await Purchases.purchaseProduct(productId);
-        const creditAmount = pack === '50' ? 50 : 100;
-        // Update Supabase profile after successful purchase
-        if (user) {
-          const { error } = await supabase
-            .from('profiles')
-            .update({ ai_credits: aiCredits + creditAmount })
-            .eq('id', user.id);
-          if (error) {
-            if (__DEV__) console.warn('[Subscription] update credits error:', error.message);
+        if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.VERBOSE);
+        Purchases.configure({ apiKey, appUserID: user.id });
+        configureOk = true;
+        addDebug(`Configured OK, user: ${user.id.substring(0, 8)}...`);
+      } catch (err) {
+        addDebug(`Configure FAILED: ${err}`);
+        if (__DEV__) console.warn('[Subscription] Purchases.configure() failed:', err);
+        Sentry.captureException(err);
+      }
+
+      if (!configureOk) return;
+
+      try {
+        // Listen for customer info changes (subscription renewals, cancellations)
+        Purchases.addCustomerInfoUpdateListener(customerInfoListener);
+
+        // Fetch offerings with retry logic — transient network issues or cold-start
+        // delays can cause the first call to fail.
+        let offerings;
+        try {
+          offerings = await Purchases.getOfferings();
+          addDebug(`Offerings fetched: ${offerings?.current ? offerings.current.availablePackages.length + ' packages' : 'NO current offering'}`);
+          if (offerings?.all) addDebug(`All offerings: ${Object.keys(offerings.all).join(', ') || 'none'}`);
+        } catch (firstErr) {
+          addDebug(`Offerings FAILED (1st): ${firstErr}`);
+          if (__DEV__)
+            console.warn('[Subscription] getOfferings() first attempt failed, retrying in 3s:', firstErr);
+          // Retry once after 3s
+          await new Promise((r) => setTimeout(r, 3000));
+          try {
+            offerings = await Purchases.getOfferings();
+            addDebug(`Offerings retry OK: ${offerings?.current ? offerings.current.availablePackages.length + ' packages' : 'NO current'}`);
+          } catch (retryErr) {
+            addDebug(`Offerings FAILED (retry): ${retryErr}`);
+            Sentry.captureException(retryErr);
+            if (__DEV__) console.warn('[Subscription] getOfferings retry failed:', retryErr);
+            Sentry.addBreadcrumb({
+              category: 'revenuecat',
+              message: 'getOfferings failed after retry',
+              level: 'warning',
+            });
           }
         }
-        setAiCredits((prev) => prev + creditAmount);
+
+        // Process offerings result and log to Sentry
+        if (offerings && !cancelled) {
+          if (offerings.current) {
+            setOffering(offerings.current);
+
+            // Diagnostic breadcrumb — visible in Sentry for debugging purchase issues
+            const pkgSummary = offerings.current.availablePackages.map((p) => ({
+              id: p.identifier,
+              productId: p.product.identifier,
+              type: p.packageType,
+              price: p.product.priceString,
+            }));
+            if (__DEV__) console.log('[Subscription] Offerings loaded:', JSON.stringify(pkgSummary));
+            Sentry.addBreadcrumb({
+              category: 'revenuecat',
+              message: `Offerings loaded: ${offerings.current.availablePackages.length} packages`,
+              data: { offeringId: offerings.current.identifier, packages: pkgSummary },
+              level: 'info',
+            });
+          } else {
+            if (__DEV__) console.warn('[Subscription] getOfferings() returned no current offering');
+            Sentry.addBreadcrumb({
+              category: 'revenuecat',
+              message: `No current offering. All offerings: ${Object.keys(offerings.all).join(', ')}`,
+              level: 'warning',
+            });
+          }
+        }
+
+        // Get initial customer info
+        const info = await Purchases.getCustomerInfo();
+        if (!cancelled) {
+          const entitlement = info.entitlements.active[ENTITLEMENT_ID];
+          setIsPro(!!entitlement);
+          setProExpiresAt(entitlement?.expirationDate ?? null);
+          setIsRevenueCatReady(true);
+
+          // Pro status synced via webhook — no client-side write needed
+        }
+      } catch (err) {
+        if (__DEV__) console.warn('[Subscription] RevenueCat init failed:', err);
+        Sentry.captureException(err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      Purchases.removeCustomerInfoUpdateListener(customerInfoListener);
+    };
+  }, [user]);
+
+  // ── Actions ──────────────────────────────────────────────────────────
+
+  const refreshCredits = useCallback(async () => {
+    await fetchProfile();
+  }, [fetchProfile]);
+
+  const refreshOfferings = useCallback(async () => {
+    if (isExpoGo()) return;
+    try {
+      const offerings = await Purchases.getOfferings();
+      if (offerings.current) {
+        setOffering(offerings.current);
+      }
+    } catch (err) {
+      if (__DEV__) console.warn('[Subscription] refreshOfferings failed:', err);
+    }
+  }, []);
+
+  const purchasePackageAction = useCallback(
+    async (pkg: PurchasesPackage) => {
+      if (isExpoGo()) throw new Error('Purchases unavailable in Expo Go');
+
+      try {
+        const { customerInfo } = await Purchases.purchasePackage(pkg);
+        // Pro status synced via webhook — no client-side write needed
+
+        const entitlement = customerInfo.entitlements.active[ENTITLEMENT_ID];
+        setIsPro(!!entitlement);
+        setProExpiresAt(entitlement?.expirationDate ?? null);
+
+        // If this was a consumable (credit pack), update Supabase credits
+        // RevenueCat webhooks should handle this, but we refresh as a fallback
+        await fetchProfile();
       } catch (err: any) {
-        // User cancelled — not an error
         if (err?.userCancelled) return;
+        if (err?.code === 'OperationAlreadyInProgressError') return;
+        Sentry.captureException(err, {
+          extra: {
+            action: 'purchasePackage',
+            pkgId: pkg.identifier,
+            productId: pkg.product.identifier,
+          },
+        });
         throw err;
       }
     },
-    [user, aiCredits],
+    [user, fetchProfile],
   );
 
-  const purchaseInsights = useCallback(async () => {
-    const Purchases = await getRevenueCat();
-    if (!Purchases) {
-      throw new Error('Purchases unavailable in Expo Go');
-    }
-    try {
-      await Purchases.purchaseProduct(PRODUCT_IDS.insights);
-      if (user) {
-        const { error } = await supabase
-          .from('profiles')
-          .update({ has_insights: true })
-          .eq('id', user.id);
-        if (error) {
-          if (__DEV__) console.warn('[Subscription] update insights error:', error.message);
-        }
-      }
-      setHasInsights(true);
-    } catch (err: any) {
-      if (err?.userCancelled) return;
-      throw err;
-    }
-  }, [user]);
+  const purchaseCreditsAction = useCallback(
+    async (pack: CreditPack) => {
+      if (isExpoGo()) throw new Error('Purchases unavailable in Expo Go');
 
-  const restorePurchases = useCallback(async () => {
-    const Purchases = await getRevenueCat();
-    if (!Purchases) {
-      throw new Error('Purchases unavailable in Expo Go');
-    }
-    try {
-      const customerInfo = await Purchases.restorePurchases();
-      const entitlements = customerInfo?.entitlements?.active ?? {};
-      // Sync any restored entitlements back to Supabase
-      if (user) {
-        const updates: Record<string, unknown> = {};
-        if (entitlements['insights']) {
-          updates['has_insights'] = true;
-          setHasInsights(true);
-        }
-        if (Object.keys(updates).length > 0) {
-          await supabase.from('profiles').update(updates).eq('id', user.id);
-        }
+      // Find the credit pack in the current offering
+      if (!offering) throw new Error('No offerings available');
+
+      const packageId = pack === '50' ? 'ai_credits_50' : 'ai_credits_100';
+
+      // On Google Play, product.identifier may include a base plan suffix
+      // (e.g. "ai_credits_50:base" instead of "ai_credits_50"), so match
+      // by exact ID first, then fall back to startsWith prefix.
+      const pkg =
+        offering.availablePackages.find(
+          (p) => p.product.identifier === packageId,
+        ) ??
+        offering.availablePackages.find(
+          (p) => p.product.identifier.startsWith(packageId),
+        );
+
+      if (!pkg) {
+        const available = offering.availablePackages.map((p) => ({
+          id: p.identifier,
+          productId: p.product.identifier,
+          type: p.packageType,
+        }));
+        Sentry.captureMessage(`Package ${packageId} not found in offering`, {
+          level: 'error',
+          extra: { availablePackages: available },
+        });
+        throw new Error(`Package ${packageId} not found in offering`);
       }
-      // Refresh credits from server to pick up any credit packs
+
+      try {
+        await Purchases.purchasePackage(pkg);
+        const creditAmount = pack === '50' ? 50 : 100;
+
+        // Optimistically update local state — webhook handles the DB increment
+        // Do NOT call increment RPC from client to avoid double-crediting
+        setPurchasedCredits((prev) => prev + creditAmount);
+
+        // Refresh from DB after a short delay to pick up webhook changes
+        setTimeout(() => { fetchProfile(); }, 3000);
+      } catch (err: any) {
+        if (err?.userCancelled) return;
+        if (err?.code === 'OperationAlreadyInProgressError') return;
+        Sentry.captureException(err, {
+          extra: {
+            action: 'purchaseCredits',
+            pack,
+            pkgId: pkg.identifier,
+            productId: pkg.product.identifier,
+          },
+        });
+        throw err;
+      }
+    },
+    [user, fetchProfile, offering],
+  );
+
+  const subscribeAction = useCallback(
+    async (plan: SubscriptionPlan) => {
+      if (isExpoGo()) throw new Error('Purchases unavailable in Expo Go');
+      if (!offering) throw new Error('No offerings available');
+
+      // Try by package type first, then fall back to product identifier prefix.
+      // On Google Play, product.identifier may be "recall_plus_monthly:monthly"
+      // (product ID + base plan ID), so we check with startsWith.
+      const pkg =
+        offering.availablePackages.find(
+          (p) => p.packageType === PACKAGE_TYPE.MONTHLY,
+        ) ??
+        offering.availablePackages.find(
+          (p) => p.product.identifier.startsWith('recall_plus_monthly'),
+        );
+
+      if (!pkg) {
+        const available = offering.availablePackages.map((p) => ({
+          id: p.identifier,
+          productId: p.product.identifier,
+          type: p.packageType,
+        }));
+        Sentry.captureMessage('Monthly package not found in offering', {
+          level: 'error',
+          extra: { availablePackages: available },
+        });
+        throw new Error('Monthly package not found in offering');
+      }
+
+      try {
+        const { customerInfo } = await Purchases.purchasePackage(pkg);
+        // Pro status synced via webhook — no client-side write needed
+
+        const entitlement = customerInfo.entitlements.active[ENTITLEMENT_ID];
+        setIsPro(!!entitlement);
+        setProExpiresAt(entitlement?.expirationDate ?? null);
+      } catch (err: any) {
+        if (err?.userCancelled) return;
+        if (err?.code === 'OperationAlreadyInProgressError') return;
+        Sentry.captureException(err, {
+          extra: {
+            action: 'subscribe',
+            plan,
+            pkgId: pkg.identifier,
+            productId: pkg.product.identifier,
+          },
+        });
+        throw err;
+      }
+    },
+    [user, offering],
+  );
+
+  const restorePurchasesAction = useCallback(async () => {
+    if (isExpoGo()) throw new Error('Purchases unavailable in Expo Go');
+
+    try {
+      const info = await Purchases.restorePurchases();
+      // Pro status synced via webhook — no client-side write needed
+
+      const entitlement = info.entitlements.active[ENTITLEMENT_ID];
+      setIsPro(!!entitlement);
+      setProExpiresAt(entitlement?.expirationDate ?? null);
+
+      // Refresh credits from server
       await fetchProfile();
     } catch (err: any) {
       if (err?.userCancelled) return;
@@ -223,26 +474,70 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     }
   }, [user, fetchProfile]);
 
+  const presentPaywallAction = useCallback(async (): Promise<boolean> => {
+    if (isExpoGo()) {
+      if (__DEV__) console.warn('[Subscription] Paywall unavailable in Expo Go');
+      return false;
+    }
+
+    try {
+      const RevenueCatUI = require('react-native-purchases-ui').default;
+      const { PAYWALL_RESULT } = require('react-native-purchases-ui');
+
+      const result = await RevenueCatUI.presentPaywallIfNeeded({
+        requiredEntitlementIdentifier: ENTITLEMENT_ID,
+      });
+
+      switch (result) {
+        case PAYWALL_RESULT.PURCHASED:
+        case PAYWALL_RESULT.RESTORED:
+          // Refresh state after successful purchase/restore
+          const info = await Purchases.getCustomerInfo();
+          // Pro status synced via webhook — no client-side write needed
+          const entitlement = info.entitlements.active[ENTITLEMENT_ID];
+          setIsPro(!!entitlement);
+          setProExpiresAt(entitlement?.expirationDate ?? null);
+          await fetchProfile();
+          return true;
+        default:
+          return false;
+      }
+    } catch (err) {
+      if (__DEV__) console.warn('[Subscription] presentPaywall failed:', err);
+      Sentry.captureException(err as Error);
+      return false;
+    }
+  }, [user, fetchProfile]);
+
+  // ── Value ────────────────────────────────────────────────────────────
+
   const value = useMemo(
     () => ({
       aiCredits,
-      hasInsights,
-      freeGenerationsUsed,
-      freeGenerationsRemaining,
-      purchaseCredits,
-      purchaseInsights,
-      restorePurchases,
+      purchasedCredits,
+      totalCredits,
+      profileName,
+      setProfileName,
+      isPro,
+      proExpiresAt,
+      canGenerate,
+      loading,
+      offering,
+      isRevenueCatReady,
+      purchasePackage: purchasePackageAction,
+      purchaseCredits: purchaseCreditsAction,
+      subscribe: subscribeAction,
+      restorePurchases: restorePurchasesAction,
       refreshCredits,
+      refreshOfferings,
+      presentPaywall: presentPaywallAction,
+      debugInfo,
     }),
     [
-      aiCredits,
-      hasInsights,
-      freeGenerationsUsed,
-      freeGenerationsRemaining,
-      purchaseCredits,
-      purchaseInsights,
-      restorePurchases,
-      refreshCredits,
+      aiCredits, purchasedCredits, totalCredits, profileName, isPro, proExpiresAt,
+      canGenerate, loading, offering, isRevenueCatReady, debugInfo,
+      purchasePackageAction, purchaseCreditsAction, subscribeAction,
+      restorePurchasesAction, refreshCredits, refreshOfferings, presentPaywallAction,
     ],
   );
 

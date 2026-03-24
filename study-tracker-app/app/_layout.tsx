@@ -1,4 +1,25 @@
+import * as Sentry from '@sentry/react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
+
+// ── Sentry crash reporting ────────────────────────────────────────────────────
+// Disabled in __DEV__ — only sends reports in production builds.
+// Set EXPO_PUBLIC_SENTRY_DSN in .env to enable (create project at sentry.io).
+Sentry.init({
+  dsn: process.env.EXPO_PUBLIC_SENTRY_DSN ?? '',
+  enabled: !__DEV__,
+  // Sample 20% of performance transactions
+  tracesSampleRate: 0.2,
+  // Do not attach PII by default
+  sendDefaultPii: false,
+  beforeSend(event) {
+    // Strip identifying fields — we only need user ID for debugging
+    if (event.user) {
+      const { id } = event.user;
+      return { ...event, user: { id } };
+    }
+    return event;
+  },
+});
 import * as SplashScreen from 'expo-splash-screen';
 import {
   useFonts,
@@ -9,20 +30,93 @@ import {
   Outfit_800ExtraBold,
 } from '@expo-google-fonts/outfit';
 
-import * as Linking from 'expo-linking';
-import { useEffect, useRef, useState } from 'react';
+import { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
-import { ActivityIndicator, AppState, AppStateStatus, StyleSheet, View, LogBox } from 'react-native';
+import { ActivityIndicator, AppState, AppStateStatus, StatusBar, StyleSheet, Text, TouchableOpacity, View, LogBox } from 'react-native';
 import { AuthProvider, useAuth } from '@/src/components/common/AuthContext';
 import { ThemeProvider, useTheme } from '@/src/components/common/ThemeContext';
 import { AlertProvider } from '@/src/components/common/AlertContext';
 import { NetworkProvider } from '@/src/components/common/NetworkProvider';
-import { initDeepLinkListener, isResetPasswordUrl } from '@/src/lib/supabase';
+import { initDeepLinkListener } from '@/src/lib/supabase';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { DarkColors, Typography, Spacing, BorderRadius } from '@/src/constants/theme';
 import 'react-native-reanimated';
 
-export { ErrorBoundary } from 'expo-router';
+// ── Global Error Boundary ────────────────────────────────────────────────────
+
+interface ErrorBoundaryState {
+  readonly hasError: boolean;
+  readonly errorMessage: string;
+}
+
+class RootErrorBoundary extends Component<{ readonly children: ReactNode }, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false, errorMessage: '' };
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, errorMessage: error.message };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    if (__DEV__) {
+      console.error('[RootErrorBoundary] Render crash:', error.message, info.componentStack);
+    }
+    Sentry.captureException(error, { extra: { componentStack: info.componentStack } });
+  }
+
+  private handleRestart = (): void => {
+    this.setState({ hasError: false, errorMessage: '' });
+  };
+
+  render(): ReactNode {
+    if (this.state.hasError) {
+      return (
+        <View style={errorBoundaryStyles.container}>
+          <Text style={errorBoundaryStyles.title}>Something went wrong</Text>
+          <Text style={errorBoundaryStyles.subtitle}>
+            An unexpected error occurred. Tap below to restart.
+          </Text>
+          <TouchableOpacity style={errorBoundaryStyles.button} onPress={this.handleRestart}>
+            <Text style={errorBoundaryStyles.buttonText}>Restart</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const errorBoundaryStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.xl,
+    backgroundColor: DarkColors.offWhite,
+  },
+  title: {
+    ...Typography.h2,
+    color: DarkColors.primaryText,
+    marginBottom: Spacing.sm,
+    textAlign: 'center',
+  },
+  subtitle: {
+    ...Typography.body,
+    color: DarkColors.secondaryText,
+    textAlign: 'center',
+    marginBottom: Spacing.xl,
+  },
+  button: {
+    backgroundColor: DarkColors.accent,
+    paddingVertical: Spacing.smd,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: BorderRadius.full,
+  },
+  buttonText: {
+    ...Typography.button,
+    color: DarkColors.accentText,
+  },
+});
 
 // Suppress harmless SplashScreen error on hot reload
 LogBox.ignoreLogs(['No native splash screen registered']);
@@ -36,11 +130,10 @@ ErrorUtils.setGlobalHandler((error, isFatal) => {
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootNavigator() {
-  const { session, loading, onboarded } = useAuth();
-  const { colors, themeReady } = useTheme();
+  const { session, loading, pendingOAuthFlow } = useAuth();
+  const { colors, themeReady, isDark } = useTheme();
   const segments = useSegments();
   const router = useRouter();
-  const pendingResetRef = useRef(false);
   const inAuthGroup = segments[0] === '(auth)';
   const [isBackground, setIsBackground] = useState(false);
 
@@ -58,24 +151,8 @@ function RootNavigator() {
   // Initialize deep link listener
   useEffect(() => {
     const cleanup = initDeepLinkListener();
-
-    // Check if app was opened via a reset-password deep link
-    Linking.getInitialURL().then((url) => {
-      if (url && isResetPasswordUrl(url)) {
-        pendingResetRef.current = true;
-      }
-    });
-
-    // Listen for reset-password links while app is open
-    const sub = Linking.addEventListener('url', ({ url }) => {
-      if (isResetPasswordUrl(url)) {
-        pendingResetRef.current = true;
-      }
-    });
-
     return () => {
       cleanup();
-      sub.remove();
     };
   }, []);
 
@@ -92,33 +169,44 @@ function RootNavigator() {
   useEffect(() => {
     if (loading || !themeReady) return;
 
-    // 3-rule routing: session × onboarded → destination
+    // Block routing during Google OAuth flow
+    if (pendingOAuthFlow) {
+      if (__DEV__) console.log('[Routing] pendingOAuthFlow=true, blocking');
+      return;
+    }
+
+    const inTabsGroup = segments[0] === '(tabs)';
+
+    if (__DEV__) console.log('[Routing]', { hasSession: !!session, inAuthGroup, inTabsGroup });
+
+    // Simple routing: session → tabs, no session → auth
+    // Exception: if user is in onboarding (auth group but doing setup), don't redirect to tabs
+    const inOnboarding = segments.join('/').includes('onboarding');
     if (!session && !inAuthGroup) {
       router.replace('/(auth)/sign-in');
-    } else if (session && pendingResetRef.current) {
-      pendingResetRef.current = false;
-      router.replace('/(auth)/reset-password');
-    } else if (session && !onboarded && !inAuthGroup) {
-      // Session exists but onboarding incomplete (e.g. Google OAuth created
-      // the account, app reloaded mid-onboarding) → back to auth flow.
-      router.replace('/(auth)/sign-in');
-    } else if (session && onboarded && inAuthGroup) {
-      // Onboarding complete → go to main app.
+    } else if (session && !inTabsGroup && !inOnboarding) {
+      // Covers: (1) session gained while on auth screens, (2) navigation state
+      // corrupted by OAuth deep link redirect (e.g. landing on +not-found).
       router.replace('/(tabs)' as any);
     }
-  }, [session, loading, onboarded, themeReady, segments]);
+  }, [session, loading, pendingOAuthFlow, themeReady, segments]);
 
-  // Show nothing while loading OR while a redirect is pending (prevents home screen flash)
-  if (loading || !themeReady || (!session && !inAuthGroup)) {
+  // Block rendering while auth is resolving or theme isn't ready.
+  // Show plain background (no spinner) — the home skeleton handles loading UI.
+  const showGuard = loading || !themeReady || (!session && !inAuthGroup) || (pendingOAuthFlow && !session);
+  if (showGuard) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.offWhite }}>
-        <ActivityIndicator size="large" color={colors.accent} />
-      </View>
+      <View style={{ flex: 1, backgroundColor: colors.offWhite }} />
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.offWhite }]}>
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        translucent
+        backgroundColor="transparent"
+      />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.offWhite } }}>
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
         <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
@@ -141,7 +229,7 @@ const styles = StyleSheet.create({
   },
 });
 
-export default function RootLayout() {
+function RootLayout() {
   const [fontsLoaded] = useFonts({
     Outfit_400Regular,
     Outfit_500Medium,
@@ -153,20 +241,24 @@ export default function RootLayout() {
   if (!fontsLoaded) return null;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000' }}>
-      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <KeyboardProvider>
-          <ThemeProvider>
-            <NetworkProvider>
-              <AlertProvider>
-                <AuthProvider>
-                  <RootNavigator />
-                </AuthProvider>
-              </AlertProvider>
-            </NetworkProvider>
-          </ThemeProvider>
-        </KeyboardProvider>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <RootErrorBoundary>
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: DarkColors.offWhite }}>
+        <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+          <KeyboardProvider>
+            <ThemeProvider>
+              <NetworkProvider>
+                <AlertProvider>
+                  <AuthProvider>
+                    <RootNavigator />
+                  </AuthProvider>
+                </AlertProvider>
+              </NetworkProvider>
+            </ThemeProvider>
+          </KeyboardProvider>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    </RootErrorBoundary>
   );
 }
+
+export default Sentry.wrap(RootLayout);

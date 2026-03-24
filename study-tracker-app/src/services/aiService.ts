@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react-native';
 import { supabase, SUPABASE_ANON_KEY } from '@/src/lib/supabase';
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -34,38 +35,86 @@ export async function generateFlashcards(req: GenerateRequest): Promise<Generate
 
   const url = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/generate-flashcards`;
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${session.access_token}`,
-      'apikey': SUPABASE_ANON_KEY!,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      type: req.type,
-      content: req.content,
-      pdf_base64: req.pdfBase64,
-      subject_name: req.subjectName,
-      chapter_name: req.chapterName,
-      card_count: req.cardCount ?? 12,
-    }),
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60_000);
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${session.access_token}`,
+        'apikey': SUPABASE_ANON_KEY!,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        type: req.type,
+        content: req.content,
+        pdf_base64: req.pdfBase64,
+        subject_name: req.subjectName,
+        chapter_name: req.chapterName,
+        ...(req.cardCount !== undefined ? { card_count: req.cardCount } : {}),
+      }),
+      signal: controller.signal,
+    });
+  } catch (networkErr) {
+    if (__DEV__) console.warn('[aiService] Network error:', networkErr);
+    throw new Error('Please check your internet connection and try again.');
+  } finally {
+    clearTimeout(timeout);
+  }
 
   if (__DEV__) console.log('[aiService] Edge Function responded:', response.status);
 
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    if (__DEV__) console.warn('[aiService] Non-OK response:', response.status, body);
-    // Map to user-friendly messages
     const serverMsg: string = body.error ?? '';
-    if (response.status === 422) {
-      // Claude couldn't generate cards — content issue, not a crash
-      throw new Error('Could not generate flashcards from this content. Try adding more detail or pasting your notes directly.');
+    const status = response.status;
+
+    if (status === 402) {
+      // Expected: credit/cap limits — warn, not error
+      if (__DEV__) console.warn('[aiService] Credit limit reached:', serverMsg);
+      // Distinguish pro monthly cap from free credit exhaustion
+      if (serverMsg.includes('monthly limit') || serverMsg.includes('monthly generation')) {
+        throw new Error(
+          "You've reached your monthly generation limit (40/month). Purchase credit packs for additional generations.",
+        );
+      }
+      throw new Error(
+        "You've used all your free generations this month. Purchase credits or subscribe to Recall+ for more.",
+      );
     }
-    throw new Error(serverMsg || 'AI generation failed. Please try again.');
+
+    if (status === 422) {
+      // Expected: content too short / AI couldn't generate — warn, not error
+      if (__DEV__) console.warn('[aiService] Content issue (422):', serverMsg);
+      if (serverMsg.toLowerCase().includes('short') || serverMsg.toLowerCase().includes('required')) {
+        throw new Error(
+          'Please provide more content to generate flashcards from. Try pasting at least a paragraph of study material.',
+        );
+      }
+      throw new Error(
+        "We couldn't generate flashcards from this content. Try providing more detailed study material.",
+      );
+    }
+
+    if (status === 503) {
+      // Expected: AI service busy — warn, not error
+      if (__DEV__) console.warn('[aiService] AI service unavailable (503)');
+      throw new Error('Our AI service is temporarily busy. Please try again in a moment.');
+    }
+
+    // Unexpected failure
+    if (__DEV__) console.error('[aiService] Unexpected error response:', status, body);
+    const unexpectedErr = new Error(serverMsg || 'AI generation failed. Please try again.');
+    Sentry.captureException(unexpectedErr, { extra: { status, serverMsg } });
+    throw unexpectedErr;
   }
 
   const data = await response.json();
-  if (__DEV__) console.log('[aiService] Generated', data.cards?.length ?? 0, 'cards');
+  if (!Array.isArray(data.cards)) {
+    throw new Error('Invalid response from server');
+  }
+  if (__DEV__) console.log('[aiService] Generated', data.cards.length, 'cards');
   return data.cards;
 }

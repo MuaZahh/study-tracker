@@ -2,6 +2,7 @@ import React, { useMemo, useState, useCallback } from 'react';
 import { View, Text, ScrollView, StyleSheet, NativeSyntheticEvent, NativeScrollEvent, TouchableOpacity, Modal, LayoutChangeEvent } from 'react-native';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { TrendUp, TrendDown, Minus, CheckCircle, Sparkle, Warning, CaretRight } from 'phosphor-react-native';
+import { useRouter } from 'expo-router';
 import { Typography, FontFamily, Spacing, BorderRadius, Shadows, ThemeColors } from '@/src/constants/theme';
 import { sh, ms, SCREEN_HEIGHT } from '@/src/constants/responsive';
 import { useTheme } from '@/src/components/common/ThemeContext';
@@ -70,7 +71,8 @@ export function InsightsTab({
   onScroll,
 }: InsightsTabProps) {
   const { colors } = useTheme();
-  const { hasInsights, purchaseInsights } = useSubscription();
+  const { isPro } = useSubscription();
+  const router = useRouter();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const today = useMemo(() => toDateStr(new Date()), []);
 
@@ -523,7 +525,7 @@ export function InsightsTab({
                   {chapterMastery.mastered}
                   <Text style={styles.statDim}> / {chapterMastery.total}</Text>
                 </Text>
-                <CaretRight size={ms(14)} color={colors.secondaryText} />
+                <CaretRight size={ms(14)} color={colors.secondaryText} weight="bold" />
               </View>
             </TouchableOpacity>
             <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
@@ -638,7 +640,7 @@ export function InsightsTab({
                 style={styles.seeAllTouchable}
               >
                 <Text style={styles.seeAllText}>See all {leechCards.length} cards</Text>
-                <CaretRight size={ms(14)} color={colors.secondaryText} />
+                <CaretRight size={ms(14)} color={colors.secondaryText} weight="bold" />
               </TouchableOpacity>
             </View>
           )}
@@ -666,16 +668,16 @@ export function InsightsTab({
 
   let mainContent: React.ReactNode;
   if (isEmpty) {
-    mainContent = hasInsights ? <EmptyInsightsState /> : insightsContent;
-  } else if (!hasInsights) {
+    mainContent = isPro ? <EmptyInsightsState /> : insightsContent;
+  } else if (!isPro) {
     mainContent = (
       <View style={styles.lockedWrapper}>
         {insightsContent}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(11,14,20,0.85)' }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]} />
         <View style={styles.lockedOverlay}>
           <View style={styles.lockedCard}>
             <View style={styles.lockedIconCircle}>
-              <Sparkle size={ms(28)} color="#fff" weight="fill" />
+              <Sparkle size={ms(28)} color={colors.primaryText} weight="fill" />
             </View>
             <Text style={styles.lockedTitle}>Advanced Insights</Text>
             <Text style={styles.lockedSubtitle}>
@@ -683,10 +685,10 @@ export function InsightsTab({
             </Text>
             <TouchableOpacity
               style={styles.unlockButton}
-              onPress={purchaseInsights}
+              onPress={() => router.push('/(tabs)/settings/credits')}
               activeOpacity={0.8}
             >
-              <Text style={styles.unlockButtonText}>Unlock for $1.99</Text>
+              <Text style={styles.unlockButtonText}>Get Recall+</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -937,7 +939,7 @@ const createStyles = (colors: ThemeColors) =>
     // ── Centered dialog ─────────────────────────────────────────────────────
     overlay: {
       flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.6)',
+      backgroundColor: colors.overlayDim,
       justifyContent: 'center',
       alignItems: 'center',
       padding: Spacing.lg,

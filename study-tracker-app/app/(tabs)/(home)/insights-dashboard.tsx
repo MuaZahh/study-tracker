@@ -210,7 +210,7 @@ export default function InsightsDashboardScreen() {
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             style={styles.backButton}
           >
-            <CaretLeft size={ms(24)} color={colors.primaryText} />
+            <CaretLeft size={ms(24)} color={colors.primaryText} weight="bold" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Study Insights</Text>
           <View style={styles.backButton} />
@@ -302,7 +302,7 @@ export default function InsightsDashboardScreen() {
                   <View style={styles.weakestFooter}>
                     <WarningCircle size={ms(14)} color={colors.red} />
                     <Text style={styles.weakestFooterText}>Needs the most attention</Text>
-                    <CaretRight size={ms(16)} color={colors.grayDark} />
+                    <CaretRight size={ms(16)} color={colors.grayDark} weight="bold" />
                   </View>
                 </View>
               </TouchableOpacity>

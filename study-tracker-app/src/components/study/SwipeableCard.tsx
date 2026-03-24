@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import Animated, {
   useSharedValue,
@@ -231,6 +231,8 @@ function SingleCard({
   // Content
   const frontContent = cardOrientation === 'front' ? card.front : (card.back || '');
   const backContent = cardOrientation === 'front' ? (card.back || '') : card.front;
+  const frontImageUrl = cardOrientation === 'front' ? card.front_image_url : card.back_image_url;
+  const backImageUrl = cardOrientation === 'front' ? card.back_image_url : card.front_image_url;
   const isSummary = !!customContent;
 
   // No labels on summary card — bottom hints handle it
@@ -264,6 +266,9 @@ function SingleCard({
             {/* Front — always visible underneath */}
             <View style={styles.face}>
               <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+                {frontImageUrl && (
+                  <Image source={{ uri: frontImageUrl }} style={styles.cardImage} resizeMode="contain" />
+                )}
                 <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
               </ScrollView>
             </View>
@@ -272,6 +277,9 @@ function SingleCard({
             {/* Has its own solid background so it fully covers the front when visible */}
             <Animated.View style={[styles.face, styles.backOverlay, backOverlayStyle]}>
               <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+                {backImageUrl && (
+                  <Image source={{ uri: backImageUrl }} style={styles.cardImage} resizeMode="contain" />
+                )}
                 {!backContent.trim()
                   ? <Text style={styles.noAnswer}>No answer added</Text>
                   : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]}>{backContent}</Text>}
@@ -428,7 +436,7 @@ export function SwipeableCard({
             cardOrientation={cardOrientation}
             colors={colors}
             styles={styles}
-            customContent={<SummaryCardContent stats={summaryStats} colors={colors} styles={styles} onReviewWeak={onReviewWeak} />}
+            customContent={finished ? <SummaryCardContent stats={summaryStats} colors={colors} styles={styles} onReviewWeak={onReviewWeak} /> : undefined}
           />
         )}
 
@@ -459,10 +467,8 @@ export function SwipeableCard({
             <Text style={[styles.dirText, { color: colors.green }]}>Save →</Text>
           </View>
         ) : (
-          <View style={styles.hintSpread}>
-            <Text style={[styles.dirText, { color: colors.orange }]}>← Still learning</Text>
+          <View style={styles.hintCenter}>
             <Text style={styles.hintText}>Tap to flip</Text>
-            <Text style={[styles.dirText, { color: colors.green }]}>Know →</Text>
           </View>
         )}
       </View>
@@ -477,7 +483,7 @@ export function SwipeableCard({
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     outer: { flex: 1, paddingHorizontal: Spacing.md },
-    cardArea: { flex: 1 },
+    cardArea: { flex: 1, marginTop: ms(16) },
 
     // Each card is absolutely positioned in cardArea
     cardAbsolute: {
@@ -522,6 +528,12 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       alignItems: 'center',
       padding: Spacing.md,
+    },
+    cardImage: {
+      width: '100%',
+      height: 180,
+      borderRadius: BorderRadius.lg,
+      marginBottom: Spacing.smd,
     },
     cardText: {
       ...Typography.bodyLead,
@@ -606,6 +618,10 @@ const createStyles = (colors: ThemeColors) =>
     hintText: {
       ...Typography.captionSmall,
       color: colors.secondaryText,
+    },
+    hintCenter: {
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     hintSpread: {
       flexDirection: 'row',

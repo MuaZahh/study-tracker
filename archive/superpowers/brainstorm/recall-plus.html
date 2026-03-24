@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=393, initial-scale=1.0">
+<title>Recall+ Screen Mockup</title>
+<style>
+  /* ── Reset ─────────────────────────────── */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  /* ── Design Tokens (DarkColors) ────────── */
+  :root {
+    --offWhite: #0B0E14;
+    --card: #151A23;
+    --card2: #1D2430;
+    --primaryText: #FFFFFF;
+    --secondaryText: #94A3B8;
+    --border: #2A3441;
+    --track: #1D2430;
+    --green: #10B981;
+    --red: #EF4444;
+    --orange: #F59E0B;
+    --purple: #8B5CF6;
+    --purpleDim: rgba(139, 92, 246, 0.10);
+    --purpleGlow: rgba(139, 92, 246, 0.25);
+    --gray: #94A3B8;
+    --greenDim: rgba(16, 185, 129, 0.15);
+
+    /* Spacing */
+    --xs: 4px; --sm: 8px; --smd: 12px; --md: 16px;
+    --mld: 20px; --lg: 24px; --xl: 32px; --xxl: 48px;
+
+    /* Border Radius */
+    --br-sm: 8px; --br-md: 12px; --br-lg: 16px;
+    --br-xl: 20px; --br-xxl: 24px; --br-full: 9999px;
+
+    /* Font */
+    --font: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap');
+
+  body {
+    font-family: var(--font);
+    background: #000;
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    padding: 40px 20px;
+    min-height: 100vh;
+  }
+
+  /* ── Phone Frame ───────────────────────── */
+  .phone {
+    width: 393px;
+    min-height: 852px;
+    background: var(--offWhite);
+    border-radius: 44px;
+    overflow: hidden;
+    border: 3px solid #2A3441;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .phone-label {
+    text-align: center;
+    color: var(--secondaryText);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    font-family: var(--font);
+  }
+
+  .phone-column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ── Status Bar ────────────────────────── */
+  .status-bar {
+    height: 54px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 8px;
+  }
+
+  /* ── Header ────────────────────────────── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--sm) var(--md);
+    height: 52px;
+  }
+  .header-back {
+    width: 44px; height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .header-back svg { fill: var(--primaryText); }
+  .header-title {
+    font-size: 18px; font-weight: 700;
+    color: var(--primaryText);
+    text-align: center; flex: 1;
+  }
+  .header-spacer { width: 44px; }
+
+  /* ── Content ───────────────────────────── */
+  .content {
+    padding: 0 var(--md);
+    overflow-y: auto;
+  }
+
+  /* ── Section Label ─────────────────────── */
+  .section-label {
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 1.2px; text-transform: uppercase;
+    color: var(--secondaryText);
+    margin-top: var(--lg); margin-bottom: var(--xs);
+  }
+
+  /* ── Recall+ Banner ────────────────────── */
+  .pro-banner {
+    background: var(--purpleDim);
+    border: 1px solid var(--purpleGlow);
+    border-radius: var(--br-lg);
+    padding: var(--lg) var(--md);
+    margin-top: var(--md);
+    position: relative;
+    overflow: hidden;
+  }
+  .pro-banner::before {
+    content: '';
+    position: absolute;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: radial-gradient(ellipse at 30% 20%, rgba(139,92,246,0.12) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .pro-banner-header {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: var(--md);
+    position: relative;
+  }
+  .pro-banner-title {
+    font-size: 24px; font-weight: 800;
+    color: var(--primaryText);
+  }
+  .sparkle-icon {
+    width: 28px; height: 28px;
+    color: var(--purple);
+  }
+
+  .benefits-list {
+    list-style: none;
+    display: flex; flex-direction: column;
+    gap: var(--sm);
+    margin-bottom: var(--md);
+    position: relative;
+  }
+  .benefit-item {
+    display: flex; align-items: center; gap: var(--sm);
+    font-size: 14px; color: var(--primaryText);
+    font-weight: 400;
+  }
+  .benefit-check {
+    width: 18px; height: 18px;
+    color: var(--green);
+    flex-shrink: 0;
+  }
+
+  .pro-price {
+    font-size: 13px; font-weight: 600;
+    color: var(--secondaryText);
+    text-align: center;
+    margin-bottom: var(--smd);
+    position: relative;
+  }
+
+  .subscribe-btn {
+    width: 100%;
+    height: 48px;
+    background: var(--purple);
+    border: none;
+    border-radius: var(--br-full);
+    color: var(--primaryText);
+    font-size: 16px; font-weight: 600;
+    font-family: var(--font);
+    cursor: pointer;
+    position: relative;
+    transition: opacity 0.15s;
+  }
+  .subscribe-btn:hover { opacity: 0.85; }
+
+  .active-badge {
+    display: inline-flex;
+    align-items: center; gap: 6px;
+    background: var(--greenDim);
+    border: 1px solid var(--green);
+    border-radius: var(--br-full);
+    padding: 6px 16px;
+    font-size: 14px; font-weight: 600;
+    color: var(--green);
+    margin: 0 auto;
+    position: relative;
+  }
+  .active-badge-container {
+    text-align: center;
+    margin-bottom: 4px;
+  }
+  .active-date {
+    font-size: 12px;
+    color: var(--secondaryText);
+    text-align: center;
+    margin-top: var(--xs);
+    position: relative;
+  }
+
+  /* ── Credit Balance ────────────────────── */
+  .credit-balance {
+    background: var(--card);
+    border-radius: var(--br-md);
+    padding: var(--lg) var(--md);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .credit-number {
+    font-size: 48px; font-weight: 800;
+    color: var(--primaryText);
+    line-height: 1;
+  }
+  .credit-label {
+    font-size: 14px; font-weight: 400;
+    color: var(--secondaryText);
+    margin-top: var(--xs);
+  }
+
+  /* Progress bar */
+  .progress-container {
+    width: 100%;
+    margin-top: var(--md);
+  }
+  .progress-bar-bg {
+    width: 100%;
+    height: 8px;
+    background: var(--track);
+    border-radius: var(--br-full);
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: var(--purple);
+    border-radius: var(--br-full);
+    transition: width 0.3s ease-out;
+  }
+  .progress-label {
+    font-size: 12px; font-weight: 500;
+    color: var(--gray);
+    text-align: center;
+    margin-top: var(--sm);
+  }
+  .purchased-label {
+    font-size: 12px; font-weight: 500;
+    color: var(--purple);
+    text-align: center;
+    margin-top: var(--xs);
+  }
+
+  /* Unlimited badge (pro state) */
+  .unlimited-badge {
+    display: flex;
+    align-items: center; gap: 8px;
+    margin-top: var(--sm);
+  }
+  .unlimited-text {
+    font-size: 18px; font-weight: 700;
+    color: var(--purple);
+  }
+
+  /* ── Pack Cards ────────────────────────── */
+  .pack-row {
+    display: flex; gap: var(--smd);
+  }
+  .pack-card {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--purpleGlow);
+    border-radius: var(--br-md);
+    padding: var(--lg) var(--md);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .popular-badge {
+    position: absolute;
+    top: var(--sm); right: var(--sm);
+    background: var(--orange);
+    border-radius: var(--br-full);
+    padding: 2px 8px;
+    font-size: 10px; font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--offWhite);
+  }
+  .pack-title {
+    font-size: 16px; font-weight: 600;
+    color: var(--primaryText);
+  }
+  .pack-price {
+    font-size: 24px; font-weight: 800;
+    color: var(--purple);
+    margin-top: var(--xs);
+  }
+  .pack-subtitle {
+    font-size: 12px; font-weight: 500;
+    color: var(--secondaryText);
+    margin-top: var(--xs);
+  }
+  .pack-subtitle-gold {
+    font-size: 12px; font-weight: 500;
+    color: var(--orange);
+    margin-top: var(--xs);
+  }
+  .buy-btn {
+    width: 100%;
+    height: 44px;
+    background: var(--purple);
+    border: none;
+    border-radius: var(--br-md);
+    color: var(--primaryText);
+    font-size: 16px; font-weight: 600;
+    font-family: var(--font);
+    cursor: pointer;
+    margin-top: var(--smd);
+    transition: opacity 0.15s;
+  }
+  .buy-btn:hover { opacity: 0.85; }
+
+  /* ── Footer ────────────────────────────── */
+  .footer {
+    margin-top: var(--xl);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sm);
+    padding-bottom: var(--xl);
+  }
+  .restore-btn {
+    display: flex; align-items: center; gap: var(--sm);
+    background: none; border: none;
+    color: var(--gray);
+    font-size: 14px; font-weight: 400;
+    font-family: var(--font);
+    cursor: pointer;
+  }
+  .restore-btn:hover { opacity: 0.7; }
+  .legal-links {
+    display: flex; gap: var(--md);
+  }
+  .legal-link {
+    font-size: 11px; font-weight: 600;
+    color: var(--gray);
+    opacity: 0.6;
+    text-decoration: none;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Utility ───────────────────────────── */
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- ╔════════════════════════════════════════╗ -->
+<!-- ║  STATE 1: FREE USER (3/5 credits)     ║ -->
+<!-- ╚════════════════════════════════════════╝ -->
+<div class="phone-column">
+  <div class="phone-label">Free User (3 of 5 credits)</div>
+  <div class="phone">
+    <div class="status-bar"></div>
+
+    <!-- Header -->
+    <div class="header">
+      <div class="header-back">
+        <svg width="24" height="24" viewBox="0 0 256 256"><path d="M168.49,199.51a12,12,0,0,1-17,17l-80-80a12,12,0,0,1,0-17l80-80a12,12,0,0,1,17,17L97,128Z"/></svg>
+      </div>
+      <div class="header-title">Recall+</div>
+      <div class="header-spacer"></div>
+    </div>
+
+    <div class="content">
+      <!-- Recall+ Banner -->
+      <div class="pro-banner">
+        <div class="pro-banner-header">
+          <svg class="sparkle-icon" viewBox="0 0 256 256" fill="currentColor"><path d="M208,144a15.78,15.78,0,0,1-10.42,14.85L163,173.39l-14.54,34.58A16,16,0,0,1,119.55,208l-14.54-34.58L70.42,158.85a16,16,0,0,1,0-29.7L105,114.61l14.54-34.58a16,16,0,0,1,29.7,0L163,114.61l34.58,14.54A15.78,15.78,0,0,1,208,144ZM58,48a14,14,0,0,0-13.16,9.16L40.46,68.54,29.16,73A14,14,0,0,0,29.16,99l11.3,4.46L44.84,114.8a14,14,0,0,0,26.32,0l4.38-11.3L86.84,99a14,14,0,0,0,0-26.32L75.54,68.54,71.16,57.16A14,14,0,0,0,58,48Zm152,80a10,10,0,0,0-9.4,6.53l-4,10.07-10.07,4a10,10,0,0,0,0,18.8l10.07,4,4,10.07a10,10,0,0,0,18.8,0l4-10.07,10.07-4a10,10,0,0,0,0-18.8l-10.07-4-4-10.07A10,10,0,0,0,210,128Z"/></svg>
+          <div class="pro-banner-title">Recall+</div>
+        </div>
+        <ul class="benefits-list">
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Unlimited AI flashcard generation
+          </li>
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Unlimited AI insights
+          </li>
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Cross-subject analysis
+          </li>
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Premium themes
+          </li>
+        </ul>
+        <div class="pro-price">$3.99/mo or $29.99/yr</div>
+        <button class="subscribe-btn">Subscribe to Recall+</button>
+      </div>
+
+      <!-- Credit Balance -->
+      <div class="section-label">YOUR CREDITS</div>
+      <div class="credit-balance">
+        <div class="credit-number">3</div>
+        <div class="credit-label">AI Credits</div>
+        <div class="progress-container">
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" style="width: 60%;"></div>
+          </div>
+          <div class="progress-label">3 / 5 free credits this month</div>
+        </div>
+      </div>
+
+      <!-- Buy Credits -->
+      <div class="section-label">BUY MORE CREDITS</div>
+      <div class="pack-row">
+        <div class="pack-card">
+          <div class="pack-title">50 Credits</div>
+          <div class="pack-price">$2.99</div>
+          <div class="pack-subtitle">Best for light use</div>
+          <button class="buy-btn">Buy</button>
+        </div>
+        <div class="pack-card">
+          <div class="popular-badge">POPULAR</div>
+          <div class="pack-title">100 Credits</div>
+          <div class="pack-price">$4.99</div>
+          <div class="pack-subtitle-gold">Best value</div>
+          <button class="buy-btn">Buy</button>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="footer">
+        <button class="restore-btn">
+          <svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" style="color: var(--gray)"><path d="M224,128A96,96,0,0,1,62.11,197.82a8,8,0,1,1,11.78-10.83A80,80,0,1,0,71.43,71.43L52.69,90.17H88a8,8,0,0,1,0,16H32a8,8,0,0,1-8-8V42a8,8,0,0,1,16,0V77.31L59.72,58.59A96,96,0,0,1,224,128Z"/></svg>
+          Restore Purchases
+        </button>
+        <div class="legal-links">
+          <a href="#" class="legal-link">Terms of Service</a>
+          <a href="#" class="legal-link">Privacy Policy</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ╔════════════════════════════════════════╗ -->
+<!-- ║  STATE 2: FREE USER (0 credits)       ║ -->
+<!-- ╚════════════════════════════════════════╝ -->
+<div class="phone-column">
+  <div class="phone-label">Free User (0 credits)</div>
+  <div class="phone">
+    <div class="status-bar"></div>
+
+    <div class="header">
+      <div class="header-back">
+        <svg width="24" height="24" viewBox="0 0 256 256"><path d="M168.49,199.51a12,12,0,0,1-17,17l-80-80a12,12,0,0,1,0-17l80-80a12,12,0,0,1,17,17L97,128Z" fill="white"/></svg>
+      </div>
+      <div class="header-title">Recall+</div>
+      <div class="header-spacer"></div>
+    </div>
+
+    <div class="content">
+      <!-- Recall+ Banner -->
+      <div class="pro-banner">
+        <div class="pro-banner-header">
+          <svg class="sparkle-icon" viewBox="0 0 256 256" fill="currentColor"><path d="M208,144a15.78,15.78,0,0,1-10.42,14.85L163,173.39l-14.54,34.58A16,16,0,0,1,119.55,208l-14.54-34.58L70.42,158.85a16,16,0,0,1,0-29.7L105,114.61l14.54-34.58a16,16,0,0,1,29.7,0L163,114.61l34.58,14.54A15.78,15.78,0,0,1,208,144ZM58,48a14,14,0,0,0-13.16,9.16L40.46,68.54,29.16,73A14,14,0,0,0,29.16,99l11.3,4.46L44.84,114.8a14,14,0,0,0,26.32,0l4.38-11.3L86.84,99a14,14,0,0,0,0-26.32L75.54,68.54,71.16,57.16A14,14,0,0,0,58,48Zm152,80a10,10,0,0,0-9.4,6.53l-4,10.07-10.07,4a10,10,0,0,0,0,18.8l10.07,4,4,10.07a10,10,0,0,0,18.8,0l4-10.07,10.07-4a10,10,0,0,0,0-18.8l-10.07-4-4-10.07A10,10,0,0,0,210,128Z"/></svg>
+          <div class="pro-banner-title">Recall+</div>
+        </div>
+        <ul class="benefits-list">
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Unlimited AI flashcard generation
+          </li>
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Unlimited AI insights
+          </li>
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Cross-subject analysis
+          </li>
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Premium themes
+          </li>
+        </ul>
+        <div class="pro-price">$3.99/mo or $29.99/yr</div>
+        <button class="subscribe-btn">Subscribe to Recall+</button>
+      </div>
+
+      <!-- Credit Balance: Empty -->
+      <div class="section-label">YOUR CREDITS</div>
+      <div class="credit-balance">
+        <div class="credit-number" style="color: var(--red);">0</div>
+        <div class="credit-label">AI Credits</div>
+        <div class="progress-container">
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" style="width: 0%;"></div>
+          </div>
+          <div class="progress-label" style="color: var(--red);">0 / 5 free credits this month</div>
+        </div>
+      </div>
+
+      <!-- Buy Credits -->
+      <div class="section-label">BUY MORE CREDITS</div>
+      <div class="pack-row">
+        <div class="pack-card">
+          <div class="pack-title">50 Credits</div>
+          <div class="pack-price">$2.99</div>
+          <div class="pack-subtitle">Best for light use</div>
+          <button class="buy-btn">Buy</button>
+        </div>
+        <div class="pack-card">
+          <div class="popular-badge">POPULAR</div>
+          <div class="pack-title">100 Credits</div>
+          <div class="pack-price">$4.99</div>
+          <div class="pack-subtitle-gold">Best value</div>
+          <button class="buy-btn">Buy</button>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="footer">
+        <button class="restore-btn">
+          <svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" style="color: var(--gray)"><path d="M224,128A96,96,0,0,1,62.11,197.82a8,8,0,1,1,11.78-10.83A80,80,0,1,0,71.43,71.43L52.69,90.17H88a8,8,0,0,1,0,16H32a8,8,0,0,1-8-8V42a8,8,0,0,1,16,0V77.31L59.72,58.59A96,96,0,0,1,224,128Z"/></svg>
+          Restore Purchases
+        </button>
+        <div class="legal-links">
+          <a href="#" class="legal-link">Terms of Service</a>
+          <a href="#" class="legal-link">Privacy Policy</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ╔════════════════════════════════════════╗ -->
+<!-- ║  STATE 3: RECALL+ SUBSCRIBER          ║ -->
+<!-- ╚════════════════════════════════════════╝ -->
+<div class="phone-column">
+  <div class="phone-label">Recall+ Subscriber</div>
+  <div class="phone">
+    <div class="status-bar"></div>
+
+    <div class="header">
+      <div class="header-back">
+        <svg width="24" height="24" viewBox="0 0 256 256"><path d="M168.49,199.51a12,12,0,0,1-17,17l-80-80a12,12,0,0,1,0-17l80-80a12,12,0,0,1,17,17L97,128Z" fill="white"/></svg>
+      </div>
+      <div class="header-title">Recall+</div>
+      <div class="header-spacer"></div>
+    </div>
+
+    <div class="content">
+      <!-- Recall+ Banner: Active -->
+      <div class="pro-banner" style="border-color: var(--green);">
+        <div class="pro-banner-header">
+          <svg class="sparkle-icon" viewBox="0 0 256 256" fill="currentColor"><path d="M208,144a15.78,15.78,0,0,1-10.42,14.85L163,173.39l-14.54,34.58A16,16,0,0,1,119.55,208l-14.54-34.58L70.42,158.85a16,16,0,0,1,0-29.7L105,114.61l14.54-34.58a16,16,0,0,1,29.7,0L163,114.61l34.58,14.54A15.78,15.78,0,0,1,208,144ZM58,48a14,14,0,0,0-13.16,9.16L40.46,68.54,29.16,73A14,14,0,0,0,29.16,99l11.3,4.46L44.84,114.8a14,14,0,0,0,26.32,0l4.38-11.3L86.84,99a14,14,0,0,0,0-26.32L75.54,68.54,71.16,57.16A14,14,0,0,0,58,48Zm152,80a10,10,0,0,0-9.4,6.53l-4,10.07-10.07,4a10,10,0,0,0,0,18.8l10.07,4,4,10.07a10,10,0,0,0,18.8,0l4-10.07,10.07-4a10,10,0,0,0,0-18.8l-10.07-4-4-10.07A10,10,0,0,0,210,128Z"/></svg>
+          <div class="pro-banner-title">Recall+</div>
+        </div>
+        <ul class="benefits-list">
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Unlimited AI flashcard generation
+          </li>
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Unlimited AI insights
+          </li>
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Cross-subject analysis
+          </li>
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Premium themes
+          </li>
+        </ul>
+        <div class="active-badge-container">
+          <div class="active-badge">
+            <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" style="color: var(--green);"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Active
+          </div>
+          <div class="active-date">Renews Apr 20, 2026</div>
+        </div>
+      </div>
+
+      <!-- Credit Balance: Unlimited -->
+      <div class="section-label">YOUR CREDITS</div>
+      <div class="credit-balance">
+        <div class="unlimited-badge">
+          <svg width="28" height="28" viewBox="0 0 256 256" fill="currentColor" style="color: var(--purple);"><path d="M208,144a15.78,15.78,0,0,1-10.42,14.85L163,173.39l-14.54,34.58A16,16,0,0,1,119.55,208l-14.54-34.58L70.42,158.85a16,16,0,0,1,0-29.7L105,114.61l14.54-34.58a16,16,0,0,1,29.7,0L163,114.61l34.58,14.54A15.78,15.78,0,0,1,208,144ZM58,48a14,14,0,0,0-13.16,9.16L40.46,68.54,29.16,73A14,14,0,0,0,29.16,99l11.3,4.46L44.84,114.8a14,14,0,0,0,26.32,0l4.38-11.3L86.84,99a14,14,0,0,0,0-26.32L75.54,68.54,71.16,57.16A14,14,0,0,0,58,48Zm152,80a10,10,0,0,0-9.4,6.53l-4,10.07-10.07,4a10,10,0,0,0,0,18.8l10.07,4,4,10.07a10,10,0,0,0,18.8,0l4-10.07,10.07-4a10,10,0,0,0,0-18.8l-10.07-4-4-10.07A10,10,0,0,0,210,128Z"/></svg>
+          <div class="unlimited-text">Unlimited</div>
+        </div>
+        <div class="credit-label" style="margin-top: 8px;">AI generations included with Recall+</div>
+      </div>
+
+      <!-- Manage Subscription -->
+      <div style="margin-top: var(--lg);">
+        <button class="subscribe-btn" style="background: var(--card); border: 1px solid var(--border);">Manage Subscription</button>
+      </div>
+
+      <!-- Footer -->
+      <div class="footer">
+        <button class="restore-btn">
+          <svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" style="color: var(--gray)"><path d="M224,128A96,96,0,0,1,62.11,197.82a8,8,0,1,1,11.78-10.83A80,80,0,1,0,71.43,71.43L52.69,90.17H88a8,8,0,0,1,0,16H32a8,8,0,0,1-8-8V42a8,8,0,0,1,16,0V77.31L59.72,58.59A96,96,0,0,1,224,128Z"/></svg>
+          Restore Purchases
+        </button>
+        <div class="legal-links">
+          <a href="#" class="legal-link">Terms of Service</a>
+          <a href="#" class="legal-link">Privacy Policy</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ╔════════════════════════════════════════╗ -->
+<!-- ║  STATE 4: FREE + PURCHASED CREDITS    ║ -->
+<!-- ╚════════════════════════════════════════╝ -->
+<div class="phone-column">
+  <div class="phone-label">Free + 47 Purchased Credits</div>
+  <div class="phone">
+    <div class="status-bar"></div>
+
+    <div class="header">
+      <div class="header-back">
+        <svg width="24" height="24" viewBox="0 0 256 256"><path d="M168.49,199.51a12,12,0,0,1-17,17l-80-80a12,12,0,0,1,0-17l80-80a12,12,0,0,1,17,17L97,128Z" fill="white"/></svg>
+      </div>
+      <div class="header-title">Recall+</div>
+      <div class="header-spacer"></div>
+    </div>
+
+    <div class="content">
+      <!-- Recall+ Banner -->
+      <div class="pro-banner">
+        <div class="pro-banner-header">
+          <svg class="sparkle-icon" viewBox="0 0 256 256" fill="currentColor"><path d="M208,144a15.78,15.78,0,0,1-10.42,14.85L163,173.39l-14.54,34.58A16,16,0,0,1,119.55,208l-14.54-34.58L70.42,158.85a16,16,0,0,1,0-29.7L105,114.61l14.54-34.58a16,16,0,0,1,29.7,0L163,114.61l34.58,14.54A15.78,15.78,0,0,1,208,144ZM58,48a14,14,0,0,0-13.16,9.16L40.46,68.54,29.16,73A14,14,0,0,0,29.16,99l11.3,4.46L44.84,114.8a14,14,0,0,0,26.32,0l4.38-11.3L86.84,99a14,14,0,0,0,0-26.32L75.54,68.54,71.16,57.16A14,14,0,0,0,58,48Zm152,80a10,10,0,0,0-9.4,6.53l-4,10.07-10.07,4a10,10,0,0,0,0,18.8l10.07,4,4,10.07a10,10,0,0,0,18.8,0l4-10.07,10.07-4a10,10,0,0,0,0-18.8l-10.07-4-4-10.07A10,10,0,0,0,210,128Z"/></svg>
+          <div class="pro-banner-title">Recall+</div>
+        </div>
+        <ul class="benefits-list">
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Unlimited AI flashcard generation
+          </li>
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Unlimited AI insights
+          </li>
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Cross-subject analysis
+          </li>
+          <li class="benefit-item">
+            <svg class="benefit-check" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+            Premium themes
+          </li>
+        </ul>
+        <div class="pro-price">$3.99/mo or $29.99/yr</div>
+        <button class="subscribe-btn">Subscribe to Recall+</button>
+      </div>
+
+      <!-- Credit Balance: Monthly + Purchased -->
+      <div class="section-label">YOUR CREDITS</div>
+      <div class="credit-balance">
+        <div class="credit-number">49</div>
+        <div class="credit-label">AI Credits</div>
+        <div class="progress-container">
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" style="width: 40%;"></div>
+          </div>
+          <div class="progress-label">2 / 5 free credits this month</div>
+          <div class="purchased-label">Plus 47 purchased credits</div>
+        </div>
+      </div>
+
+      <!-- Buy Credits -->
+      <div class="section-label">BUY MORE CREDITS</div>
+      <div class="pack-row">
+        <div class="pack-card">
+          <div class="pack-title">50 Credits</div>
+          <div class="pack-price">$2.99</div>
+          <div class="pack-subtitle">Best for light use</div>
+          <button class="buy-btn">Buy</button>
+        </div>
+        <div class="pack-card">
+          <div class="popular-badge">POPULAR</div>
+          <div class="pack-title">100 Credits</div>
+          <div class="pack-price">$4.99</div>
+          <div class="pack-subtitle-gold">Best value</div>
+          <button class="buy-btn">Buy</button>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="footer">
+        <button class="restore-btn">
+          <svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" style="color: var(--gray)"><path d="M224,128A96,96,0,0,1,62.11,197.82a8,8,0,1,1,11.78-10.83A80,80,0,1,0,71.43,71.43L52.69,90.17H88a8,8,0,0,1,0,16H32a8,8,0,0,1-8-8V42a8,8,0,0,1,16,0V77.31L59.72,58.59A96,96,0,0,1,224,128Z"/></svg>
+          Restore Purchases
+        </button>
+        <div class="legal-links">
+          <a href="#" class="legal-link">Terms of Service</a>
+          <a href="#" class="legal-link">Privacy Policy</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

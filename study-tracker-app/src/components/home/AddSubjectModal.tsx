@@ -1,14 +1,13 @@
-import React, { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, memo } from 'react';
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
   FlatList,
   StyleSheet,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/src/components/common/ThemeContext';
@@ -17,6 +16,7 @@ import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/sr
 import { sw, sh, ms } from '@/src/constants/responsive';
 import { SUBJECT_COLORS, FROSTED_GLASS, PICKER_COLORS, DEFAULT_COLOR_INDEX } from '@/src/constants/subjectColors';
 import { ICON_MAP, ICON_NAMES, detectIconName, resolveIcon } from '@/src/constants/icons';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 // Hue gradient: full rainbow spectrum
 const HUE_GRADIENT_COLORS = [
@@ -137,7 +137,12 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
     }
   }, [name]);
 
-  const handleHueTouch = (locationX: number) => {
+  const lastHueUpdateRef = useRef(0);
+  const handleHueTouch = useCallback((locationX: number) => {
+    const now = Date.now();
+    if (now - lastHueUpdateRef.current < 60) return;
+    lastHueUpdateRef.current = now;
+
     const pct = Math.max(0, Math.min(100, (locationX / hueBarWidth) * 100));
     setHuePosition(pct);
     const hue = (pct / 100) * 360;
@@ -145,11 +150,11 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
     const hex = rgbToHex(r, g, b);
     setCustomHex(hex);
     setSelectedColorIndex(-1);
-  };
+  }, [hueBarWidth]);
 
   const SelectedIconComponent = useMemo(() => resolveIcon(selectedIconName), [selectedIconName]);
 
-  const handleSubmit = () => {
+  const handleSubmit = useDebouncePress(() => {
     const trimmed = name.trim();
     if (!trimmed || !selectedIconName || submitting) return;
     setSubmitting(true);
@@ -161,7 +166,7 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
       isCustom ? undefined : selectedColorIndex,
       isCustom ? normalizeHex(customHex) : undefined,
     );
-  };
+  });
 
   const handleClose = () => {
     setName('');
@@ -194,12 +199,12 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
 
   return (
     <BottomSheet visible={visible} onClose={handleClose}>
-      <KeyboardAvoidingView behavior="padding">
-        <ScrollView
+      <KeyboardAwareScrollView
           bounces={false}
           overScrollMode="never"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          bottomOffset={20}
         >
           {/* Title */}
           <Text style={styles.title}>Add Subject</Text>
@@ -207,7 +212,7 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
           {/* Preview Row */}
           <View style={styles.previewRow}>
             <View style={[styles.previewCircleSmall, { backgroundColor: selectedColor.accent + '1A' }]}>
-              {selectedIconName !== '' && <SelectedIconComponent size={20} color={selectedColor.accent} />}
+              {selectedIconName !== '' && <SelectedIconComponent size={20} color={selectedColor.accent} weight="fill" />}
             </View>
             <Text style={[styles.previewName, !name.trim() && { color: colors.secondaryText }]} numberOfLines={1}>
               {name.trim() || 'Subject Name'}
@@ -317,7 +322,7 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
             <View style={[styles.hexPreview, { backgroundColor: isValidHex(customHex) ? normalizeHex(customHex) : colors.card2 }]} />
             <TextInput
               style={styles.hexInput}
-              placeholder="#60A5FA"
+              placeholder="e.g. #60A5FA"
               placeholderTextColor={colors.secondaryText}
               value={customHex}
               onChangeText={(text) => {
@@ -339,9 +344,8 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
           >
             <Text style={styles.submitButtonText}>Add Subject</Text>
           </TouchableOpacity>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </BottomSheet>
+        </KeyboardAwareScrollView>
+      </BottomSheet>
   );
 }
 
@@ -452,10 +456,10 @@ const createStyles = (colors: ThemeColors) =>
       height: ms(28, 0.3),
       borderRadius: ms(14, 0.2),
       borderWidth: 3,
-      borderColor: '#FFFFFF',
+      borderColor: colors.accent,
       marginLeft: ms(-14, 0.3),
       top: 2,
-      shadowColor: '#000',
+      shadowColor: colors.shadow,
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.3,
       shadowRadius: 4,

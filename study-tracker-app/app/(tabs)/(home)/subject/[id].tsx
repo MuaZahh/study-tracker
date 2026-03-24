@@ -3,7 +3,8 @@ import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, NativeSynt
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {CaretLeft, BookOpen, FileText, Lightbulb, Plus, Books} from 'phosphor-react-native';
+import {CaretLeft, ListChecks, ClipboardText, Lightbulb, Plus, GraduationCap} from 'phosphor-react-native';
+import { resolveSubjectAccent } from '@/src/constants/subjectColors';
 import { ChapterList } from '@/src/components/subject/ChapterList';
 import { AddChapterModal } from '@/src/components/subject/AddChapterModal';
 import { PastPapersTab } from '@/src/components/subject/PastPapersTab';
@@ -28,7 +29,7 @@ import { cacheGet, cacheSet, cacheHas, cacheUpdate, cacheInvalidate } from '@/sr
 import * as db from '@/src/services/supabaseService';
 import { perf } from '@/src/lib/perf';
 import { todayLocal } from '@/src/lib/dates';
-import { useThrottledPress } from '@/src/lib/useThrottledPress';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { SubjectDetailSkeleton } from '@/src/components/common/Skeleton';
 
 function toUserMessage(error: unknown): string {
@@ -37,16 +38,16 @@ function toUserMessage(error: unknown): string {
   if (msg.includes('Email not confirmed')) return 'Please verify your email before signing in.';
   if (msg.includes('User already registered')) return 'An account with this email already exists.';
   if (msg.includes('Password should be')) return 'Password does not meet requirements.';
-  if (msg.includes('row-level security')) return 'Something went wrong. Please try again.';
-  return 'Something went wrong. Please try again.';
+  if (msg.includes('row-level security')) return 'Unable to save changes. Please try again.';
+  return 'Unable to save changes. Please try again.';
 }
 
 type Tab = 'chapters' | 'study' | 'pastPapers';
 
 const TABS: { key: Tab; label: string; icon: any }[] = [
-  { key: 'chapters', label: 'Chapters', icon: BookOpen },
-  { key: 'study', label: 'Study', icon: Books },
-  { key: 'pastPapers', label: 'Papers', icon: FileText },
+  { key: 'chapters', label: 'Chapters', icon: ListChecks },
+  { key: 'study', label: 'Study', icon: GraduationCap },
+  { key: 'pastPapers', label: 'Papers', icon: ClipboardText },
 ];
 
 interface HomeData {
@@ -103,6 +104,7 @@ export default function SubjectDetailScreen() {
 
   const { subjects } = useSubjects();
   const subject = subjects.find((s) => s.id === id);
+  const subjectAccent = subject ? resolveSubjectAccent(subject).accent : undefined;
   const { setFABAction, setTabBarHidden } = useFAB();
 
   // ── Initialize from cache ─────────────────────────────────────────────
@@ -167,7 +169,6 @@ export default function SubjectDetailScreen() {
   // Read flashcard count from boot cache — available instantly, no API call needed
   const cachedCount = cacheGet<number>(`flashcardCount:${id}`);
   const [flashcardCount, setFlashcardCount] = useState(cachedCount?.data ?? 0);
-  const [chapterFlashcardCounts, setChapterFlashcardCounts] = useState<Map<string, number>>(new Map());
 
   // ── Confidence + Insights flashcards ────────────────────────────────────
   const [confidenceMap, setConfidenceMap] = useState<Map<string, number>>(new Map());
@@ -182,20 +183,31 @@ export default function SubjectDetailScreen() {
 
   // ── Study tab flashcards (eager load so Study tab is ready immediately) ──
   const [allFlashcards, setAllFlashcards] = useState<Flashcard[]>([]);
+  const [allFlashcardsReady, setAllFlashcardsReady] = useState(false);
 
-  // Fetch on mount — not gated by activeTab
-  useEffect(() => {
-    if (!id) return;
-    let cancelled = false;
-    db.fetchFlashcardsBySubject(id).then((cards) => {
-      if (!cancelled) setAllFlashcards(cards);
-    }).catch(() => {});
-    return () => { cancelled = true; };
-  }, [id]);
+  // Derive per-chapter counts + mastery from allFlashcards — always in sync, no separate fetch
+  const chapterFlashcardCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of allFlashcards) {
+      counts.set(c.chapter_id, (counts.get(c.chapter_id) ?? 0) + 1);
+    }
+    return counts;
+  }, [allFlashcards]);
 
-  // Re-fetch when returning from a study session
+  const chapterFlashcardMastery = useMemo(() => {
+    const mastery = new Map<string, number>();
+    for (const c of allFlashcards) {
+      if (c.confidence === 2) {
+        mastery.set(c.chapter_id, (mastery.get(c.chapter_id) ?? 0) + 1);
+      }
+    }
+    return mastery;
+  }, [allFlashcards]);
+
+  // Flashcards are loaded as part of the consolidated loadAllData below.
+  // Re-fetch when returning from a study session.
   useFocusEffect(useCallback(() => {
-    if (!id) return;
+    if (!id || !hasMounted.current) return; // skip first mount — handled by loadAllData
     db.fetchFlashcardsBySubject(id).then(setAllFlashcards).catch(() => {});
   }, [id]));
 
@@ -205,16 +217,13 @@ export default function SubjectDetailScreen() {
     db.countFlashcardsBySubject(id).then((count) => {
       setFlashcardCount(count);
       cacheSet(`flashcardCount:${id}`, count);
-    }).catch((err) =>
-      console.warn('[subject] flashcard count failed:', err)
-    );
-    // Also fetch per-chapter counts
+    }).catch((err) => {
+      if (__DEV__) console.warn('[subject] flashcard count failed:', err);
+    });
+    // Re-fetch allFlashcards so derived chapterFlashcardCounts stay in sync
     db.fetchFlashcardsBySubject(id).then((cards) => {
-      const counts = new Map<string, number>();
-      for (const c of cards) {
-        counts.set(c.chapter_id, (counts.get(c.chapter_id) ?? 0) + 1);
-      }
-      setChapterFlashcardCounts(counts);
+      setAllFlashcards(cards);
+      setAllFlashcardsReady(true);
     }).catch(() => {});
   }, [id]);
 
@@ -233,7 +242,7 @@ export default function SubjectDetailScreen() {
       cacheSet(`chapters:${id}`, data);
       setChapters(data);
     } catch (error) {
-      console.error('Failed to fetch chapters:', error);
+      if (__DEV__) console.error('Failed to fetch chapters:', error);
     } finally {
       setLoadingChapters(false);
       perf.end('load:chapters');
@@ -255,7 +264,7 @@ export default function SubjectDetailScreen() {
       cacheSet(`pastPapers:${id}`, data);
       setPastPapers(data);
     } catch (error) {
-      console.error('Failed to fetch past papers:', error);
+      if (__DEV__) console.error('Failed to fetch past papers:', error);
     } finally {
       setLoadingPapers(false);
       perf.end('load:pastPapers');
@@ -275,22 +284,37 @@ export default function SubjectDetailScreen() {
       cacheSet(`sessions:${id}`, data);
       setStudySessions(data);
     } catch (error) {
-      console.error('Failed to fetch study sessions:', error);
+      if (__DEV__) console.error('Failed to fetch study sessions:', error);
     } finally {
       perf.end('load:sessions');
     }
   }, [id]);
 
-  // Smart focus-refetch: only reload data whose cache was invalidated
+  // Consolidated data load — one parallel fetch on mount, smart refetch on focus
   const hasMounted = React.useRef(false);
+
+  const loadAllData = useCallback(async () => {
+    if (!id) return;
+    // Load chapters from cache first (instant)
+    loadChapters();
+    // Fetch papers, sessions, flashcards, and flashcard count in parallel
+    const [papers, flashcards, count] = await Promise.all([
+      db.fetchPastPapers(id).catch(() => null),
+      db.fetchFlashcardsBySubject(id).catch(() => null),
+      db.countFlashcardsBySubject(id).catch(() => null),
+      loadStudySessions(), // also fires in parallel
+    ]);
+    if (papers) { cacheSet(`pastPapers:${id}`, papers); setPastPapers(papers); }
+    setLoadingPapers(false);
+    if (flashcards) { setAllFlashcards(flashcards); cacheSet(`flashcards:${id}`, flashcards); }
+    setAllFlashcardsReady(true);
+    if (count !== null) { setFlashcardCount(count); cacheSet(`flashcardCount:${id}`, count); }
+  }, [id, loadChapters, loadStudySessions]);
+
   useFocusEffect(
     useCallback(() => {
       if (!hasMounted.current) {
-        // First mount: chapters are cached from boot, lazy-load papers + sessions
-        loadChapters();
-        loadPastPapers();
-        loadStudySessions();
-        refreshFlashcardCount();
+        loadAllData();
         hasMounted.current = true;
       } else {
         // Subsequent focuses: only refetch what was invalidated
@@ -298,8 +322,10 @@ export default function SubjectDetailScreen() {
         if (!cacheHas(`pastPapers:${id}`)) loadPastPapers();
         if (!cacheHas(`sessions:${id}`)) loadStudySessions();
         refreshFlashcardCount();
+        // Refresh flashcards on re-focus (coming back from study mode)
+        db.fetchFlashcardsBySubject(id).then(setAllFlashcards).catch(() => {});
       }
-    }, [id, loadChapters, loadPastPapers, loadStudySessions, refreshFlashcardCount])
+    }, [id, loadAllData, loadChapters, loadPastPapers, loadStudySessions, refreshFlashcardCount])
   );
 
   // Reset to chapter list whenever this screen regains focus.
@@ -336,7 +362,7 @@ export default function SubjectDetailScreen() {
 
   // ── Chapter handlers ───────────────────────────────────────────────────
 
-  const handleToggleChapter = useThrottledPress(useCallback(async (chapterId: string) => {
+  const handleToggleChapter = useDebouncePress(useCallback(async (chapterId: string) => {
     const current = chaptersRef.current;
     const chapter = current.find((ch) => ch.id === chapterId);
     if (!chapter) return;
@@ -351,7 +377,7 @@ export default function SubjectDetailScreen() {
     try {
       await db.updateChapter(chapterId, { topicals_completed: !wasCompleted });
     } catch (error) {
-      console.error('Failed to toggle chapter:', error);
+      if (__DEV__) console.error('Failed to toggle chapter:', error);
       const revertedChapters = chaptersRef.current.map((ch) =>
         ch.id === chapterId ? { ...ch, topicals_completed: wasCompleted } : ch
       );
@@ -362,7 +388,7 @@ export default function SubjectDetailScreen() {
     }
   }, [id]));
 
-  const handleAddChapter = useThrottledPress(useCallback(async (name: string) => {
+  const handleAddChapter = useDebouncePress(useCallback(async (name: string) => {
     if (!id) return;
     try {
       if (editingChapter) {
@@ -385,7 +411,7 @@ export default function SubjectDetailScreen() {
       }
       cacheSet('homeDirty', true, { notify: true });
     } catch (error) {
-      console.error('Failed to save chapter:', error);
+      if (__DEV__) console.error('Failed to save chapter:', error);
     }
     setEditingChapter(null);
     setChapterModalVisible(false);
@@ -396,7 +422,7 @@ export default function SubjectDetailScreen() {
     setChapterModalVisible(true);
   }, []);
 
-  const handleDeleteChapter = useThrottledPress(useCallback(async (chapterId: string) => {
+  const handleDeleteChapter = useDebouncePress(useCallback(async (chapterId: string) => {
     const current = chaptersRef.current;
     const chapter = current.find((ch) => ch.id === chapterId);
     try {
@@ -429,7 +455,7 @@ export default function SubjectDetailScreen() {
       // Notify home screen to rebuild revision items immediately
       cacheSet('homeDirty', true, { notify: true });
     } catch (error) {
-      console.error('Failed to delete chapter:', error);
+      if (__DEV__) console.error('Failed to delete chapter:', error);
     }
   }, [studySessions, pastPapers, id]));
 
@@ -461,26 +487,25 @@ export default function SubjectDetailScreen() {
     }
   }, [alert]);
 
-  const handleAddFlashcard = useCallback(async (front: string, back: string) => {
-    if (!selectedChapterForFlashcards || !id) return;
-    try {
-      let updatedCards: Flashcard[];
-      if (editingFlashcard) {
-        const updated = await db.updateFlashcard(editingFlashcard.id, { front, back });
-        updatedCards = flashcards.map(f => f.id === updated.id ? updated : f);
-      } else {
-        const created = await db.createFlashcard(selectedChapterForFlashcards.id, id, front, back);
-        updatedCards = [...flashcards, created];
-      }
+  const handleAddFlashcard = useCallback(async (front: string, back: string): Promise<Flashcard> => {
+    if (!selectedChapterForFlashcards || !id) throw new Error('No chapter selected');
+    let result: Flashcard;
+    if (editingFlashcard) {
+      result = await db.updateFlashcard(editingFlashcard.id, { front, back });
+      const updatedCards = flashcards.map(f => f.id === result.id ? result : f);
       setFlashcards(updatedCards);
       cacheSet(`flashcards:${selectedChapterForFlashcards.id}`, updatedCards);
-      setShowAddFlashcard(false);
-      setEditingFlashcard(null);
-      refreshFlashcardCount();
-    } catch (err: any) {
-      alert('Error', toUserMessage(err));
+    } else {
+      result = await db.createFlashcard(selectedChapterForFlashcards.id, id, front, back);
+      const updatedCards = [...flashcards, result];
+      setFlashcards(updatedCards);
+      cacheSet(`flashcards:${selectedChapterForFlashcards.id}`, updatedCards);
     }
-  }, [selectedChapterForFlashcards, id, editingFlashcard, flashcards, refreshFlashcardCount, alert]);
+    setShowAddFlashcard(false);
+    setEditingFlashcard(null);
+    refreshFlashcardCount();
+    return result;
+  }, [selectedChapterForFlashcards, id, editingFlashcard, flashcards, refreshFlashcardCount]);
 
   const handleDeleteFlashcard = useCallback(async (flashcardId: string) => {
     if (!selectedChapterForFlashcards) return;
@@ -502,7 +527,7 @@ export default function SubjectDetailScreen() {
       setFlashcards(cards);
       cacheSet(`flashcards:${selectedChapterForFlashcards.id}`, cards);
     } catch (err) {
-      console.warn('[subject] flashcard refresh after import failed:', err);
+      if (__DEV__) console.warn('[subject] flashcard refresh after import failed:', err);
     }
     refreshFlashcardCount();
   }, [selectedChapterForFlashcards, refreshFlashcardCount]);
@@ -516,7 +541,7 @@ export default function SubjectDetailScreen() {
       setFlashcards(cards);
       cacheSet(`flashcards:${selectedChapterForFlashcards.id}`, cards);
     } catch (err) {
-      console.warn('[subject] flashcard refresh after AI generate failed:', err);
+      if (__DEV__) console.warn('[subject] flashcard refresh after AI generate failed:', err);
     }
     refreshFlashcardCount();
   }, [selectedChapterForFlashcards, refreshFlashcardCount]);
@@ -546,7 +571,7 @@ export default function SubjectDetailScreen() {
       cacheSet('homeDirty', true, { notify: true });
       alert('Session Logged', `Study session for "${chapterName}" has been logged for today.`);
     } catch (error: any) {
-      alert('Error', `Failed to log study session: ${error?.message ?? 'Unknown error'}`);
+      alert('Error', toUserMessage(error));
     }
   }, [id, studySessions, alert]);
 
@@ -557,7 +582,7 @@ export default function SubjectDetailScreen() {
 
   // ── Past Paper handlers ────────────────────────────────────────────────
 
-  const handleAddPastPaper = useThrottledPress(useCallback(async (
+  const handleAddPastPaper = useDebouncePress(useCallback(async (
     data: { session: PastPaper['session']; year: number; paperNumber: string; score: number },
     chapterIds: string[]
   ) => {
@@ -587,7 +612,7 @@ export default function SubjectDetailScreen() {
       }
       cacheSet('homeDirty', true, { notify: true });
     } catch (error) {
-      console.error('Failed to save past paper:', error);
+      if (__DEV__) console.error('Failed to save past paper:', error);
     }
     setEditingPaper(null);
     setPaperModalVisible(false);
@@ -598,7 +623,7 @@ export default function SubjectDetailScreen() {
     setPaperModalVisible(true);
   }, []);
 
-  const handleDeletePastPaper = useThrottledPress(useCallback(async (paperId: string) => {
+  const handleDeletePastPaper = useDebouncePress(useCallback(async (paperId: string) => {
     try {
       await db.deletePastPaper(paperId);
       const updatedPapers = pastPapers.filter((p) => p.id !== paperId);
@@ -606,7 +631,7 @@ export default function SubjectDetailScreen() {
       cacheSet(`pastPapers:${id}`, updatedPapers);
       cacheSet('homeDirty', true, { notify: true });
     } catch (error) {
-      console.error('Failed to delete past paper:', error);
+      if (__DEV__) console.error('Failed to delete past paper:', error);
     }
   }, [id, pastPapers]));
 
@@ -632,7 +657,7 @@ export default function SubjectDetailScreen() {
     setNoteReadOnly(false);
   }, []);
 
-  const handleSaveNote = useThrottledPress(useCallback(async (paperId: string, title: string, body: string, noteId?: string) => {
+  const handleSaveNote = useDebouncePress(useCallback(async (paperId: string, title: string, body: string, noteId?: string) => {
     try {
       let updatedPapers: PastPaper[];
       if (noteId) {
@@ -655,11 +680,11 @@ export default function SubjectDetailScreen() {
       setViewNotePaper(null);
       setViewNote(null);
     } catch (error) {
-      console.error('Failed to save note:', error);
+      if (__DEV__) console.error('Failed to save note:', error);
     }
   }, [id, pastPapers]));
 
-  const handleDeleteNote = useThrottledPress(useCallback(async (paperId: string, noteId: string) => {
+  const handleDeleteNote = useDebouncePress(useCallback(async (paperId: string, noteId: string) => {
     try {
       await db.deletePastPaperNote(noteId);
       const updatedPapers = pastPapers.map((p) =>
@@ -670,7 +695,7 @@ export default function SubjectDetailScreen() {
       setViewNotePaper(null);
       setViewNote(null);
     } catch (error) {
-      console.error('Failed to delete note:', error);
+      if (__DEV__) console.error('Failed to delete note:', error);
     }
   }, [id, pastPapers]));
 
@@ -691,13 +716,13 @@ export default function SubjectDetailScreen() {
       setLogChapter(null);
       alert('Session Logged', `Study session for "${chapterName}" has been logged.`);
     } catch (error: any) {
-      alert('Error', `Failed to log study session: ${error?.message ?? 'Unknown error'}`);
+      alert('Error', toUserMessage(error));
       setSessionModalVisible(false);
       setLogChapter(null);
     }
   }, [id, studySessions, alert]);
 
-  const handleToggleRevision = useThrottledPress(useCallback(async (sessionId: string, revisionId: string, completed: boolean) => {
+  const handleToggleRevision = useDebouncePress(useCallback(async (sessionId: string, revisionId: string, completed: boolean) => {
     const session = studySessions.find((s) => s.id === sessionId);
     const revision = session?.revisions.find((r) => r.id === revisionId);
     const today = todayLocal();
@@ -718,7 +743,7 @@ export default function SubjectDetailScreen() {
     try {
       await db.toggleRevision(sessionId, revisionId, completed);
     } catch (error) {
-      console.error('Failed to toggle revision:', error);
+      if (__DEV__) console.error('Failed to toggle revision:', error);
       const revertedSessions = studySessions.map((s) =>
         s.id === sessionId
           ? { ...s, revisions: s.revisions.map((r) => (r.id === revisionId ? { ...r, completed: !completed } : r)) }
@@ -766,7 +791,7 @@ export default function SubjectDetailScreen() {
   }
 
   // Show skeleton placeholders until primary data is ready
-  if (loadingChapters || loadingPapers) {
+  if (loadingChapters || loadingPapers || !allFlashcardsReady) {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <SubjectDetailSkeleton />
@@ -779,10 +804,10 @@ export default function SubjectDetailScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={handleGoBack} style={styles.backButton}>
-          <CaretLeft size={24} color={colors.primaryText} />
+          <CaretLeft size={24} color={colors.primaryText} weight="bold" />
         </TouchableOpacity>
         <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.7}>{subject.name}</Text>
-        {activeTab !== 'study' ? (
+        {activeTab !== 'study' && !selectedChapterForFlashcards ? (
           <TouchableOpacity
             onPress={() => {
               if (activeTab === 'chapters') {
@@ -818,6 +843,7 @@ export default function SubjectDetailScreen() {
                 <IconComponent
                   size={20}
                   color={isActive ? colors.primaryText : colors.secondaryText}
+                  weight={isActive ? 'fill' : 'regular'}
                   style={styles.tabIcon}
                 />
                 <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
@@ -842,7 +868,6 @@ export default function SubjectDetailScreen() {
                 <FlashcardList
                   flashcards={flashcards}
                   chapterName={selectedChapterForFlashcards.name}
-                  onBack={handleBackFromFlashcards}
                   onAdd={() => { setEditingFlashcard(null); setShowAddFlashcard(true); }}
                   onImport={() => setShowImportFlashcards(true)}
                   onGenerate={() => setShowGenerateFlashcards(true)}
@@ -864,7 +889,9 @@ export default function SubjectDetailScreen() {
                 studySessions={studySessions}
                 todayLoggedChapterIds={todayLoggedChapterIds}
                 flashcardCountMap={chapterFlashcardCounts}
+                flashcardMasteryMap={chapterFlashcardMastery}
                 confidenceMap={confidenceMap}
+                subjectAccentColor={subjectAccent}
                 onToggle={handleToggleChapter}
                 onQuickLog={handleQuickLog}
                 onLog={handleChapterLog}
@@ -1021,9 +1048,11 @@ const createStyles = (colors: ThemeColors) =>
       width: 40,
       height: 40,
       borderRadius: 20,
-      backgroundColor: colors.card,
+      backgroundColor: colors.card2,
       alignItems: 'center',
       justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
     },
     title: {
       ...Typography.h2,
@@ -1056,7 +1085,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: sh(2),
     },
     tabText: {
-      fontSize: ms(10, 0.3),
+      fontSize: ms(11, 0.3),
       fontFamily: FontFamily.medium,
       color: colors.secondaryText,
     },

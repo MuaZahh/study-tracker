@@ -105,7 +105,7 @@ const AnimatedCheckbox = React.memo(function AnimatedCheckbox({
           justifyContent: 'center',
         }}
       >
-        {completed && <CheckIcon color="#fff" />}
+        {completed && <CheckIcon color={colors.primaryText} />}
       </Animated.View>
     </TouchableOpacity>
   );
@@ -205,7 +205,7 @@ export default function TodaysPlanScreen() {
   const { colors } = useTheme();
   const { subjects } = useSubjects();
   const { bootData } = useBoot();
-  const { hasInsights, aiCredits, freeGenerationsRemaining, refreshCredits } = useSubscription();
+  const { isPro, canGenerate, refreshCredits } = useSubscription();
   const { alert } = useAlert();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -276,8 +276,7 @@ export default function TodaysPlanScreen() {
 
   // ── Enhance with AI ──────────────────────────────────────────────────
   const handleEnhanceWithAI = useCallback(async () => {
-    const totalAvailable = aiCredits + freeGenerationsRemaining;
-    if (totalAvailable <= 0) {
+    if (!canGenerate) {
       alert(
         'No Credits',
         'You have no AI credits remaining. Purchase more to enhance your study plan.',
@@ -346,12 +345,12 @@ export default function TodaysPlanScreen() {
       await saveEnhancedPlan(today, result.tasks, result.dailyMessage);
       await refreshCredits();
     } catch (err: any) {
-      alert('Enhancement Failed', 'Something went wrong. Please try again.');
+      alert('Enhancement Failed', 'Unable to update your plan. Please try again.');
       if (__DEV__) console.warn('[TodaysPlan] AI enhance failed:', err);
     } finally {
       setEnhancing(false);
     }
-  }, [aiCredits, freeGenerationsRemaining, subjects, today, planTasks, router, refreshCredits, bootData, alert]);
+  }, [canGenerate, subjects, today, planTasks, router, refreshCredits, bootData, alert]);
 
   // ── Render ───────────────────────────────────────────────────────────
 
@@ -424,7 +423,7 @@ export default function TodaysPlanScreen() {
         {/* Bottom section */}
         {!loading && planTasks.length > 0 && !allDone && (
           <View style={styles.bottomSection}>
-            {!aiEnhanced && hasInsights ? (
+            {!aiEnhanced && isPro ? (
               <TouchableOpacity
                 style={[styles.enhanceBtn, enhancing && styles.enhanceBtnDisabled]}
                 onPress={handleEnhanceWithAI}
@@ -432,7 +431,7 @@ export default function TodaysPlanScreen() {
                 disabled={enhancing}
               >
                 {enhancing ? (
-                  <ActivityIndicator size="small" color="#fff" />
+                  <ActivityIndicator size="small" color={colors.primaryText} />
                 ) : (
                   <Text style={styles.enhanceBtnText}>Enhance with AI</Text>
                 )}
@@ -544,7 +543,7 @@ const createStyles = (colors: ThemeColors) =>
     // Task row
     taskRow: {
       flexDirection: 'row',
-      alignItems: 'flex-start',
+      alignItems: 'center',
       paddingVertical: sh(14),
       gap: sw(12),
     },
@@ -590,7 +589,6 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: BorderRadius.full,
       paddingVertical: sh(3),
       paddingHorizontal: sw(10),
-      marginTop: sh(2),
     },
     timeText: {
       ...Typography.captionSmall,
@@ -619,7 +617,7 @@ const createStyles = (colors: ThemeColors) =>
     enhanceBtnText: {
       ...Typography.bodySmall,
       fontFamily: FontFamily.semiBold,
-      color: '#fff',
+      color: colors.primaryText,
     },
     enhancedLabel: {
       alignSelf: 'center',

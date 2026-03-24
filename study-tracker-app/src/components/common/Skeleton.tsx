@@ -8,7 +8,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Spacing, BorderRadius, Shadows } from '@/src/constants/theme';
+import { Spacing, BorderRadius, Shadows, DarkColors } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 
 // ── SkeletonBox ──────────────────────────────────────────────────────────────
@@ -27,11 +27,11 @@ export function SkeletonBox({
   style,
 }: SkeletonBoxProps) {
   const { colors } = useTheme();
-  const opacity = useSharedValue(0.25);
+  const opacity = useSharedValue(0.4);
 
   React.useEffect(() => {
     opacity.value = withRepeat(
-      withTiming(0.5, { duration: 800, easing: Easing.inOut(Easing.ease) }),
+      withTiming(0.8, { duration: 800, easing: Easing.inOut(Easing.ease) }),
       -1,
       true,
     );
@@ -48,7 +48,7 @@ export function SkeletonBox({
           width,
           height,
           borderRadius,
-          backgroundColor: colors.card2,
+          backgroundColor: colors.track,
         },
         animatedStyle,
         style,
@@ -75,7 +75,7 @@ export function SubjectDetailSkeleton() {
         {Array.from({ length: 3 }).map((_, i) => (
           <View key={i} style={subjectStyles.tabItem}>
             <SkeletonBox width={ms(20)} height={ms(20)} borderRadius={4} />
-            <SkeletonBox width={sw(48)} height={ms(12)} borderRadius={4} style={{ marginTop: 4 }} />
+            <SkeletonBox width={sw(48)} height={ms(12)} borderRadius={4} style={subjectStyles.tabLabel} />
           </View>
         ))}
       </View>
@@ -92,7 +92,7 @@ export function SubjectDetailSkeleton() {
               borderRadius={4}
               style={{ marginLeft: Spacing.sm }}
             />
-            <View style={{ flex: 1 }} />
+            <View style={subjectStyles.flex1} />
             <SkeletonBox width={ms(16)} height={ms(16)} borderRadius={4} />
           </View>
         ))}
@@ -117,6 +117,8 @@ const subjectStyles = StyleSheet.create({
     paddingVertical: Spacing.sm,
   },
   tabItem: { alignItems: 'center' },
+  tabLabel: { marginTop: 4 },
+  flex1: { flex: 1 },
   tabDivider: {
     height: StyleSheet.hairlineWidth,
     marginHorizontal: Spacing.md,
@@ -210,97 +212,76 @@ const manageStyles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: sh(10),
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
+    borderBottomColor: DarkColors.accentDim,
   },
 });
 
 // ── HomeSkeleton ─────────────────────────────────────────────────────────────
-// Matches: "Recall" title → CalendarStrip (7 day columns) → section header →
-// RevisionCard (rows inside card) → WeeklyAnalytics card
+// Matches current layout: Greeting → CalendarStrip → Weekly Analytics → Today's Revisions → AI Insights
 
-const CIRCLE_SIZE = sw(42);
+const CARD_SIZE = ms(46, 0.3);
+const RING_SIZE = ms(120, 0.35);
 
 export function HomeSkeleton() {
-  const { colors } = useTheme();
-
   return (
     <View style={homeStyles.container}>
-      {/* Header — "Recall" title + streak pill */}
+      {/* Greeting header + streak pill */}
       <View style={homeStyles.header}>
-        <SkeletonBox width={sw(110)} height={ms(32)} borderRadius={8} />
-        <SkeletonBox width={sw(52)} height={ms(28)} borderRadius={14} />
+        <SkeletonBox width={sw(180)} height={ms(32)} borderRadius={8} />
+        <SkeletonBox width={sw(56)} height={ms(32)} borderRadius={BorderRadius.md} />
       </View>
 
-      {/* Calendar strip — 7 day columns (label + circle) matching CalendarStrip */}
+      {/* Calendar strip — 7 rounded square cards */}
       <View style={homeStyles.calendarRow}>
         {Array.from({ length: 7 }).map((_, i) => (
           <View key={i} style={homeStyles.dayColumn}>
             <SkeletonBox width={sw(24)} height={ms(11)} borderRadius={3} />
             <SkeletonBox
-              width={CIRCLE_SIZE}
-              height={CIRCLE_SIZE}
-              borderRadius={CIRCLE_SIZE / 2}
-              style={{ marginTop: sw(4) }}
+              width={CARD_SIZE}
+              height={CARD_SIZE}
+              borderRadius={BorderRadius.md}
+              style={{ marginTop: sh(6) }}
             />
           </View>
         ))}
       </View>
 
-      {/* Section header — "Today's Revisions" + count */}
-      <View style={homeStyles.sectionHeader}>
-        <SkeletonBox width={sw(150)} height={ms(18)} borderRadius={4} />
-        <SkeletonBox width={sw(30)} height={ms(12)} borderRadius={3} />
+      {/* Weekly Analytics section */}
+      <SkeletonBox width={sw(160)} height={ms(24)} borderRadius={6} style={{ marginTop: sh(28), marginBottom: sh(12) }} />
+      <View style={homeStyles.analyticsCard}>
+        <View style={homeStyles.analyticsRow}>
+          {/* Ring placeholder */}
+          <SkeletonBox width={RING_SIZE} height={RING_SIZE} borderRadius={RING_SIZE / 2} />
+          {/* Stats on right */}
+          <View style={homeStyles.analyticsStats}>
+            <SkeletonBox width={sw(90)} height={ms(10)} borderRadius={3} />
+            <SkeletonBox width={sw(70)} height={ms(20)} borderRadius={5} style={{ marginTop: sh(4) }} />
+            <SkeletonBox width={sw(90)} height={ms(10)} borderRadius={3} style={{ marginTop: sh(20) }} />
+            <SkeletonBox width={sw(60)} height={ms(20)} borderRadius={5} style={{ marginTop: sh(4) }} />
+          </View>
+        </View>
       </View>
 
-      {/* Progress bar */}
-      <SkeletonBox width="100%" height={sh(4)} borderRadius={2} style={{ marginBottom: sh(14) }} />
-
-      {/* Revision card — matches RevisionCard layout */}
-      <View style={[homeStyles.revisionCard, { backgroundColor: colors.card }]}>
-        {Array.from({ length: 4 }).map((_, i) => (
-          <React.Fragment key={i}>
-            <View style={homeStyles.revisionRow}>
-              <SkeletonBox width={ms(34, 0.3)} height={ms(34, 0.3)} borderRadius={ms(10)} />
-              <View style={homeStyles.revisionText}>
-                <SkeletonBox
-                  width={`${60 + (i % 3) * 12}%` as `${number}%`}
-                  height={ms(14)}
-                  borderRadius={4}
-                />
-                <SkeletonBox
-                  width={`${35 + (i % 2) * 15}%` as `${number}%`}
-                  height={ms(12)}
-                  borderRadius={3}
-                  style={{ marginTop: sh(4) }}
-                />
-              </View>
-              <SkeletonBox width={ms(22, 0.3)} height={ms(22, 0.3)} borderRadius={ms(6)} />
+      {/* Today's Revisions section */}
+      <SkeletonBox width={sw(170)} height={ms(24)} borderRadius={6} style={{ marginTop: sh(28), marginBottom: sh(14) }} />
+      {Array.from({ length: 3 }).map((_, i) => (
+        <View key={i} style={homeStyles.revisionCard}>
+          <View style={homeStyles.revisionRow}>
+            <SkeletonBox width={ms(42, 0.3)} height={ms(42, 0.3)} borderRadius={ms(21, 0.3)} />
+            <View style={homeStyles.revisionText}>
+              <SkeletonBox width={`${55 + (i % 3) * 15}%` as `${number}%`} height={ms(14)} borderRadius={4} />
+              <SkeletonBox width={sw(60)} height={ms(10)} borderRadius={3} style={{ marginTop: sh(4) }} />
             </View>
-            {i < 3 && <View style={[homeStyles.divider, { backgroundColor: colors.track }]} />}
-          </React.Fragment>
-        ))}
-      </View>
+            <SkeletonBox width={ms(22, 0.3)} height={ms(22, 0.3)} borderRadius={ms(6)} />
+          </View>
+        </View>
+      ))}
 
-      {/* Weekly analytics section header */}
-      <View style={[homeStyles.sectionHeader, { marginTop: sh(20) }]}>
-        <SkeletonBox width={sw(130)} height={ms(18)} borderRadius={4} />
-      </View>
-
-      {/* Weekly analytics card */}
-      <View style={[homeStyles.weeklyCard, { backgroundColor: colors.card }]}>
-        <View style={homeStyles.weeklyRow}>
-          <View style={{ flex: 1 }}>
-            <SkeletonBox width={sw(80)} height={ms(12)} borderRadius={3} />
-            <SkeletonBox width={sw(50)} height={ms(24)} borderRadius={6} style={{ marginTop: sh(6) }} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <SkeletonBox width={sw(80)} height={ms(12)} borderRadius={3} />
-            <SkeletonBox width={sw(50)} height={ms(24)} borderRadius={6} style={{ marginTop: sh(6) }} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <SkeletonBox width={sw(60)} height={ms(12)} borderRadius={3} />
-            <SkeletonBox width={sw(40)} height={ms(24)} borderRadius={6} style={{ marginTop: sh(6) }} />
-          </View>
+      {/* AI Insights card */}
+      <View style={[homeStyles.insightsCard, { marginTop: sh(28) }]}>
+        <View style={homeStyles.insightsRow}>
+          <SkeletonBox width={ms(32)} height={ms(32)} borderRadius={ms(16)} />
+          <SkeletonBox width={sw(100)} height={ms(16)} borderRadius={4} />
         </View>
       </View>
     </View>
@@ -317,50 +298,48 @@ const homeStyles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: sh(20),
+    marginBottom: sh(24),
   },
   calendarRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: sw(20),
   },
   dayColumn: {
     alignItems: 'center',
   },
-  sectionHeader: {
+  analyticsCard: {
+    borderRadius: BorderRadius.xl,
+    padding: sw(20),
+  },
+  analyticsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: sh(10),
+    alignItems: 'center',
+    gap: sw(24),
+  },
+  analyticsStats: {
+    flex: 1,
   },
   revisionCard: {
-    borderRadius: ms(18),
-    paddingVertical: sh(6),
-    ...Shadows.card,
+    borderRadius: BorderRadius.xl,
+    padding: sw(16),
+    marginBottom: sh(10),
   },
   revisionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: sw(12),
-    paddingVertical: sh(12),
-    paddingHorizontal: sw(14),
   },
   revisionText: {
     flex: 1,
     minWidth: 0,
   },
-  divider: {
-    height: 1,
-    opacity: 0.5,
-    marginHorizontal: sw(14),
+  insightsCard: {
+    borderRadius: BorderRadius.lg,
+    padding: sw(14),
   },
-  weeklyCard: {
-    borderRadius: ms(18),
-    padding: Spacing.md,
-    ...Shadows.card,
-  },
-  weeklyRow: {
+  insightsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: sw(10),
   },
 });

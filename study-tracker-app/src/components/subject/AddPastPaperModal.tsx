@@ -7,14 +7,14 @@ import {
   ScrollView,
   StyleSheet,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 import { PastPaper, Chapter, SESSION_LABELS } from '@/src/types/database';
-import { useThrottledPress } from '@/src/lib/useThrottledPress';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 const SESSIONS: PastPaper['session'][] = ['MJ', 'ON', 'JN'];
 
@@ -76,7 +76,7 @@ export function AddPastPaperModal({
 
   const canSubmit = year.trim() && paperNumber.trim() && scoreNumerator.trim() && scoreTotal.trim() && Number(scoreTotal) > 0;
 
-  const handleSubmit = useThrottledPress(useCallback(() => {
+  const handleSubmit = useDebouncePress(useCallback(() => {
     if (!canSubmit) return;
     const num = Number(scoreNumerator);
     const total = Number(scoreTotal);
@@ -108,12 +108,12 @@ export function AddPastPaperModal({
 
   return (
     <BottomSheet visible={visible} onClose={handleClose}>
-      <KeyboardAvoidingView behavior="padding">
-        <ScrollView
+      <KeyboardAwareScrollView
           bounces={false}
           overScrollMode="never"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          bottomOffset={20}
         >
           <Text style={styles.title}>
             {isEditing ? 'Edit Past Paper' : 'Add Past Paper'}
@@ -213,11 +213,12 @@ export function AddPastPaperModal({
                       style={styles.chapterRow}
                       onPress={() => toggleChapter(ch.id)}
                       activeOpacity={0.7}
+                      hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}
                     >
                       <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
                         {isSelected && (
-                          <Svg width={10} height={10} viewBox="0 0 12 12" fill="none">
-                            <Path d="M2 6L5 9L10 3" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                          <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
+                            <Path d="M2 6L5 9L10 3" stroke={colors.primaryText} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
                           </Svg>
                         )}
                       </View>
@@ -242,8 +243,7 @@ export function AddPastPaperModal({
               {isEditing ? 'Save' : 'Add Paper'}
             </Text>
           </TouchableOpacity>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </BottomSheet>
   );
 }
@@ -262,7 +262,9 @@ const createStyles = (colors: ThemeColors) =>
     },
     input: {
       backgroundColor: colors.card2,
-      borderRadius: BorderRadius.lg,
+      borderRadius: BorderRadius.md,
+      borderWidth: 1,
+      borderColor: colors.track,
       padding: Spacing.md,
       ...Typography.body,
       color: colors.primaryText,
@@ -315,6 +317,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       paddingVertical: sh(10),
+      paddingHorizontal: Spacing.md,
       gap: sw(12),
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,

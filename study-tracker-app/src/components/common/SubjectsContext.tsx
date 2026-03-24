@@ -34,18 +34,13 @@ export function SubjectsProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const hasFetchedRef = useRef(false);
 
-  // Restore from SecureStorage on mount (instant, no network)
+  // Fetch subjects directly from Supabase on mount — no local cache layer needed.
+  // Boot preloader waits for subjects before fetching chapters/sessions/timers.
   useEffect(() => {
-    perf.start('subjects:asyncStorage');
-    SecureStorage.getItem(STORAGE_KEY).then((raw) => {
-      perf.end('subjects:asyncStorage');
-      if (raw) {
-        try {
-          const cached = JSON.parse(raw) as Subject[];
-          setSubjects(cached);
-        } catch { }
-      }
-      // Always unblock loading — even with no cache, boot preloader can proceed
+    perf.start('subjects:network');
+    db.fetchSubjects().then((data) => {
+      perf.end('subjects:network');
+      setSubjects(data);
       setLoading(false);
     }).catch(() => {
       setLoading(false);
@@ -72,7 +67,7 @@ export function SubjectsProvider({ children }: { children: ReactNode }) {
         return data;
       });
     } catch (error) {
-      console.error('Failed to fetch subjects:', error);
+      if (__DEV__) console.error('Failed to fetch subjects:', error);
     } finally {
       perf.end('subjects:network');
       setLoading(false);
@@ -108,7 +103,7 @@ export function SubjectsProvider({ children }: { children: ReactNode }) {
         return next;
       });
     } catch (error) {
-      console.error('Failed to create subject:', error);
+      if (__DEV__) console.error('Failed to create subject:', error);
       throw error;
     }
   }, []);
@@ -122,7 +117,7 @@ export function SubjectsProvider({ children }: { children: ReactNode }) {
         return next;
       });
     } catch (error) {
-      console.error('Failed to delete subject:', error);
+      if (__DEV__) console.error('Failed to delete subject:', error);
       throw error;
     }
   }, []);

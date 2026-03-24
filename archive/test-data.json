@@ -1,0 +1,207 @@
+{
+  "version": 2,
+  "exportedAt": "2026-03-21T12:00:00.000Z",
+  "subjects": [
+    {
+      "name": "Biology",
+      "icon_name": "dna",
+      "color_index": 1,
+      "custom_color": null,
+      "sort_order": 0,
+      "board_id": null,
+      "tier_id": null,
+      "curriculum_subject_id": null,
+      "exam_date": "2026-05-20",
+      "chapters": [
+        { "name": "Cell Structure", "topicals_completed": true, "sort_order": 0, "created_at": "2026-02-01T10:00:00Z", "updated_at": "2026-03-20T10:00:00Z", "confidence": 4 },
+        { "name": "Transport in Plants", "topicals_completed": true, "sort_order": 1, "created_at": "2026-02-01T10:00:00Z", "updated_at": "2026-03-18T10:00:00Z", "confidence": 3 },
+        { "name": "Enzymes", "topicals_completed": false, "sort_order": 2, "created_at": "2026-02-01T10:00:00Z", "updated_at": "2026-03-15T10:00:00Z", "confidence": 2 },
+        { "name": "Cell Division", "topicals_completed": true, "sort_order": 3, "created_at": "2026-02-01T10:00:00Z", "updated_at": "2026-03-19T10:00:00Z", "confidence": 4 },
+        { "name": "Gas Exchange", "topicals_completed": false, "sort_order": 4, "created_at": "2026-02-01T10:00:00Z", "updated_at": "2026-03-10T10:00:00Z" },
+        { "name": "Infectious Disease", "topicals_completed": false, "sort_order": 5, "created_at": "2026-02-01T10:00:00Z", "updated_at": "2026-03-05T10:00:00Z" }
+      ],
+      "pastPapers": [
+        { "session": "ON", "year": 2025, "paperNumber": "2", "score": 72, "chapterIndices": [2, 4], "notes": [{ "title": "Enzymes", "body": "Review enzyme kinetics graph interpretation" }] },
+        { "session": "MJ", "year": 2025, "paperNumber": "2", "score": 65, "chapterIndices": [1, 2], "notes": [] }
+      ],
+      "studySessions": [
+        {
+          "id": "a1000001-0000-0000-0000-000000000001",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Cell Structure",
+          "study_date": "2026-02-15",
+          "revisions": [
+            { "id": "r1a", "date": "2026-03-16", "cycle": "Day 30", "completed": true },
+            { "id": "r1b", "date": "2026-03-19", "cycle": "Maintenance", "completed": true },
+            { "id": "r1c", "date": "2026-03-21", "cycle": "Maintenance", "completed": false }
+          ],
+          "purgedCompletedCount": 3,
+          "created_at": "2026-02-15T10:00:00Z"
+        },
+        {
+          "id": "a1000001-0000-0000-0000-000000000002",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Transport in Plants",
+          "study_date": "2026-02-20",
+          "revisions": [
+            { "id": "r2a", "date": "2026-03-17", "cycle": "Day 14", "completed": true },
+            { "id": "r2b", "date": "2026-03-20", "cycle": "Day 30", "completed": false },
+            { "id": "r2c", "date": "2026-03-21", "cycle": "Maintenance", "completed": false }
+          ],
+          "purgedCompletedCount": 2,
+          "created_at": "2026-02-20T10:00:00Z"
+        },
+        {
+          "id": "a1000001-0000-0000-0000-000000000003",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Enzymes",
+          "study_date": "2026-03-01",
+          "revisions": [
+            { "id": "r3a", "date": "2026-03-18", "cycle": "Day 14", "completed": true },
+            { "id": "r3b", "date": "2026-03-21", "cycle": "Day 30", "completed": false }
+          ],
+          "purgedCompletedCount": 1,
+          "created_at": "2026-03-01T10:00:00Z"
+        },
+        {
+          "id": "a1000001-0000-0000-0000-000000000004",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Cell Division",
+          "study_date": "2026-03-05",
+          "revisions": [
+            { "id": "r4a", "date": "2026-03-16", "cycle": "Day 7", "completed": true },
+            { "id": "r4b", "date": "2026-03-18", "cycle": "Day 14", "completed": true },
+            { "id": "r4c", "date": "2026-03-20", "cycle": "Day 30", "completed": true },
+            { "id": "r4d", "date": "2026-03-21", "cycle": "Maintenance", "completed": false }
+          ],
+          "purgedCompletedCount": 2,
+          "created_at": "2026-03-05T10:00:00Z"
+        }
+      ],
+      "flashcards": [
+        { "front": "What is the function of the cell membrane?", "back": "Controls what enters and leaves the cell via selective permeability", "confidence": 2, "times_studied": 5, "correct_count": 4, "wrong_count": 1, "last_studied_at": "2026-03-20T10:00:00Z", "source": "ai", "distractors": ["Provides structural support", "Stores genetic material", "Produces energy"], "chapterIndex": 0 },
+        { "front": "Name the organelle responsible for protein synthesis", "back": "Ribosome", "confidence": 2, "times_studied": 4, "correct_count": 4, "wrong_count": 0, "last_studied_at": "2026-03-19T10:00:00Z", "source": "ai", "distractors": ["Mitochondria", "Golgi apparatus", "Lysosome"], "chapterIndex": 0 },
+        { "front": "What is the role of the rough ER?", "back": "Transports proteins made by ribosomes on its surface", "confidence": 1, "times_studied": 3, "correct_count": 1, "wrong_count": 2, "last_studied_at": "2026-03-18T10:00:00Z", "source": "ai", "distractors": ["Lipid synthesis", "Cell division", "Detoxification"], "chapterIndex": 0 },
+        { "front": "Define osmosis", "back": "Net movement of water molecules from a dilute to a concentrated solution through a partially permeable membrane", "confidence": 2, "times_studied": 6, "correct_count": 5, "wrong_count": 1, "last_studied_at": "2026-03-20T10:00:00Z", "source": "ai", "distractors": ["Movement of solute particles", "Active transport of ions", "Diffusion of gases"], "chapterIndex": 1 },
+        { "front": "What is transpiration?", "back": "Loss of water vapour from plant leaves through stomata", "confidence": 1, "times_studied": 2, "correct_count": 1, "wrong_count": 1, "last_studied_at": "2026-03-17T10:00:00Z", "source": "ai", "distractors": ["Absorption of water by roots", "Transport of sugars", "Photosynthesis in leaves"], "chapterIndex": 1 },
+        { "front": "What factors affect transpiration rate?", "back": "Temperature, humidity, wind speed, and light intensity", "confidence": 0, "times_studied": 0, "correct_count": 0, "wrong_count": 0, "last_studied_at": null, "source": "ai", "distractors": ["Soil pH only", "Gravity", "Root length"], "chapterIndex": 1 },
+        { "front": "What is the lock and key model?", "back": "The substrate fits exactly into the enzyme's active site like a key fits a lock", "confidence": 1, "times_studied": 3, "correct_count": 2, "wrong_count": 1, "last_studied_at": "2026-03-18T10:00:00Z", "source": "ai", "distractors": ["Enzymes change shape randomly", "Substrates break apart enzymes", "Products form the active site"], "chapterIndex": 2 },
+        { "front": "What happens to enzymes above their optimum temperature?", "back": "They denature — the active site changes shape and can no longer bind substrate", "confidence": 0, "times_studied": 1, "correct_count": 0, "wrong_count": 1, "last_studied_at": "2026-03-15T10:00:00Z", "source": "ai", "distractors": ["They speed up indefinitely", "They become stronger", "They duplicate"], "chapterIndex": 2 },
+        { "front": "Name the stages of mitosis in order", "back": "Prophase, Metaphase, Anaphase, Telophase", "confidence": 2, "times_studied": 5, "correct_count": 5, "wrong_count": 0, "last_studied_at": "2026-03-20T10:00:00Z", "source": "ai", "distractors": ["Anaphase, Prophase, Telophase, Metaphase", "Interphase, Cytokinesis", "G1, S, G2, M"], "chapterIndex": 3 },
+        { "front": "What is the difference between mitosis and meiosis?", "back": "Mitosis produces 2 identical diploid cells; meiosis produces 4 genetically different haploid cells", "confidence": 2, "times_studied": 4, "correct_count": 3, "wrong_count": 1, "last_studied_at": "2026-03-19T10:00:00Z", "source": "ai", "distractors": ["Both produce haploid cells", "Mitosis only occurs in plants", "Meiosis produces identical cells"], "chapterIndex": 3 }
+      ]
+    },
+    {
+      "name": "Chemistry",
+      "icon_name": "flask",
+      "color_index": 4,
+      "custom_color": null,
+      "sort_order": 1,
+      "board_id": null,
+      "tier_id": null,
+      "curriculum_subject_id": null,
+      "exam_date": "2026-05-25",
+      "chapters": [
+        { "name": "Atomic Structure", "topicals_completed": true, "sort_order": 0, "created_at": "2026-02-01T10:00:00Z", "updated_at": "2026-03-20T10:00:00Z", "confidence": 5 },
+        { "name": "Bonding", "topicals_completed": true, "sort_order": 1, "created_at": "2026-02-01T10:00:00Z", "updated_at": "2026-03-19T10:00:00Z", "confidence": 3 },
+        { "name": "Stoichiometry", "topicals_completed": false, "sort_order": 2, "created_at": "2026-02-01T10:00:00Z", "updated_at": "2026-03-14T10:00:00Z", "confidence": 2 },
+        { "name": "Organic Chemistry", "topicals_completed": false, "sort_order": 3, "created_at": "2026-02-01T10:00:00Z", "updated_at": "2026-03-10T10:00:00Z" }
+      ],
+      "pastPapers": [
+        { "session": "ON", "year": 2025, "paperNumber": "1", "score": 58, "chapterIndices": [2, 3], "notes": [{ "title": "Moles", "body": "Need to practice mole calculation word problems" }] }
+      ],
+      "studySessions": [
+        {
+          "id": "b2000001-0000-0000-0000-000000000001",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Atomic Structure",
+          "study_date": "2026-02-10",
+          "revisions": [
+            { "id": "rc1a", "date": "2026-03-17", "cycle": "Day 30", "completed": true },
+            { "id": "rc1b", "date": "2026-03-21", "cycle": "Maintenance", "completed": false }
+          ],
+          "purgedCompletedCount": 4,
+          "created_at": "2026-02-10T10:00:00Z"
+        },
+        {
+          "id": "b2000001-0000-0000-0000-000000000002",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Bonding",
+          "study_date": "2026-02-15",
+          "revisions": [
+            { "id": "rc2a", "date": "2026-03-18", "cycle": "Day 30", "completed": false },
+            { "id": "rc2b", "date": "2026-03-21", "cycle": "Maintenance", "completed": false }
+          ],
+          "purgedCompletedCount": 1,
+          "created_at": "2026-02-15T10:00:00Z"
+        }
+      ],
+      "flashcards": [
+        { "front": "What is an isotope?", "back": "Atoms of the same element with different numbers of neutrons", "confidence": 2, "times_studied": 6, "correct_count": 6, "wrong_count": 0, "last_studied_at": "2026-03-20T10:00:00Z", "source": "ai", "distractors": ["Atoms with different protons", "Molecules with same mass", "Ions with same charge"], "chapterIndex": 0 },
+        { "front": "What is ionic bonding?", "back": "Transfer of electrons from a metal to a non-metal, forming oppositely charged ions attracted by electrostatic forces", "confidence": 1, "times_studied": 3, "correct_count": 2, "wrong_count": 1, "last_studied_at": "2026-03-18T10:00:00Z", "source": "ai", "distractors": ["Sharing of electrons", "Delocalised electrons", "Hydrogen bonds"], "chapterIndex": 1 },
+        { "front": "Define relative atomic mass", "back": "Weighted mean mass of an atom relative to 1/12 the mass of carbon-12", "confidence": 0, "times_studied": 0, "correct_count": 0, "wrong_count": 0, "last_studied_at": null, "source": "ai", "distractors": ["Mass of one proton", "Total nucleon number", "Mass in grams"], "chapterIndex": 0 },
+        { "front": "What is a covalent bond?", "back": "A shared pair of electrons between two non-metal atoms", "confidence": 2, "times_studied": 4, "correct_count": 4, "wrong_count": 0, "last_studied_at": "2026-03-19T10:00:00Z", "source": "ai", "distractors": ["Transfer of electrons", "Metallic bond", "Van der Waals force"], "chapterIndex": 1 },
+        { "front": "Calculate moles: 12g of carbon (Ar = 12)", "back": "1 mole (moles = mass / Ar = 12/12 = 1)", "confidence": 1, "times_studied": 2, "correct_count": 1, "wrong_count": 1, "last_studied_at": "2026-03-14T10:00:00Z", "source": "manual", "chapterIndex": 2 }
+      ]
+    },
+    {
+      "name": "Physics",
+      "icon_name": "atom",
+      "color_index": 3,
+      "custom_color": null,
+      "sort_order": 2,
+      "board_id": null,
+      "tier_id": null,
+      "curriculum_subject_id": null,
+      "exam_date": "2026-06-01",
+      "chapters": [
+        { "name": "Kinematics", "topicals_completed": true, "sort_order": 0, "created_at": "2026-02-01T10:00:00Z", "updated_at": "2026-03-20T10:00:00Z", "confidence": 4 },
+        { "name": "Forces", "topicals_completed": false, "sort_order": 1, "created_at": "2026-02-01T10:00:00Z", "updated_at": "2026-03-12T10:00:00Z", "confidence": 2 },
+        { "name": "Waves", "topicals_completed": false, "sort_order": 2, "created_at": "2026-02-01T10:00:00Z", "updated_at": "2026-03-08T10:00:00Z" }
+      ],
+      "pastPapers": [],
+      "studySessions": [
+        {
+          "id": "c3000001-0000-0000-0000-000000000001",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Kinematics",
+          "study_date": "2026-03-01",
+          "revisions": [
+            { "id": "rp1a", "date": "2026-03-16", "cycle": "Day 14", "completed": true },
+            { "id": "rp1b", "date": "2026-03-19", "cycle": "Day 30", "completed": true },
+            { "id": "rp1c", "date": "2026-03-21", "cycle": "Maintenance", "completed": false }
+          ],
+          "purgedCompletedCount": 1,
+          "created_at": "2026-03-01T10:00:00Z"
+        }
+      ],
+      "flashcards": [
+        { "front": "What is acceleration?", "back": "Rate of change of velocity (m/s²)", "confidence": 2, "times_studied": 4, "correct_count": 4, "wrong_count": 0, "last_studied_at": "2026-03-20T10:00:00Z", "source": "ai", "distractors": ["Rate of change of distance", "Speed in a direction", "Force per unit mass"], "chapterIndex": 0 },
+        { "front": "State Newton's Second Law", "back": "F = ma — resultant force equals mass times acceleration", "confidence": 1, "times_studied": 2, "correct_count": 1, "wrong_count": 1, "last_studied_at": "2026-03-12T10:00:00Z", "source": "ai", "distractors": ["Every action has an equal reaction", "Objects at rest stay at rest", "Energy cannot be created"], "chapterIndex": 1 }
+      ]
+    }
+  ],
+  "timerSessions": [
+    { "subjectName": "Biology", "name": "Biology study", "duration_seconds": 3600, "mode": "stopwatch", "started_at": "2026-03-15T14:00:00Z" },
+    { "subjectName": "Biology", "name": "Biology study", "duration_seconds": 2700, "mode": "stopwatch", "started_at": "2026-03-16T15:00:00Z" },
+    { "subjectName": "Biology", "name": "Biology study", "duration_seconds": 1800, "mode": "stopwatch", "started_at": "2026-03-17T16:00:00Z" },
+    { "subjectName": "Biology", "name": "Biology study", "duration_seconds": 2400, "mode": "stopwatch", "started_at": "2026-03-18T14:30:00Z" },
+    { "subjectName": "Biology", "name": "Biology study", "duration_seconds": 3200, "mode": "stopwatch", "started_at": "2026-03-19T15:00:00Z" },
+    { "subjectName": "Biology", "name": "Biology study", "duration_seconds": 1500, "mode": "stopwatch", "started_at": "2026-03-20T17:00:00Z" },
+    { "subjectName": "Chemistry", "name": "Chemistry study", "duration_seconds": 2400, "mode": "stopwatch", "started_at": "2026-03-16T10:00:00Z" },
+    { "subjectName": "Chemistry", "name": "Chemistry study", "duration_seconds": 1800, "mode": "stopwatch", "started_at": "2026-03-18T11:00:00Z" },
+    { "subjectName": "Chemistry", "name": "Chemistry study", "duration_seconds": 3000, "mode": "stopwatch", "started_at": "2026-03-20T09:00:00Z" },
+    { "subjectName": "Physics", "name": "Physics study", "duration_seconds": 1800, "mode": "stopwatch", "started_at": "2026-03-17T13:00:00Z" },
+    { "subjectName": "Physics", "name": "Physics study", "duration_seconds": 2100, "mode": "stopwatch", "started_at": "2026-03-19T14:00:00Z" },
+    { "subjectName": "Biology", "name": "Biology study", "duration_seconds": 2000, "mode": "stopwatch", "started_at": "2026-03-08T14:00:00Z" },
+    { "subjectName": "Biology", "name": "Biology study", "duration_seconds": 1500, "mode": "stopwatch", "started_at": "2026-03-09T15:00:00Z" },
+    { "subjectName": "Chemistry", "name": "Chemistry study", "duration_seconds": 1200, "mode": "stopwatch", "started_at": "2026-03-10T10:00:00Z" }
+  ]
+}

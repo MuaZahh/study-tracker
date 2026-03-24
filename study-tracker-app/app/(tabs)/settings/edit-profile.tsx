@@ -6,17 +6,18 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  ScrollView,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { CaretLeft, User, Envelope } from 'phosphor-react-native';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
+import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms, sh } from '@/src/constants/responsive';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 function toUserMessage(error: unknown): string {
   const msg = error instanceof Error ? error.message : String(error);
@@ -24,8 +25,8 @@ function toUserMessage(error: unknown): string {
   if (msg.includes('Email not confirmed')) return 'Please verify your email before signing in.';
   if (msg.includes('User already registered')) return 'An account with this email already exists.';
   if (msg.includes('Password should be')) return 'Password does not meet requirements.';
-  if (msg.includes('row-level security')) return 'Something went wrong. Please try again.';
-  return 'Something went wrong. Please try again.';
+  if (msg.includes('row-level security')) return 'Unable to update profile. Please try again.';
+  return 'Unable to update profile. Please try again.';
 }
 
 export default function EditProfileScreen() {
@@ -34,12 +35,17 @@ export default function EditProfileScreen() {
   const { user, updateProfile } = useAuth();
   const { colors } = useTheme();
   const { alert } = useAlert();
+  const { profileName: contextName, setProfileName } = useSubscription();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const [name, setName] = useState(user?.user_metadata?.full_name ?? '');
+  const initialName = contextName || user?.user_metadata?.full_name || '';
+  const [name, setName] = useState(initialName);
+  const [originalName] = useState(initialName);
   const [loading, setLoading] = useState(false);
 
-  const handleSave = async () => {
+  const hasChanged = name.trim() !== originalName.trim();
+
+  const handleSave = useDebouncePress(async () => {
     if (!name.trim()) {
       alert('Error', 'Name cannot be empty.');
       return;
@@ -47,6 +53,7 @@ export default function EditProfileScreen() {
     setLoading(true);
     try {
       await updateProfile(name.trim());
+      setProfileName(name.trim());
       alert('Saved', 'Profile updated successfully.');
       router.back();
     } catch (error: any) {
@@ -54,29 +61,27 @@ export default function EditProfileScreen() {
     } finally {
       setLoading(false);
     }
-  };
+  });
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.container, { paddingTop: insets.top }]}
-      behavior="padding"
-    >
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <CaretLeft size={24} color={colors.primaryText} />
+          <CaretLeft size={24} color={colors.primaryText} weight="bold" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Edit Profile</Text>
         <View style={styles.backButton} />
       </View>
 
-      <ScrollView
+      <KeyboardAwareScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"
         keyboardShouldPersistTaps="handled"
+        bottomOffset={20}
       >
         {/* Name field */}
         <Text style={styles.sectionLabel}>NAME</Text>
@@ -89,6 +94,7 @@ export default function EditProfileScreen() {
             maxLength={30}
             placeholder="Enter your name"
             placeholderTextColor={colors.secondaryText}
+            testID="edit-profile.input.name"
           />
         </View>
         <Text style={styles.charCounter}>{name.length}/30</Text>
@@ -103,10 +109,11 @@ export default function EditProfileScreen() {
 
         {/* Save button */}
         <TouchableOpacity
-          style={[styles.saveButton, loading && styles.saveButtonDisabled]}
+          style={[styles.saveButton, (!hasChanged || loading) && styles.saveButtonDisabled]}
           onPress={handleSave}
           activeOpacity={0.7}
-          disabled={loading}
+          disabled={!hasChanged || loading}
+          testID="edit-profile.button.save"
         >
           {loading ? (
             <ActivityIndicator color={colors.accentText} />
@@ -114,8 +121,8 @@ export default function EditProfileScreen() {
             <Text style={styles.saveButtonText}>Save</Text>
           )}
         </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
+    </View>
   );
 }
 

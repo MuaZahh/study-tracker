@@ -1,157 +1,118 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import {CaretRight, CaretLeft} from 'phosphor-react-native';
+import { CaretRight, CaretLeft, Minus, Plus, Sun, Moon, DeviceMobile } from 'phosphor-react-native';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { Typography, Spacing, BorderRadius, ThemeColors, ThemeMode } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
-const TIMEZONES = [
-    { id: '+00:00', label: 'UK (GMT)' },
-    { id: '+04:00', label: 'UAE (GMT+4)' },
-    { id: '+05:30', label: 'Sri Lanka / India (GMT+5:30)' },
-    { id: '+08:00', label: 'Singapore (GMT+8)' },
-    { id: '-05:00', label: 'US Eastern (GMT-5)' },
-    { id: '-08:00', label: 'US Pacific (GMT-8)' },
-];
+const MIN_GOAL_HOURS = 1;
+const MAX_GOAL_HOURS = 40;
 
-function detectTimezoneOffset(): string | null {
-    try {
-        const offsetMinutes = new Date().getTimezoneOffset();
-        // getTimezoneOffset returns minutes BEHIND UTC, so negate it
-        const totalMinutes = -offsetMinutes;
-        const hours = Math.floor(Math.abs(totalMinutes) / 60);
-        const mins = Math.abs(totalMinutes) % 60;
-        const sign = totalMinutes >= 0 ? '+' : '-';
-        const offsetStr = `${sign}${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
-        // Check if it matches one of our presets
-        const match = TIMEZONES.find(tz => tz.id === offsetStr);
-        return match ? match.id : null;
-    } catch {
-        return null;
-    }
+interface ThemeOption {
+    readonly mode: ThemeMode;
+    readonly label: string;
+    readonly Icon: typeof Sun;
 }
 
-export default function Step3TimezoneScreen() {
+const THEME_OPTIONS: readonly ThemeOption[] = [
+    { mode: 'light', label: 'Light', Icon: Sun },
+    { mode: 'dark', label: 'Dark', Icon: Moon },
+    { mode: 'system', label: 'System', Icon: DeviceMobile },
+] as const;
+
+export default function Step3CustomizeScreen() {
     const router = useRouter();
     const { data, updateData } = useOnboarding();
-    const { colors } = useTheme();
+    const { colors, theme, setTheme } = useTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
 
-    const detectedTz = useMemo(() => detectTimezoneOffset(), []);
-    const [selectedTz, setSelectedTz] = useState<string>(data.timezoneOffset || detectedTz || '');
-    const [isAutoDetected, setIsAutoDetected] = useState(!data.timezoneOffset && !!detectedTz);
+    const [goalHours, setGoalHours] = useState(data.weeklyGoalHours);
     const navigatingRef = useRef(false);
 
-    const handleSelectManual = (tzId: string) => {
-        setSelectedTz(tzId);
-        setIsAutoDetected(false);
-    };
-
-    const handleSelectDetected = () => {
-        if (detectedTz) {
-            setSelectedTz(detectedTz);
-            setIsAutoDetected(true);
-        }
-    };
-
-    const handleFinish = () => {
+    const handleFinish = useDebouncePress(() => {
         if (navigatingRef.current) return;
         navigatingRef.current = true;
-        updateData({ timezoneOffset: selectedTz });
+        updateData({ weeklyGoalHours: goalHours });
         router.push('/(auth)/onboarding/step4-complete');
         setTimeout(() => { navigatingRef.current = false; }, 1000);
-    };
-
-    const detectedTzData = detectedTz ? TIMEZONES.find(tz => tz.id === detectedTz) : null;
-    // Manual options: show all timezones except the detected one (it's shown separately)
-    const manualTimezones = detectedTz
-        ? TIMEZONES.filter(tz => tz.id !== detectedTz)
-        : TIMEZONES;
+    });
 
     return (
         <SafeAreaView style={styles.container} edges={['bottom']}>
             <View style={styles.header}>
-                <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+                <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
                     <CaretLeft size={24} color={colors.primaryText} />
                 </TouchableOpacity>
-                <Text style={styles.title}>Where are you based?</Text>
-                <Text style={styles.subtitle}>We reset your daily goals at midnight in your timezone.</Text>
+                <Text style={styles.title}>Customize your experience</Text>
+                <Text style={styles.subtitle}>Set your weekly study target and pick a theme.</Text>
             </View>
 
-            <ScrollView style={styles.content} contentContainerStyle={styles.contentInner} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never" scrollEnabled={false}>
-                {/* Auto-detected card */}
-                {detectedTzData && (
+            <ScrollView style={styles.content} contentContainerStyle={styles.contentInner} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+                {/* Weekly Study Goal */}
+                <Text style={styles.sectionLabel}>WEEKLY STUDY GOAL</Text>
+                <View style={styles.goalCard}>
                     <TouchableOpacity
-                        style={[
-                            styles.detectedCard,
-                            isAutoDetected && selectedTz === detectedTz && styles.detectedCardActive,
-                        ]}
-                        onPress={handleSelectDetected}
-                        activeOpacity={0.7}
+                        style={[styles.goalBtn, goalHours <= MIN_GOAL_HOURS && styles.goalBtnDisabled]}
+                        onPress={() => setGoalHours((h) => Math.max(MIN_GOAL_HOURS, h - 1))}
+                        disabled={goalHours <= MIN_GOAL_HOURS}
+                        activeOpacity={0.6}
                     >
-                        {/* Badge */}
-                        <View style={styles.detectedBadge}>
-                            <Text style={styles.detectedBadgeText}>Detected automatically</Text>
-                        </View>
-                        {/* Radio + label */}
-                        <View style={styles.radioContainer}>
-                            <View style={[
-                                styles.radioOuter,
-                                isAutoDetected && selectedTz === detectedTz && styles.radioOuterActive,
-                            ]}>
-                                {isAutoDetected && selectedTz === detectedTz && <View style={styles.radioInner} />}
-                            </View>
-                            <Text style={[
-                                styles.tzName,
-                                isAutoDetected && selectedTz === detectedTz && styles.tzNameActive,
-                            ]}>
-                                {detectedTzData.label}
-                            </Text>
-                        </View>
+                        <Minus size={ms(18)} color={goalHours <= MIN_GOAL_HOURS ? colors.grayDark : colors.primaryText} weight="bold" />
                     </TouchableOpacity>
-                )}
+                    <View style={styles.goalValueContainer}>
+                        <Text style={styles.goalValue}>{goalHours}</Text>
+                        <Text style={styles.goalUnit}>hrs / week</Text>
+                    </View>
+                    <TouchableOpacity
+                        style={[styles.goalBtn, goalHours >= MAX_GOAL_HOURS && styles.goalBtnDisabled]}
+                        onPress={() => setGoalHours((h) => Math.min(MAX_GOAL_HOURS, h + 1))}
+                        disabled={goalHours >= MAX_GOAL_HOURS}
+                        activeOpacity={0.6}
+                    >
+                        <Plus size={ms(18)} color={goalHours >= MAX_GOAL_HOURS ? colors.grayDark : colors.primaryText} weight="bold" />
+                    </TouchableOpacity>
+                </View>
 
-                {/* Divider */}
-                {detectedTzData && (
-                    <Text style={styles.dividerLabel}>
-                        {manualTimezones.length > 0 ? 'Or select manually' : ''}
-                    </Text>
-                )}
-
-                {/* Manual timezone options */}
-                <View style={styles.tzContainer}>
-                    {manualTimezones.map((tz) => {
-                        const active = selectedTz === tz.id && !isAutoDetected;
+                {/* Theme */}
+                <Text style={styles.sectionLabel}>THEME</Text>
+                <View style={styles.themeRow}>
+                    {THEME_OPTIONS.map((option) => {
+                        const isActive = theme === option.mode;
                         return (
                             <TouchableOpacity
-                                key={tz.id}
-                                style={[styles.tzCard, active && styles.tzCardActive]}
-                                onPress={() => handleSelectManual(tz.id)}
+                                key={option.mode}
+                                style={[styles.themePill, isActive && styles.themePillActive]}
+                                onPress={() => {
+                                    setTheme(option.mode);
+                                    updateData({ themeMode: option.mode });
+                                }}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.radioContainer}>
-                                    <View style={[styles.radioOuter, active && styles.radioOuterActive]}>
-                                        {active && <View style={styles.radioInner} />}
-                                    </View>
-                                    <Text style={[styles.tzName, active && styles.tzNameActive]}>
-                                        {tz.label}
-                                    </Text>
-                                </View>
+                                <option.Icon
+                                    size={ms(16)}
+                                    color={isActive ? colors.accentText : colors.secondaryText}
+                                />
+                                <Text style={[styles.themePillLabel, isActive && styles.themePillLabelActive]}>
+                                    {option.label}
+                                </Text>
                             </TouchableOpacity>
                         );
                     })}
                 </View>
+
+                <View style={{ height: Spacing.lg }} />
             </ScrollView>
 
             <View style={styles.footer}>
                 <TouchableOpacity
-                    style={[styles.button, !selectedTz && styles.buttonDisabled]}
+                    style={styles.button}
                     onPress={handleFinish}
-                    disabled={!selectedTz}
                     activeOpacity={0.8}
+                    testID="onboarding-step3.button.continue"
                 >
                     <Text style={styles.buttonText}>Continue</Text>
                     <CaretRight size={20} color={colors.accentText} />
@@ -193,88 +154,72 @@ const createStyles = (colors: ThemeColors) =>
         contentInner: {
             paddingHorizontal: Spacing.lg,
         },
-        // Auto-detected card
-        detectedCard: {
-            backgroundColor: colors.card,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: BorderRadius.md,
-            paddingTop: Spacing.lg,
-            paddingBottom: Spacing.md,
-            paddingHorizontal: Spacing.md,
-            marginTop: Spacing.sm,
-            marginBottom: Spacing.md,
-            overflow: 'visible',
-        },
-        detectedCardActive: {
-            borderColor: colors.accent,
-            backgroundColor: `${colors.accent}08`,
-        },
-        detectedBadge: {
-            position: 'absolute',
-            top: -10,
-            left: Spacing.md,
-            backgroundColor: colors.accent,
-            borderRadius: BorderRadius.full,
-            paddingVertical: 3,
-            paddingHorizontal: 12,
-        },
-        detectedBadgeText: {
-            ...Typography.overline,
-            color: colors.accentText,
-            fontSize: 10,
-        },
-        dividerLabel: {
+        sectionLabel: {
             ...Typography.overline,
             color: colors.secondaryText,
-            marginBottom: Spacing.sm,
-            marginTop: Spacing.xs,
+            marginTop: Spacing.lg,
+            marginBottom: Spacing.smd,
         },
-        tzContainer: {
-            gap: Spacing.sm,
-        },
-        tzCard: {
+        goalCard: {
             backgroundColor: colors.card,
             borderWidth: 1,
             borderColor: colors.border,
             borderRadius: BorderRadius.md,
+            flexDirection: 'row' as const,
+            alignItems: 'center' as const,
+            justifyContent: 'space-between' as const,
             paddingVertical: Spacing.md,
             paddingHorizontal: Spacing.md,
         },
-        tzCardActive: {
-            borderColor: colors.accent,
-            backgroundColor: `${colors.accent}08`,
+        goalBtn: {
+            width: ms(40, 0.3),
+            height: ms(40, 0.3),
+            borderRadius: ms(20, 0.3),
+            backgroundColor: colors.card2,
+            alignItems: 'center' as const,
+            justifyContent: 'center' as const,
         },
-        radioContainer: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: Spacing.md,
+        goalBtnDisabled: {
+            opacity: 0.4,
         },
-        radioOuter: {
-            width: ms(22, 0.3),
-            height: ms(22, 0.3),
-            borderRadius: ms(11, 0.3),
-            borderWidth: 2,
-            borderColor: colors.border,
-            alignItems: 'center',
-            justifyContent: 'center',
+        goalValueContainer: {
+            alignItems: 'center' as const,
         },
-        radioOuterActive: {
-            borderColor: colors.accent,
-        },
-        radioInner: {
-            width: ms(12, 0.3),
-            height: ms(12, 0.3),
-            borderRadius: ms(6, 0.3),
-            backgroundColor: colors.accent,
-        },
-        tzName: {
-            ...Typography.body,
+        goalValue: {
+            ...Typography.h2,
             color: colors.primaryText,
         },
-        tzNameActive: {
-            ...Typography.bodyBold,
-            color: colors.accent,
+        goalUnit: {
+            ...Typography.captionSmall,
+            color: colors.secondaryText,
+            marginTop: 2,
+        },
+        themeRow: {
+            flexDirection: 'row' as const,
+            gap: Spacing.sm,
+        },
+        themePill: {
+            flex: 1,
+            flexDirection: 'row' as const,
+            alignItems: 'center' as const,
+            justifyContent: 'center' as const,
+            gap: Spacing.xs,
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: BorderRadius.md,
+            paddingVertical: Spacing.smd,
+        },
+        themePillActive: {
+            backgroundColor: colors.accent,
+            borderColor: colors.accent,
+        },
+        themePillLabel: {
+            ...Typography.caption,
+            color: colors.secondaryText,
+        },
+        themePillLabelActive: {
+            color: colors.accentText,
         },
         footer: {
             paddingHorizontal: Spacing.lg,

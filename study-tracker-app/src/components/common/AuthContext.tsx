@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react';
 import { Session, User } from '@supabase/supabase-js';
+import * as Sentry from '@sentry/react-native';
 import { supabase } from '@/src/lib/supabase';
 import { SecureStorage } from '@/src/lib/secureStorage';
 import * as authService from '@/src/services/supabaseService';
@@ -13,6 +14,11 @@ interface AuthContextType {
   setLoading: (val: boolean) => void;
   onboarded: boolean;
   setOnboarded: (val: boolean) => void;
+  /** When true, _layout.tsx routing is suppressed. Google OAuth handlers
+   *  set this before calling signInWithGoogle() so that the screen itself
+   *  can decide where to navigate (sign-out + alert, or onboarding). */
+  pendingOAuthFlow: boolean;
+  setPendingOAuthFlow: (val: boolean) => void;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, fullName: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -28,6 +34,8 @@ const AuthContext = createContext<AuthContextType>({
   setLoading: () => { },
   onboarded: false,
   setOnboarded: () => { },
+  pendingOAuthFlow: false,
+  setPendingOAuthFlow: () => { },
   signIn: async () => { },
   signUp: async () => { },
   signOut: async () => { },
@@ -45,11 +53,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [onboarded, setOnboarded] = useState(false);
+  const [pendingOAuthFlow, setPendingOAuthFlow] = useState(false);
   const profileFetchedRef = useRef(false);
 
   const cacheOnboarded = useCallback(async (val: boolean) => {
     try { await SecureStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(val)); } catch (err) {
-      console.warn('[AuthContext] cacheOnboarded write failed:', err);
+      if (__DEV__) console.warn('[AuthContext] cacheOnboarded write failed:', err);
     }
   }, []);
 
@@ -65,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(false); // Unblock — we have a known onboarded value
       }
     } catch (err) {
-      console.warn('[AuthContext] fetchProfile cache read failed:', err);
+      if (__DEV__) console.warn('[AuthContext] fetchProfile cache read failed:', err);
     }
 
     // Network sync — if cache missed, this is the ONLY way to get onboarded value
@@ -78,10 +87,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) {
         // PGRST116 = row not found — user was deleted or profile missing. Force sign-out.
         if (error.code === 'PGRST116' || error.message?.includes('JWT')) {
-          console.warn('[AuthContext] profile not found or invalid JWT — signing out');
+          if (__DEV__) console.warn('[AuthContext] profile not found or invalid JWT — signing out');
           supabase.auth.signOut().catch(() => {});
         } else {
-          console.warn('[AuthContext] fetchProfile network sync failed:', error.message);
+          if (__DEV__) console.warn('[AuthContext] fetchProfile network sync failed:', error.message);
         }
         if (!cacheHit) setLoading(false); // Unblock even on error
         return;
@@ -95,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       if (!cacheHit) setLoading(false); // Unblock after network if cache missed
     } catch (err) {
-      console.warn('[AuthContext] fetchProfile unexpected error:', err);
+      if (__DEV__) console.warn('[AuthContext] fetchProfile unexpected error:', err);
       if (!cacheHit) setLoading(false); // Always unblock
     }
   }, [cacheOnboarded]);
@@ -108,22 +117,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(s?.user ?? null);
 
       if (s?.user) {
+        // Attach user ID to Sentry scope for crash attribution (no PII)
+        Sentry.setUser({ id: s.user.id });
         if (!profileFetchedRef.current) {
           profileFetchedRef.current = true;
-          // fetchProfile reads cache → sets onboarded → calls setLoading(false).
+          // fetchProfile reads cache -> sets onboarded -> calls setLoading(false).
           // Loading stays true until onboarded is known, so _layout.tsx routing
           // never evaluates with stale onboarded=false for a returning user.
           fetchProfile(s.user.id).catch((err) =>
-            console.error('[AuthContext] fetchProfile threw unexpectedly:', err)
+            { if (__DEV__) console.error('[AuthContext] fetchProfile threw unexpectedly:', err); }
           );
         }
       } else {
         // No session — clear state and unblock immediately
+        Sentry.setUser(null);
         profileFetchedRef.current = false;
         setOnboarded(false);
         setLoading(false);
         cacheOnboarded(false).catch((err) =>
-          console.warn('[AuthContext] cacheOnboarded(false) failed:', err)
+          { if (__DEV__) console.warn('[AuthContext] cacheOnboarded(false) failed:', err); }
         );
       }
 
@@ -158,13 +170,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     setUser(null);
     setOnboarded(false);
+    setPendingOAuthFlow(false);
     profileFetchedRef.current = false;
     try {
       await authService.signOut();
       cacheClearAll();
       await SecureStorage.clear();
     } catch (err) {
-      console.warn('[AuthContext] signOut cleanup failed:', err);
+      if (__DEV__) console.warn('[AuthContext] signOut cleanup failed:', err);
     }
     setLoading(false);
   }, []);
@@ -189,6 +202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     setUser(null);
     setOnboarded(false);
+    setPendingOAuthFlow(false);
     profileFetchedRef.current = false;
   }, []);
 
@@ -200,6 +214,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading,
       onboarded,
       setOnboarded: (val: boolean) => { setOnboarded(val); cacheOnboarded(val).catch(() => {}); },
+      pendingOAuthFlow,
+      setPendingOAuthFlow,
       signIn: handleSignIn,
       signUp: handleSignUp,
       signOut: handleSignOut,
@@ -207,7 +223,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updatePassword: handleUpdatePassword,
       deleteAccount: handleDeleteAccount,
     }),
-    [user, session, loading, onboarded, handleSignIn, handleSignUp, handleSignOut, handleUpdateProfile, handleUpdatePassword, handleDeleteAccount, cacheOnboarded]
+    [user, session, loading, onboarded, pendingOAuthFlow, handleSignIn, handleSignUp, handleSignOut, handleUpdateProfile, handleUpdatePassword, handleDeleteAccount, cacheOnboarded]
   );
 
   return (

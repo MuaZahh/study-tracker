@@ -1,8 +1,10 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, ReactNode } from 'react';
+import * as Sentry from '@sentry/react-native';
 import { SecureStorage } from '@/src/lib/secureStorage';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { preloadAllSubjectData, type BootResult, type HomeData } from '@/src/lib/bootPreloader';
+import { cacheClearAll } from '@/src/lib/dataCache';
 import { perf } from '@/src/lib/perf';
 
 // Cache the full display-ready boot result so the home screen can render
@@ -39,7 +41,9 @@ function persistBootResult(result: BootResult) {
     SecureStorage.setItem(BOOT_CACHE_KEY, JSON.stringify(serializable)).catch(() => {});
     // Also persist homeData separately for backwards compat
     SecureStorage.setItem(HOME_DATA_STORAGE_KEY, JSON.stringify(result.homeData)).catch(() => {});
-  } catch { /* ignore serialization errors */ }
+  } catch (err) {
+    if (__DEV__) console.warn('[BootContext] persist failed:', err);
+  }
 }
 
 export function BootProvider({ children }: { children: ReactNode }) {
@@ -49,6 +53,16 @@ export function BootProvider({ children }: { children: ReactNode }) {
   const [bootData, setBootData] = useState<BootResult | null>(null);
   const bootVersion = useRef(0);
   const hasBooted = useRef(false);
+
+  // ── Reset on sign-out / account deletion ──────────────────────────────
+  useEffect(() => {
+    if (!session) {
+      setBootData(null);
+      setBootReady(false);
+      hasBooted.current = false;
+      cacheClearAll();
+    }
+  }, [session]);
 
   // ── Phase 1: Restore from cache for instant first paint ─────────────────
   // Reads the full cached BootResult so the home screen shows real stale data
@@ -63,13 +77,15 @@ export function BootProvider({ children }: { children: ReactNode }) {
           homeData: cached.homeData,
           todayRevisions: cached.todayRevisions ?? [],
           allSessions: cached.allSessions ?? [],
-          weeklyStats: cached.weeklyStats ?? { revisionsCompleted: 0, revisionsTotal: 0, daysActive: 0, studyTimeSeconds: 0 },
+          weeklyStats: cached.weeklyStats ?? { revisionsCompleted: 0, revisionsTotal: 0, daysActive: 0, studyTimeSeconds: 0, lastWeekStudyTimeSeconds: 0 },
+          weeklyGoalHours: cached.weeklyGoalHours ?? 10,
           streak: cached.streak ?? 0,
           insights: [],
           activeInsight: null,
         });
         setBootReady(true);
-      } catch {
+      } catch (err) {
+        if (__DEV__) console.warn('[BootContext] cache parse failed, clearing:', err);
         SecureStorage.removeItem(BOOT_CACHE_KEY).catch(() => {});
       }
     });
@@ -87,15 +103,10 @@ export function BootProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (subjects.length === 0) {
-      // Don't mark ready until subjects have had a chance to load from network.
-      // SubjectsProvider loads from cache first (may be empty), then fetches.
-      // If subjects arrived once and are now 0, user genuinely has none.
-      if (!hasBooted.current && bootReady) {
-        // Cache already unblocked UI — nothing more to do
-        return;
+      // Subjects finished loading from network but user has none — unblock UI
+      if (!bootReady) {
+        setBootReady(true);
       }
-      // If no cache unblocked us, wait for subjects to arrive
-      if (!bootReady) return;
       return;
     }
     if (hasBooted.current) return;
@@ -113,6 +124,7 @@ export function BootProvider({ children }: { children: ReactNode }) {
       })
       .catch((err) => {
         console.error('[BootProvider] preload failed:', err);
+        Sentry.captureException(err, { tags: { location: 'BootProvider.preload' } });
         if (bootVersion.current !== version) return;
         setBootReady(true); // unblock even on failure
       });
@@ -130,6 +142,7 @@ export function BootProvider({ children }: { children: ReactNode }) {
         })
         .catch((err) => {
           console.error('[BootContext] reboot failed:', err);
+          Sentry.captureException(err, { tags: { location: 'BootContext.reboot' } });
         });
     };
   }, [subjects]);

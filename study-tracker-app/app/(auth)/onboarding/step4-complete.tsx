@@ -10,6 +10,7 @@ import { completeOnboarding } from '@/src/services/supabaseService';
 import { supabase } from '@/src/lib/supabase';
 import { getSubject } from '@/src/data/onboarding/curriculums';
 import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 function toUserMessage(error: unknown): string {
   const msg = error instanceof Error ? error.message : String(error);
@@ -17,15 +18,15 @@ function toUserMessage(error: unknown): string {
   if (msg.includes('Email not confirmed')) return 'Please verify your email before signing in.';
   if (msg.includes('User already registered')) return 'An account with this email already exists.';
   if (msg.includes('Password should be')) return 'Password does not meet requirements.';
-  if (msg.includes('row-level security')) return 'Something went wrong. Please try again.';
-  return 'Something went wrong. Please try again.';
+  if (msg.includes('row-level security')) return 'Unable to complete setup. Please try again.';
+  return 'Unable to complete setup. Please try again.';
 }
 
 type Status = 'saving' | 'done' | 'error';
 
 export default function Step4CompleteScreen() {
     const { data } = useOnboarding();
-    const { signUp, setOnboarded } = useAuth();
+    const { signUp, setPendingOAuthFlow } = useAuth();
     const { colors } = useTheme();
     const router = useRouter();
     const styles = useMemo(() => createStyles(colors), [colors]);
@@ -73,8 +74,13 @@ export default function Step4CompleteScreen() {
                 return;
             }
 
-            // Only create an account for email sign-up (Google users are already authenticated)
-            if (!data.isGoogleAuth) {
+            // Only create an account for email sign-up.
+            // Google users are already authenticated (session exists from OAuth).
+            // Check session directly instead of relying on isGoogleAuth flag (which can be lost on reload).
+            const { data: { session: currentSession } } = await supabase.auth.getSession();
+            const alreadyAuthenticated = !!currentSession;
+            if (__DEV__) console.log('[step4] alreadyAuthenticated:', alreadyAuthenticated, 'isGoogleAuth:', data.isGoogleAuth, 'credentials:', !!data.credentials);
+            if (!alreadyAuthenticated) {
                 const creds = data.credentials;
                 if (!creds) throw new Error('Missing sign-up credentials. Please go back and try again.');
                 try {
@@ -120,23 +126,25 @@ export default function Step4CompleteScreen() {
                 };
             });
 
-            await completeOnboarding(subjectPayloads, data.timezoneOffset);
+            await completeOnboarding(subjectPayloads, data.timezoneOffset, data.weeklyGoalHours);
 
             // Don't call setOnboarded here — that triggers the auth redirect immediately.
             // Wait for the user to tap "Let's crush it!" before navigating.
             setStatus('done');
         } catch (err: any) {
-            console.error('Onboarding save error:', err);
+            if (__DEV__) console.error('Onboarding save error:', err);
             setErrorMsg(toUserMessage(err));
             setStatus('error');
             savingRef.current = false; // Allow retry
         }
     };
 
-    const handleGoHome = () => {
-        // Setting onboarded=true triggers _layout.tsx to redirect to tabs
-        setOnboarded(true);
-    };
+    const handleGoHome = useDebouncePress(() => {
+        // Clear pendingOAuthFlow and navigate directly to tabs.
+        // We can't rely on the routing effect because inOnboarding=true blocks it.
+        setPendingOAuthFlow(false);
+        router.replace('/(tabs)' as any);
+    });
 
     return (
         <SafeAreaView style={styles.container} edges={['bottom']}>
@@ -151,7 +159,7 @@ export default function Step4CompleteScreen() {
                 {status === 'done' && (
                     <>
                         <View style={styles.iconCircle}>
-                            <Rocket size={48} color="#FFF" />
+                            <Rocket size={48} color={colors.primaryText} />
                         </View>
                         <Text style={styles.heroTitle}>You're all set!</Text>
                         <Text style={styles.heroSubtitle}>

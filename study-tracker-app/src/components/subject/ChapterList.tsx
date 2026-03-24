@@ -1,18 +1,20 @@
 import React, { useMemo, useCallback } from 'react';
 import { View, Text, FlatList, StyleSheet, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
-import {BookOpen} from 'phosphor-react-native';
+import {ListChecks} from 'phosphor-react-native';
 import { ChapterItem } from './ChapterItem';
 import { Chapter, StudySession } from '@/src/types/database';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, Spacing, ThemeColors } from '@/src/constants/theme';
-import { sh } from '@/src/constants/responsive';
+import { sh, ms } from '@/src/constants/responsive';
 
 interface ChapterListProps {
   chapters: Chapter[];
   studySessions: StudySession[];
   todayLoggedChapterIds: Set<string>;
   flashcardCountMap: Map<string, number>;
+  flashcardMasteryMap?: Map<string, number>;
   confidenceMap?: Map<string, number>;
+  subjectAccentColor?: string;
   onToggle: (id: string) => void;
   onQuickLog: (chapterId: string, chapterName: string) => void;
   onLog: (chapter: Chapter) => void;
@@ -23,7 +25,7 @@ interface ChapterListProps {
   headerComponent?: React.ReactElement | null;
 }
 
-export function ChapterList({ chapters, studySessions, todayLoggedChapterIds, flashcardCountMap, confidenceMap, onToggle, onQuickLog, onLog, onFlashcards, onEdit, onDelete, onScroll, headerComponent }: ChapterListProps) {
+export function ChapterList({ chapters, studySessions, todayLoggedChapterIds, flashcardCountMap, flashcardMasteryMap, confidenceMap, subjectAccentColor, onToggle, onQuickLog, onLog, onFlashcards, onEdit, onDelete, onScroll, headerComponent }: ChapterListProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -50,10 +52,12 @@ export function ChapterList({ chapters, studySessions, todayLoggedChapterIds, fl
     ({ item }: { item: Chapter }) => (
       <ChapterItem
         chapter={item}
+        subjectAccentColor={subjectAccentColor}
         isLogged={loggedChapterIds.has(item.id)}
         isLoggedToday={todayLoggedChapterIds.has(item.id)}
         lastLoggedDate={lastLoggedDateMap.get(item.id) ?? null}
         flashcardCount={flashcardCountMap.get(item.id) ?? 0}
+        flashcardMastered={flashcardMasteryMap?.get(item.id) ?? 0}
         confidence={confidenceMap?.get(item.id) ?? null}
         onToggle={onToggle}
         onQuickLog={onQuickLog}
@@ -63,7 +67,7 @@ export function ChapterList({ chapters, studySessions, todayLoggedChapterIds, fl
         onDelete={onDelete}
       />
     ),
-    [loggedChapterIds, todayLoggedChapterIds, lastLoggedDateMap, flashcardCountMap, onToggle, onQuickLog, onLog, onFlashcards, onEdit, onDelete]
+    [loggedChapterIds, todayLoggedChapterIds, lastLoggedDateMap, flashcardCountMap, flashcardMasteryMap, subjectAccentColor, onToggle, onQuickLog, onLog, onFlashcards, onEdit, onDelete]
   );
 
   const keyExtractor = useCallback((item: Chapter) => item.id, []);
@@ -71,7 +75,9 @@ export function ChapterList({ chapters, studySessions, todayLoggedChapterIds, fl
   if (chapters.length === 0) {
     return (
       <View style={styles.emptyContainer}>
-        <BookOpen size={48} color={colors.secondaryText} />
+        <View style={styles.emptyIconCircle}>
+          <ListChecks size={ms(32)} color={colors.accent} weight="duotone" />
+        </View>
         <Text style={styles.emptyTitle}>No Chapters</Text>
         <Text style={styles.emptySubtitle}>Tap + to add your first chapter</Text>
       </View>
@@ -110,10 +116,19 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       paddingBottom: sh(100),
     },
+    emptyIconCircle: {
+      width: ms(64),
+      height: ms(64),
+      borderRadius: 9999,
+      backgroundColor: colors.accentDim,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: Spacing.md,
+    },
     emptyTitle: {
       ...Typography.h3,
-      color: colors.secondaryText,
-      marginTop: Spacing.md,
+      color: colors.primaryText,
+      marginTop: 0,
     },
     emptySubtitle: {
       ...Typography.bodySmall,

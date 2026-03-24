@@ -3,7 +3,7 @@ import { View, Text, FlatList, TouchableOpacity, StyleSheet, NativeSyntheticEven
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
-import {Plus, PencilSimple, Trash} from 'phosphor-react-native';
+import {Plus, PencilSimple, Trash, Books} from 'phosphor-react-native';
 import { ScreenBackground } from '@/src/components/common/ScreenBackground';
 import { SubjectCard } from '@/src/components/subjects/SubjectCard';
 import { AddSubjectModal } from '@/src/components/home/AddSubjectModal';
@@ -18,7 +18,7 @@ import { sw, sh, ms } from '@/src/constants/responsive';
 import type { Subject, Chapter } from '@/src/types/database';
 import { cacheGet, cacheHas, onCacheUpdate } from '@/src/lib/dataCache';
 import * as db from '@/src/services/supabaseService';
-import { useThrottledPress } from '@/src/lib/useThrottledPress';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { useFAB } from '@/src/components/common/FABContext';
 import type { HomeData } from '@/src/lib/bootPreloader';
 
@@ -124,7 +124,7 @@ export default function SubjectsScreen() {
       setModalVisible(false);
       reboot();
     } catch (error) {
-      console.error('Failed to add subject:', error);
+      if (__DEV__) console.error('Failed to add subject:', error);
     }
   };
 
@@ -145,7 +145,7 @@ export default function SubjectsScreen() {
                 text: 'Delete',
                 style: 'destructive',
                 onPress: async () => {
-                  try { await deleteSubject(subject.id); reboot(); } catch (e) { console.error(e); }
+                  try { await deleteSubject(subject.id); reboot(); } catch (e) { if (__DEV__) console.error(e); }
                 },
               },
             ]
@@ -167,12 +167,12 @@ export default function SubjectsScreen() {
       await refreshSubjects();
       reboot();
     } catch (error) {
-      console.error('Failed to update subject:', error);
+      if (__DEV__) console.error('Failed to update subject:', error);
     }
     setEditingSubject(null);
   };
 
-  const handleSelectSubject = useThrottledPress((subject: Subject) => {
+  const handleSelectSubject = useDebouncePress((subject: Subject) => {
     router.push(`/(tabs)/(subjects)/subject/${subject.id}`);
   }, 500);
 
@@ -204,12 +204,15 @@ export default function SubjectsScreen() {
           scrollEventThrottle={16}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
+              <View style={styles.emptyIconCircle}>
+                <Books size={ms(32)} color={colors.accent} weight="duotone" />
+              </View>
               <Text style={styles.emptyText}>No subjects yet</Text>
               <Text style={styles.emptySubtext}>Tap + to add your first subject</Text>
             </View>
           }
-          ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
-          ListFooterComponent={<View style={{ height: 120 }} />}
+          ItemSeparatorComponent={() => <View style={{ height: sh(10) }} />}
+          ListFooterComponent={<View style={{ height: 80 }} />}
           renderItem={({ item }) => {
             const progress = chapterData.get(item.id) ?? { completed: 0, total: 0 };
             return (
@@ -269,10 +272,12 @@ const createStyles = (colors: ThemeColors) =>
       width: 40,
       height: 40,
       borderRadius: BorderRadius.full,
-      backgroundColor: colors.card,
+      backgroundColor: colors.card2,
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: '#000000',
+      borderWidth: 1,
+      borderColor: colors.border,
+      shadowColor: colors.shadow,
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.15,
       shadowRadius: 12,
@@ -283,9 +288,18 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    emptyIconCircle: {
+      width: ms(64),
+      height: ms(64),
+      borderRadius: 9999,
+      backgroundColor: colors.accentDim,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: Spacing.md,
+    },
     emptyText: {
       ...Typography.h3,
-      color: colors.secondaryText,
+      color: colors.primaryText,
     },
     emptySubtext: {
       ...Typography.bodySmall,

@@ -1,207 +1,198 @@
-import React, { useState, useMemo, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import React, { useState, useMemo, useRef, useCallback } from 'react';
+import {
+    View,
+    Text,
+    TouchableOpacity,
+    StyleSheet,
+    TextInput,
+    FlatList,
+    KeyboardAvoidingView,
+    Platform,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import {CaretRight, CaretLeft, MagnifyingGlass} from 'phosphor-react-native';
-import Svg, { Path } from 'react-native-svg';
-import { useOnboarding, SelectedSubject } from '@/src/components/onboarding/OnboardingContext';
+import { CaretRight, CaretLeft, MagnifyingGlass } from 'phosphor-react-native';
+import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { getBoard, getTier } from '@/src/data/onboarding/curriculums';
-import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
-import { sw, sh, ms } from '@/src/constants/responsive';
+import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { ms } from '@/src/constants/responsive';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
+import { TIMEZONES, getDeviceTimezone, getGMTOffset } from '@/src/constants/timezones';
 
-function parseSubjectName(name: string) {
-    const m = name.match(/\((\d+)\)\s*$/);
-    return {
-        displayName: m ? name.replace(/\s*\(\d+\)\s*$/, '') : name,
-        code: m ? m[1] : null,
-    };
-}
-
-export default function Step2SubjectsScreen() {
+export default function Step2TimezoneScreen() {
     const router = useRouter();
     const { data, updateData } = useOnboarding();
     const { colors } = useTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
 
-    const [selectedSubjects, setSelectedSubjects] = useState<SelectedSubject[]>(data.selectedSubjects || []);
+    const detectedTz = useMemo(() => getDeviceTimezone(), []);
+
+    const [selectedTz, setSelectedTz] = useState<string>(
+        data.timezoneOffset || detectedTz,
+    );
+    const [search, setSearch] = useState('');
     const navigatingRef = useRef(false);
-    const [searchQuery, setSearchQuery] = useState('');
-    const [activeTier, setActiveTier] = useState('all');
 
-    // Build sections from selected tiers
-    const allSections = useMemo(() => {
-        const sections: { boardName: string; tierName: string; boardId: string; tierId: string; subjects: any[] }[] = [];
-        data.selectedTiers.forEach((st) => {
-            const board = getBoard(st.boardId);
-            const tier = getTier(st.boardId, st.tierId);
-            if (board && tier) {
-                sections.push({
-                    boardName: board.shortName || board.name,
-                    tierName: tier.name,
-                    boardId: board.id,
-                    tierId: tier.id,
-                    subjects: tier.subjects,
-                });
-            }
+    const filteredTimezones = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        if (!q) return TIMEZONES;
+        return TIMEZONES.filter((tz) => {
+            if (tz.toLowerCase().includes(q)) return true;
+            const offset = getGMTOffset(tz).toLowerCase();
+            return offset.includes(q);
         });
-        return sections;
-    }, [data.selectedTiers]);
+    }, [search]);
 
-    // Filter by active tier tab and search query
-    const filteredSections = useMemo(() => {
-        const q = searchQuery.trim().toLowerCase();
-        return allSections
-            .filter(s => activeTier === 'all' || s.tierId === activeTier)
-            .map(section => ({
-                ...section,
-                subjects: q
-                    ? section.subjects.filter((s: any) => s.name.toLowerCase().includes(q))
-                    : section.subjects,
-            }))
-            .filter(section => section.subjects.length > 0);
-    }, [allSections, activeTier, searchQuery]);
+    const handleSelect = useCallback((tz: string) => {
+        setSelectedTz(tz);
+    }, []);
 
-    const toggleSubject = (boardId: string, tierId: string, subjectId: string) => {
-        setSelectedSubjects((prev) => {
-            const exists = prev.find(s => s.boardId === boardId && s.tierId === tierId && s.subjectId === subjectId);
-            if (exists) return prev.filter(s => !(s.boardId === boardId && s.tierId === tierId && s.subjectId === subjectId));
-            return [...prev, { boardId, tierId, subjectId }];
-        });
-    };
-
-    const isSelected = (boardId: string, tierId: string, subjectId: string) =>
-        selectedSubjects.some(s => s.boardId === boardId && s.tierId === tierId && s.subjectId === subjectId);
-
-    const handleNext = () => {
-        if (navigatingRef.current) return;
+    const handleNext = useDebouncePress(() => {
+        if (navigatingRef.current || !selectedTz) return;
         navigatingRef.current = true;
-        updateData({ selectedSubjects });
+        updateData({ timezoneOffset: selectedTz });
         router.push('/(auth)/onboarding/step3-timezone');
         setTimeout(() => { navigatingRef.current = false; }, 1000);
-    };
+    });
 
-    const handleSkip = () => {
-        if (navigatingRef.current) return;
-        navigatingRef.current = true;
-        updateData({ selectedSubjects: [] });
-        router.push('/(auth)/onboarding/step3-timezone');
-        setTimeout(() => { navigatingRef.current = false; }, 1000);
-    };
+    const renderItem = useCallback(({ item }: { item: string }) => {
+        const isSelected = item === selectedTz;
+        const offset = getGMTOffset(item);
+        return (
+            <TouchableOpacity
+                style={[styles.tzCard, isSelected && styles.tzCardActive]}
+                onPress={() => handleSelect(item)}
+                activeOpacity={0.7}
+                testID={`onboarding-step2.timezone.${item}`}
+            >
+                <View style={styles.radioContainer}>
+                    <View style={[styles.radioOuter, isSelected && styles.radioOuterActive]}>
+                        {isSelected && <View style={styles.radioInner} />}
+                    </View>
+                    <Text
+                        style={[styles.tzName, isSelected && styles.tzNameActive]}
+                        numberOfLines={1}
+                    >
+                        {item}
+                    </Text>
+                    <Text style={[styles.tzOffset, isSelected && { color: colors.accent }]}>
+                        {offset}
+                    </Text>
+                </View>
+            </TouchableOpacity>
+        );
+    }, [selectedTz, handleSelect, styles, colors.accent]);
 
-    const showTierTabs = allSections.length > 1;
+    const keyExtractor = useCallback((item: string) => item, []);
 
-    return (
-        <SafeAreaView style={styles.container} edges={['bottom']}>
-            <View style={styles.header}>
-                <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
-                    <CaretLeft size={24} color={colors.primaryText} />
-                </TouchableOpacity>
-                <Text style={styles.title}>Pick your subjects</Text>
-                <Text style={styles.subtitle}>Select the subjects you want to track.</Text>
-            </View>
+    const detectedOffset = useMemo(() => getGMTOffset(detectedTz), [detectedTz]);
 
-            {/* MagnifyingGlass bar */}
+    const ListHeaderComponent = useMemo(() => (
+        <View>
+            {/* Detected timezone — always shown at top */}
+            <Text style={styles.sectionLabel}>DETECTED</Text>
+            <TouchableOpacity
+                style={[
+                    styles.detectedCard,
+                    selectedTz === detectedTz && styles.detectedCardActive,
+                ]}
+                onPress={() => handleSelect(detectedTz)}
+                activeOpacity={0.7}
+                testID="onboarding-step2.timezone.detected"
+            >
+                <View style={styles.radioContainer}>
+                    <View style={[
+                        styles.radioOuter,
+                        selectedTz === detectedTz && styles.radioOuterActive,
+                    ]}>
+                        {selectedTz === detectedTz && <View style={styles.radioInner} />}
+                    </View>
+                    <Text style={[
+                        styles.tzName,
+                        selectedTz === detectedTz && styles.tzNameActive,
+                    ]}>
+                        {detectedTz}
+                    </Text>
+                    <Text style={[
+                        styles.tzOffset,
+                        selectedTz === detectedTz && { color: colors.accent },
+                    ]}>
+                        {detectedOffset}
+                    </Text>
+                </View>
+            </TouchableOpacity>
+
+            {/* Search bar */}
+            <Text style={styles.sectionLabel}>ALL TIMEZONES</Text>
             <View style={styles.searchContainer}>
                 <MagnifyingGlass size={16} color={colors.secondaryText} />
                 <TextInput
                     style={styles.searchInput}
-                    value={searchQuery}
-                    onChangeText={setSearchQuery}
-                    placeholder="Search subjects..."
+                    value={search}
+                    onChangeText={setSearch}
+                    placeholder="Search timezones..."
                     placeholderTextColor={colors.secondaryText}
                     autoCorrect={false}
                     autoCapitalize="none"
+                    returnKeyType="search"
                     testID="onboarding-step2.input.search"
                 />
             </View>
+        </View>
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    ), [selectedTz, detectedTz, detectedOffset, search, colors, styles]);
 
-            {/* Tier filter tabs */}
-            {showTierTabs && (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tierTabsScroll} contentContainerStyle={styles.tierTabsContent} bounces={false} overScrollMode="never">
-                    <TouchableOpacity
-                        style={[styles.tierTab, activeTier === 'all' && styles.tierTabActive]}
-                        onPress={() => setActiveTier('all')}
-                        activeOpacity={0.7}
-                    >
-                        <Text style={[styles.tierTabText, activeTier === 'all' && styles.tierTabTextActive]}>All</Text>
-                    </TouchableOpacity>
-                    {allSections.map((section) => (
-                        <TouchableOpacity
-                            key={section.tierId}
-                            style={[styles.tierTab, activeTier === section.tierId && styles.tierTabActive]}
-                            onPress={() => setActiveTier(section.tierId)}
-                            activeOpacity={0.7}
-                        >
-                            <Text style={[styles.tierTabText, activeTier === section.tierId && styles.tierTabTextActive]}>
-                                {section.tierName}
-                            </Text>
-                        </TouchableOpacity>
-                    ))}
-                </ScrollView>
-            )}
+    const ItemSeparator = useCallback(
+        () => <View style={styles.separator} />,
+        [styles],
+    );
 
-            {/* Subject list */}
-            <ScrollView style={styles.subjectsScroll} contentContainerStyle={styles.subjectsContent} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-                {filteredSections.length === 0 ? (
-                    <Text style={styles.emptyText}>No subjects found</Text>
-                ) : (
-                    filteredSections.map((section) => (
-                        <View key={`${section.boardId}-${section.tierId}`}>
-                            {activeTier === 'all' && (
-                                <Text style={styles.sectionLabel}>{section.tierName}</Text>
-                            )}
-                            <View style={styles.listCard}>
-                                {section.subjects.map((subject: any, i: number) => {
-                                    const active = isSelected(section.boardId, section.tierId, subject.id);
-                                    const { displayName, code } = parseSubjectName(subject.name);
-                                    const isLast = i === section.subjects.length - 1;
-                                    return (
-                                        <TouchableOpacity
-                                            key={subject.id}
-                                            style={[styles.row, active && styles.rowActive, !isLast && styles.rowBorder]}
-                                            onPress={() => toggleSubject(section.boardId, section.tierId, subject.id)}
-                                            activeOpacity={0.6}
-                                        >
-                                            <View style={[styles.checkbox, active && styles.checkboxSelected]}>
-                                                {active && (
-                                                    <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
-                                                        <Path d="M2 6L5 9L10 3" stroke={colors.offWhite} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-                                                    </Svg>
-                                                )}
-                                            </View>
-                                            <Text style={[styles.rowName, active && styles.rowNameSelected]} numberOfLines={1}>
-                                                {displayName}
-                                            </Text>
-                                            {code && (
-                                                <Text style={styles.rowCode}>{code}</Text>
-                                            )}
-                                        </TouchableOpacity>
-                                    );
-                                })}
-                            </View>
-                        </View>
-                    ))
-                )}
-            </ScrollView>
+    return (
+        <SafeAreaView style={styles.container} edges={['bottom']}>
+            <View style={styles.header}>
+                <TouchableOpacity
+                    style={styles.backButton}
+                    onPress={() => router.back()}
+                    activeOpacity={0.7}
+                >
+                    <CaretLeft size={24} color={colors.primaryText} />
+                </TouchableOpacity>
+                <Text style={styles.title}>Where are you based?</Text>
+                <Text style={styles.subtitle}>
+                    We reset your daily goals at midnight in your timezone.
+                </Text>
+            </View>
+
+            <KeyboardAvoidingView
+                style={styles.listWrapper}
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            >
+                <FlatList
+                    data={filteredTimezones}
+                    keyExtractor={keyExtractor}
+                    renderItem={renderItem}
+                    ListHeaderComponent={ListHeaderComponent}
+                    ItemSeparatorComponent={ItemSeparator}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={styles.listContent}
+                    initialNumToRender={20}
+                    maxToRenderPerBatch={30}
+                    windowSize={10}
+                    removeClippedSubviews
+                    testID="onboarding-step2.list.timezones"
+                />
+            </KeyboardAvoidingView>
 
             <View style={styles.footer}>
-                <View style={styles.skipSection}>
-                    <Text style={styles.skipNote}>You can always add subjects later in Settings</Text>
-                    <TouchableOpacity onPress={handleSkip} activeOpacity={0.7} testID="onboarding-step2.button.skip">
-                        <Text style={styles.skipText}>Skip for now</Text>
-                    </TouchableOpacity>
-                </View>
                 <TouchableOpacity
-                    style={[styles.button, selectedSubjects.length === 0 && styles.buttonDisabled]}
+                    style={[styles.button, !selectedTz && styles.buttonDisabled]}
                     onPress={handleNext}
-                    disabled={selectedSubjects.length === 0}
+                    disabled={!selectedTz}
                     activeOpacity={0.8}
                     testID="onboarding-step2.button.continue"
                 >
-                    <Text style={styles.buttonText}>
-                        {selectedSubjects.length > 0 ? `Continue (${selectedSubjects.length} selected)` : 'Continue'}
-                    </Text>
+                    <Text style={styles.buttonText}>Continue</Text>
                     <CaretRight size={20} color={colors.accentText} />
                 </TouchableOpacity>
             </View>
@@ -217,11 +208,11 @@ const createStyles = (colors: ThemeColors) =>
         },
         header: {
             paddingHorizontal: Spacing.lg,
-            paddingTop: Spacing.xs,
-            paddingBottom: Spacing.sm,
+            paddingTop: Spacing.sm,
+            paddingBottom: Spacing.md,
         },
         backButton: {
-            marginBottom: Spacing.sm,
+            marginBottom: Spacing.md,
             alignSelf: 'flex-start',
             padding: Spacing.xs,
             marginLeft: -Spacing.xs,
@@ -235,141 +226,112 @@ const createStyles = (colors: ThemeColors) =>
             ...Typography.body,
             color: colors.secondaryText,
         },
+        listWrapper: {
+            flex: 1,
+        },
+        listContent: {
+            paddingHorizontal: Spacing.lg,
+            paddingBottom: Spacing.lg,
+        },
+        sectionLabel: {
+            ...Typography.overline,
+            color: colors.secondaryText,
+            marginTop: Spacing.md,
+            marginBottom: Spacing.smd,
+        },
+        // Detected card
+        detectedCard: {
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: BorderRadius.md,
+            paddingVertical: Spacing.md,
+            paddingHorizontal: Spacing.md,
+            marginBottom: Spacing.sm,
+        },
+        detectedCardActive: {
+            borderColor: colors.accent,
+            backgroundColor: `${colors.accent}08`,
+        },
+        // Search bar
         searchContainer: {
             flexDirection: 'row',
             alignItems: 'center',
             backgroundColor: colors.card2,
-            borderRadius: BorderRadius.sm,
-            marginHorizontal: Spacing.lg,
-            paddingHorizontal: sw(14),
-            height: sh(42),
-            gap: sw(10),
+            borderRadius: BorderRadius.lg,
+            paddingHorizontal: Spacing.smd,
+            paddingVertical: Spacing.sm,
+            gap: Spacing.sm,
+            marginBottom: Spacing.sm,
         },
         searchInput: {
             flex: 1,
-            ...Typography.bodySmall,
+            ...Typography.body,
             color: colors.primaryText,
-            paddingVertical: 0,
+            padding: 0,
         },
-        // Tier filter tabs
-        tierTabsScroll: {
-            flexGrow: 0,
-        },
-        tierTabsContent: {
-            paddingHorizontal: Spacing.lg,
-            paddingVertical: 10,
-            gap: 8,
-        },
-        tierTab: {
-            paddingHorizontal: sw(14),
-            paddingVertical: sh(6),
-            borderRadius: BorderRadius.full,
-            backgroundColor: colors.card2,
-            borderWidth: 1.5,
-            borderColor: 'transparent',
-        },
-        tierTabActive: {
-            backgroundColor: 'transparent',
-            borderColor: colors.accent,
-        },
-        tierTabText: {
-            ...Typography.caption,
-            color: colors.secondaryText,
-        },
-        tierTabTextActive: {
-            color: colors.primaryText,
-        },
-        // Subject pills scroll area
-        subjectsScroll: {
-            flex: 1,
-        },
-        subjectsContent: {
-            paddingHorizontal: Spacing.lg,
-            paddingBottom: Spacing.sm,
-        },
-        sectionLabel: {
-            ...Typography.overline,
-            fontFamily: FontFamily.semiBold,
-            letterSpacing: 0.6,
-            color: colors.secondaryText,
-            paddingTop: 10,
-            paddingBottom: 6,
-        },
-        listCard: {
+        // Timezone list items
+        tzCard: {
             backgroundColor: colors.card,
-            borderRadius: BorderRadius.md,
             borderWidth: 1,
             borderColor: colors.border,
-            overflow: 'hidden',
-            marginBottom: 4,
+            borderRadius: BorderRadius.md,
+            paddingVertical: Spacing.md,
+            paddingHorizontal: Spacing.md,
         },
-        row: {
+        tzCardActive: {
+            borderColor: colors.accent,
+            backgroundColor: `${colors.accent}08`,
+        },
+        separator: {
+            height: Spacing.sm,
+        },
+        radioContainer: {
             flexDirection: 'row',
             alignItems: 'center',
-            paddingVertical: sh(12),
-            paddingHorizontal: sw(14),
-            gap: sw(12),
+            gap: Spacing.md,
         },
-        rowActive: {
-            backgroundColor: `${colors.accent}10`,
-        },
-        rowBorder: {
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: colors.border,
-        },
-        checkbox: {
+        radioOuter: {
             width: ms(22, 0.3),
             height: ms(22, 0.3),
-            borderRadius: ms(6, 0.3),
+            borderRadius: ms(11, 0.3),
             borderWidth: 2,
-            borderColor: colors.track,
+            borderColor: colors.border,
             alignItems: 'center',
             justifyContent: 'center',
+            flexShrink: 0,
         },
-        checkboxSelected: {
-            backgroundColor: colors.accent,
+        radioOuterActive: {
             borderColor: colors.accent,
         },
-        rowName: {
-            flex: 1,
-            ...Typography.bodySmall,
-            fontFamily: FontFamily.medium,
+        radioInner: {
+            width: ms(12, 0.3),
+            height: ms(12, 0.3),
+            borderRadius: ms(6, 0.3),
+            backgroundColor: colors.accent,
+        },
+        tzName: {
+            ...Typography.body,
             color: colors.primaryText,
+            flex: 1,
         },
-        rowNameSelected: {
-            fontFamily: FontFamily.semiBold,
+        tzNameActive: {
+            ...Typography.bodyBold,
+            color: colors.accent,
         },
-        rowCode: {
+        tzOffset: {
             ...Typography.captionSmall,
             color: colors.secondaryText,
+            marginLeft: Spacing.sm,
+            flexShrink: 0,
         },
-        emptyText: {
-            ...Typography.bodySmall,
-            textAlign: 'center',
-            paddingVertical: 40,
-            color: colors.secondaryText,
-        },
+        // Footer
         footer: {
             paddingHorizontal: Spacing.lg,
             paddingVertical: Spacing.md,
             backgroundColor: colors.offWhite,
             borderTopWidth: 1,
             borderTopColor: colors.border,
-        },
-        skipSection: {
-            alignItems: 'center',
-            marginBottom: Spacing.md,
-        },
-        skipNote: {
-            ...Typography.caption,
-            color: colors.secondaryText,
-            textAlign: 'center',
-            marginBottom: 8,
-        },
-        skipText: {
-            ...Typography.bodySmallBold,
-            color: colors.secondaryText,
-            textAlign: 'center',
         },
         button: {
             backgroundColor: colors.accent,

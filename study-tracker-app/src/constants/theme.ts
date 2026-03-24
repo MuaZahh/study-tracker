@@ -36,6 +36,9 @@ export const DarkColors = {
   purpleDim: '#8B5CF61A',
   yellow: "#EAB308",
   yellowGreen: "#22C55E",
+  breakBlue: '#60A5FA',
+  shadow: '#000000',
+  overlayDim: 'rgba(0,0,0,0.6)',
   greenDim: "rgba(16, 185, 129, 0.15)",
   redDim: "rgba(239, 68, 68, 0.15)",
   orangeDim: "rgba(245, 158, 11, 0.15)",
@@ -50,8 +53,68 @@ export const DarkColors = {
   ],
 };
 
+export const LightColors: typeof DarkColors = {
+  // === ACCENT ===
+  accent: "#1A1D24",
+  accentDim: "rgba(26, 29, 36, 0.08)",
+  accentText: "#FFFFFF",
+  focusBlue: "#1A1D24",
+
+  // === BACKGROUNDS ===
+  offWhite: "#F5F6F8",
+  white: "#FFFFFF",
+  tabBarBackground: "#FFFFFF",
+  card: "#FFFFFF",
+  card2: "#EFF1F5",
+  track: "#E2E5EB",
+
+  // === TEXT ===
+  primaryText: "#1A1D24",
+  secondaryText: "#64748B",
+  gray: "#64748B",
+  grayLight: "#94A3B8",
+  grayDark: "#334155",
+
+  // === BORDERS & DIVIDERS ===
+  border: "#E2E5EB",
+
+  // === SEMANTIC COLORS ===
+  green: "#059669",
+  red: "#DC2626",
+  orange: "#D97706",
+  yellow: "#CA8A04",
+  purple: "#7C3AED",
+  purpleDim: "rgba(124, 58, 237, 0.10)",
+  yellowGreen: "#16A34A",
+  breakBlue: "#3B82F6",
+  successGreen: "#059669",
+  destructiveRed: "#DC2626",
+  reminderAmber: "#D97706",
+
+  // === DIM / TINTED BACKGROUNDS ===
+  greenDim: "rgba(5, 150, 105, 0.10)",
+  redDim: "rgba(220, 38, 38, 0.10)",
+  orangeDim: "rgba(217, 119, 6, 0.10)",
+
+  // === OVERLAYS & SHADOWS ===
+  overlay: "rgba(0, 0, 0, 0.5)",
+  overlayDim: "rgba(0, 0, 0, 0.3)",
+  shadow: "#94A3B8",
+
+  // === GRADIENT STOPS ===
+  gradientStops: [
+    "#F5F6F8",
+    "#FFFFFF",
+    "#F5F6F8",
+    "#EFF1F5",
+    "#F5F6F8",
+    "#FFFFFF",
+    "#F5F6F8",
+  ],
+};
+
 export type ThemeColors = typeof DarkColors;
-export type ThemeMode = 'light' | 'dark' | 'zen-forest' | 'midnight-mocha' | 'deep-space' | 'lavender-mist';
+export type ThemeMode = 'light' | 'dark' | 'system';
 
 export const Typography = {
   display: {
@@ -114,26 +177,67 @@ export const BorderRadius = {
   full: 9999,
 };
 
-export const Shadows = {
+export const DarkShadows = {
   card: {
-    shadowColor: "#000000",
+    shadowColor: DarkColors.shadow,
     shadowOffset: { width: 0, height: 16 },
     shadowOpacity: 0.5,
     shadowRadius: 32,
     elevation: 12,
   },
   glow: {
-    shadowColor: "#FFFFFF",
+    shadowColor: DarkColors.accent,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 24,
     elevation: 5,
   },
   cardLifted: {
-    shadowColor: "#FFFFFF",
+    shadowColor: DarkColors.accent,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 24,
     elevation: 5,
   },
 } as const;
+
+export const LightShadows = {
+  card: {
+    shadowColor: LightColors.shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  glow: {
+    shadowColor: LightColors.shadow,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 2,
+  },
+  cardLifted: {
+    shadowColor: LightColors.shadow,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 16,
+    elevation: 4,
+  },
+} as const;
+
+/** @deprecated Use `useTheme().shadows` instead for theme-aware shadows */
+export const Shadows = DarkShadows;
+
+interface ShadowStyle {
+  readonly shadowColor: string;
+  readonly shadowOffset: { readonly width: number; readonly height: number };
+  readonly shadowOpacity: number;
+  readonly shadowRadius: number;
+  readonly elevation: number;
+}
+
+export interface ThemeShadows {
+  readonly card: ShadowStyle;
+  readonly glow: ShadowStyle;
+  readonly cardLifted: ShadowStyle;
+}

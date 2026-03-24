@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,11 +14,12 @@ import { Envelope, Lock, Eye, EyeSlash, Check, X } from 'phosphor-react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import GoogleLogo from '@/src/components/common/GoogleLogo';
 import { useAuth } from '@/src/components/common/AuthContext';
-import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
+
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import * as SplashScreen from 'expo-splash-screen';
 import * as db from '@/src/services/supabaseService';
 
@@ -28,15 +29,29 @@ function toUserMessage(error: unknown): string {
   if (msg.includes('Email not confirmed')) return 'Please verify your email before signing in.';
   if (msg.includes('User already registered')) return 'An account with this email already exists.';
   if (msg.includes('Password should be')) return 'Password does not meet requirements.';
-  return 'Something went wrong. Please try again.';
+  return 'Unable to sign in. Please check your connection and try again.';
 }
+
+// Module-level flag survives component remount after signOut
+let pendingNewUserAlert = false;
 
 export default function SignInScreen() {
   const router = useRouter();
-  const { signIn } = useAuth();
-  const { reset, updateData } = useOnboarding();
+  const { signIn, signOut, setPendingOAuthFlow } = useAuth();
+
   const { colors } = useTheme();
   const { alert } = useAlert();
+
+  // Show "no account" alert after remount (signOut causes remount)
+  useEffect(() => {
+    if (pendingNewUserAlert) {
+      pendingNewUserAlert = false;
+      alert('No Account Found', 'It looks like you don\'t have an account yet. Please sign up first.', [
+        { text: 'Go to Sign Up', onPress: () => router.replace('/(auth)/sign-up') },
+        { text: 'Cancel' },
+      ]);
+    }
+  }, []);
   const [email, setEmail] = useState('');
   const [emailTouched, setEmailTouched] = useState(false);
   const [password, setPassword] = useState('');
@@ -45,8 +60,6 @@ export default function SignInScreen() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const lastSignInTime = useRef<number>(0);
-  const lastGoogleSignInTime = useRef<number>(0);
 
   const [submitted, setSubmitted] = useState(false);
   const isValidEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
@@ -64,32 +77,39 @@ export default function SignInScreen() {
     setGoogleLoading(false);
   }, []));
 
-  const handleGoogleSignIn = async () => {
-    if (Date.now() - lastGoogleSignInTime.current < 2000) return;
-    lastGoogleSignInTime.current = Date.now();
+  const handleGoogleSignIn = useDebouncePress(async () => {
     if (googleLoading) return;
     setGoogleLoading(true);
+    // Block auto-routing while we handle the OAuth result
+    setPendingOAuthFlow(true);
     try {
       const result = await db.signInWithGoogle();
-      if (!result) return; // user cancelled
-      if (result.isExistingUser) {
-        router.replace('/(tabs)' as any);
+      if (!result) {
+        // User cancelled — release the lock
+        setPendingOAuthFlow(false);
         return;
       }
-      // Has Google account but never finished onboarding — resume it
-      reset();
-      updateData({ isGoogleAuth: true });
-      router.push('/(auth)/onboarding/step1-boards');
+      if (result.isExistingUser) {
+        // Flow 3: Existing user — release the lock and let AuthContext route to tabs.
+        if (__DEV__) console.log('[SignIn] Google OAuth: existing user detected, releasing lock');
+        setPendingOAuthFlow(false);
+        return;
+      }
+      if (__DEV__) console.log('[SignIn] Google OAuth: NEW user detected, redirecting to sign-up');
+      // Set flag before signOut — signOut causes remount, useEffect picks up the flag
+      pendingNewUserAlert = true;
+      await signOut();
+      setPendingOAuthFlow(false);
+      return;
     } catch (err: any) {
+      setPendingOAuthFlow(false);
       alert('Google Sign-In Failed', toUserMessage(err));
     } finally {
       setGoogleLoading(false);
     }
-  };
+  }, 2000);
 
-  const handleSignIn = async () => {
-    if (Date.now() - lastSignInTime.current < 2000) return;
-    lastSignInTime.current = Date.now();
+  const handleSignIn = useDebouncePress(async () => {
     setSubmitted(true);
     if (!isValidEmail(email) || !passwordValid) return;
     setLoading(true);
@@ -99,7 +119,7 @@ export default function SignInScreen() {
       alert('Sign In Failed', toUserMessage(error));
       setLoading(false);
     }
-  };
+  }, 2000);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -184,13 +204,6 @@ export default function SignInScreen() {
             </View>
           </View>
 
-          <TouchableOpacity
-            onPress={() => router.push('/(auth)/forgot-password')}
-            style={styles.forgotRow}
-            testID="sign-in.link.forgot-password"
-          >
-            <Text style={styles.forgotLink}>Forgot Password?</Text>
-          </TouchableOpacity>
         </View>
 
         <View style={styles.bottomSection}>
@@ -200,6 +213,8 @@ export default function SignInScreen() {
           activeOpacity={0.8}
           disabled={loading}
           testID="sign-in.button.submit"
+          accessibilityLabel="Sign in"
+          accessibilityRole="button"
         >
           {loading ? (
             <ActivityIndicator color={colors.accentText} />
@@ -222,6 +237,8 @@ export default function SignInScreen() {
           activeOpacity={0.85}
           disabled={googleLoading}
           testID="sign-in.button.google"
+          accessibilityLabel="Continue with Google"
+          accessibilityRole="button"
         >
           {googleLoading ? (
             <ActivityIndicator size="small" color={colors.secondaryText} />
@@ -232,6 +249,16 @@ export default function SignInScreen() {
             </>
           )}
         </TouchableOpacity>
+
+        <Text style={styles.tosHint}>
+          By signing in, you agree to our{' '}
+          <Text style={styles.tosLink} onPress={() => router.push('/(auth)/terms' as any)}>
+            Terms of Service
+          </Text>{' '}and{' '}
+          <Text style={styles.tosLink} onPress={() => router.push('/(auth)/privacy' as any)}>
+            Privacy Policy
+          </Text>
+        </Text>
 
         </View>
       </KeyboardAwareScrollView>
@@ -320,16 +347,6 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.body,
       color: colors.primaryText,
     },
-    forgotRow: {
-      alignSelf: 'flex-end',
-      marginBottom: Spacing.sm,
-      marginTop: Spacing.xs,
-    },
-    forgotLink: {
-      ...Typography.body,
-      fontFamily: FontFamily.semiBold,
-      color: colors.primaryText,
-    },
     // Bottom section
     bottomSection: {
       marginTop: Spacing.lg,
@@ -369,7 +386,9 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: Spacing.sm,
-      backgroundColor: colors.card2,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
       borderRadius: BorderRadius.md,
       paddingVertical: Spacing.md + 2,
     },
@@ -377,6 +396,17 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.body,
       fontFamily: FontFamily.semiBold,
       color: colors.primaryText,
+    },
+    tosHint: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+      textAlign: 'center',
+      marginTop: Spacing.smd,
+      lineHeight: ms(18, 0.3),
+    },
+    tosLink: {
+      color: colors.accent,
+      fontFamily: FontFamily.semiBold,
     },
     switchRow: {
       flexDirection: 'row',
