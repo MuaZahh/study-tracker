@@ -7,12 +7,19 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  withTiming,
+  SlideInDown,
+  SlideOutDown,
+} from 'react-native-reanimated';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Envelope, Check, X } from 'phosphor-react-native';
+import { Envelope, Check, X, Lock, Eye, EyeSlash } from 'phosphor-react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import GoogleLogo from '@/src/components/common/GoogleLogo';
+import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
@@ -20,11 +27,20 @@ import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import * as db from '@/src/services/supabaseService';
 
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function toUserMessage(error: unknown): string {
+  const msg = error instanceof Error ? error.message : String(error);
+  if (msg.includes('Invalid login credentials')) return 'Incorrect email or password.';
+  if (msg.includes('Email not confirmed')) return 'Please verify your email before signing in.';
+  return 'Unable to sign in. Please check your connection and try again.';
+}
+
 // ── State machine ────────────────────────────────────────────────────────────
 
 type AuthState = 'initial' | 'signIn' | 'signUp' | 'googleNewUser';
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
+// ── Email validation ──────────────────────────────────────────────────────────
 
 const isValidEmail = (e: string) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
@@ -34,6 +50,7 @@ const isValidEmail = (e: string) =>
 export default function AuthScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { signIn } = useAuth();
   const { colors } = useTheme();
   const { alert } = useAlert();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -48,11 +65,29 @@ export default function AuthScreen() {
   const [submitted, setSubmitted] = useState(false);
   const [checking, setChecking] = useState(false);
 
+  // Password field (State ②)
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+
+  // Brute force lockout (State ②)
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [lockoutUntil, setLockoutUntil] = useState<number | null>(null);
+  const [lockoutSeconds, setLockoutSeconds] = useState(0);
+  const lockoutTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const emailInputRef = useRef<TextInput>(null);
+  const passwordInputRef = useRef<TextInput>(null);
 
   // Derived validation
   const emailValid = emailTouched && isValidEmail(email);
   const emailInvalid = submitted && !isValidEmail(email);
+  const isLockedOut = lockoutSeconds > 0;
+
+  // Animated email opacity — dims when locked in State ②
+  const emailOpacity = useAnimatedStyle(() => ({
+    opacity: withTiming(authState === 'initial' ? 1 : 0.6, { duration: 200 }),
+  }));
 
   // Auto-focus email on mount + hide splash
   useEffect(() => {
@@ -62,6 +97,32 @@ export default function AuthScreen() {
     }, 100);
     return () => clearTimeout(timer);
   }, []);
+
+  // Lockout countdown timer (State ②)
+  useEffect(() => {
+    if (lockoutUntil === null) {
+      setLockoutSeconds(0);
+      return;
+    }
+    const tick = () => {
+      const remaining = Math.ceil((lockoutUntil - Date.now()) / 1000);
+      if (remaining <= 0) {
+        setLockoutUntil(null);
+        setLockoutSeconds(0);
+        setFailedAttempts(0);
+        if (lockoutTimerRef.current) clearInterval(lockoutTimerRef.current);
+        lockoutTimerRef.current = null;
+      } else {
+        setLockoutSeconds(remaining);
+      }
+    };
+    tick();
+    lockoutTimerRef.current = setInterval(tick, 1000);
+    return () => {
+      if (lockoutTimerRef.current) clearInterval(lockoutTimerRef.current);
+      lockoutTimerRef.current = null;
+    };
+  }, [lockoutUntil]);
 
   // ── Email check (Continue button) ─────────────────────────────────────────
 
@@ -88,6 +149,39 @@ export default function AuthScreen() {
       setChecking(false);
     }
   }, 2000);
+
+  // ── Sign In (State ②) ──────────────────────────────────────────────────────
+
+  const handleSignIn = useDebouncePress(async () => {
+    if (isLockedOut) return;
+    setSigningIn(true);
+    try {
+      await signIn(email.trim(), password);
+      setFailedAttempts(0);
+      setLockoutUntil(null);
+    } catch (error: unknown) {
+      alert('Sign In Failed', toUserMessage(error));
+      setFailedAttempts((prev) => {
+        const next = prev + 1;
+        if (next >= 5) {
+          setLockoutUntil(Date.now() + 30000);
+        }
+        return next;
+      });
+      setSigningIn(false);
+    }
+  }, 2000);
+
+  // ── Start over (State ② → ①) ───────────────────────────────────────────────
+
+  const handleStartOver = () => {
+    setAuthState('initial');
+    setPassword('');
+    setShowPassword(false);
+    setFailedAttempts(0);
+    setLockoutUntil(null);
+    setLockoutSeconds(0);
+  };
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -117,51 +211,53 @@ export default function AuthScreen() {
 
           {/* Email input */}
           <View style={styles.inputGroup}>
-            <View
-              style={[
-                styles.inputWrapper,
-                focusedField === 'email' && styles.inputWrapperFocused,
-                emailValid && styles.inputWrapperValid,
-                emailInvalid && styles.inputWrapperError,
-              ]}
-            >
-              <Envelope
-                size={18}
-                color={emailInvalid ? colors.red : colors.secondaryText}
-              />
-              <TextInput
-                ref={emailInputRef}
-                value={email}
-                onChangeText={(v) => {
-                  setEmail(v);
-                  setSubmitted(false);
-                }}
-                onFocus={() => setFocusedField('email')}
-                onBlur={() => {
-                  setFocusedField(null);
-                  setEmailTouched(true);
-                }}
-                placeholder="you@example.com"
-                placeholderTextColor={colors.secondaryText}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="email"
-                maxLength={320}
-                returnKeyType="go"
-                onSubmitEditing={handleContinue}
-                editable={!isInteractionDisabled}
-                style={styles.input}
-                testID="auth.input.email"
-                accessibilityLabel="Email address"
-              />
-              {emailValid && !emailInvalid && (
-                <Check size={18} color={colors.green} weight="bold" />
-              )}
-              {emailInvalid && (
-                <X size={18} color={colors.red} weight="bold" />
-              )}
-            </View>
+            <Animated.View style={emailOpacity}>
+              <View
+                style={[
+                  styles.inputWrapper,
+                  focusedField === 'email' && styles.inputWrapperFocused,
+                  emailValid && styles.inputWrapperValid,
+                  emailInvalid && styles.inputWrapperError,
+                ]}
+              >
+                <Envelope
+                  size={18}
+                  color={emailInvalid ? colors.red : colors.secondaryText}
+                />
+                <TextInput
+                  ref={emailInputRef}
+                  value={email}
+                  onChangeText={(v) => {
+                    setEmail(v);
+                    setSubmitted(false);
+                  }}
+                  onFocus={() => setFocusedField('email')}
+                  onBlur={() => {
+                    setFocusedField(null);
+                    setEmailTouched(true);
+                  }}
+                  placeholder="you@example.com"
+                  placeholderTextColor={colors.secondaryText}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="email"
+                  maxLength={320}
+                  returnKeyType="go"
+                  onSubmitEditing={handleContinue}
+                  editable={!isInteractionDisabled}
+                  style={styles.input}
+                  testID="auth.input.email"
+                  accessibilityLabel="Email address"
+                />
+                {emailValid && !emailInvalid && (
+                  <Check size={18} color={colors.green} weight="bold" />
+                )}
+                {emailInvalid && (
+                  <X size={18} color={colors.red} weight="bold" />
+                )}
+              </View>
+            </Animated.View>
 
             {/* Inline error */}
             {emailInvalid && (
@@ -232,8 +328,142 @@ export default function AuthScreen() {
         </View>
       )}
 
-      {/* ── State ②: Sign In — implemented in Task 3 ─────────────────────── */}
-      {authState === 'signIn' && null}
+      {/* ── State ②: Sign In ─────────────────────────────────────────────── */}
+      {authState === 'signIn' && (
+        <View style={styles.container}>
+          {/* Brand */}
+          <Text style={styles.brand}>Recall</Text>
+
+          {/* Title area */}
+          <View style={styles.titleArea}>
+            <Text style={styles.heading}>Welcome back</Text>
+          </View>
+
+          {/* Email input — locked */}
+          <View style={styles.inputGroup}>
+            <Animated.View style={emailOpacity}>
+              <View
+                style={[
+                  styles.inputWrapper,
+                  styles.inputWrapperValid,
+                ]}
+              >
+                <Envelope size={18} color={colors.secondaryText} />
+                <TextInput
+                  value={email}
+                  editable={false}
+                  placeholder="you@example.com"
+                  placeholderTextColor={colors.secondaryText}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={styles.input}
+                  testID="auth.input.email"
+                  accessibilityLabel="Email address"
+                />
+                <Check size={18} color={colors.green} weight="bold" />
+              </View>
+            </Animated.View>
+          </View>
+
+          {/* Password field — slides in */}
+          <Animated.View
+            entering={SlideInDown.duration(300)}
+            exiting={SlideOutDown.duration(200)}
+            style={styles.inputGroup}
+          >
+            <View
+              style={[
+                styles.inputWrapper,
+                focusedField === 'password' && styles.inputWrapperFocused,
+              ]}
+            >
+              <Lock size={18} color={colors.secondaryText} />
+              <TextInput
+                ref={passwordInputRef}
+                value={password}
+                onChangeText={setPassword}
+                onFocus={() => setFocusedField('password')}
+                onBlur={() => setFocusedField(null)}
+                placeholder="Enter your password"
+                placeholderTextColor={colors.secondaryText}
+                secureTextEntry={!showPassword}
+                autoCorrect={false}
+                autoCapitalize="none"
+                autoFocus
+                maxLength={128}
+                returnKeyType="go"
+                onSubmitEditing={handleSignIn}
+                style={styles.input}
+                testID="auth.input.password"
+                accessibilityLabel="Password"
+              />
+              <TouchableOpacity
+                onPress={() => setShowPassword((v) => !v)}
+                hitSlop={{ top: Spacing.sm, bottom: Spacing.sm, left: Spacing.sm, right: Spacing.sm }}
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                testID="auth.button.togglePassword"
+              >
+                {showPassword ? (
+                  <EyeSlash size={18} color={colors.secondaryText} />
+                ) : (
+                  <Eye size={18} color={colors.secondaryText} />
+                )}
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
+
+          {/* Sign In button */}
+          <TouchableOpacity
+            style={[
+              styles.continueButton,
+              (signingIn || isLockedOut) && styles.buttonDisabled,
+            ]}
+            onPress={handleSignIn}
+            activeOpacity={0.8}
+            disabled={signingIn || isLockedOut}
+            testID="auth.button.signIn"
+            accessibilityLabel="Sign in"
+            accessibilityRole="button"
+          >
+            {signingIn ? (
+              <ActivityIndicator color={colors.accentText} />
+            ) : isLockedOut ? (
+              <Text style={styles.continueButtonText} numberOfLines={1} adjustsFontSizeToFit>
+                Try again in {lockoutSeconds}s
+              </Text>
+            ) : (
+              <Text style={styles.continueButtonText}>Sign In</Text>
+            )}
+          </TouchableOpacity>
+
+          {/* Google icon button */}
+          <TouchableOpacity
+            style={styles.googleButton}
+            onPress={() => {
+              // Google OAuth — handled in Task 5 (State ④ googleNewUser)
+            }}
+            activeOpacity={0.85}
+            testID="auth.button.google"
+            accessibilityLabel="Continue with Google"
+            accessibilityRole="button"
+          >
+            <GoogleLogo />
+          </TouchableOpacity>
+
+          {/* Start over link */}
+          <TouchableOpacity
+            onPress={handleStartOver}
+            style={styles.startOverLink}
+            accessibilityRole="button"
+            accessibilityLabel="Start over"
+            testID="auth.button.startOver"
+          >
+            <Text style={styles.startOverText}>← Start over</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* ── State ③: Email Sign Up — implemented in Task 4 ───────────────── */}
       {authState === 'signUp' && null}
@@ -340,5 +570,14 @@ const createStyles = (colors: ThemeColors) =>
     legalLink: {
       color: colors.secondaryText,
       fontFamily: FontFamily.semiBold,
+    },
+    startOverLink: {
+      alignSelf: 'center',
+      marginTop: Spacing.xl,
+    },
+    startOverText: {
+      ...Typography.body,
+      color: colors.secondaryText,
+      textAlign: 'center',
     },
   });
