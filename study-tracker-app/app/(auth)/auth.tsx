@@ -10,8 +10,8 @@ import {
 import Animated, {
   useAnimatedStyle,
   withTiming,
-  SlideInDown,
-  SlideOutDown,
+  FadeInDown,
+  FadeOutDown,
 } from 'react-native-reanimated';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -319,7 +319,7 @@ export default function AuthScreen() {
 
           {/* Title area */}
           <View style={styles.titleArea}>
-            <Text style={styles.heading}>Sign in or create{'\n'}an account</Text>
+            <Text style={styles.heading}>Sign in or create an account</Text>
           </View>
 
           {/* Email input */}
@@ -401,7 +401,14 @@ export default function AuthScreen() {
             )}
           </TouchableOpacity>
 
-          {/* Google icon button */}
+          {/* Divider */}
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          {/* Google button */}
           <TouchableOpacity
             style={[
               styles.googleButton,
@@ -417,7 +424,10 @@ export default function AuthScreen() {
             {googleLoading ? (
               <ActivityIndicator color={colors.secondaryText} size="small" />
             ) : (
-              <GoogleLogo />
+              <>
+                <GoogleLogo />
+                <Text style={styles.googleButtonText}>Continue with Google</Text>
+              </>
             )}
           </TouchableOpacity>
 
@@ -484,8 +494,8 @@ export default function AuthScreen() {
 
           {/* Password field — slides in */}
           <Animated.View
-            entering={SlideInDown.duration(300)}
-            exiting={SlideOutDown.duration(200)}
+            entering={FadeInDown.duration(300)}
+            exiting={FadeOutDown.duration(200)}
             style={styles.inputGroup}
           >
             <View
@@ -554,7 +564,14 @@ export default function AuthScreen() {
             )}
           </TouchableOpacity>
 
-          {/* Google icon button */}
+          {/* Divider */}
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          {/* Google button */}
           <TouchableOpacity
             style={[styles.googleButton, googleLoading && styles.buttonDisabled]}
             onPress={handleGoogleSignIn}
@@ -567,7 +584,10 @@ export default function AuthScreen() {
             {googleLoading ? (
               <ActivityIndicator color={colors.secondaryText} size="small" />
             ) : (
-              <GoogleLogo />
+              <>
+                <GoogleLogo />
+                <Text style={styles.googleButtonText}>Continue with Google</Text>
+              </>
             )}
           </TouchableOpacity>
 
@@ -624,8 +644,8 @@ export default function AuthScreen() {
 
           {/* Full Name field — slides in */}
           <Animated.View
-            entering={SlideInDown.duration(300)}
-            exiting={SlideOutDown.duration(200)}
+            entering={FadeInDown.duration(300)}
+            exiting={FadeOutDown.duration(200)}
             style={styles.inputGroup}
           >
             <View
@@ -658,8 +678,8 @@ export default function AuthScreen() {
 
           {/* Password field — slides in */}
           <Animated.View
-            entering={SlideInDown.duration(300).delay(50)}
-            exiting={SlideOutDown.duration(200)}
+            entering={FadeInDown.duration(300).delay(50)}
+            exiting={FadeOutDown.duration(200)}
             style={styles.inputGroup}
           >
             <View
@@ -711,8 +731,8 @@ export default function AuthScreen() {
 
           {/* ToS checkbox — slides in */}
           <Animated.View
-            entering={SlideInDown.duration(300).delay(100)}
-            exiting={SlideOutDown.duration(200)}
+            entering={FadeInDown.duration(300).delay(100)}
+            exiting={FadeOutDown.duration(200)}
             style={styles.tosRow}
           >
             <TouchableOpacity
@@ -777,7 +797,14 @@ export default function AuthScreen() {
             )}
           </TouchableOpacity>
 
-          {/* Google icon button */}
+          {/* Divider */}
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          {/* Google button */}
           <TouchableOpacity
             style={[styles.googleButton, googleLoading && styles.buttonDisabled]}
             onPress={handleGoogleSignIn}
@@ -790,7 +817,10 @@ export default function AuthScreen() {
             {googleLoading ? (
               <ActivityIndicator color={colors.secondaryText} size="small" />
             ) : (
-              <GoogleLogo />
+              <>
+                <GoogleLogo />
+                <Text style={styles.googleButtonText}>Continue with Google</Text>
+              </>
             )}
           </TouchableOpacity>
 
@@ -820,7 +850,7 @@ export default function AuthScreen() {
 
           {/* Google profile card */}
           <Animated.View
-            entering={SlideInDown.duration(300)}
+            entering={FadeInDown.duration(300)}
             style={[styles.profileCard, { marginBottom: Spacing.md }]}
           >
             <View style={styles.profileAvatar}>
@@ -838,8 +868,8 @@ export default function AuthScreen() {
 
           {/* ToS checkbox — slides in */}
           <Animated.View
-            entering={SlideInDown.duration(300).delay(50)}
-            exiting={SlideOutDown.duration(200)}
+            entering={FadeInDown.duration(300).delay(50)}
+            exiting={FadeOutDown.duration(200)}
             style={styles.tosRow}
           >
             <TouchableOpacity
@@ -922,24 +952,24 @@ const createStyles = (colors: ThemeColors) =>
       flexGrow: 1,
       justifyContent: 'center',
       paddingHorizontal: Spacing.lg,
-      paddingBottom: Spacing.lg,
+      paddingBottom: Spacing.xl,
     },
     container: {
-      flex: 1,
-      justifyContent: 'center',
+      alignItems: 'stretch',
     },
     brand: {
       ...Typography.h1,
       color: colors.primaryText,
-      marginBottom: Spacing.sm,
+      textAlign: 'center',
+      marginBottom: Spacing.xs,
     },
     titleArea: {
-      marginBottom: Spacing.xl,
+      marginBottom: Spacing.lg,
     },
     heading: {
       ...Typography.body,
       color: colors.secondaryText,
-      lineHeight: ms(22, 0.3),
+      textAlign: 'center',
     },
     inputGroup: {
       marginBottom: Spacing.md,
@@ -978,10 +1008,9 @@ const createStyles = (colors: ThemeColors) =>
     continueButton: {
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.full,
-      paddingVertical: Spacing.mld,
+      paddingVertical: Spacing.smd,
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: Spacing.md,
     },
     continueButtonText: {
       ...Typography.button,
@@ -991,16 +1020,35 @@ const createStyles = (colors: ThemeColors) =>
       opacity: 0.4,
     },
     googleButton: {
-      width: 52,
-      height: 52,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: Spacing.sm,
       backgroundColor: colors.card,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.full,
+      paddingVertical: Spacing.smd,
+    },
+    googleButtonText: {
+      ...Typography.body,
+      fontFamily: FontFamily.semiBold,
+      color: colors.primaryText,
+    },
+    divider: {
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      alignSelf: 'center',
-      marginBottom: Spacing.xl,
+      marginVertical: Spacing.smd,
+      gap: Spacing.sm,
+    },
+    dividerLine: {
+      flex: 1,
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.border,
+    },
+    dividerText: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
     },
     legalText: {
       ...Typography.captionSmall,
