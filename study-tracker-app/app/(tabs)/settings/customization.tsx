@@ -1,36 +1,132 @@
 import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
-import { CaretLeft, CaretRight, Sun, Moon, DeviceMobile, Check, Minus, Plus, Globe, Tree, Drop, Flower, CloudSun, Lock } from 'phosphor-react-native';
+import { CaretLeft, CaretRight, Check, Minus, Plus, Globe, Lock } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { supabase } from '@/src/lib/supabase';
 import { cacheSet } from '@/src/lib/dataCache';
-import { Typography, Spacing, BorderRadius, ThemeColors, ThemeMode, PREMIUM_THEMES } from '@/src/constants/theme';
-import { ms } from '@/src/constants/responsive';
+import { Typography, Spacing, BorderRadius, ThemeColors, ThemeMode, PREMIUM_THEMES, THEME_REGISTRY, DarkColors, LightColors } from '@/src/constants/theme';
+import { ms, sw, sh } from '@/src/constants/responsive';
 
 const MIN_GOAL = 1;
 const MAX_GOAL = 40;
 
-interface ThemeOption {
+// Preview card dimensions
+const PREVIEW_WIDTH = sw(100);
+const PREVIEW_HEIGHT = sh(140);
+
+interface ThemePreviewOption {
   readonly mode: ThemeMode;
   readonly label: string;
-  readonly Icon: typeof Sun;
+  readonly previewColors: ThemeColors;
 }
 
-const THEME_OPTIONS: readonly ThemeOption[] = [
-  { mode: 'light', label: 'Light', Icon: Sun },
-  { mode: 'dark', label: 'Dark', Icon: Moon },
-  { mode: 'amoled', label: 'AMOLED', Icon: Moon },
-  { mode: 'midnight', label: 'Midnight', Icon: Drop },
-  { mode: 'forest', label: 'Forest', Icon: Tree },
-  { mode: 'rose', label: 'Rosé', Icon: Flower },
-  { mode: 'sunset', label: 'Sunset', Icon: CloudSun },
-  { mode: 'system', label: 'System', Icon: DeviceMobile },
+const THEME_PREVIEW_OPTIONS: readonly ThemePreviewOption[] = [
+  { mode: 'light', label: 'Light', previewColors: LightColors },
+  { mode: 'dark', label: 'Dark', previewColors: DarkColors },
+  { mode: 'amoled', label: 'AMOLED', previewColors: THEME_REGISTRY.amoled.colors },
+  { mode: 'midnight', label: 'Midnight', previewColors: THEME_REGISTRY.midnight.colors },
+  { mode: 'forest', label: 'Forest', previewColors: THEME_REGISTRY.forest.colors },
+  { mode: 'rose', label: 'Rosé', previewColors: THEME_REGISTRY.rose.colors },
+  { mode: 'sunset', label: 'Sunset', previewColors: THEME_REGISTRY.sunset.colors },
+  { mode: 'system', label: 'System', previewColors: DarkColors },
 ] as const;
+
+/** Mini phone preview showing the theme's actual colors */
+function ThemePreview({ previewColors, isSystem }: { previewColors: ThemeColors; isSystem?: boolean }) {
+  const p = previewColors;
+  return (
+    <View style={[previewStyles.phone, { backgroundColor: p.offWhite }]}>
+      {/* Status bar area */}
+      <View style={previewStyles.statusBar}>
+        <View style={[previewStyles.statusDot, { backgroundColor: p.secondaryText }]} />
+        <View style={[previewStyles.statusDot, { backgroundColor: p.secondaryText }]} />
+      </View>
+      {/* Card mock */}
+      <View style={[previewStyles.mockCard, { backgroundColor: p.card }]}>
+        <View style={[previewStyles.mockLine, { backgroundColor: p.primaryText, width: '70%' }]} />
+        <View style={[previewStyles.mockLine, { backgroundColor: p.secondaryText, width: '50%' }]} />
+      </View>
+      {/* Small colored accents */}
+      <View style={previewStyles.accentRow}>
+        <View style={[previewStyles.accentDot, { backgroundColor: p.green }]} />
+        <View style={[previewStyles.accentDot, { backgroundColor: p.purple }]} />
+        <View style={[previewStyles.accentDot, { backgroundColor: p.orange }]} />
+      </View>
+      {/* Button mock */}
+      <View style={[previewStyles.mockButton, { backgroundColor: p.accent }]} />
+      {/* System overlay */}
+      {isSystem && (
+        <View style={previewStyles.systemOverlay}>
+          <Text style={previewStyles.systemText}>Auto</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const previewStyles = StyleSheet.create({
+  phone: {
+    width: PREVIEW_WIDTH - sw(16),
+    height: PREVIEW_HEIGHT - sh(8),
+    borderRadius: ms(10),
+    padding: sw(6),
+    gap: sh(4),
+    overflow: 'hidden',
+  },
+  statusBar: {
+    flexDirection: 'row',
+    gap: sw(3),
+    marginBottom: sh(2),
+  },
+  statusDot: {
+    width: sw(8),
+    height: sh(3),
+    borderRadius: 2,
+  },
+  mockCard: {
+    borderRadius: ms(5),
+    padding: sw(5),
+    gap: sh(3),
+  },
+  mockLine: {
+    height: sh(3),
+    borderRadius: 2,
+  },
+  accentRow: {
+    flexDirection: 'row',
+    gap: sw(4),
+    marginTop: sh(2),
+  },
+  accentDot: {
+    width: sw(8),
+    height: sw(8),
+    borderRadius: sw(4),
+  },
+  mockButton: {
+    height: sh(10),
+    borderRadius: ms(4),
+    marginTop: 'auto',
+  },
+  systemOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: ms(10),
+  },
+  systemText: {
+    color: '#FFFFFF',
+    fontSize: ms(11),
+    fontWeight: '700',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+  },
+});
 
 export default function CustomizationScreen() {
   const insets = useSafeAreaInsets();
@@ -121,62 +217,73 @@ export default function CustomizationScreen() {
       </View>
 
       <View style={styles.content}>
-        {/* ── Appearance ── */}
+        {/* ── Appearance — horizontal theme picker ── */}
         <Text style={styles.sectionLabel}>APPEARANCE</Text>
-        <View style={styles.card}>
-          {THEME_OPTIONS.map((option, index) => {
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.themeScroll}
+          bounces={false}
+        >
+          {THEME_PREVIEW_OPTIONS.map((option) => {
             const isActive = theme === option.mode;
-            const isLast = index === THEME_OPTIONS.length - 1;
             const isLocked = PREMIUM_THEMES.has(option.mode) && !isPro;
             return (
-              <React.Fragment key={option.mode}>
-                <TouchableOpacity
-                  style={styles.row}
-                  onPress={() => {
-                    if (isLocked) {
-                      router.push('/(tabs)/settings/credits');
-                    } else {
-                      setTheme(option.mode);
-                    }
-                  }}
-                  activeOpacity={0.6}
-                  testID={`customization.row.${option.mode}`}
-                >
-                  <View style={styles.rowLeft}>
-                    <option.Icon size={22} color={isLocked ? colors.secondaryText : colors.secondaryText} />
-                    <Text style={[styles.rowLabel, isLocked && { color: colors.secondaryText }]}>{option.label}</Text>
-                    {isLocked && (
-                      <View style={styles.recallPlusBadge}>
-                        <Text style={styles.recallPlusBadgeText}>Recall+</Text>
-                      </View>
-                    )}
+              <TouchableOpacity
+                key={option.mode}
+                style={[
+                  styles.themeCard,
+                  isActive && styles.themeCardActive,
+                ]}
+                onPress={() => {
+                  if (isLocked) {
+                    router.push('/(tabs)/settings/credits');
+                  } else {
+                    setTheme(option.mode);
+                  }
+                }}
+                activeOpacity={0.7}
+                testID={`customization.theme.${option.mode}`}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: isActive }}
+                accessibilityLabel={`${option.label} theme${isLocked ? ', requires Recall+' : ''}`}
+              >
+                {/* Preview */}
+                <ThemePreview
+                  previewColors={option.previewColors}
+                  isSystem={option.mode === 'system'}
+                />
+
+                {/* Label row */}
+                <View style={styles.themeLabelRow}>
+                  <Text
+                    style={[
+                      styles.themeLabel,
+                      isActive && styles.themeLabelActive,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {option.label}
+                  </Text>
+                </View>
+
+                {/* Active check badge */}
+                {isActive && (
+                  <View style={styles.themeCheck}>
+                    <Check size={ms(12)} color={colors.accentText} weight="bold" />
                   </View>
-                  {isLocked ? (
-                    <Lock size={18} color={colors.secondaryText} weight="regular" />
-                  ) : (
-                    <View
-                      style={{
-                        width: ms(22),
-                        height: ms(22),
-                        borderRadius: 6,
-                        borderWidth: 2,
-                        borderColor: isActive ? colors.accent : colors.border,
-                        backgroundColor: isActive ? colors.accent : 'transparent',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      {isActive && (
-                        <Check size={14} color={colors.accentText} weight="bold" />
-                      )}
-                    </View>
-                  )}
-                </TouchableOpacity>
-                {!isLast && <View style={styles.divider} />}
-              </React.Fragment>
+                )}
+
+                {/* Lock badge for premium */}
+                {isLocked && (
+                  <View style={styles.themeLockBadge}>
+                    <Lock size={ms(10)} color="#FFFFFF" weight="bold" />
+                  </View>
+                )}
+              </TouchableOpacity>
             );
           })}
-        </View>
+        </ScrollView>
 
         {/* ── Timezone ── */}
         <Text style={styles.sectionLabel}>TIMEZONE</Text>
@@ -265,8 +372,64 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.overline,
       color: colors.secondaryText,
       marginTop: Spacing.lg,
-      marginBottom: Spacing.xs,
+      marginBottom: Spacing.sm,
     },
+
+    // ── Horizontal theme picker ──
+    themeScroll: {
+      gap: Spacing.sm,
+      paddingRight: Spacing.md,
+    },
+    themeCard: {
+      width: PREVIEW_WIDTH,
+      alignItems: 'center',
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.lg,
+      paddingTop: Spacing.sm,
+      paddingBottom: Spacing.smd,
+      borderWidth: 2,
+      borderColor: 'transparent',
+    },
+    themeCardActive: {
+      borderColor: colors.accent,
+    },
+    themeLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.xs,
+      marginTop: Spacing.sm,
+    },
+    themeLabel: {
+      ...Typography.caption,
+      color: colors.secondaryText,
+    },
+    themeLabelActive: {
+      color: colors.primaryText,
+    },
+    themeCheck: {
+      position: 'absolute',
+      top: Spacing.xs,
+      right: Spacing.xs,
+      width: ms(20),
+      height: ms(20),
+      borderRadius: ms(10),
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    themeLockBadge: {
+      position: 'absolute',
+      top: Spacing.xs,
+      right: Spacing.xs,
+      width: ms(20),
+      height: ms(20),
+      borderRadius: ms(10),
+      backgroundColor: colors.purple,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    // ── Grouped card (timezone, etc.) ──
     card: {
       backgroundColor: colors.card,
       borderRadius: BorderRadius.md,
@@ -287,22 +450,6 @@ const createStyles = (colors: ThemeColors) =>
     rowLabel: {
       ...Typography.body,
       color: colors.primaryText,
-    },
-    divider: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: colors.border,
-      marginHorizontal: Spacing.md,
-    },
-    recallPlusBadge: {
-      borderWidth: 1,
-      borderColor: colors.purple,
-      borderRadius: BorderRadius.full,
-      paddingHorizontal: Spacing.sm,
-      paddingVertical: 2,
-    },
-    recallPlusBadgeText: {
-      ...Typography.captionSmall,
-      color: colors.purple,
     },
 
     // ── Weekly goal ──
