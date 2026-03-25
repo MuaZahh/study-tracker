@@ -130,7 +130,7 @@ ErrorUtils.setGlobalHandler((error, isFatal) => {
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootNavigator() {
-  const { session, loading, pendingOAuthFlow } = useAuth();
+  const { session, loading, pendingOAuthFlow, onboarded } = useAuth();
   const { colors, themeReady, isDark } = useTheme();
   const segments = useSegments();
   const router = useRouter();
@@ -177,23 +177,29 @@ function RootNavigator() {
 
     const inTabsGroup = segments[0] === '(tabs)';
 
-    if (__DEV__) console.log('[Routing]', { hasSession: !!session, inAuthGroup, inTabsGroup });
-
-    // Simple routing: session → tabs, no session → auth
-    // Exception: if user is in onboarding (auth group but doing setup), don't redirect to tabs
     const inOnboarding = segments.join('/').includes('onboarding');
+
+    if (__DEV__) console.log('[Routing]', { hasSession: !!session, inAuthGroup, inTabsGroup, onboarded, inOnboarding });
+
     if (!session && !inAuthGroup) {
+      // No session → send to auth screen
       router.replace('/(auth)/auth' as any);
-    } else if (session && !inTabsGroup && !inOnboarding) {
-      // Covers: (1) session gained while on auth screens, (2) navigation state
-      // corrupted by OAuth deep link redirect (e.g. landing on +not-found).
+    } else if (session && !onboarded && !inOnboarding && !inAuthGroup) {
+      // Session exists but user hasn't completed onboarding (e.g. app crashed during setup)
+      // Send them to onboarding to finish
+      router.replace('/(auth)/onboarding/step1-boards' as any);
+    } else if (session && onboarded && !inTabsGroup && !inOnboarding) {
+      // Fully onboarded user → send to tabs
+      // Covers: session gained while on auth screens, or navigation state corrupted by OAuth deep link
       router.replace('/(tabs)' as any);
     }
-  }, [session, loading, pendingOAuthFlow, themeReady, segments]);
+  }, [session, loading, pendingOAuthFlow, onboarded, themeReady, segments]);
 
   // Block rendering while auth is resolving or theme isn't ready.
   // Show plain background (no spinner) — the home skeleton handles loading UI.
-  const showGuard = loading || !themeReady || (!session && !inAuthGroup) || pendingOAuthFlow;
+  // pendingOAuthFlow blocks ROUTING (line 173) but NOT rendering —
+  // the auth screen needs to be visible so the user can see state ④ (Google confirmation)
+  const showGuard = loading || !themeReady || (!session && !inAuthGroup);
   if (showGuard) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.offWhite }} />
