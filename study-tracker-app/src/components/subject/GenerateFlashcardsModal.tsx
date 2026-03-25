@@ -161,12 +161,17 @@ export function GenerateFlashcardsModal({
       setModalState('review');
     } catch (err: unknown) {
       // aiService.ts already maps all errors to user-friendly messages
-      const msg = err instanceof Error ? err.message : 'AI generation failed. Please try again.';
+      let msg = err instanceof Error ? err.message : 'AI generation failed. Please try again.';
+      // Pro subscribers can hit this if the webhook hasn't synced is_pro to the DB yet.
+      // Remap the free-tier message to the correct pro cap message.
+      if (isPro && msg.includes('free generations')) {
+        msg = "You've reached your monthly generation limit (40/month). Purchase credit packs for additional generations.";
+      }
       if (__DEV__) console.warn('[AI Generate]', msg);
       setErrorMessage(msg);
       setModalState('idle');
     }
-  }, [inputTab, textContent, pdfFile, subjectName, chapterName, refreshCredits]));
+  }, [inputTab, textContent, pdfFile, subjectName, chapterName, refreshCredits, isPro]));
 
   const handleToggleCard = useCallback((index: number) => {
     setCards((prev) =>

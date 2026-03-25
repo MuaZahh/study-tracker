@@ -152,8 +152,21 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         const now = new Date();
         const resetMonth = resetAt.getUTCFullYear() * 12 + resetAt.getUTCMonth();
         const currentMonth = now.getUTCFullYear() * 12 + now.getUTCMonth();
-        const effectiveAiCredits = resetMonth < currentMonth ? MONTHLY_FREE_CREDITS : dbAiCredits;
+        const needsReset = resetMonth < currentMonth;
+        const effectiveAiCredits = needsReset ? MONTHLY_FREE_CREDITS : dbAiCredits;
         setAiCredits(effectiveAiCredits);
+
+        // Proactively reset credits in the DB so Edge Functions see the fresh value.
+        // Fire-and-forget — the UI already shows the correct number.
+        if (needsReset) {
+          supabase
+            .from('profiles')
+            .update({ ai_credits: MONTHLY_FREE_CREDITS, credits_reset_at: new Date().toISOString() })
+            .eq('id', user.id)
+            .then(({ error: resetErr }) => {
+              if (resetErr && __DEV__) console.warn('[Subscription] Monthly credit reset failed:', resetErr.message);
+            });
+        }
         // Never overwrite with a lower value — protects optimistic updates
         // until the webhook catches up in the DB
         setPurchasedCredits((prev) => Math.max(prev, data.purchased_credits ?? 0));
