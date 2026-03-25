@@ -294,7 +294,7 @@ export default function AuthScreen() {
       } else {
         setGoogleUser({ name: result.name, email: result.email });
         setAuthState('googleNewUser');
-        if (__DEV__) console.log('[auth] Google: new user, showing confirmation');
+        if (__DEV__) console.log('🔴🔴🔴 [auth] Google: NEW USER — state ④ should be visible now', { name: result.name, email: result.email });
       }
     } catch (err: unknown) {
       setPendingOAuthFlow(false);
@@ -315,6 +315,11 @@ export default function AuthScreen() {
     // Small delay to ensure navigation is committed before lock releases
     setTimeout(() => setPendingOAuthFlow(false), 100);
   };
+
+  // Debug: log state transitions
+  useEffect(() => {
+    if (__DEV__) console.log('[auth] State changed:', { authState, hasGoogleUser: !!googleUser });
+  }, [authState, googleUser]);
 
   // ── Render ─────────────────────────────────────────────────────────────────
 

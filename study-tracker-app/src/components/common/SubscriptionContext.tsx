@@ -220,7 +220,8 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       // Configure RevenueCat — failure here should not crash the app
       let configureOk = false;
       try {
-        if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.VERBOSE);
+        // Reduce RevenueCat log noise in dev — change to VERBOSE for purchase debugging
+        if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.WARN);
         Purchases.configure({ apiKey, appUserID: user.id });
         configureOk = true;
       } catch (err) {

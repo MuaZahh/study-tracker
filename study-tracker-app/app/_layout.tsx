@@ -38,7 +38,7 @@ import { AuthProvider, useAuth } from '@/src/components/common/AuthContext';
 import { ThemeProvider, useTheme } from '@/src/components/common/ThemeContext';
 import { AlertProvider } from '@/src/components/common/AlertContext';
 import { NetworkProvider } from '@/src/components/common/NetworkProvider';
-import { initDeepLinkListener } from '@/src/lib/supabase';
+import { initDeepLinkListener, supabase } from '@/src/lib/supabase';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { DarkColors, Typography, Spacing, BorderRadius } from '@/src/constants/theme';
 import 'react-native-reanimated';
@@ -184,11 +184,12 @@ function RootNavigator() {
     if (!session && !inAuthGroup) {
       // No session → send to auth screen
       router.replace('/(auth)/auth' as any);
-    } else if (session && !onboarded && !inOnboarding) {
-      // Session exists but user hasn't completed onboarding.
-      // Covers: app crash during setup, OR Google user who signed in
-      // but didn't finish onboarding. Redirects from anywhere (tabs OR auth).
-      router.replace('/(auth)/onboarding/step1-boards' as any);
+    } else if (session && !onboarded && !inOnboarding && !inAuthGroup) {
+      // Session exists but user hasn't completed onboarding AND is not
+      // on the auth screen (e.g. stale session from app restart after
+      // account deletion). Sign them out to force a clean start.
+      if (__DEV__) console.log('[Routing] Stale session with !onboarded — signing out');
+      supabase.auth.signOut().catch(() => {});
     } else if (session && onboarded && !inTabsGroup && !inOnboarding) {
       // Fully onboarded user → send to tabs
       router.replace('/(tabs)' as any);
