@@ -78,7 +78,7 @@ export const SecureStorage = {
   clear: async (): Promise<void> => {
     // Static keys — update this list when adding new SecureStorage.setItem() calls
     const KNOWN_KEYS = [
-      'auth_onboarded',          // AuthContext.tsx — cached onboarded status
+      // auth_onboarded.{userId} — per-user cache, cleaned dynamically (not in static list)
       'insight_rotation_state',  // bootPreloader.ts — home insight carousel position
       'revision_purge_week',     // bootPreloader.ts — weekly revision purge marker
       'homeData_cache',          // bootPreloader.ts, BootContext.tsx — precomputed home data

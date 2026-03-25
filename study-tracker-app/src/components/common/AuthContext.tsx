@@ -46,7 +46,8 @@ const AuthContext = createContext<AuthContextType>({
 
 export const useAuth = () => useContext(AuthContext);
 
-const PROFILE_CACHE_KEY = 'auth_onboarded';
+// Cache key is per-user to prevent stale onboarded values from a previous account
+const getProfileCacheKey = (userId: string) => `auth_onboarded.${userId}`;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -56,18 +57,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pendingOAuthFlow, setPendingOAuthFlow] = useState(false);
   const profileFetchedRef = useRef(false);
 
-  const cacheOnboarded = useCallback(async (val: boolean) => {
-    try { await SecureStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(val)); } catch (err) {
+  const cacheOnboarded = useCallback(async (val: boolean, userId?: string) => {
+    const uid = userId ?? user?.id;
+    if (!uid) return;
+    try { await SecureStorage.setItem(getProfileCacheKey(uid), JSON.stringify(val)); } catch (err) {
       if (__DEV__) console.warn('[AuthContext] cacheOnboarded write failed:', err);
     }
-  }, []);
+  }, [user]);
 
   // Fetch profile onboarded status — called at most once per auth event
   const fetchProfile = useCallback(async (userId: string) => {
     // Read cache first — if found, unblock UI immediately
     let cacheHit = false;
     try {
-      const cached = await SecureStorage.getItem(PROFILE_CACHE_KEY);
+      const cached = await SecureStorage.getItem(getProfileCacheKey(userId));
       if (cached !== null) {
         setOnboarded(JSON.parse(cached));
         cacheHit = true;
@@ -99,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Guard: never overwrite true with false from a slow background sync
       setOnboarded(prev => {
         const next = prev === true && serverVal === false ? prev : serverVal;
-        if (next !== prev) cacheOnboarded(next).catch(() => {});
+        if (next !== prev) cacheOnboarded(next, userId).catch(() => {});
         return next;
       });
       if (!cacheHit) setLoading(false); // Unblock after network if cache missed
@@ -156,7 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const handleSignIn = useCallback(async (email: string, password: string) => {
     perf.start('auth:signIn');
     profileFetchedRef.current = false; // Allow profile fetch for new sign-in
-    await SecureStorage.removeItem(PROFILE_CACHE_KEY); // Clear stale cache to prevent cross-account pollution
+    // Per-user cache keys make cross-account pollution impossible — no need to clear
     await authService.signIn(email, password);
     perf.end('auth:signIn');
   }, []);
@@ -223,7 +226,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       setLoading,
       onboarded,
-      setOnboarded: (val: boolean) => { setOnboarded(val); cacheOnboarded(val).catch(() => {}); },
+      setOnboarded: (val: boolean) => { setOnboarded(val); cacheOnboarded(val, user?.id).catch(() => {}); },
       pendingOAuthFlow,
       setPendingOAuthFlow,
       signIn: handleSignIn,
