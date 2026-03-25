@@ -57,13 +57,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pendingOAuthFlow, setPendingOAuthFlow] = useState(false);
   const profileFetchedRef = useRef(false);
 
+  // Use ref for user ID to avoid re-creating this callback when user changes
+  const userIdRef = useRef<string | null>(null);
+  useEffect(() => { userIdRef.current = user?.id ?? null; }, [user]);
+
   const cacheOnboarded = useCallback(async (val: boolean, userId?: string) => {
-    const uid = userId ?? user?.id;
+    const uid = userId ?? userIdRef.current;
     if (!uid) return;
     try { await SecureStorage.setItem(getProfileCacheKey(uid), JSON.stringify(val)); } catch (err) {
       if (__DEV__) console.warn('[AuthContext] cacheOnboarded write failed:', err);
     }
-  }, [user]);
+  }, []); // Stable — no deps, uses ref for userId
 
   // Fetch profile onboarded status — called at most once per auth event
   const fetchProfile = useCallback(async (userId: string) => {
