@@ -19,6 +19,11 @@ interface AuthContextType {
    *  can decide where to navigate (sign-out + alert, or onboarding). */
   pendingOAuthFlow: boolean;
   setPendingOAuthFlow: (val: boolean) => void;
+  /** Google user data that survives auth screen unmount/remount caused by
+   *  OAuth deep link corrupting Expo Router state. Stored here (in the
+   *  provider tree above the router) rather than in local useState. */
+  pendingGoogleUser: { name: string; email: string } | null;
+  setPendingGoogleUser: (user: { name: string; email: string } | null) => void;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, fullName: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -36,6 +41,8 @@ const AuthContext = createContext<AuthContextType>({
   setOnboarded: () => { },
   pendingOAuthFlow: false,
   setPendingOAuthFlow: () => { },
+  pendingGoogleUser: null,
+  setPendingGoogleUser: () => { },
   signIn: async () => { },
   signUp: async () => { },
   signOut: async () => { },
@@ -55,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [onboarded, setOnboarded] = useState(false);
   const [pendingOAuthFlow, setPendingOAuthFlow] = useState(false);
+  const [pendingGoogleUser, setPendingGoogleUser] = useState<{ name: string; email: string } | null>(null);
   const profileFetchedRef = useRef(false);
 
   // Use ref for user ID to avoid re-creating this callback when user changes
@@ -179,6 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setOnboarded(false);
     setPendingOAuthFlow(false);
+    setPendingGoogleUser(null);
     profileFetchedRef.current = false;
     try {
       await authService.signOut();
@@ -213,6 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       setOnboarded(false);
       setPendingOAuthFlow(false);
+      setPendingGoogleUser(null);
       profileFetchedRef.current = false;
     } catch (err) {
       Sentry.captureException(err);
@@ -233,6 +243,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setOnboarded: (val: boolean) => { setOnboarded(val); cacheOnboarded(val, user?.id).catch(() => {}); },
       pendingOAuthFlow,
       setPendingOAuthFlow,
+      pendingGoogleUser,
+      setPendingGoogleUser,
       signIn: handleSignIn,
       signUp: handleSignUp,
       signOut: handleSignOut,
@@ -240,7 +252,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updatePassword: handleUpdatePassword,
       deleteAccount: handleDeleteAccount,
     }),
-    [user, session, loading, onboarded, pendingOAuthFlow, handleSignIn, handleSignUp, handleSignOut, handleUpdateProfile, handleUpdatePassword, handleDeleteAccount, cacheOnboarded]
+    [user, session, loading, onboarded, pendingOAuthFlow, pendingGoogleUser, handleSignIn, handleSignUp, handleSignOut, handleUpdateProfile, handleUpdatePassword, handleDeleteAccount, cacheOnboarded]
   );
 
   return (

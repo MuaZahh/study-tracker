@@ -68,7 +68,7 @@ const isValidEmail = (e: string) =>
 export default function AuthScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { signIn, signOut, setPendingOAuthFlow } = useAuth();
+  const { signIn, signOut, setPendingOAuthFlow, pendingGoogleUser, setPendingGoogleUser } = useAuth();
   const { colors } = useTheme();
   const { alert } = useAlert();
   const onboardingContext = useOnboarding();
@@ -101,7 +101,6 @@ export default function AuthScreen() {
   const [creatingAccount, setCreatingAccount] = useState(false);
 
   // Google OAuth fields (State ④)
-  const [googleUser, setGoogleUser] = useState<{ name: string; email: string } | null>(null);
   const [googleLoading, setGoogleLoading] = useState(false);
 
   const emailInputRef = useRef<TextInput>(null);
@@ -139,6 +138,15 @@ export default function AuthScreen() {
     }, 400);
     return () => clearTimeout(timer);
   }, [authState]);
+
+  // Restore Google new-user state from AuthContext on remount.
+  // The OAuth deep link corrupts Expo Router, causing this component to
+  // unmount/remount. pendingGoogleUser in AuthContext survives that cycle.
+  useEffect(() => {
+    if (pendingGoogleUser && authState === 'initial') {
+      setAuthState('googleNewUser');
+    }
+  }, [pendingGoogleUser]);
 
   // Lockout countdown timer (State ②)
   useEffect(() => {
@@ -233,7 +241,7 @@ export default function AuthScreen() {
     setLockoutSeconds(0);
     setFullName('');
     setTosAccepted(false);
-    setGoogleUser(null);
+    setPendingGoogleUser(null);
   };
 
   // ── Create Account (State ③) ───────────────────────────────────────────────
@@ -292,7 +300,7 @@ export default function AuthScreen() {
         setPendingOAuthFlow(false);
         if (__DEV__) console.log('[auth] Google: existing user, releasing lock');
       } else {
-        setGoogleUser({ name: result.name, email: result.email });
+        setPendingGoogleUser({ name: result.name, email: result.email });
         setAuthState('googleNewUser');
         if (__DEV__) console.log('🔴🔴🔴 [auth] Google: NEW USER — state ④ should be visible now', { name: result.name, email: result.email });
       }
@@ -313,13 +321,16 @@ export default function AuthScreen() {
     // from interfering before the navigation takes effect
     router.replace('/(auth)/onboarding/step1-boards');
     // Small delay to ensure navigation is committed before lock releases
-    setTimeout(() => setPendingOAuthFlow(false), 100);
+    setTimeout(() => {
+      setPendingOAuthFlow(false);
+      setPendingGoogleUser(null);
+    }, 100);
   };
 
   // Debug: log state transitions
   useEffect(() => {
-    if (__DEV__) console.log('[auth] State changed:', { authState, hasGoogleUser: !!googleUser });
-  }, [authState, googleUser]);
+    if (__DEV__) console.log('[auth] State changed:', { authState, hasGoogleUser: !!pendingGoogleUser });
+  }, [authState, pendingGoogleUser]);
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -371,6 +382,9 @@ export default function AuthScreen() {
       overScrollMode="never"
     >
       <Animated.View layout={layoutTransition} style={styles.container}>
+        {/* Debug: show current auth state visually */}
+        {__DEV__ && <Text style={{ color: 'red', textAlign: 'center', fontSize: 10 }}>AUTH STATE: {authState} | pendingGoogleUser: {pendingGoogleUser ? 'YES' : 'NO'}</Text>}
+
         {/* Brand — always visible */}
         <Text style={styles.brand}>Recall</Text>
 
@@ -380,15 +394,15 @@ export default function AuthScreen() {
         </View>
 
         {/* Google profile card — only state ④ */}
-        {authState === 'googleNewUser' && googleUser && (
+        {authState === 'googleNewUser' && pendingGoogleUser && (
           <Animated.View entering={fadeEnter()} exiting={fadeExit()} layout={layoutTransition} style={styles.inputGroup}>
             <View style={styles.profileCardSpaced}>
               <View style={styles.profileAvatar}>
                 <GoogleLogo />
               </View>
               <View style={styles.profileInfo}>
-                <Text style={styles.profileName} numberOfLines={1}>{googleUser.name}</Text>
-                <Text style={styles.profileEmail} numberOfLines={1}>{googleUser.email}</Text>
+                <Text style={styles.profileName} numberOfLines={1}>{pendingGoogleUser.name}</Text>
+                <Text style={styles.profileEmail} numberOfLines={1}>{pendingGoogleUser.email}</Text>
               </View>
             </View>
           </Animated.View>
