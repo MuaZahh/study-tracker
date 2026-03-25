@@ -184,13 +184,13 @@ function RootNavigator() {
     if (!session && !inAuthGroup) {
       // No session → send to auth screen
       router.replace('/(auth)/auth' as any);
-    } else if (session && !onboarded && !inOnboarding && !inAuthGroup) {
-      // Session exists but user hasn't completed onboarding (e.g. app crashed during setup)
-      // Send them to onboarding to finish
+    } else if (session && !onboarded && !inOnboarding) {
+      // Session exists but user hasn't completed onboarding.
+      // Covers: app crash during setup, OR Google user who signed in
+      // but didn't finish onboarding. Redirects from anywhere (tabs OR auth).
       router.replace('/(auth)/onboarding/step1-boards' as any);
     } else if (session && onboarded && !inTabsGroup && !inOnboarding) {
       // Fully onboarded user → send to tabs
-      // Covers: session gained while on auth screens, or navigation state corrupted by OAuth deep link
       router.replace('/(tabs)' as any);
     }
   }, [session, loading, pendingOAuthFlow, onboarded, themeReady, segments]);

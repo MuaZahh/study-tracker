@@ -309,8 +309,11 @@ export default function AuthScreen() {
   const handleGoogleConfirm = () => {
     onboardingContext.reset();
     onboardingContext.updateData({ isGoogleAuth: true });
-    setPendingOAuthFlow(false);
+    // Navigate FIRST, then release the lock — prevents the routing effect
+    // from interfering before the navigation takes effect
     router.replace('/(auth)/onboarding/step1-boards');
+    // Small delay to ensure navigation is committed before lock releases
+    setTimeout(() => setPendingOAuthFlow(false), 100);
   };
 
   // ── Render ─────────────────────────────────────────────────────────────────
