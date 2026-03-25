@@ -51,7 +51,7 @@ const isValidEmail = (e: string) =>
 export default function AuthScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { signIn } = useAuth();
+  const { signIn, signOut, setPendingOAuthFlow } = useAuth();
   const { colors } = useTheme();
   const { alert } = useAlert();
   const onboardingContext = useOnboarding();
@@ -82,6 +82,10 @@ export default function AuthScreen() {
   const [fullName, setFullName] = useState('');
   const [tosAccepted, setTosAccepted] = useState(false);
   const [creatingAccount, setCreatingAccount] = useState(false);
+
+  // Google OAuth fields (State ④)
+  const [googleUser, setGoogleUser] = useState<{ name: string; email: string } | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const emailInputRef = useRef<TextInput>(null);
   const passwordInputRef = useRef<TextInput>(null);
@@ -191,9 +195,13 @@ export default function AuthScreen() {
     }
   }, 2000);
 
-  // ── Start over (State ②/③ → ①) ────────────────────────────────────────────
+  // ── Start over (State ②/③/④ → ①) ─────────────────────────────────────────
 
-  const handleStartOver = () => {
+  const handleStartOver = async () => {
+    if (authState === 'googleNewUser') {
+      await signOut();
+      setPendingOAuthFlow(false);
+    }
     setAuthState('initial');
     setPassword('');
     setShowPassword(false);
@@ -202,6 +210,7 @@ export default function AuthScreen() {
     setLockoutSeconds(0);
     setFullName('');
     setTosAccepted(false);
+    setGoogleUser(null);
   };
 
   // ── Create Account (State ③) ───────────────────────────────────────────────
@@ -244,6 +253,42 @@ export default function AuthScreen() {
       setCreatingAccount(false);
     }
   }, 2000);
+
+  // ── Google Sign In (→ State ④ or tabs) ────────────────────────────────────
+
+  const handleGoogleSignIn = async () => {
+    setGoogleLoading(true);
+    setPendingOAuthFlow(true);
+    try {
+      const result = await db.signInWithGoogle();
+      if (result === null) {
+        setPendingOAuthFlow(false);
+        return;
+      }
+      if (result.isExistingUser) {
+        setPendingOAuthFlow(false);
+        if (__DEV__) console.log('[auth] Google: existing user, releasing lock');
+      } else {
+        setGoogleUser({ name: result.name, email: result.email });
+        setAuthState('googleNewUser');
+        if (__DEV__) console.log('[auth] Google: new user, showing confirmation');
+      }
+    } catch (err: unknown) {
+      setPendingOAuthFlow(false);
+      alert('Google Sign-In Failed', toUserMessage(err));
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  // ── Google Confirm (State ④ → onboarding) ──────────────────────────────────
+
+  const handleGoogleConfirm = () => {
+    onboardingContext.reset();
+    onboardingContext.updateData({ isGoogleAuth: true });
+    setPendingOAuthFlow(false);
+    router.replace('/(auth)/onboarding/step1-boards');
+  };
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -353,18 +398,20 @@ export default function AuthScreen() {
           <TouchableOpacity
             style={[
               styles.googleButton,
-              isInteractionDisabled && styles.buttonDisabled,
+              (isInteractionDisabled || googleLoading) && styles.buttonDisabled,
             ]}
-            onPress={() => {
-              // Google OAuth — handled in Task 5 (State ④ googleNewUser)
-            }}
+            onPress={handleGoogleSignIn}
             activeOpacity={0.85}
-            disabled={isInteractionDisabled}
+            disabled={isInteractionDisabled || googleLoading}
             testID="auth.button.google"
             accessibilityLabel="Continue with Google"
             accessibilityRole="button"
           >
-            <GoogleLogo />
+            {googleLoading ? (
+              <ActivityIndicator color={colors.secondaryText} size="small" />
+            ) : (
+              <GoogleLogo />
+            )}
           </TouchableOpacity>
 
           {/* ToS + Privacy links */}
@@ -502,16 +549,19 @@ export default function AuthScreen() {
 
           {/* Google icon button */}
           <TouchableOpacity
-            style={styles.googleButton}
-            onPress={() => {
-              // Google OAuth — handled in Task 5 (State ④ googleNewUser)
-            }}
+            style={[styles.googleButton, googleLoading && styles.buttonDisabled]}
+            onPress={handleGoogleSignIn}
             activeOpacity={0.85}
+            disabled={googleLoading}
             testID="auth.button.google"
             accessibilityLabel="Continue with Google"
             accessibilityRole="button"
           >
-            <GoogleLogo />
+            {googleLoading ? (
+              <ActivityIndicator color={colors.secondaryText} size="small" />
+            ) : (
+              <GoogleLogo />
+            )}
           </TouchableOpacity>
 
           {/* Start over link */}
@@ -721,16 +771,19 @@ export default function AuthScreen() {
 
           {/* Google icon button */}
           <TouchableOpacity
-            style={styles.googleButton}
-            onPress={() => {
-              // Google OAuth — handled in Task 5 (State ④ googleNewUser)
-            }}
+            style={[styles.googleButton, googleLoading && styles.buttonDisabled]}
+            onPress={handleGoogleSignIn}
             activeOpacity={0.85}
+            disabled={googleLoading}
             testID="auth.button.google"
             accessibilityLabel="Continue with Google"
             accessibilityRole="button"
           >
-            <GoogleLogo />
+            {googleLoading ? (
+              <ActivityIndicator color={colors.secondaryText} size="small" />
+            ) : (
+              <GoogleLogo />
+            )}
           </TouchableOpacity>
 
           {/* Start over link */}
@@ -746,8 +799,108 @@ export default function AuthScreen() {
         </View>
       )}
 
-      {/* ── State ④: Google New User — implemented in Task 5 ─────────────── */}
-      {authState === 'googleNewUser' && null}
+      {/* ── State ④: Google New User ──────────────────────────────────────── */}
+      {authState === 'googleNewUser' && (
+        <View style={styles.container}>
+          {/* Brand */}
+          <Text style={styles.brand}>Recall</Text>
+
+          {/* Title area */}
+          <View style={styles.titleArea}>
+            <Text style={styles.heading}>Confirm your details</Text>
+          </View>
+
+          {/* Google profile card */}
+          <Animated.View
+            entering={SlideInDown.duration(300)}
+            style={[styles.profileCard, { marginBottom: Spacing.md }]}
+          >
+            <View style={styles.profileAvatar}>
+              <GoogleLogo />
+            </View>
+            <View style={styles.profileInfo}>
+              <Text style={styles.profileName} numberOfLines={1}>
+                {googleUser?.name}
+              </Text>
+              <Text style={styles.profileEmail} numberOfLines={1}>
+                {googleUser?.email}
+              </Text>
+            </View>
+          </Animated.View>
+
+          {/* ToS checkbox — slides in */}
+          <Animated.View
+            entering={SlideInDown.duration(300).delay(50)}
+            exiting={SlideOutDown.duration(200)}
+            style={styles.tosRow}
+          >
+            <TouchableOpacity
+              onPress={() => setTosAccepted((v) => !v)}
+              style={styles.tosCheckboxTouchable}
+              activeOpacity={0.7}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: tosAccepted }}
+              testID="auth.checkbox.tos"
+            >
+              <View
+                style={[
+                  styles.checkbox,
+                  tosAccepted ? styles.checkboxChecked : styles.checkboxUnchecked,
+                ]}
+              >
+                {tosAccepted && (
+                  <Check size={12} color={colors.accentText} weight="bold" />
+                )}
+              </View>
+            </TouchableOpacity>
+            <Text style={styles.tosText}>
+              {'I agree to '}
+              <Text
+                style={styles.tosLink}
+                onPress={() => router.push('/(auth)/terms' as any)}
+                accessibilityRole="link"
+              >
+                Terms
+              </Text>
+              {' & '}
+              <Text
+                style={styles.tosLink}
+                onPress={() => router.push('/(auth)/privacy' as any)}
+                accessibilityRole="link"
+              >
+                Privacy Policy
+              </Text>
+            </Text>
+          </Animated.View>
+
+          {/* Continue to Setup button */}
+          <TouchableOpacity
+            style={[
+              styles.continueButton,
+              !tosAccepted && styles.buttonDisabled,
+            ]}
+            onPress={handleGoogleConfirm}
+            activeOpacity={0.8}
+            disabled={!tosAccepted}
+            testID="auth.button.googleConfirm"
+            accessibilityLabel="Continue to Setup"
+            accessibilityRole="button"
+          >
+            <Text style={styles.continueButtonText}>Continue to Setup</Text>
+          </TouchableOpacity>
+
+          {/* Start over link — signs out Google session first */}
+          <TouchableOpacity
+            onPress={handleStartOver}
+            style={styles.startOverLink}
+            accessibilityRole="button"
+            accessibilityLabel="Start over"
+            testID="auth.button.startOver"
+          >
+            <Text style={styles.startOverText}>← Start over</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </KeyboardAwareScrollView>
   );
 }
@@ -898,5 +1051,32 @@ const createStyles = (colors: ThemeColors) =>
     tosLink: {
       color: colors.secondaryText,
       fontFamily: FontFamily.semiBold,
+    },
+    profileCard: {
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.lg,
+      padding: Spacing.md,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.smd,
+    },
+    profileAvatar: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.card2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    profileInfo: {
+      flex: 1,
+    },
+    profileName: {
+      ...Typography.bodyLead,
+      color: colors.primaryText,
+    },
+    profileEmail: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
     },
   });
