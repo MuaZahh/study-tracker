@@ -103,12 +103,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       const serverVal = profile?.onboarded ?? false;
-      // Guard: never overwrite true with false from a slow background sync
-      setOnboarded(prev => {
-        const next = prev === true && serverVal === false ? prev : serverVal;
-        if (next !== prev) cacheOnboarded(next, userId).catch(() => {});
-        return next;
-      });
+      // Always trust the server value — the server is the source of truth.
+      // setOnboarded(true) in step4 is the only client-side override, and
+      // it's followed by completeOnboarding() which writes to the DB, so
+      // the server catches up within milliseconds.
+      setOnboarded(serverVal);
+      cacheOnboarded(serverVal, userId).catch(() => {});
       if (!cacheHit) setLoading(false); // Unblock after network if cache missed
     } catch (err) {
       if (__DEV__) console.warn('[AuthContext] fetchProfile unexpected error:', err);
