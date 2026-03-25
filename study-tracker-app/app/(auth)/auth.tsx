@@ -12,7 +12,23 @@ import Animated, {
   withTiming,
   FadeInDown,
   FadeOutDown,
+  Easing,
 } from 'react-native-reanimated';
+
+// ── Animation constants (Emil Kowalski principles) ──────────────────────────
+// Strong ease-out: starts fast → feels responsive. Never use ease-in for UI.
+const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+// Enter slower (user is watching), exit faster (system responding)
+const ENTER_MS = 280;
+const EXIT_MS = 180;
+// Stagger delay between cascading fields
+const STAGGER_MS = 60;
+
+// Pre-built enter/exit animations with custom easing
+const fadeEnter = (delay = 0) =>
+  FadeInDown.duration(ENTER_MS).delay(delay).easing(EASE_OUT);
+const fadeExit = () =>
+  FadeOutDown.duration(EXIT_MS).easing(EASE_OUT);
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -102,7 +118,7 @@ export default function AuthScreen() {
 
   // Animated email opacity — dims when locked in State ②
   const emailOpacity = useAnimatedStyle(() => ({
-    opacity: withTiming(authState === 'initial' ? 1 : 0.6, { duration: 200 }),
+    opacity: withTiming(authState === 'initial' ? 1 : 0.6, { duration: EXIT_MS, easing: EASE_OUT }),
   }));
 
   // Auto-focus email on mount + hide splash
@@ -494,8 +510,8 @@ export default function AuthScreen() {
 
           {/* Password field — slides in */}
           <Animated.View
-            entering={FadeInDown.duration(300)}
-            exiting={FadeOutDown.duration(200)}
+            entering={fadeEnter()}
+            exiting={fadeExit()}
             style={styles.inputGroup}
           >
             <View
@@ -644,8 +660,8 @@ export default function AuthScreen() {
 
           {/* Full Name field — slides in */}
           <Animated.View
-            entering={FadeInDown.duration(300)}
-            exiting={FadeOutDown.duration(200)}
+            entering={fadeEnter()}
+            exiting={fadeExit()}
             style={styles.inputGroup}
           >
             <View
@@ -678,8 +694,8 @@ export default function AuthScreen() {
 
           {/* Password field — slides in */}
           <Animated.View
-            entering={FadeInDown.duration(300).delay(50)}
-            exiting={FadeOutDown.duration(200)}
+            entering={fadeEnter(STAGGER_MS)}
+            exiting={fadeExit()}
             style={styles.inputGroup}
           >
             <View
@@ -731,8 +747,8 @@ export default function AuthScreen() {
 
           {/* ToS checkbox — slides in */}
           <Animated.View
-            entering={FadeInDown.duration(300).delay(100)}
-            exiting={FadeOutDown.duration(200)}
+            entering={fadeEnter(STAGGER_MS * 2)}
+            exiting={fadeExit()}
             style={styles.tosRow}
           >
             <TouchableOpacity
@@ -850,7 +866,7 @@ export default function AuthScreen() {
 
           {/* Google profile card */}
           <Animated.View
-            entering={FadeInDown.duration(300)}
+            entering={fadeEnter()}
             style={styles.profileCardSpaced}
           >
             <View style={styles.profileAvatar}>
@@ -868,8 +884,8 @@ export default function AuthScreen() {
 
           {/* ToS checkbox — slides in */}
           <Animated.View
-            entering={FadeInDown.duration(300).delay(50)}
-            exiting={FadeOutDown.duration(200)}
+            entering={fadeEnter(STAGGER_MS)}
+            exiting={fadeExit()}
             style={styles.tosRow}
           >
             <TouchableOpacity
