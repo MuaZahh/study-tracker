@@ -16,12 +16,13 @@ import Animated, {
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Envelope, Check, X, Lock, Eye, EyeSlash } from 'phosphor-react-native';
+import { Envelope, Check, X, Lock, Eye, EyeSlash, User } from 'phosphor-react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import GoogleLogo from '@/src/components/common/GoogleLogo';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
+import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
@@ -53,6 +54,7 @@ export default function AuthScreen() {
   const { signIn } = useAuth();
   const { colors } = useTheme();
   const { alert } = useAlert();
+  const onboardingContext = useOnboarding();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // State machine
@@ -76,13 +78,21 @@ export default function AuthScreen() {
   const [lockoutSeconds, setLockoutSeconds] = useState(0);
   const lockoutTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  // Sign Up fields (State ③)
+  const [fullName, setFullName] = useState('');
+  const [tosAccepted, setTosAccepted] = useState(false);
+  const [creatingAccount, setCreatingAccount] = useState(false);
+
   const emailInputRef = useRef<TextInput>(null);
   const passwordInputRef = useRef<TextInput>(null);
+  const fullNameInputRef = useRef<TextInput>(null);
 
   // Derived validation
   const emailValid = emailTouched && isValidEmail(email);
   const emailInvalid = submitted && !isValidEmail(email);
   const isLockedOut = lockoutSeconds > 0;
+  const passwordValid =
+    password.length >= 8 && /[A-Z]/.test(password) && /[0-9]/.test(password);
 
   // Animated email opacity — dims when locked in State ②
   const emailOpacity = useAnimatedStyle(() => ({
@@ -97,6 +107,15 @@ export default function AuthScreen() {
     }, 100);
     return () => clearTimeout(timer);
   }, []);
+
+  // Auto-focus full name when entering signUp state
+  useEffect(() => {
+    if (authState !== 'signUp') return;
+    const timer = setTimeout(() => {
+      fullNameInputRef.current?.focus();
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [authState]);
 
   // Lockout countdown timer (State ②)
   useEffect(() => {
@@ -172,7 +191,7 @@ export default function AuthScreen() {
     }
   }, 2000);
 
-  // ── Start over (State ② → ①) ───────────────────────────────────────────────
+  // ── Start over (State ②/③ → ①) ────────────────────────────────────────────
 
   const handleStartOver = () => {
     setAuthState('initial');
@@ -181,7 +200,50 @@ export default function AuthScreen() {
     setFailedAttempts(0);
     setLockoutUntil(null);
     setLockoutSeconds(0);
+    setFullName('');
+    setTosAccepted(false);
   };
+
+  // ── Create Account (State ③) ───────────────────────────────────────────────
+
+  const handleCreateAccount = useDebouncePress(async () => {
+    setCreatingAccount(true);
+    try {
+      onboardingContext.reset();
+      onboardingContext.updateData({
+        credentials: {
+          email: email.trim(),
+          password,
+          fullName: fullName.trim(),
+        },
+        isGoogleAuth: false,
+      });
+      router.replace('/(auth)/onboarding/step1-boards');
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.toLowerCase().includes('already registered')) {
+        alert(
+          'Account Already Exists',
+          'An account with this email already exists.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Sign In Instead',
+              onPress: () => {
+                setAuthState('signIn');
+                setFullName('');
+                setPassword('');
+                setTosAccepted(false);
+              },
+            },
+          ],
+        );
+      } else {
+        alert('Error', 'Something went wrong. Please try again.');
+      }
+      setCreatingAccount(false);
+    }
+  }, 2000);
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -465,8 +527,224 @@ export default function AuthScreen() {
         </View>
       )}
 
-      {/* ── State ③: Email Sign Up — implemented in Task 4 ───────────────── */}
-      {authState === 'signUp' && null}
+      {/* ── State ③: Email Sign Up ────────────────────────────────────────── */}
+      {authState === 'signUp' && (
+        <View style={styles.container}>
+          {/* Brand */}
+          <Text style={styles.brand}>Recall</Text>
+
+          {/* Title area */}
+          <View style={styles.titleArea}>
+            <Text style={styles.heading}>Create your account</Text>
+          </View>
+
+          {/* Email input — locked */}
+          <View style={styles.inputGroup}>
+            <Animated.View style={emailOpacity}>
+              <View
+                style={[
+                  styles.inputWrapper,
+                  styles.inputWrapperValid,
+                ]}
+              >
+                <Envelope size={18} color={colors.secondaryText} />
+                <TextInput
+                  value={email}
+                  editable={false}
+                  placeholder="you@example.com"
+                  placeholderTextColor={colors.secondaryText}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={styles.input}
+                  testID="auth.input.email"
+                  accessibilityLabel="Email address"
+                />
+                <Check size={18} color={colors.green} weight="bold" />
+              </View>
+            </Animated.View>
+          </View>
+
+          {/* Full Name field — slides in */}
+          <Animated.View
+            entering={SlideInDown.duration(300)}
+            exiting={SlideOutDown.duration(200)}
+            style={styles.inputGroup}
+          >
+            <View
+              style={[
+                styles.inputWrapper,
+                focusedField === 'fullName' && styles.inputWrapperFocused,
+              ]}
+            >
+              <User size={18} color={colors.secondaryText} />
+              <TextInput
+                ref={fullNameInputRef}
+                value={fullName}
+                onChangeText={setFullName}
+                onFocus={() => setFocusedField('fullName')}
+                onBlur={() => setFocusedField(null)}
+                placeholder="Your full name"
+                placeholderTextColor={colors.secondaryText}
+                autoCapitalize="words"
+                autoCorrect={false}
+                autoComplete="name"
+                maxLength={100}
+                returnKeyType="next"
+                onSubmitEditing={() => passwordInputRef.current?.focus()}
+                style={styles.input}
+                testID="auth.input.fullName"
+                accessibilityLabel="Full name"
+              />
+            </View>
+          </Animated.View>
+
+          {/* Password field — slides in */}
+          <Animated.View
+            entering={SlideInDown.duration(300).delay(50)}
+            exiting={SlideOutDown.duration(200)}
+            style={styles.inputGroup}
+          >
+            <View
+              style={[
+                styles.inputWrapper,
+                focusedField === 'password' && styles.inputWrapperFocused,
+                passwordValid && styles.inputWrapperValid,
+              ]}
+            >
+              <Lock size={18} color={colors.secondaryText} />
+              <TextInput
+                ref={passwordInputRef}
+                value={password}
+                onChangeText={setPassword}
+                onFocus={() => setFocusedField('password')}
+                onBlur={() => setFocusedField(null)}
+                placeholder="Create a password"
+                placeholderTextColor={colors.secondaryText}
+                secureTextEntry={!showPassword}
+                autoCorrect={false}
+                autoCapitalize="none"
+                maxLength={128}
+                returnKeyType="next"
+                style={styles.input}
+                testID="auth.input.password"
+                accessibilityLabel="Password"
+              />
+              {passwordValid && (
+                <Check size={18} color={colors.green} weight="bold" />
+              )}
+              <TouchableOpacity
+                onPress={() => setShowPassword((v) => !v)}
+                hitSlop={{ top: Spacing.sm, bottom: Spacing.sm, left: Spacing.sm, right: Spacing.sm }}
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                testID="auth.button.togglePassword"
+              >
+                {showPassword ? (
+                  <EyeSlash size={18} color={colors.secondaryText} />
+                ) : (
+                  <Eye size={18} color={colors.secondaryText} />
+                )}
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.passwordHint}>
+              8+ chars, 1 uppercase, 1 number
+            </Text>
+          </Animated.View>
+
+          {/* ToS checkbox — slides in */}
+          <Animated.View
+            entering={SlideInDown.duration(300).delay(100)}
+            exiting={SlideOutDown.duration(200)}
+            style={styles.tosRow}
+          >
+            <TouchableOpacity
+              onPress={() => setTosAccepted((v) => !v)}
+              style={styles.tosCheckboxTouchable}
+              activeOpacity={0.7}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: tosAccepted }}
+              testID="auth.checkbox.tos"
+            >
+              <View
+                style={[
+                  styles.checkbox,
+                  tosAccepted
+                    ? styles.checkboxChecked
+                    : styles.checkboxUnchecked,
+                ]}
+              >
+                {tosAccepted && (
+                  <Check size={12} color={colors.accentText} weight="bold" />
+                )}
+              </View>
+            </TouchableOpacity>
+            <Text style={styles.tosText}>
+              {'I agree to '}
+              <Text
+                style={styles.tosLink}
+                onPress={() => router.push('/(auth)/terms' as any)}
+                accessibilityRole="link"
+              >
+                Terms
+              </Text>
+              {' & '}
+              <Text
+                style={styles.tosLink}
+                onPress={() => router.push('/(auth)/privacy' as any)}
+                accessibilityRole="link"
+              >
+                Privacy Policy
+              </Text>
+            </Text>
+          </Animated.View>
+
+          {/* Continue to Setup button */}
+          <TouchableOpacity
+            style={[
+              styles.continueButton,
+              (!tosAccepted || !fullName.trim() || !passwordValid) && styles.buttonDisabled,
+            ]}
+            onPress={handleCreateAccount}
+            activeOpacity={0.8}
+            disabled={!tosAccepted || !fullName.trim() || !passwordValid || creatingAccount}
+            testID="auth.button.createAccount"
+            accessibilityLabel="Continue to Setup"
+            accessibilityRole="button"
+          >
+            {creatingAccount ? (
+              <ActivityIndicator color={colors.accentText} />
+            ) : (
+              <Text style={styles.continueButtonText}>Continue to Setup</Text>
+            )}
+          </TouchableOpacity>
+
+          {/* Google icon button */}
+          <TouchableOpacity
+            style={styles.googleButton}
+            onPress={() => {
+              // Google OAuth — handled in Task 5 (State ④ googleNewUser)
+            }}
+            activeOpacity={0.85}
+            testID="auth.button.google"
+            accessibilityLabel="Continue with Google"
+            accessibilityRole="button"
+          >
+            <GoogleLogo />
+          </TouchableOpacity>
+
+          {/* Start over link */}
+          <TouchableOpacity
+            onPress={handleStartOver}
+            style={styles.startOverLink}
+            accessibilityRole="button"
+            accessibilityLabel="Start over"
+            testID="auth.button.startOver"
+          >
+            <Text style={styles.startOverText}>← Start over</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* ── State ④: Google New User — implemented in Task 5 ─────────────── */}
       {authState === 'googleNewUser' && null}
@@ -579,5 +857,46 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.body,
       color: colors.secondaryText,
       textAlign: 'center',
+    },
+    passwordHint: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+      marginTop: Spacing.xs,
+      marginLeft: Spacing.xs,
+    },
+    tosRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.smd,
+      marginBottom: Spacing.md,
+    },
+    tosCheckboxTouchable: {
+      padding: Spacing.xs,
+    },
+    checkbox: {
+      width: 18,
+      height: 18,
+      borderRadius: BorderRadius.sm / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkboxChecked: {
+      backgroundColor: colors.green,
+      borderWidth: 0,
+    },
+    checkboxUnchecked: {
+      backgroundColor: 'transparent',
+      borderWidth: 1.5,
+      borderColor: colors.border,
+    },
+    tosText: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+      flex: 1,
+      flexWrap: 'wrap',
+    },
+    tosLink: {
+      color: colors.secondaryText,
+      fontFamily: FontFamily.semiBold,
     },
   });
