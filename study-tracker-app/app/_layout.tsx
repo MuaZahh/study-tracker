@@ -183,7 +183,7 @@ function RootNavigator() {
     // Exception: if user is in onboarding (auth group but doing setup), don't redirect to tabs
     const inOnboarding = segments.join('/').includes('onboarding');
     if (!session && !inAuthGroup) {
-      router.replace('/(auth)/sign-in');
+      router.replace('/(auth)/auth' as any);
     } else if (session && !inTabsGroup && !inOnboarding) {
       // Covers: (1) session gained while on auth screens, (2) navigation state
       // corrupted by OAuth deep link redirect (e.g. landing on +not-found).
@@ -193,7 +193,7 @@ function RootNavigator() {
 
   // Block rendering while auth is resolving or theme isn't ready.
   // Show plain background (no spinner) — the home skeleton handles loading UI.
-  const showGuard = loading || !themeReady || (!session && !inAuthGroup) || (pendingOAuthFlow && !session);
+  const showGuard = loading || !themeReady || (!session && !inAuthGroup) || pendingOAuthFlow;
   if (showGuard) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.offWhite }} />

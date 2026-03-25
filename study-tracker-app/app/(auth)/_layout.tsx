@@ -7,9 +7,7 @@ export default function AuthLayout() {
   return (
     <OnboardingProvider>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.offWhite }, animation: 'slide_from_right' }}>
-        <Stack.Screen name="auth" options={{ animation: 'fade' }} />
-        <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
-        <Stack.Screen name="sign-up" options={{ animation: 'fade' }} />
+        <Stack.Screen name="auth" options={{ headerShown: false, animation: 'fade' }} />
         <Stack.Screen name="onboarding" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="terms" />
         <Stack.Screen name="privacy" />
