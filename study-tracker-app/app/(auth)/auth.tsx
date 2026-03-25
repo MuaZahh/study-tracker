@@ -92,8 +92,10 @@ export default function AuthScreen() {
   const fullNameInputRef = useRef<TextInput>(null);
 
   // Derived validation
-  const emailValid = emailTouched && isValidEmail(email);
+  const emailEmpty = submitted && email.trim() === '';
+  const emailBadFormat = submitted && email.trim() !== '' && !isValidEmail(email);
   const emailInvalid = submitted && !isValidEmail(email);
+  const emailValid = emailTouched && isValidEmail(email);
   const isLockedOut = lockoutSeconds > 0;
   const passwordValid =
     password.length >= 8 && /[A-Z]/.test(password) && /[0-9]/.test(password);
@@ -163,11 +165,15 @@ export default function AuthScreen() {
       } else {
         setAuthState('signUp');
       }
-    } catch {
-      alert(
-        'Connection Error',
-        'Check your connection and try again.',
-      );
+    } catch (err: unknown) {
+      const isNetwork =
+        err instanceof TypeError ||
+        (err instanceof Error && err.message.toLowerCase().includes('network'));
+      if (isNetwork) {
+        alert('Connection Error', 'Check your connection and try again.');
+      } else {
+        alert('Something Went Wrong', 'Please try again.');
+      }
     } finally {
       setChecking(false);
     }
@@ -367,10 +373,11 @@ export default function AuthScreen() {
             </Animated.View>
 
             {/* Inline error */}
-            {emailInvalid && (
-              <Text style={styles.errorText}>
-                Please enter a valid email address.
-              </Text>
+            {emailEmpty && (
+              <Text style={styles.errorText}>Enter your email.</Text>
+            )}
+            {emailBadFormat && (
+              <Text style={styles.errorText}>Enter a valid email.</Text>
             )}
           </View>
 
@@ -713,6 +720,7 @@ export default function AuthScreen() {
               style={styles.tosCheckboxTouchable}
               activeOpacity={0.7}
               accessibilityRole="checkbox"
+              accessibilityLabel="Agree to terms and privacy policy"
               accessibilityState={{ checked: tosAccepted }}
               testID="auth.checkbox.tos"
             >
@@ -759,7 +767,7 @@ export default function AuthScreen() {
             activeOpacity={0.8}
             disabled={!tosAccepted || !fullName.trim() || !passwordValid || creatingAccount}
             testID="auth.button.createAccount"
-            accessibilityLabel="Continue to Setup"
+            accessibilityLabel="Continue to setup"
             accessibilityRole="button"
           >
             {creatingAccount ? (
@@ -839,6 +847,7 @@ export default function AuthScreen() {
               style={styles.tosCheckboxTouchable}
               activeOpacity={0.7}
               accessibilityRole="checkbox"
+              accessibilityLabel="Agree to terms and privacy policy"
               accessibilityState={{ checked: tosAccepted }}
               testID="auth.checkbox.tos"
             >
@@ -883,7 +892,7 @@ export default function AuthScreen() {
             activeOpacity={0.8}
             disabled={!tosAccepted}
             testID="auth.button.googleConfirm"
-            accessibilityLabel="Continue to Setup"
+            accessibilityLabel="Continue to setup"
             accessibilityRole="button"
           >
             <Text style={styles.continueButtonText}>Continue to Setup</Text>
