@@ -356,6 +356,15 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
       const packageId = pack === '50' ? 'recall_credits_50' : 'recall_credits_100';
 
+      if (__DEV__) {
+        console.log('[purchaseCredits] Looking for:', packageId);
+        console.log('[purchaseCredits] Available packages:', offering.availablePackages.map((p) => ({
+          id: p.identifier,
+          productId: p.product.identifier,
+          type: p.packageType,
+        })));
+      }
+
       // On Google Play, product.identifier may include a base plan suffix
       // (e.g. "ai_credits_50:base" instead of "ai_credits_50"), so match
       // by exact ID first, then fall back to startsWith prefix.
@@ -402,6 +411,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       } catch (err: any) {
         if (err?.userCancelled) return;
         if (err?.code === 'OperationAlreadyInProgressError') return;
+        if (__DEV__) console.error('[purchaseCredits] Error:', err?.message, err?.code, JSON.stringify(err));
         Sentry.captureException(err, {
           extra: {
             action: 'purchaseCredits',

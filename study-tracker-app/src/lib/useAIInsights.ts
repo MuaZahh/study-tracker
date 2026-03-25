@@ -187,7 +187,17 @@ export function useAIInsights(): AIInsightsState {
       // Refresh credits after generation so UI reflects deduction
       await refreshCredits();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to generate insights';
+      const rawMsg = err instanceof Error ? err.message : 'Failed to generate insights';
+
+      // Pro subscribers bypass credit checks — the only 402 they can hit is the weekly
+      // insight cap. If the DB hasn't synced pro status yet (webhook lag) the Edge
+      // Function may incorrectly return a "free generations" credit error. Remap it so
+      // the UI never tells a paying subscriber they're out of free credits.
+      const msg =
+        isPro && rawMsg.includes('free generations')
+          ? "You've reached your weekly insight limit (4/week). Purchase credit packs for more."
+          : rawMsg;
+
       setError(msg);
       // Expected conditions (credit limits, not enough data, network) use warn.
       // Only truly unexpected failures (programming errors, parse failures) use error.
@@ -211,7 +221,7 @@ export function useAIInsights(): AIInsightsState {
     } finally {
       setGenerating(false);
     }
-  }, [generating, buildAggregatorInput, subjects, refreshCredits]);
+  }, [generating, isPro, buildAggregatorInput, subjects, refreshCredits]);
 
   // ── Auto-generate for Pro subscribers ──────────────────────────────
   useEffect(() => {

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { TabBar } from '@/src/components/common/TabBar';
@@ -12,16 +12,31 @@ import { PREMIUM_THEMES } from '@/src/constants/theme';
 /**
  * Reverts a premium theme to 'dark' when the user's Recall+ subscription expires.
  * Must be rendered inside both ThemeProvider and SubscriptionProvider.
+ *
+ * Uses a wasPro ref to track the previous isPro value so the guard only fires
+ * on a genuine true→false transition. This prevents transient flickers — e.g.
+ * when refreshCredits() calls fetchProfile() mid-session and the Supabase DB row
+ * hasn't been updated yet by the RevenueCat webhook — from incorrectly resetting
+ * a premium theme back to dark.
  */
 function ThemeGuard() {
   const { theme, setTheme } = useTheme();
   const { isPro, loading } = useSubscription();
+  const wasProRef = useRef(isPro);
+
   useEffect(() => {
     if (loading) return;
-    if (!isPro && PREMIUM_THEMES.has(theme)) {
+
+    const wasProPrev = wasProRef.current;
+    wasProRef.current = isPro;
+
+    // Only revert if isPro transitioned from true→false (not on initial load or
+    // transient flickers during background refreshes).
+    if (wasProPrev && !isPro && PREMIUM_THEMES.has(theme)) {
       setTheme('dark');
     }
   }, [isPro, loading, theme, setTheme]);
+
   return null;
 }
 

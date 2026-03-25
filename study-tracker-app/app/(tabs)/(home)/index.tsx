@@ -691,7 +691,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: sh(24),
     },
     greeting: {
-      ...Typography.h1,
+      ...Typography.h2,
       color: colors.primaryText,
     },
     streakPill: {
@@ -757,9 +757,10 @@ const createStyles = (colors: ThemeColors) =>
     emptyStateCTA: {
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.full,
-      paddingVertical: Spacing.smd,
-      paddingHorizontal: sw(16),
-      marginTop: sh(8),
+      paddingVertical: Spacing.sm,
+      paddingHorizontal: Spacing.md,
+      alignSelf: 'flex-start',
+      marginTop: Spacing.sm,
     },
     emptyStateCTAText: {
       ...Typography.caption,

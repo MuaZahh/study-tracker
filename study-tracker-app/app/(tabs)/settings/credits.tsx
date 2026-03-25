@@ -83,6 +83,7 @@ export default function CreditsScreen() {
       try {
         await purchaseCredits(pack);
       } catch (err: any) {
+        if (__DEV__) console.error('[handlePurchaseCredits] Error:', err?.message, err?.code, JSON.stringify(err));
         const message =
           err?.message === 'Purchases unavailable in Expo Go'
             ? 'In-app purchases are not available in Expo Go. Please use a development or production build.'
