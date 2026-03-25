@@ -851,7 +851,7 @@ export default function AuthScreen() {
           {/* Google profile card */}
           <Animated.View
             entering={FadeInDown.duration(300)}
-            style={[styles.profileCard, { marginBottom: Spacing.md }]}
+            style={styles.profileCardSpaced}
           >
             <View style={styles.profileAvatar}>
               <GoogleLogo />
@@ -1117,10 +1117,19 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       gap: Spacing.smd,
     },
+    profileCardSpaced: {
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.lg,
+      padding: Spacing.md,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.smd,
+      marginBottom: Spacing.md,
+    },
     profileAvatar: {
       width: 36,
       height: 36,
-      borderRadius: 18,
+      borderRadius: BorderRadius.full,
       backgroundColor: colors.card2,
       alignItems: 'center',
       justifyContent: 'center',
