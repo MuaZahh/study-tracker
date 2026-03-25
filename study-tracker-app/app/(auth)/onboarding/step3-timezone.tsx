@@ -2,10 +2,10 @@ import React, { useState, useMemo, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { CaretRight, CaretLeft, Minus, Plus, Sun, Moon, DeviceMobile } from 'phosphor-react-native';
+import { CaretRight, CaretLeft, Minus, Plus, Sun, Moon, DeviceMobile, Tree, Drop, Flower, CloudSun } from 'phosphor-react-native';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { Typography, Spacing, BorderRadius, ThemeColors, ThemeMode } from '@/src/constants/theme';
+import { Typography, Spacing, BorderRadius, ThemeColors, ThemeMode, PREMIUM_THEMES } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
@@ -18,11 +18,21 @@ interface ThemeOption {
     readonly Icon: typeof Sun;
 }
 
-const THEME_OPTIONS: readonly ThemeOption[] = [
+const ALL_THEME_OPTIONS: readonly ThemeOption[] = [
     { mode: 'light', label: 'Light', Icon: Sun },
     { mode: 'dark', label: 'Dark', Icon: Moon },
+    { mode: 'amoled', label: 'AMOLED', Icon: Moon },
+    { mode: 'midnight', label: 'Midnight', Icon: Drop },
+    { mode: 'forest', label: 'Forest', Icon: Tree },
+    { mode: 'rose', label: 'Rosé', Icon: Flower },
+    { mode: 'sunset', label: 'Sunset', Icon: CloudSun },
     { mode: 'system', label: 'System', Icon: DeviceMobile },
 ] as const;
+
+// During onboarding, users are never subscribed yet — only show free themes
+const THEME_OPTIONS: readonly ThemeOption[] = ALL_THEME_OPTIONS.filter(
+    (opt) => !PREMIUM_THEMES.has(opt.mode)
+);
 
 export default function Step3CustomizeScreen() {
     const router = useRouter();

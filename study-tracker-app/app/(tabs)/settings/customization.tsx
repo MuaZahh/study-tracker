@@ -3,12 +3,13 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
-import { CaretLeft, CaretRight, Sun, Moon, DeviceMobile, Check, Minus, Plus, Globe } from 'phosphor-react-native';
+import { CaretLeft, CaretRight, Sun, Moon, DeviceMobile, Check, Minus, Plus, Globe, Tree, Drop, Flower, CloudSun, Lock } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAuth } from '@/src/components/common/AuthContext';
+import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { supabase } from '@/src/lib/supabase';
 import { cacheSet } from '@/src/lib/dataCache';
-import { Typography, Spacing, BorderRadius, ThemeColors, ThemeMode } from '@/src/constants/theme';
+import { Typography, Spacing, BorderRadius, ThemeColors, ThemeMode, PREMIUM_THEMES } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 
 const MIN_GOAL = 1;
@@ -23,6 +24,11 @@ interface ThemeOption {
 const THEME_OPTIONS: readonly ThemeOption[] = [
   { mode: 'light', label: 'Light', Icon: Sun },
   { mode: 'dark', label: 'Dark', Icon: Moon },
+  { mode: 'amoled', label: 'AMOLED', Icon: Moon },
+  { mode: 'midnight', label: 'Midnight', Icon: Drop },
+  { mode: 'forest', label: 'Forest', Icon: Tree },
+  { mode: 'rose', label: 'Rosé', Icon: Flower },
+  { mode: 'sunset', label: 'Sunset', Icon: CloudSun },
   { mode: 'system', label: 'System', Icon: DeviceMobile },
 ] as const;
 
@@ -31,6 +37,7 @@ export default function CustomizationScreen() {
   const router = useRouter();
   const { colors, theme, setTheme } = useTheme();
   const { session } = useAuth();
+  const { isPro } = useSubscription();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // ── Timezone state ────────────────────────────────────────────────────
@@ -120,34 +127,50 @@ export default function CustomizationScreen() {
           {THEME_OPTIONS.map((option, index) => {
             const isActive = theme === option.mode;
             const isLast = index === THEME_OPTIONS.length - 1;
+            const isLocked = PREMIUM_THEMES.has(option.mode) && !isPro;
             return (
               <React.Fragment key={option.mode}>
                 <TouchableOpacity
                   style={styles.row}
-                  onPress={() => setTheme(option.mode)}
+                  onPress={() => {
+                    if (isLocked) {
+                      router.push('/(tabs)/settings/credits');
+                    } else {
+                      setTheme(option.mode);
+                    }
+                  }}
                   activeOpacity={0.6}
                   testID={`customization.row.${option.mode}`}
                 >
                   <View style={styles.rowLeft}>
-                    <option.Icon size={22} color={colors.secondaryText} />
-                    <Text style={styles.rowLabel}>{option.label}</Text>
-                  </View>
-                  <View
-                    style={{
-                      width: ms(22),
-                      height: ms(22),
-                      borderRadius: 6,
-                      borderWidth: 2,
-                      borderColor: isActive ? colors.accent : colors.border,
-                      backgroundColor: isActive ? colors.accent : 'transparent',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    {isActive && (
-                      <Check size={14} color={colors.accentText} weight="bold" />
+                    <option.Icon size={22} color={isLocked ? colors.secondaryText : colors.secondaryText} />
+                    <Text style={[styles.rowLabel, isLocked && { color: colors.secondaryText }]}>{option.label}</Text>
+                    {isLocked && (
+                      <View style={styles.recallPlusBadge}>
+                        <Text style={styles.recallPlusBadgeText}>Recall+</Text>
+                      </View>
                     )}
                   </View>
+                  {isLocked ? (
+                    <Lock size={18} color={colors.secondaryText} weight="regular" />
+                  ) : (
+                    <View
+                      style={{
+                        width: ms(22),
+                        height: ms(22),
+                        borderRadius: 6,
+                        borderWidth: 2,
+                        borderColor: isActive ? colors.accent : colors.border,
+                        backgroundColor: isActive ? colors.accent : 'transparent',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {isActive && (
+                        <Check size={14} color={colors.accentText} weight="bold" />
+                      )}
+                    </View>
+                  )}
                 </TouchableOpacity>
                 {!isLast && <View style={styles.divider} />}
               </React.Fragment>
@@ -269,6 +292,17 @@ const createStyles = (colors: ThemeColors) =>
       height: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,
       marginHorizontal: Spacing.md,
+    },
+    recallPlusBadge: {
+      borderWidth: 1,
+      borderColor: colors.purple,
+      borderRadius: BorderRadius.full,
+      paddingHorizontal: Spacing.sm,
+      paddingVertical: 2,
+    },
+    recallPlusBadgeText: {
+      ...Typography.captionSmall,
+      color: colors.purple,
     },
 
     // ── Weekly goal ──

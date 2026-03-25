@@ -22,6 +22,7 @@ import { generateQuestions, buildRequeue, MAX_ATTEMPTS } from '@/src/lib/learnEn
 import { fisherYatesShuffle } from '@/src/lib/shuffle';
 import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
+import { useUpsellTriggers } from '@/src/lib/useUpsellTriggers';
 import * as db from '@/src/services/supabaseService';
 import { cacheInvalidate } from '@/src/lib/dataCache';
 
@@ -37,6 +38,7 @@ export default function StudyLearnScreen() {
   const { colors } = useTheme();
   const { alert } = useAlert();
   const insets = useSafeAreaInsets();
+  const upsell = useUpsellTriggers();
   const styles = useMemo(() => createStyles(colors, insets.bottom), [colors, insets.bottom]);
 
   // ── Navigation ──────────────────────────────────────────────────────────
@@ -267,9 +269,10 @@ export default function StudyLearnScreen() {
         new Date(studyStartTimeRef.current).toISOString(),
       ).catch((err) => { if (__DEV__) console.warn('[study-learn] auto-timer save failed:', err); });
     }
+    upsell.recordStudySessionComplete();
     setSaving(false);
     goBack();
-  }, [goBack, alert, subjectId]);
+  }, [goBack, alert, subjectId, upsell.recordStudySessionComplete]);
 
   // ── Summary stats ─────────────────────────────────────────────────────
 
@@ -405,6 +408,8 @@ export default function StudyLearnScreen() {
           onSave={handleDone}
           onRestart={handleRestart}
           onReviewWeak={handleReviewWeak}
+          showUpsellBanner={upsell.shouldShowStudySummaryBanner}
+          onUpsellPress={() => router.push('/(tabs)/settings/credits')}
         />
       ) : (
         <View style={styles.questionContainer}>

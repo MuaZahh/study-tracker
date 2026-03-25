@@ -1,12 +1,29 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { TabBar } from '@/src/components/common/TabBar';
 import { FABProvider } from '@/src/components/common/FABContext';
 import { SubjectsProvider } from '@/src/components/common/SubjectsContext';
-import { SubscriptionProvider } from '@/src/components/common/SubscriptionContext';
+import { SubscriptionProvider, useSubscription } from '@/src/components/common/SubscriptionContext';
 import { BootProvider } from '@/src/lib/BootContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { PREMIUM_THEMES } from '@/src/constants/theme';
+
+/**
+ * Reverts a premium theme to 'dark' when the user's Recall+ subscription expires.
+ * Must be rendered inside both ThemeProvider and SubscriptionProvider.
+ */
+function ThemeGuard() {
+  const { theme, setTheme } = useTheme();
+  const { isPro, loading } = useSubscription();
+  useEffect(() => {
+    if (loading) return;
+    if (!isPro && PREMIUM_THEMES.has(theme)) {
+      setTheme('dark');
+    }
+  }, [isPro, loading, theme, setTheme]);
+  return null;
+}
 
 export default function TabLayout() {
   const { colors } = useTheme();
@@ -14,6 +31,7 @@ export default function TabLayout() {
     <SubjectsProvider>
       <BootProvider>
         <SubscriptionProvider>
+        <ThemeGuard />
         <FABProvider>
           <View style={{ flex: 1, backgroundColor: colors.offWhite }}>
             <Tabs

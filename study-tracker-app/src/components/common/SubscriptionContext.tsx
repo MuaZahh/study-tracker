@@ -354,7 +354,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       // Find the credit pack in the current offering
       if (!offering) throw new Error('No offerings available');
 
-      const packageId = pack === '50' ? 'ai_credits_50' : 'ai_credits_100';
+      const packageId = pack === '50' ? 'recall_credits_50' : 'recall_credits_100';
 
       // On Google Play, product.identifier may include a base plan suffix
       // (e.g. "ai_credits_50:base" instead of "ai_credits_50"), so match

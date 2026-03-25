@@ -113,8 +113,164 @@ export const LightColors: typeof DarkColors = {
   ],
 };
 
+// ── Additional Theme Palettes ────────────────────────────────────────────────
+
+/** AMOLED — pure black for battery savings on OLED screens */
+export const AmoledColors: typeof DarkColors = {
+  ...DarkColors,
+  offWhite: "#000000",
+  white: "#0A0A0A",
+  card: "#0A0A0A",
+  card2: "#141414",
+  tabBarBackground: "#0A0A0A",
+  track: "#141414",
+  border: "#1F1F1F",
+  overlay: "rgba(0, 0, 0, 0.9)",
+  overlayDim: "rgba(0, 0, 0, 0.7)",
+  accentDim: "rgba(255, 255, 255, 0.08)",
+  gradientStops: [
+    "#000000",
+    "#0A0A0A",
+    "#000000",
+    "#141414",
+    "#000000",
+    "#0A0A0A",
+    "#000000",
+  ],
+};
+
+/** Midnight — deep navy-blue dark theme */
+export const MidnightColors: typeof DarkColors = {
+  ...DarkColors,
+  offWhite: "#0A0F1E",
+  white: "#121B33",
+  card: "#121B33",
+  card2: "#1A2540",
+  tabBarBackground: "#121B33",
+  track: "#1A2540",
+  border: "#243050",
+  accent: "#E0E7FF",
+  accentDim: "rgba(224, 231, 255, 0.1)",
+  accentText: "#0A0F1E",
+  shadow: "#000010",
+  overlayDim: "rgba(10, 15, 30, 0.7)",
+  overlay: "rgba(10, 15, 30, 0.85)",
+  gradientStops: [
+    "#0A0F1E",
+    "#121B33",
+    "#0A0F1E",
+    "#1A2540",
+    "#0A0F1E",
+    "#121B33",
+    "#0A0F1E",
+  ],
+};
+
+/** Forest — dark green-tinted study theme */
+export const ForestColors: typeof DarkColors = {
+  ...DarkColors,
+  offWhite: "#0B1210",
+  white: "#13201B",
+  card: "#13201B",
+  card2: "#1B2D26",
+  tabBarBackground: "#13201B",
+  track: "#1B2D26",
+  border: "#2A4038",
+  accent: "#D4F5E0",
+  accentDim: "rgba(212, 245, 224, 0.1)",
+  accentText: "#0B1210",
+  shadow: "#001008",
+  overlayDim: "rgba(11, 18, 16, 0.7)",
+  overlay: "rgba(11, 18, 16, 0.85)",
+  gradientStops: [
+    "#0B1210",
+    "#13201B",
+    "#0B1210",
+    "#1B2D26",
+    "#0B1210",
+    "#13201B",
+    "#0B1210",
+  ],
+};
+
+/** Rose — warm pink-tinted light theme */
+export const RoseColors: typeof DarkColors = {
+  ...LightColors,
+  offWhite: "#FDF2F4",
+  white: "#FFFFFF",
+  card: "#FFFFFF",
+  card2: "#F8E8EB",
+  tabBarBackground: "#FFFFFF",
+  track: "#F0DDE1",
+  border: "#F0DDE1",
+  accent: "#881337",
+  accentDim: "rgba(136, 19, 55, 0.08)",
+  accentText: "#FFFFFF",
+  primaryText: "#1C1017",
+  secondaryText: "#78606A",
+  gray: "#78606A",
+  grayLight: "#A0909A",
+  grayDark: "#4A3040",
+  shadow: "#C4A0AA",
+  gradientStops: [
+    "#FDF2F4",
+    "#FFFFFF",
+    "#FDF2F4",
+    "#F8E8EB",
+    "#FDF2F4",
+    "#FFFFFF",
+    "#FDF2F4",
+  ],
+};
+
+/** Sunset — warm amber/sand light theme */
+export const SunsetColors: typeof DarkColors = {
+  ...LightColors,
+  offWhite: "#FBF7F0",
+  white: "#FFFCF5",
+  card: "#FFFCF5",
+  card2: "#F3EBE0",
+  tabBarBackground: "#FFFCF5",
+  track: "#EBE2D5",
+  border: "#E5DAC8",
+  accent: "#92400E",
+  accentDim: "rgba(146, 64, 14, 0.08)",
+  accentText: "#FFFFFF",
+  primaryText: "#1C1608",
+  secondaryText: "#78683E",
+  gray: "#78683E",
+  grayLight: "#A09070",
+  grayDark: "#4A3E20",
+  shadow: "#C4B090",
+  gradientStops: [
+    "#FBF7F0",
+    "#FFFCF5",
+    "#FBF7F0",
+    "#F3EBE0",
+    "#FBF7F0",
+    "#FFFCF5",
+    "#FBF7F0",
+  ],
+};
+
+// ── Theme registry ──────────────────────────────────────────────────────────
+
 export type ThemeColors = typeof DarkColors;
-export type ThemeMode = 'light' | 'dark' | 'system';
+export type ThemeMode = 'light' | 'dark' | 'system' | 'amoled' | 'midnight' | 'forest' | 'rose' | 'sunset';
+
+/** Themes that require a Recall+ subscription to use */
+export const PREMIUM_THEMES: ReadonlySet<ThemeMode> = new Set(['amoled', 'midnight', 'forest', 'rose', 'sunset']);
+
+/** Maps each theme mode to its colors and whether it's a dark variant */
+export const THEME_REGISTRY: Record<Exclude<ThemeMode, 'system'>, { colors: ThemeColors; isDark: boolean }> = {
+  dark: { colors: DarkColors, isDark: true },
+  light: { colors: LightColors, isDark: false },
+  amoled: { colors: AmoledColors, isDark: true },
+  midnight: { colors: MidnightColors, isDark: true },
+  forest: { colors: ForestColors, isDark: true },
+  rose: { colors: RoseColors, isDark: false },
+  sunset: { colors: SunsetColors, isDark: false },
+};
 
 export const Typography = {
   display: {
@@ -224,6 +380,11 @@ export const LightShadows = {
     elevation: 4,
   },
 } as const;
+
+export const AmoledShadows: ThemeShadows = {
+  ...DarkShadows,
+  card: { ...DarkShadows.card, shadowColor: '#000000', shadowOpacity: 0.7 },
+};
 
 /** @deprecated Use `useTheme().shadows` instead for theme-aware shadows */
 export const Shadows = DarkShadows;

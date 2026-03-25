@@ -5,9 +5,11 @@ import {
   LightColors,
   DarkShadows,
   LightShadows,
+  AmoledShadows,
   ThemeColors,
   ThemeMode,
   ThemeShadows,
+  THEME_REGISTRY,
 } from '@/src/constants/theme';
 import { SecureStorage } from '@/src/lib/secureStorage';
 
@@ -43,8 +45,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     SecureStorage.getItem(THEME_STORAGE_KEY).then((stored) => {
       if (!mounted) return;
-      if (stored === 'light' || stored === 'dark' || stored === 'system') {
-        setMode(stored);
+      const validModes: ThemeMode[] = ['light', 'dark', 'system', 'amoled', 'midnight', 'forest', 'rose', 'sunset'];
+      if (stored && validModes.includes(stored as ThemeMode)) {
+        setMode(stored as ThemeMode);
       }
       setThemeReady(true);
     });
@@ -57,13 +60,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     SecureStorage.setItem(THEME_STORAGE_KEY, newMode).catch(() => {});
   }, []);
 
-  // Resolve effective dark/light based on mode + system preference
-  const isDark = useMemo(() => {
+  // Resolve the effective theme key (expand 'system' to a concrete theme)
+  const effectiveTheme = useMemo((): Exclude<ThemeMode, 'system'> => {
     if (mode === 'system') {
-      return systemScheme !== 'light';
+      return systemScheme === 'light' ? 'light' : 'dark';
     }
-    return mode === 'dark';
+    return mode as Exclude<ThemeMode, 'system'>;
   }, [mode, systemScheme]);
+
+  const { colors, isDark } = useMemo(() => {
+    const entry = THEME_REGISTRY[effectiveTheme];
+    return { colors: entry.colors, isDark: entry.isDark };
+  }, [effectiveTheme]);
+
+  const shadows = useMemo((): ThemeShadows => {
+    if (effectiveTheme === 'amoled') return AmoledShadows;
+    return isDark ? DarkShadows : LightShadows;
+  }, [effectiveTheme, isDark]);
 
   // Keep RN Appearance in sync so native elements (keyboard, status bar defaults) match
   // Use ref to prevent feedback loop: setColorScheme triggers useColorScheme re-render
@@ -80,11 +93,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<ThemeContextType>(() => ({
     theme: mode,
     setTheme,
-    colors: isDark ? DarkColors : LightColors,
-    shadows: isDark ? DarkShadows : LightShadows,
+    colors,
+    shadows,
     isDark,
     themeReady,
-  }), [mode, setTheme, isDark, themeReady]);
+  }), [mode, setTheme, colors, shadows, isDark, themeReady]);
 
   return (
     <ThemeContext.Provider value={value}>

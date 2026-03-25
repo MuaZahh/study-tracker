@@ -21,6 +21,7 @@ import { Grade } from '@/src/types/study';
 import { fisherYatesShuffle } from '@/src/lib/shuffle';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
+import { useUpsellTriggers } from '@/src/lib/useUpsellTriggers';
 import * as db from '@/src/services/supabaseService';
 import { cacheInvalidate } from '@/src/lib/dataCache';
 
@@ -40,6 +41,7 @@ export default function StudyFlashcardsScreen() {
   const { colors } = useTheme();
   const { alert } = useAlert();
   const insets = useSafeAreaInsets();
+  const upsell = useUpsellTriggers();
   const styles = useMemo(() => createStyles(colors, insets.bottom), [colors, insets.bottom]);
 
   // ── State ──────────────────────────────────────────────────────────────
@@ -234,9 +236,10 @@ export default function StudyFlashcardsScreen() {
         new Date(studyStartTimeRef.current).toISOString(),
       ).catch((err) => { if (__DEV__) console.warn('[study-flashcards] auto-timer save failed:', err); });
     }
+    upsell.recordStudySessionComplete();
     setSaving(false);
     goBack();
-  }, [goBack, alert, subjectId]);
+  }, [goBack, alert, subjectId, upsell.recordStudySessionComplete]);
 
   // ── Summary stats ─────────────────────────────────────────────────────
 

@@ -24,7 +24,7 @@ interface OnboardingData {
     selectedSubjects: SelectedSubject[];
     timezoneOffset: string;
     weeklyGoalHours: number;
-    themeMode: 'light' | 'dark' | 'system';
+    themeMode: string;
     isGoogleAuth: boolean;
 }
 

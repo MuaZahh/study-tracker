@@ -36,35 +36,45 @@ import { perf } from '@/src/lib/perf';
 import { HomeSkeleton } from '@/src/components/common/Skeleton';
 
 const GREETINGS = {
+  earlyMorning: [
+    'It\'s 3am. Bro.',
+    'Past midnight still?',
+    'Sun\'s not up yet.',
+    'Middle of the night.',
+    'Dead hours. Still here.',
+    'Stars are out. Why?',
+  ],
   morning: [
-    'Good morning',
-    'Top of the morning',
-    'Morning, sunshine',
-    'Ahoy, early bird',
-    'Well hello there',
-    'Look who\'s up',
-    'Oh, hey you',
-    'Buenos días',
+    'Morning already?',
+    'Sun\'s barely up.',
+    'Early bird mode.',
+    'Fresh morning ahead.',
+    'Dawn\'s just breaking.',
+    'Morning. Brain loading.',
   ],
   afternoon: [
-    'Good afternoon',
-    'Howdy',
-    'Hey there',
-    'Well well well',
-    'Hey, stranger',
-    'Oh hi again',
-    'Bonjour',
-    'What\'s good',
+    'Sun\'s at its peak.',
+    'Midday grind. Go.',
+    'Afternoon already? Yikes.',
+    'Post-lunch sun hits.',
+    'High noon. Focus.',
+    'Afternoon slump incoming.',
   ],
   evening: [
-    'Good evening',
-    'Evening, scholar',
-    'Hey night owl',
-    'Hey again',
-    'Buenas noches',
-    'Greetings, human',
-    'Why hello',
-    'Look who\'s back',
+    'Sun\'s going down.',
+    'Golden hour. Study.',
+    'Sunset but no rest.',
+    'Dusk already? Yikes.',
+    'Evening\'s creeping in.',
+    'Sky\'s orange. Keep going.',
+  ],
+  night: [
+    'Almost midnight. Yikes.',
+    'Still up at night?',
+    'Night owl hours.',
+    'Midnight approaches fast.',
+    'Late night grind.',
+    'Night\'s almost over.',
   ],
 } as const;
 
@@ -504,15 +514,19 @@ export default function HomeScreen() {
   if (greetingRef.current === null) {
     const hour = new Date().getHours();
     const pool =
-      hour < 12
+      hour < 5
+        ? GREETINGS.earlyMorning
+        : hour < 12
         ? GREETINGS.morning
         : hour < 17
         ? GREETINGS.afternoon
-        : GREETINGS.evening;
+        : hour < 21
+        ? GREETINGS.evening
+        : GREETINGS.night;
     greetingRef.current = pool[Math.floor(Math.random() * pool.length)];
   }
 
-  const isLoading = !bootReady || subjectsLoading || (subjects.length > 0 && !bootData) || (subjects.length > 0 && aiInsights.loading);
+  const isLoading = !bootReady || subjectsLoading || (subjects.length > 0 && !bootData);
 
   return (
     <ScreenBackground>

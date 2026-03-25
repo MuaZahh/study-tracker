@@ -30,6 +30,9 @@ interface WebhookPayload {
 const ENTITLEMENT_ID = "recall_plus";
 
 const CREDIT_PACK_AMOUNTS: Record<string, number> = {
+  recall_credits_50: 50,
+  recall_credits_100: 100,
+  // Legacy IDs (deleted from Google Play but may appear in old webhook retries)
   ai_credits_50: 50,
   ai_credits_100: 100,
 };

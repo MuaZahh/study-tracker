@@ -24,6 +24,7 @@ import {
 } from '@/src/lib/matchEngine';
 import type { MatchTile as MatchTileType } from '@/src/lib/matchEngine';
 import type { Flashcard } from '@/src/types/database';
+import { useUpsellTriggers } from '@/src/lib/useUpsellTriggers';
 import * as db from '@/src/services/supabaseService';
 
 type Phase = 'pregame' | 'playing' | 'results';
@@ -37,6 +38,7 @@ export default function StudyMatchScreen() {
   const router = useRouter();
   const segments = useSegments();
   const { colors } = useTheme();
+  const upsell = useUpsellTriggers();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // ── Navigation ──────────────────────────────────────────────────────────
@@ -149,8 +151,9 @@ export default function StudyMatchScreen() {
         new Date(startTimeRef.current).toISOString(),
       ).catch((err) => { if (__DEV__) console.warn('[study-match] auto-timer save failed:', err); });
     }
+    upsell.recordStudySessionComplete();
     setPhase('results');
-  }, [subjectId, stopTimer]);
+  }, [subjectId, stopTimer, upsell.recordStudySessionComplete]);
 
   // ── Tile tap ────────────────────────────────────────────────────────────
   const handleTileTap = useCallback((tile: MatchTileType) => {
