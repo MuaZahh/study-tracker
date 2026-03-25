@@ -15,7 +15,7 @@ Expo 54 / React Native 0.81 / React 19 / TypeScript 5.9 / Supabase / Reanimated 
 - **testID convention**: `screen-name.element-type.descriptor` (e.g., `sign-in.button.submit`, `settings.row.account`)
 
 ## Routing (Expo Router)
-- `app/(auth)/` -- auth screens (sign-in, sign-up, forgot/reset-password, terms, privacy) + onboarding flow (step1-boards -> step2-subjects -> step3-timezone -> step4-complete); `auth-choice.tsx` deleted; onboarding is 3 steps: boards+subjects, timezone, customize (theme + weekly goal)
+- `app/(auth)/` -- auth screens (`auth.tsx` — unified auth screen with 4 animated states: ① Initial (email + Google), ② Sign In (password + lockout), ③ Email Sign Up (name + password + ToS), ④ Google New User (profile card + ToS). Single screen, no router navigation between states.) + terms, privacy + onboarding flow (step1-boards -> step2-subjects -> step3-timezone -> step4-complete); `auth-choice.tsx` deleted; onboarding is 3 steps: boards+subjects, timezone, customize (theme + weekly goal)
 - `app/(tabs)/(home)/` -- home tab: dashboard (vertical stack: CalendarStrip -> Today's Revisions -> Weekly Analytics), subject detail `subject/[id].tsx`, study modes (`study-flashcards`, `study-learn`, `study-match`), AI insights screen (`ai-insights.tsx`), today's plan
 - `app/(tabs)/(subjects)/` -- subjects grid tab with SubjectCard; also has subject detail + all three study mode routes
 - `app/(tabs)/(timer)/` -- stopwatch + countdown timer; subject picker modal + "Recent Timers" section inline with "VIEW ALL" (h2 title), shows 2 preview cards, VIEW ALL opens BottomSheet with search; keeps max 20 sessions, uses `started_at` for relative dates (not `created_at`); timer stack index has `animation: 'none'`; timer option descriptions use `colors.secondaryText`; session name defaults to subject name if left blank; state resets on user change
@@ -368,16 +368,16 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 - Confidence data: loaded on subject mount (not gated to insights tab), passed from subject detail -> ChapterList -> ChapterItem as prop
 
 ## Auth Patterns
-- **Routing logic** (`_layout.tsx`): `session && !inTabsGroup && !inOnboarding` → tabs. `!session && !inAuthGroup` → sign-in. Uses `!inTabsGroup` (not `inAuthGroup`) to handle OAuth deep link corruption where user lands on `+not-found`.
+- **Routing logic** (`_layout.tsx`): `session && !inTabsGroup && !inOnboarding` → tabs. `!session && !inAuthGroup` → `auth`. Uses `!inTabsGroup` (not `inAuthGroup`) to handle OAuth deep link corruption where user lands on `+not-found`.
 - **`pendingOAuthFlow` gate**: boolean in AuthContext prevents race conditions during Google OAuth; set true before OAuth redirect, cleared after session resolved. Guard screen shows plain background (no spinner) — home skeleton handles loading UI.
 - **Google OAuth deep link**: Callback URL (`studytrackerapp://google-auth#...`) corrupts Expo Router state, landing on `+not-found`. The `!inTabsGroup` routing condition catches this.
 - **Existing user detection**: `signInWithGoogle()` checks `profile.onboarded === true` first, falls back to checking subjects count > 0 (for users who onboarded before `onboarded` column). Backfills `onboarded=true` on fallback match.
-- **Google new user (sign-in screen)**: Sets `pendingNewUserAlert` module-level flag → `signOut()` → component remounts → `useEffect` reads flag → shows "No Account Found" alert with "Go to Sign Up" button. Cannot call `alert()` after `signOut()` directly (component unmounts).
-- **Google existing user (sign-in screen)**: Releases `pendingOAuthFlow` → routing pushes to tabs.
-- **Google new user (sign-up screen)**: Separate `googleTosAccepted` checkbox required → onboarding.
-- **Google existing user (sign-up screen)**: Releases `pendingOAuthFlow` → routing pushes to tabs (no intermediate alert — deep link corruption makes alerts unreliable).
-- **Email sign-up**: credentials stored in `OnboardingContext` (memory) until step4; `signUp()` called at step4 completion. Separate `emailTosAccepted` checkbox + all 3 fields required to enable Continue.
-- **Google sign-up step4**: already authenticated -> skip `signUp()`, just call `completeOnboarding()`.
+- **Unified auth screen** (`auth.tsx`): Single screen with `AuthState` state machine (`initial | signIn | signUp | googleNewUser`). Email entered → `checkEmailExists` RPC → animates to ② (sign-in) or ③ (sign-up). Google OAuth → existing user → tabs, new user → ④ (confirmation + ToS).
+- **No `pendingNewUserAlert` pattern**: Old sign-in.tsx used a module-level flag for Google new-user detection. The unified screen transitions directly to state ④ — no sign-out, no alert, no flag needed.
+- **Google new user stays signed in**: Unlike the old flow which signed out and redirected, the unified screen keeps the Google session alive for onboarding. `setPendingOAuthFlow` is released when user taps "Continue to Setup" in state ④.
+- **"← Start over"**: Universal reset — returns to ① from any state. From ④, signs out the Google session first.
+- **Email sign-up**: credentials stored in `OnboardingContext` (memory) until step4; `signUp()` called at step4 completion. ToS acceptance required in state ③ before Continue is enabled.
+- **Google sign-up step4**: already authenticated → skip `signUp()`, just call `completeOnboarding()`.
 - **Onboarding back button**: Removed from step1-boards — caused "page not found" due to navigation stack issues after OAuth.
 - **Legal screens**: separate Terms and Privacy screens in both `(auth)/` and `settings/`.
 - Session storage: chunked `expo-secure-store` adapter (>1800 bytes split)
