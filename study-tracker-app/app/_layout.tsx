@@ -169,8 +169,21 @@ function RootNavigator() {
   useEffect(() => {
     if (loading || !themeReady) return;
 
-    // Block routing during Google OAuth flow
+    // Block routing during Google OAuth flow — EXCEPT if deep link corrupted
+    // the router state (landed on +not-found). In that case, redirect to auth.
     if (pendingOAuthFlow) {
+      const onNotFound = (segments as string[]).includes('+not-found');
+      if (onNotFound) {
+        if (__DEV__) console.log('[Routing] pendingOAuthFlow=true but on +not-found — redirecting to auth');
+        router.replace('/(auth)/auth' as any);
+        return;
+      }
+      if (!inAuthGroup) {
+        // Deep link navigated away from auth — go back
+        if (__DEV__) console.log('[Routing] pendingOAuthFlow=true but not in auth group — redirecting to auth');
+        router.replace('/(auth)/auth' as any);
+        return;
+      }
       if (__DEV__) console.log('[Routing] pendingOAuthFlow=true, blocking');
       return;
     }
