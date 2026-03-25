@@ -22,8 +22,8 @@ import { useFAB } from '@/src/components/common/FABContext';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useBoot } from '@/src/lib/BootContext';
-import { Typography, ThemeColors, BorderRadius, FontFamily } from '@/src/constants/theme';
-import { sw, sh, ms } from '@/src/constants/responsive';
+import { Typography, ThemeColors, BorderRadius, FontFamily, Spacing } from '@/src/constants/theme';
+import { sw, sh, ms, SCREEN_HEIGHT } from '@/src/constants/responsive';
 import { resolveSubjectAccent } from '@/src/constants/subjectColors';
 import type { Subject, StudySession, Flashcard } from '@/src/types/database';
 import { cacheInvalidate, cacheHas, cacheGet, cacheSet, cacheUpdate, onCacheUpdate } from '@/src/lib/dataCache';
@@ -544,7 +544,7 @@ export default function HomeScreen() {
           >
             {/* Header */}
             <View style={styles.header}>
-              <Text style={styles.greeting}>{greetingRef.current ?? 'Good morning'}</Text>
+              <Text style={styles.greeting} numberOfLines={1}>{greetingRef.current ?? 'Good morning'}</Text>
               <View style={styles.streakPill}>
                 <Fire size={14} color={colors.orange} weight="fill" />
                 <Text style={styles.streakText}>{streak}</Text>
@@ -627,7 +627,7 @@ export default function HomeScreen() {
             </View>
 
             {/* Bottom spacer for tab bar */}
-            <View style={{ height: sh(120) }} />
+            <View style={styles.tabSpacer} />
           </ScrollView>
         )}
 
@@ -681,7 +681,7 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
     },
     scrollContent: {
-      paddingHorizontal: sw(22),
+      paddingHorizontal: Spacing.lg,
       paddingTop: sh(16),
     },
     header: {
@@ -757,9 +757,8 @@ const createStyles = (colors: ThemeColors) =>
     emptyStateCTA: {
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.full,
-      paddingVertical: sh(8),
+      paddingVertical: Spacing.smd,
       paddingHorizontal: sw(16),
-      alignSelf: 'flex-start',
       marginTop: sh(8),
     },
     emptyStateCTAText: {
@@ -767,6 +766,9 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.accentText,
     },
     revisionsSheetScroll: {
-      maxHeight: sh(500),
+      maxHeight: SCREEN_HEIGHT * 0.6,
+    },
+    tabSpacer: {
+      height: sh(120),
     },
   });

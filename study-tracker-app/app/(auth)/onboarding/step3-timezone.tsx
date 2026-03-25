@@ -208,7 +208,7 @@ const createStyles = (colors: ThemeColors) =>
         goalUnit: {
             ...Typography.captionSmall,
             color: colors.secondaryText,
-            marginTop: 2,
+            marginTop: Spacing.xs,
         },
         themeRow: {
             flexDirection: 'row' as const,
@@ -247,7 +247,7 @@ const createStyles = (colors: ThemeColors) =>
         button: {
             backgroundColor: colors.accent,
             borderRadius: BorderRadius.md,
-            height: 56,
+            paddingVertical: Spacing.mld,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',

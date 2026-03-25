@@ -158,7 +158,7 @@ export default function CreditsScreen() {
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        bounces={!refreshing}
+        bounces={false}
         overScrollMode="never"
         refreshControl={
           <RefreshControl
@@ -277,7 +277,7 @@ export default function CreditsScreen() {
             testID="credits.button.buy-50"
           >
             <Coins size={ms(18)} color={colors.secondaryText} />
-            <Text style={styles.packText}>50 Credits — <Text style={{ color: colors.purple }}>$1.99</Text></Text>
+            <Text style={styles.packText}>50 Credits — <Text style={styles.packPriceHighlight}>$1.99</Text></Text>
             {purchasing === '50' && <ActivityIndicator size="small" color={colors.purple} />}
           </TouchableOpacity>
 
@@ -291,7 +291,7 @@ export default function CreditsScreen() {
             testID="credits.button.buy-100"
           >
             <Coins size={ms(18)} color={colors.secondaryText} />
-            <Text style={styles.packText}>100 Credits — <Text style={{ color: colors.purple }}>$2.99</Text></Text>
+            <Text style={styles.packText}>100 Credits — <Text style={styles.packPriceHighlight}>$2.99</Text></Text>
             {purchasing === '100' && <ActivityIndicator size="small" color={colors.purple} />}
           </TouchableOpacity>
         </View>
@@ -415,6 +415,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     manageBtn: {
       marginTop: Spacing.smd,
+      paddingVertical: Spacing.sm,
     },
     manageBtnText: {
       ...Typography.captionSmall,
@@ -520,6 +521,9 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.body,
       color: colors.primaryText,
       flex: 1,
+    },
+    packPriceHighlight: {
+      color: colors.purple,
     },
 
     // ── Footer ──

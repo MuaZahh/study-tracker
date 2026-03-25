@@ -256,10 +256,10 @@ export default function SignInScreen() {
 
         <View style={styles.bottomSection}>
         <TouchableOpacity
-          style={[styles.button, (loading || isLockedOut) && styles.buttonDisabled]}
+          style={[styles.button, (loading || isLockedOut || googleLoading) && styles.buttonDisabled]}
           onPress={handleSignIn}
           activeOpacity={0.8}
-          disabled={loading || isLockedOut}
+          disabled={loading || isLockedOut || googleLoading}
           testID="sign-in.button.submit"
           accessibilityLabel="Sign in"
           accessibilityRole="button"
@@ -267,7 +267,7 @@ export default function SignInScreen() {
           {loading ? (
             <ActivityIndicator color={colors.accentText} />
           ) : isLockedOut ? (
-            <Text style={styles.buttonText}>Too many attempts. Try again in {lockoutSeconds}s</Text>
+            <Text style={styles.buttonText} numberOfLines={1} adjustsFontSizeToFit>Too many attempts. Try again in {lockoutSeconds}s</Text>
           ) : (
             <Text style={styles.buttonText}>Sign In</Text>
           )}
@@ -426,7 +426,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     dividerLine: {
       flex: 1,
-      height: 1,
+      height: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,
     },
     dividerText: {

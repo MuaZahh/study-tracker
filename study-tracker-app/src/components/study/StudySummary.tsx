@@ -1,8 +1,9 @@
 // src/components/study/StudySummary.tsx
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { ArrowCounterClockwise, Cards } from 'phosphor-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
@@ -63,10 +64,16 @@ export function StudySummary({
   showUpsellBanner, onUpsellPress,
 }: StudySummaryProps) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const encouragement = useMemo(() => pickEncouragement(pct), [pct]);
+  const encouragementRef = useRef<string | null>(null);
+  if (encouragementRef.current === null) {
+    encouragementRef.current = pickEncouragement(pct);
+  }
+  const encouragement = encouragementRef.current;
   const debouncedSave = useDebouncePress(onSave);
   const debouncedReviewWeak = useDebouncePress(onReviewWeak);
+  const debouncedRestart = useDebouncePress(onRestart);
 
   // Donut arcs
   const greenPortion = total > 0 ? correct / total : 0;
@@ -76,7 +83,7 @@ export function StudySummary({
   const orangeRotation = -90 + greenPortion * 360;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, Spacing.md) }]}>
       {showUpsellBanner && onUpsellPress && (
         <TouchableOpacity style={styles.upsellBanner} onPress={onUpsellPress} activeOpacity={0.8}>
           <Text style={styles.upsellText}>Unlock unlimited AI with Recall+</Text>
@@ -121,7 +128,12 @@ export function StudySummary({
         {/* Primary: Save (always) or Review weak (if weak > 0) */}
         {weak > 0 ? (
           <>
-            <TouchableOpacity style={styles.primaryBtn} onPress={debouncedReviewWeak} activeOpacity={0.8}>
+            <TouchableOpacity
+              style={[styles.primaryBtn, saving && { opacity: 0.4 }]}
+              onPress={debouncedReviewWeak}
+              disabled={saving}
+              activeOpacity={0.8}
+            >
               <Cards size={ms(18)} color={colors.accentText} weight="fill" />
               <Text style={styles.primaryBtnText}>Review {weak} weak {weak === 1 ? 'term' : 'terms'}</Text>
             </TouchableOpacity>
@@ -154,7 +166,7 @@ export function StudySummary({
         )}
 
         {/* Tertiary: Restart */}
-        <TouchableOpacity style={styles.restartBtn} onPress={onRestart} activeOpacity={0.7}>
+        <TouchableOpacity style={styles.restartBtn} onPress={debouncedRestart} activeOpacity={0.7}>
           <ArrowCounterClockwise size={ms(14)} color={colors.secondaryText} />
           <Text style={styles.restartText}>Restart Flashcards</Text>
         </TouchableOpacity>
@@ -172,7 +184,8 @@ const createStyles = (colors: ThemeColors) =>
     upsellBanner: {
       backgroundColor: colors.purpleDim,
       borderRadius: BorderRadius.md,
-      padding: Spacing.smd,
+      paddingVertical: Spacing.md,
+      paddingHorizontal: Spacing.smd,
       alignItems: 'center',
       marginBottom: Spacing.md,
     },

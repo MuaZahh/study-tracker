@@ -55,7 +55,7 @@ export default function SignUpScreen() {
   const isValidEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
   const nameValid = fullName.trim().length >= 2;
   const emailValid = emailTouched && isValidEmail(email);
-  const passwordValid = password.length >= 8;
+  const passwordValid = password.length >= 8 && /[A-Z]/.test(password) && /[0-9]/.test(password);
 
   const handleGoogleSignIn = useDebouncePress(async () => {
     if (googleLoading) return;
@@ -385,6 +385,8 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.offWhite,
     },
     scrollContent: {
+      flexGrow: 1,
+      justifyContent: 'center',
       paddingHorizontal: Spacing.lg,
       paddingTop: Spacing.md,
       paddingBottom: Spacing.lg,
@@ -439,7 +441,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     input: {
       flex: 1,
-      paddingVertical: Spacing.smd,
+      paddingVertical: Spacing.md,
       ...Typography.body,
       color: colors.primaryText,
     },
@@ -481,7 +483,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     dividerLine: {
       flex: 1,
-      height: 1,
+      height: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,
     },
     dividerText: {
@@ -495,9 +497,9 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.smd,
     },
     tosCheckbox: {
-      width: 22,
-      height: 22,
-      borderRadius: 6,
+      width: ms(22),
+      height: ms(22),
+      borderRadius: BorderRadius.sm,
       borderWidth: 2,
       borderColor: colors.border,
       alignItems: 'center',

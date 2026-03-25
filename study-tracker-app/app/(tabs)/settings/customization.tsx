@@ -28,12 +28,12 @@ interface ThemePreviewOption {
 const THEME_PREVIEW_OPTIONS: readonly ThemePreviewOption[] = [
   { mode: 'light', label: 'Light', previewColors: LightColors },
   { mode: 'dark', label: 'Dark', previewColors: DarkColors },
+  { mode: 'system', label: 'System', previewColors: DarkColors },
   { mode: 'amoled', label: 'AMOLED', previewColors: THEME_REGISTRY.amoled.colors },
   { mode: 'midnight', label: 'Midnight', previewColors: THEME_REGISTRY.midnight.colors },
   { mode: 'forest', label: 'Forest', previewColors: THEME_REGISTRY.forest.colors },
   { mode: 'rose', label: 'Rosé', previewColors: THEME_REGISTRY.rose.colors },
   { mode: 'sunset', label: 'Sunset', previewColors: THEME_REGISTRY.sunset.colors },
-  { mode: 'system', label: 'System', previewColors: DarkColors },
 ] as const;
 
 /** Mini phone preview showing the theme's actual colors */
@@ -216,7 +216,13 @@ export default function CustomizationScreen() {
         <View style={styles.backButton} />
       </View>
 
-      <View style={styles.content}>
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={[styles.contentScroll, { paddingBottom: Spacing.xxl + insets.bottom }]}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        overScrollMode="never"
+      >
         {/* ── Appearance — horizontal theme picker ── */}
         <Text style={styles.sectionLabel}>APPEARANCE</Text>
         <ScrollView
@@ -224,63 +230,70 @@ export default function CustomizationScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.themeScroll}
           bounces={false}
+          overScrollMode="never"
         >
           {THEME_PREVIEW_OPTIONS.map((option) => {
             const isActive = theme === option.mode;
             const isLocked = PREMIUM_THEMES.has(option.mode) && !isPro;
             return (
-              <TouchableOpacity
-                key={option.mode}
-                style={[
-                  styles.themeCard,
-                  isActive && styles.themeCardActive,
-                ]}
-                onPress={() => {
-                  if (isLocked) {
-                    router.push('/(tabs)/settings/credits');
-                  } else {
-                    setTheme(option.mode);
-                  }
-                }}
-                activeOpacity={0.7}
-                testID={`customization.theme.${option.mode}`}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: isActive }}
-                accessibilityLabel={`${option.label} theme${isLocked ? ', requires Recall+' : ''}`}
-              >
-                {/* Preview */}
-                <ThemePreview
-                  previewColors={option.previewColors}
-                  isSystem={option.mode === 'system'}
-                />
-
-                {/* Label row */}
-                <View style={styles.themeLabelRow}>
-                  <Text
-                    style={[
-                      styles.themeLabel,
-                      isActive && styles.themeLabelActive,
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {option.label}
-                  </Text>
-                </View>
-
-                {/* Active check badge */}
-                {isActive && (
-                  <View style={styles.themeCheck}>
-                    <Check size={ms(12)} color={colors.accentText} weight="bold" />
+              <React.Fragment key={option.mode}>
+                {option.mode === 'amoled' && (
+                  <View style={styles.themeDivider}>
+                    <View style={styles.themeDividerLine} />
                   </View>
                 )}
+                <TouchableOpacity
+                  style={[
+                    styles.themeCard,
+                    isActive && styles.themeCardActive,
+                  ]}
+                  onPress={() => {
+                    if (isLocked) {
+                      router.push('/(tabs)/settings/credits');
+                    } else {
+                      setTheme(option.mode);
+                    }
+                  }}
+                  activeOpacity={0.7}
+                  testID={`customization.theme.${option.mode}`}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: isActive }}
+                  accessibilityLabel={`${option.label} theme${isLocked ? ', requires Recall+' : ''}`}
+                >
+                  {/* Preview */}
+                  <ThemePreview
+                    previewColors={option.previewColors}
+                    isSystem={option.mode === 'system'}
+                  />
 
-                {/* Lock badge for premium */}
-                {isLocked && (
-                  <View style={styles.themeLockBadge}>
-                    <Lock size={ms(10)} color="#FFFFFF" weight="bold" />
+                  {/* Label row */}
+                  <View style={styles.themeLabelRow}>
+                    <Text
+                      style={[
+                        styles.themeLabel,
+                        isActive && styles.themeLabelActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {option.label}
+                    </Text>
                   </View>
-                )}
-              </TouchableOpacity>
+
+                  {/* Active check badge */}
+                  {isActive && (
+                    <View style={styles.themeCheck}>
+                      <Check size={ms(12)} color={colors.accentText} weight="bold" />
+                    </View>
+                  )}
+
+                  {/* Lock badge for premium */}
+                  {isLocked && (
+                    <View style={styles.themeLockBadge}>
+                      <Lock size={ms(10)} color="#FFFFFF" weight="bold" />
+                    </View>
+                  )}
+                </TouchableOpacity>
+              </React.Fragment>
             );
           })}
         </ScrollView>
@@ -334,7 +347,7 @@ export default function CustomizationScreen() {
             <Text style={[styles.goalUnit, { color: colors.secondaryText }]}>Loading...</Text>
           </View>
         )}
-      </View>
+      </ScrollView>
 
     </View>
   );
@@ -368,6 +381,9 @@ const createStyles = (colors: ThemeColors) =>
     content: {
       paddingHorizontal: Spacing.md,
     },
+    contentScroll: {
+      paddingBottom: Spacing.xxl,
+    },
     sectionLabel: {
       ...Typography.overline,
       color: colors.secondaryText,
@@ -378,7 +394,7 @@ const createStyles = (colors: ThemeColors) =>
     // ── Horizontal theme picker ──
     themeScroll: {
       gap: Spacing.sm,
-      paddingRight: Spacing.md,
+      paddingRight: Spacing.sm,
     },
     themeCard: {
       width: PREVIEW_WIDTH,
@@ -462,9 +478,9 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: Spacing.md,
     },
     goalBtn: {
-      width: ms(40),
-      height: ms(40),
-      borderRadius: ms(20),
+      width: ms(44),
+      height: ms(44),
+      borderRadius: ms(22),
       backgroundColor: colors.card2,
       alignItems: 'center',
       justifyContent: 'center',
@@ -480,6 +496,19 @@ const createStyles = (colors: ThemeColors) =>
     goalUnit: {
       ...Typography.captionSmall,
       color: colors.secondaryText,
-      marginTop: 2,
+      marginTop: Spacing.xs,
+    },
+
+    // ── Theme divider ──
+    themeDivider: {
+      width: sw(1),
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: Spacing.xs,
+    },
+    themeDividerLine: {
+      width: 1,
+      height: '40%' as unknown as number,
+      backgroundColor: colors.border,
     },
   });
