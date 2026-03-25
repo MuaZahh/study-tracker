@@ -13,6 +13,7 @@ import Animated, {
   FadeInDown,
   FadeOutDown,
   Easing,
+  Layout,
 } from 'react-native-reanimated';
 
 // ── Animation constants (Emil Kowalski principles) ──────────────────────────
@@ -316,646 +317,273 @@ export default function AuthScreen() {
 
   const isInteractionDisabled = checking;
 
+  const subtitle = useMemo(() => {
+    switch (authState) {
+      case 'initial': return 'Sign in or create an account';
+      case 'signIn': return 'Welcome back';
+      case 'signUp': return 'Create your account';
+      case 'googleNewUser': return 'Confirm your details';
+    }
+  }, [authState]);
+
+  const primaryButtonLabel = useMemo(() => {
+    if (authState === 'initial') return checking ? '' : 'Continue';
+    if (authState === 'signIn') return lockoutSeconds > 0 ? `Try again in ${lockoutSeconds}s` : 'Sign In';
+    return 'Continue to Setup';
+  }, [authState, checking, lockoutSeconds]);
+
+  const primaryAction = authState === 'initial' ? handleContinue
+    : authState === 'signIn' ? handleSignIn
+    : authState === 'signUp' ? handleCreateAccount
+    : handleGoogleConfirm;
+
+  const isPrimaryDisabled = authState === 'initial' ? checking
+    : authState === 'signIn' ? (signingIn || lockoutSeconds > 0)
+    : authState === 'signUp' ? (creatingAccount || !tosAccepted || !fullName.trim() || !passwordValid)
+    : !tosAccepted;
+
+  const isPrimaryLoading = authState === 'initial' ? checking
+    : authState === 'signIn' ? signingIn
+    : authState === 'signUp' ? creatingAccount
+    : false;
+
+  const primaryTestID = authState === 'initial' ? 'auth.button.continue'
+    : authState === 'signIn' ? 'auth.button.signIn'
+    : authState === 'signUp' ? 'auth.button.createAccount'
+    : 'auth.button.googleConfirm';
+
+  const layoutTransition = Layout.duration(ENTER_MS).easing(EASE_OUT);
+
   return (
     <KeyboardAwareScrollView
-      contentContainerStyle={[
-        styles.scrollContent,
-        { paddingTop: insets.top + Spacing.lg },
-      ]}
+      contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + Spacing.lg }]}
       bottomOffset={20}
       showsVerticalScrollIndicator={false}
       bounces={false}
       overScrollMode="never"
     >
-      {/* ── State ①: Initial ─────────────────────────────────────────────── */}
-      {authState === 'initial' && (
-        <View style={styles.container}>
-          {/* Brand */}
-          <Text style={styles.brand}>Recall</Text>
+      <Animated.View layout={layoutTransition} style={styles.container}>
+        {/* Brand — always visible */}
+        <Text style={styles.brand}>Recall</Text>
 
-          {/* Title area */}
-          <View style={styles.titleArea}>
-            <Text style={styles.heading}>Sign in or create an account</Text>
-          </View>
-
-          {/* Email input */}
-          <View style={styles.inputGroup}>
-            <Animated.View style={emailOpacity}>
-              <View
-                style={[
-                  styles.inputWrapper,
-                  focusedField === 'email' && styles.inputWrapperFocused,
-                  emailValid && styles.inputWrapperValid,
-                  emailInvalid && styles.inputWrapperError,
-                ]}
-              >
-                <Envelope
-                  size={18}
-                  color={emailInvalid ? colors.red : colors.secondaryText}
-                />
-                <TextInput
-                  ref={emailInputRef}
-                  value={email}
-                  onChangeText={(v) => {
-                    setEmail(v);
-                    setSubmitted(false);
-                  }}
-                  onFocus={() => setFocusedField('email')}
-                  onBlur={() => {
-                    setFocusedField(null);
-                    setEmailTouched(true);
-                  }}
-                  placeholder="you@example.com"
-                  placeholderTextColor={colors.secondaryText}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="email"
-                  maxLength={320}
-                  returnKeyType="go"
-                  onSubmitEditing={handleContinue}
-                  editable={!isInteractionDisabled}
-                  style={styles.input}
-                  testID="auth.input.email"
-                  accessibilityLabel="Email address"
-                />
-                {emailValid && !emailInvalid && (
-                  <Check size={18} color={colors.green} weight="bold" />
-                )}
-                {emailInvalid && (
-                  <X size={18} color={colors.red} weight="bold" />
-                )}
-              </View>
-            </Animated.View>
-
-            {/* Inline error */}
-            {emailEmpty && (
-              <Text style={styles.errorText}>Enter your email.</Text>
-            )}
-            {emailBadFormat && (
-              <Text style={styles.errorText}>Enter a valid email.</Text>
-            )}
-          </View>
-
-          {/* Continue button */}
-          <TouchableOpacity
-            style={[
-              styles.continueButton,
-              isInteractionDisabled && styles.buttonDisabled,
-            ]}
-            onPress={handleContinue}
-            activeOpacity={0.8}
-            disabled={isInteractionDisabled}
-            testID="auth.button.continue"
-            accessibilityLabel="Continue"
-            accessibilityRole="button"
-          >
-            {checking ? (
-              <ActivityIndicator color={colors.accentText} />
-            ) : (
-              <Text style={styles.continueButtonText}>Continue</Text>
-            )}
-          </TouchableOpacity>
-
-          {/* Divider */}
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          {/* Google button */}
-          <TouchableOpacity
-            style={[
-              styles.googleButton,
-              (isInteractionDisabled || googleLoading) && styles.buttonDisabled,
-            ]}
-            onPress={handleGoogleSignIn}
-            activeOpacity={0.85}
-            disabled={isInteractionDisabled || googleLoading}
-            testID="auth.button.google"
-            accessibilityLabel="Continue with Google"
-            accessibilityRole="button"
-          >
-            {googleLoading ? (
-              <ActivityIndicator color={colors.secondaryText} size="small" />
-            ) : (
-              <>
-                <GoogleLogo />
-                <Text style={styles.googleButtonText}>Continue with Google</Text>
-              </>
-            )}
-          </TouchableOpacity>
-
-          {/* ToS + Privacy links */}
-          <Text style={styles.legalText}>
-            <Text
-              style={styles.legalLink}
-              onPress={() => router.push('/(auth)/terms' as any)}
-              testID="auth.link.terms"
-              accessibilityRole="link"
-            >
-              Terms of Service
-            </Text>
-            {'  ·  '}
-            <Text
-              style={styles.legalLink}
-              onPress={() => router.push('/(auth)/privacy' as any)}
-              testID="auth.link.privacy"
-              accessibilityRole="link"
-            >
-              Privacy Policy
-            </Text>
-          </Text>
+        {/* Subtitle — text changes per state */}
+        <View style={styles.titleArea}>
+          <Text style={styles.heading}>{subtitle}</Text>
         </View>
-      )}
 
-      {/* ── State ②: Sign In ─────────────────────────────────────────────── */}
-      {authState === 'signIn' && (
-        <View style={styles.container}>
-          {/* Brand */}
-          <Text style={styles.brand}>Recall</Text>
-
-          {/* Title area */}
-          <View style={styles.titleArea}>
-            <Text style={styles.heading}>Welcome back</Text>
-          </View>
-
-          {/* Email input — locked */}
-          <View style={styles.inputGroup}>
-            <Animated.View style={emailOpacity}>
-              <View
-                style={[
-                  styles.inputWrapper,
-                  styles.inputWrapperValid,
-                ]}
-              >
-                <Envelope size={18} color={colors.secondaryText} />
-                <TextInput
-                  value={email}
-                  editable={false}
-                  placeholder="you@example.com"
-                  placeholderTextColor={colors.secondaryText}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  style={styles.input}
-                  testID="auth.input.email"
-                  accessibilityLabel="Email address"
-                />
-                <Check size={18} color={colors.green} weight="bold" />
+        {/* Google profile card — only state ④ */}
+        {authState === 'googleNewUser' && googleUser && (
+          <Animated.View entering={fadeEnter()} exiting={fadeExit()} layout={layoutTransition} style={styles.inputGroup}>
+            <View style={styles.profileCardSpaced}>
+              <View style={styles.profileAvatar}>
+                <GoogleLogo />
               </View>
-            </Animated.View>
-          </View>
-
-          {/* Password field — slides in */}
-          <Animated.View
-            entering={fadeEnter()}
-            exiting={fadeExit()}
-            style={styles.inputGroup}
-          >
-            <View
-              style={[
-                styles.inputWrapper,
-                focusedField === 'password' && styles.inputWrapperFocused,
-              ]}
-            >
-              <Lock size={18} color={colors.secondaryText} />
-              <TextInput
-                ref={passwordInputRef}
-                value={password}
-                onChangeText={setPassword}
-                onFocus={() => setFocusedField('password')}
-                onBlur={() => setFocusedField(null)}
-                placeholder="Enter your password"
-                placeholderTextColor={colors.secondaryText}
-                secureTextEntry={!showPassword}
-                autoCorrect={false}
-                autoCapitalize="none"
-                autoFocus
-                maxLength={128}
-                returnKeyType="go"
-                onSubmitEditing={handleSignIn}
-                style={styles.input}
-                testID="auth.input.password"
-                accessibilityLabel="Password"
-              />
-              <TouchableOpacity
-                onPress={() => setShowPassword((v) => !v)}
-                hitSlop={{ top: Spacing.sm, bottom: Spacing.sm, left: Spacing.sm, right: Spacing.sm }}
-                accessibilityRole="button"
-                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-                testID="auth.button.togglePassword"
-              >
-                {showPassword ? (
-                  <EyeSlash size={18} color={colors.secondaryText} />
-                ) : (
-                  <Eye size={18} color={colors.secondaryText} />
-                )}
-              </TouchableOpacity>
+              <View style={styles.profileInfo}>
+                <Text style={styles.profileName} numberOfLines={1}>{googleUser.name}</Text>
+                <Text style={styles.profileEmail} numberOfLines={1}>{googleUser.email}</Text>
+              </View>
             </View>
           </Animated.View>
+        )}
 
-          {/* Sign In button */}
-          <TouchableOpacity
-            style={[
-              styles.continueButton,
-              (signingIn || isLockedOut) && styles.buttonDisabled,
-            ]}
-            onPress={handleSignIn}
-            activeOpacity={0.8}
-            disabled={signingIn || isLockedOut}
-            testID="auth.button.signIn"
-            accessibilityLabel="Sign in"
-            accessibilityRole="button"
-          >
-            {signingIn ? (
-              <ActivityIndicator color={colors.accentText} />
-            ) : isLockedOut ? (
-              <Text style={styles.continueButtonText} numberOfLines={1} adjustsFontSizeToFit>
-                Try again in {lockoutSeconds}s
-              </Text>
-            ) : (
-              <Text style={styles.continueButtonText}>Sign In</Text>
-            )}
-          </TouchableOpacity>
-
-          {/* Divider */}
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          {/* Google button */}
-          <TouchableOpacity
-            style={[styles.googleButton, googleLoading && styles.buttonDisabled]}
-            onPress={handleGoogleSignIn}
-            activeOpacity={0.85}
-            disabled={googleLoading}
-            testID="auth.button.google"
-            accessibilityLabel="Continue with Google"
-            accessibilityRole="button"
-          >
-            {googleLoading ? (
-              <ActivityIndicator color={colors.secondaryText} size="small" />
-            ) : (
-              <>
-                <GoogleLogo />
-                <Text style={styles.googleButtonText}>Continue with Google</Text>
-              </>
-            )}
-          </TouchableOpacity>
-
-          {/* Start over link */}
-          <TouchableOpacity
-            onPress={handleStartOver}
-            style={styles.startOverLink}
-            accessibilityRole="button"
-            accessibilityLabel="Start over"
-            testID="auth.button.startOver"
-          >
-            <Text style={styles.startOverText}>← Start over</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* ── State ③: Email Sign Up ────────────────────────────────────────── */}
-      {authState === 'signUp' && (
-        <View style={styles.container}>
-          {/* Brand */}
-          <Text style={styles.brand}>Recall</Text>
-
-          {/* Title area */}
-          <View style={styles.titleArea}>
-            <Text style={styles.heading}>Create your account</Text>
-          </View>
-
-          {/* Email input — locked */}
-          <View style={styles.inputGroup}>
-            <Animated.View style={emailOpacity}>
-              <View
-                style={[
-                  styles.inputWrapper,
-                  styles.inputWrapperValid,
-                ]}
-              >
-                <Envelope size={18} color={colors.secondaryText} />
-                <TextInput
-                  value={email}
-                  editable={false}
-                  placeholder="you@example.com"
-                  placeholderTextColor={colors.secondaryText}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  style={styles.input}
-                  testID="auth.input.email"
-                  accessibilityLabel="Email address"
-                />
-                <Check size={18} color={colors.green} weight="bold" />
-              </View>
-            </Animated.View>
-          </View>
-
-          {/* Full Name field — slides in */}
-          <Animated.View
-            entering={fadeEnter()}
-            exiting={fadeExit()}
-            style={styles.inputGroup}
-          >
+        {/* Email input — visible in ①②③, hidden in ④ */}
+        {authState !== 'googleNewUser' && (
+          <Animated.View style={[styles.inputGroup, emailOpacity]} layout={layoutTransition}>
             <View
               style={[
                 styles.inputWrapper,
-                focusedField === 'fullName' && styles.inputWrapperFocused,
+                authState === 'initial' && focusedField === 'email' && styles.inputWrapperFocused,
+                emailValid && styles.inputWrapperValid,
+                emailInvalid && styles.inputWrapperError,
               ]}
             >
+              <Envelope size={18} color={emailInvalid ? colors.red : colors.secondaryText} />
+              <TextInput
+                ref={emailInputRef}
+                value={email}
+                onChangeText={(v) => { setEmail(v); setSubmitted(false); }}
+                onFocus={() => setFocusedField('email')}
+                onBlur={() => { setFocusedField(null); setEmailTouched(true); }}
+                placeholder="you@example.com"
+                placeholderTextColor={colors.secondaryText}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                maxLength={320}
+                returnKeyType="go"
+                onSubmitEditing={primaryAction}
+                editable={authState === 'initial' && !checking}
+                style={styles.input}
+                testID="auth.input.email"
+                accessibilityLabel="Email address"
+              />
+              {emailValid && !emailInvalid && <Check size={18} color={colors.green} weight="bold" />}
+              {emailInvalid && <X size={18} color={colors.red} weight="bold" />}
+            </View>
+            {emailEmpty && <Text style={styles.errorText}>Enter your email.</Text>}
+            {emailBadFormat && <Text style={styles.errorText}>Enter a valid email.</Text>}
+          </Animated.View>
+        )}
+
+        {/* Full Name — only state ③ */}
+        {authState === 'signUp' && (
+          <Animated.View entering={fadeEnter()} exiting={fadeExit()} layout={layoutTransition} style={styles.inputGroup}>
+            <View style={styles.inputWrapper}>
               <User size={18} color={colors.secondaryText} />
               <TextInput
                 ref={fullNameInputRef}
                 value={fullName}
                 onChangeText={setFullName}
-                onFocus={() => setFocusedField('fullName')}
-                onBlur={() => setFocusedField(null)}
                 placeholder="Your full name"
                 placeholderTextColor={colors.secondaryText}
                 autoCapitalize="words"
-                autoCorrect={false}
                 autoComplete="name"
                 maxLength={100}
                 returnKeyType="next"
-                onSubmitEditing={() => passwordInputRef.current?.focus()}
                 style={styles.input}
                 testID="auth.input.fullName"
                 accessibilityLabel="Full name"
               />
             </View>
           </Animated.View>
+        )}
 
-          {/* Password field — slides in */}
+        {/* Password — states ② and ③ */}
+        {(authState === 'signIn' || authState === 'signUp') && (
           <Animated.View
-            entering={fadeEnter(STAGGER_MS)}
+            entering={fadeEnter(authState === 'signUp' ? STAGGER_MS : 0)}
             exiting={fadeExit()}
+            layout={layoutTransition}
             style={styles.inputGroup}
           >
-            <View
-              style={[
-                styles.inputWrapper,
-                focusedField === 'password' && styles.inputWrapperFocused,
-                passwordValid && styles.inputWrapperValid,
-              ]}
-            >
+            <View style={styles.inputWrapper}>
               <Lock size={18} color={colors.secondaryText} />
               <TextInput
                 ref={passwordInputRef}
                 value={password}
                 onChangeText={setPassword}
-                onFocus={() => setFocusedField('password')}
-                onBlur={() => setFocusedField(null)}
-                placeholder="Create a password"
+                placeholder={authState === 'signUp' ? 'Create a password' : 'Enter your password'}
                 placeholderTextColor={colors.secondaryText}
                 secureTextEntry={!showPassword}
-                autoCorrect={false}
                 autoCapitalize="none"
+                autoComplete={authState === 'signUp' ? 'new-password' : 'password'}
                 maxLength={128}
-                returnKeyType="next"
+                returnKeyType="go"
+                onSubmitEditing={primaryAction}
                 style={styles.input}
                 testID="auth.input.password"
                 accessibilityLabel="Password"
               />
-              {passwordValid && (
-                <Check size={18} color={colors.green} weight="bold" />
-              )}
-              <TouchableOpacity
-                onPress={() => setShowPassword((v) => !v)}
-                hitSlop={{ top: Spacing.sm, bottom: Spacing.sm, left: Spacing.sm, right: Spacing.sm }}
-                accessibilityRole="button"
-                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-                testID="auth.button.togglePassword"
-              >
-                {showPassword ? (
-                  <EyeSlash size={18} color={colors.secondaryText} />
-                ) : (
-                  <Eye size={18} color={colors.secondaryText} />
-                )}
+              <TouchableOpacity onPress={() => setShowPassword(!showPassword)} hitSlop={8} accessibilityRole="button" accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
+                {showPassword ? <Eye size={20} color={colors.secondaryText} /> : <EyeSlash size={20} color={colors.secondaryText} />}
               </TouchableOpacity>
+              {authState === 'signUp' && passwordValid && <Check size={18} color={colors.green} weight="bold" />}
             </View>
-            <Text style={styles.passwordHint}>
-              8+ chars, 1 uppercase, 1 number
-            </Text>
+            {authState === 'signUp' && <Text style={styles.passwordHint}>8+ chars, 1 uppercase, 1 number</Text>}
           </Animated.View>
+        )}
 
-          {/* ToS checkbox — slides in */}
-          <Animated.View
-            entering={fadeEnter(STAGGER_MS * 2)}
-            exiting={fadeExit()}
-            style={styles.tosRow}
-          >
+        {/* ToS checkbox — states ③ and ④ */}
+        {(authState === 'signUp' || authState === 'googleNewUser') && (
+          <Animated.View entering={fadeEnter(STAGGER_MS * 2)} exiting={fadeExit()} layout={layoutTransition}>
             <TouchableOpacity
-              onPress={() => setTosAccepted((v) => !v)}
-              style={styles.tosCheckboxTouchable}
+              style={styles.tosRow}
+              onPress={() => setTosAccepted(!tosAccepted)}
               activeOpacity={0.7}
-              accessibilityRole="checkbox"
-              accessibilityLabel="Agree to terms and privacy policy"
-              accessibilityState={{ checked: tosAccepted }}
               testID="auth.checkbox.tos"
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: tosAccepted }}
+              accessibilityLabel="Agree to terms and privacy policy"
             >
-              <View
-                style={[
-                  styles.checkbox,
-                  tosAccepted
-                    ? styles.checkboxChecked
-                    : styles.checkboxUnchecked,
-                ]}
-              >
-                {tosAccepted && (
-                  <Check size={12} color={colors.accentText} weight="bold" />
-                )}
+              <View style={[styles.checkbox, tosAccepted ? styles.checkboxChecked : styles.checkboxUnchecked]}>
+                {tosAccepted && <Check size={12} color="#FFFFFF" weight="bold" />}
               </View>
+              <Text style={styles.tosText}>
+                I agree to{' '}
+                <Text style={styles.tosLink} onPress={() => router.push('/(auth)/terms' as any)}>Terms</Text>
+                {' & '}
+                <Text style={styles.tosLink} onPress={() => router.push('/(auth)/privacy' as any)}>Privacy Policy</Text>
+              </Text>
             </TouchableOpacity>
-            <Text style={styles.tosText}>
-              {'I agree to '}
-              <Text
-                style={styles.tosLink}
-                onPress={() => router.push('/(auth)/terms' as any)}
-                accessibilityRole="link"
-              >
-                Terms
-              </Text>
-              {' & '}
-              <Text
-                style={styles.tosLink}
-                onPress={() => router.push('/(auth)/privacy' as any)}
-                accessibilityRole="link"
-              >
-                Privacy Policy
-              </Text>
-            </Text>
           </Animated.View>
+        )}
 
-          {/* Continue to Setup button */}
+        {/* Primary action button — always visible, changes per state */}
+        <Animated.View layout={layoutTransition}>
           <TouchableOpacity
-            style={[
-              styles.continueButton,
-              (!tosAccepted || !fullName.trim() || !passwordValid) && styles.buttonDisabled,
-            ]}
-            onPress={handleCreateAccount}
+            style={[styles.continueButton, (isPrimaryDisabled || isPrimaryLoading) && styles.buttonDisabled]}
+            onPress={primaryAction}
             activeOpacity={0.8}
-            disabled={!tosAccepted || !fullName.trim() || !passwordValid || creatingAccount}
-            testID="auth.button.createAccount"
-            accessibilityLabel="Continue to setup"
+            disabled={isPrimaryDisabled || isPrimaryLoading}
+            testID={primaryTestID}
+            accessibilityLabel={primaryButtonLabel}
             accessibilityRole="button"
           >
-            {creatingAccount ? (
+            {isPrimaryLoading ? (
               <ActivityIndicator color={colors.accentText} />
             ) : (
-              <Text style={styles.continueButtonText}>Continue to Setup</Text>
+              <Text style={styles.continueButtonText} numberOfLines={1} adjustsFontSizeToFit>{primaryButtonLabel}</Text>
             )}
           </TouchableOpacity>
+        </Animated.View>
 
-          {/* Divider */}
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          {/* Google button */}
-          <TouchableOpacity
-            style={[styles.googleButton, googleLoading && styles.buttonDisabled]}
-            onPress={handleGoogleSignIn}
-            activeOpacity={0.85}
-            disabled={googleLoading}
-            testID="auth.button.google"
-            accessibilityLabel="Continue with Google"
-            accessibilityRole="button"
-          >
-            {googleLoading ? (
-              <ActivityIndicator color={colors.secondaryText} size="small" />
-            ) : (
-              <>
-                <GoogleLogo />
-                <Text style={styles.googleButtonText}>Continue with Google</Text>
-              </>
-            )}
-          </TouchableOpacity>
-
-          {/* Start over link */}
-          <TouchableOpacity
-            onPress={handleStartOver}
-            style={styles.startOverLink}
-            accessibilityRole="button"
-            accessibilityLabel="Start over"
-            testID="auth.button.startOver"
-          >
-            <Text style={styles.startOverText}>← Start over</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* ── State ④: Google New User ──────────────────────────────────────── */}
-      {authState === 'googleNewUser' && (
-        <View style={styles.container}>
-          {/* Brand */}
-          <Text style={styles.brand}>Recall</Text>
-
-          {/* Title area */}
-          <View style={styles.titleArea}>
-            <Text style={styles.heading}>Confirm your details</Text>
-          </View>
-
-          {/* Google profile card */}
-          <Animated.View
-            entering={fadeEnter()}
-            style={styles.profileCardSpaced}
-          >
-            <View style={styles.profileAvatar}>
-              <GoogleLogo />
-            </View>
-            <View style={styles.profileInfo}>
-              <Text style={styles.profileName} numberOfLines={1}>
-                {googleUser?.name}
-              </Text>
-              <Text style={styles.profileEmail} numberOfLines={1}>
-                {googleUser?.email}
-              </Text>
-            </View>
-          </Animated.View>
-
-          {/* ToS checkbox — slides in */}
-          <Animated.View
-            entering={fadeEnter(STAGGER_MS)}
-            exiting={fadeExit()}
-            style={styles.tosRow}
-          >
+        {/* Start over — visible in ②③④ */}
+        {authState !== 'initial' && (
+          <Animated.View entering={fadeEnter()} exiting={fadeExit()} layout={layoutTransition}>
             <TouchableOpacity
-              onPress={() => setTosAccepted((v) => !v)}
-              style={styles.tosCheckboxTouchable}
+              style={styles.startOverLink}
+              onPress={handleStartOver}
               activeOpacity={0.7}
-              accessibilityRole="checkbox"
-              accessibilityLabel="Agree to terms and privacy policy"
-              accessibilityState={{ checked: tosAccepted }}
-              testID="auth.checkbox.tos"
+              testID="auth.button.startOver"
+              accessibilityRole="button"
+              accessibilityLabel="Start over"
             >
-              <View
-                style={[
-                  styles.checkbox,
-                  tosAccepted ? styles.checkboxChecked : styles.checkboxUnchecked,
-                ]}
-              >
-                {tosAccepted && (
-                  <Check size={12} color={colors.accentText} weight="bold" />
-                )}
-              </View>
+              <Text style={styles.startOverText}>← Start over</Text>
             </TouchableOpacity>
-            <Text style={styles.tosText}>
-              {'I agree to '}
-              <Text
-                style={styles.tosLink}
-                onPress={() => router.push('/(auth)/terms' as any)}
-                accessibilityRole="link"
-              >
-                Terms
-              </Text>
-              {' & '}
-              <Text
-                style={styles.tosLink}
-                onPress={() => router.push('/(auth)/privacy' as any)}
-                accessibilityRole="link"
-              >
-                Privacy Policy
-              </Text>
+          </Animated.View>
+        )}
+
+        {/* Divider + Google — hidden in ④ */}
+        {authState !== 'googleNewUser' && (
+          <Animated.View layout={layoutTransition}>
+            <View style={styles.divider}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>or</Text>
+              <View style={styles.dividerLine} />
+            </View>
+            <TouchableOpacity
+              style={[styles.googleButton, (checking || googleLoading) && styles.buttonDisabled]}
+              onPress={handleGoogleSignIn}
+              activeOpacity={0.85}
+              disabled={checking || googleLoading}
+              testID="auth.button.google"
+              accessibilityLabel="Continue with Google"
+              accessibilityRole="button"
+            >
+              {googleLoading ? (
+                <ActivityIndicator color={colors.secondaryText} size="small" />
+              ) : (
+                <>
+                  <GoogleLogo />
+                  <Text style={styles.googleButtonText}>Continue with Google</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </Animated.View>
+        )}
+
+        {/* Legal links — only state ① */}
+        {authState === 'initial' && (
+          <Animated.View entering={fadeEnter()} exiting={fadeExit()} layout={layoutTransition}>
+            <Text style={styles.legalText}>
+              <Text style={styles.legalLink} onPress={() => router.push('/(auth)/terms' as any)} accessibilityRole="link">Terms of Service</Text>
+              {'  ·  '}
+              <Text style={styles.legalLink} onPress={() => router.push('/(auth)/privacy' as any)} accessibilityRole="link">Privacy Policy</Text>
             </Text>
           </Animated.View>
-
-          {/* Continue to Setup button */}
-          <TouchableOpacity
-            style={[
-              styles.continueButton,
-              !tosAccepted && styles.buttonDisabled,
-            ]}
-            onPress={handleGoogleConfirm}
-            activeOpacity={0.8}
-            disabled={!tosAccepted}
-            testID="auth.button.googleConfirm"
-            accessibilityLabel="Continue to setup"
-            accessibilityRole="button"
-          >
-            <Text style={styles.continueButtonText}>Continue to Setup</Text>
-          </TouchableOpacity>
-
-          {/* Start over link — signs out Google session first */}
-          <TouchableOpacity
-            onPress={handleStartOver}
-            style={styles.startOverLink}
-            accessibilityRole="button"
-            accessibilityLabel="Start over"
-            testID="auth.button.startOver"
-          >
-            <Text style={styles.startOverText}>← Start over</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+        )}
+      </Animated.View>
     </KeyboardAwareScrollView>
   );
 }
