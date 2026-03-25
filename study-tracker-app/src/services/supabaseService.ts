@@ -151,36 +151,9 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult | null> {
 
     if (__DEV__) console.log('[signInWithGoogle] profile data:', JSON.stringify(profile));
 
-    if (profile?.onboarded === true) {
-      isExistingUser = true;
-    } else {
-      // Fallback: check if user has subjects (created during onboarding).
-      // This catches older accounts where onboarded was never set to true.
-      const { count, error: subErr } = await supabase
-        .from('subjects')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', user.id);
-
-      if (subErr) {
-        if (__DEV__) console.warn('[signInWithGoogle] subjects count error:', subErr.message);
-      }
-
-      if (__DEV__) console.log('[signInWithGoogle] subjects count:', count);
-
-      if (count != null && count > 0) {
-        isExistingUser = true;
-        // Backfill: mark profile as onboarded so future checks are fast
-        await supabase
-          .from('profiles')
-          .update({ onboarded: true, updated_at: new Date().toISOString() })
-          .eq('id', user.id)
-          .then(({ error: backfillErr }) => {
-            if (backfillErr && __DEV__) {
-              console.warn('[signInWithGoogle] onboarded backfill error:', backfillErr.message);
-            }
-          });
-      }
-    }
+    // Only onboarded flag matters — not subject count.
+    // A user who completed onboarding with 0 subjects is still an existing user.
+    isExistingUser = profile?.onboarded === true;
   } catch (err: any) {
     // PGRST116 = row not found (genuinely new user) — that's fine
     // Any other error (network, auth, etc.) should NOT default to "new user"
