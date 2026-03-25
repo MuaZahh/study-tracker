@@ -29,7 +29,7 @@ type Status = 'saving' | 'done' | 'error';
 
 export default function Step4CompleteScreen() {
     const { data, updateData } = useOnboarding();
-    const { signUp, setPendingOAuthFlow } = useAuth();
+    const { signUp, setOnboarded, setPendingOAuthFlow } = useAuth();
     const { colors } = useTheme();
     const router = useRouter();
     const styles = useMemo(() => createStyles(colors), [colors]);
@@ -131,8 +131,8 @@ export default function Step4CompleteScreen() {
 
             await completeOnboarding(subjectPayloads, data.timezoneOffset, data.weeklyGoalHours);
 
-            // Don't call setOnboarded here — that triggers the auth redirect immediately.
-            // Wait for the user to tap "Let's crush it!" before navigating.
+            // setOnboarded(true) is called in handleGoHome — not here — so the
+            // user sees the "done" screen before the routing effect redirects.
             setStatus('done');
         } catch (err: any) {
             if (__DEV__) console.error('Onboarding save error:', err);
@@ -144,8 +144,9 @@ export default function Step4CompleteScreen() {
     };
 
     const handleGoHome = useDebouncePress(() => {
-        // Clear pendingOAuthFlow and navigate directly to tabs.
-        // We can't rely on the routing effect because inOnboarding=true blocks it.
+        // Mark as onboarded in AuthContext BEFORE navigating — otherwise
+        // the routing effect sees session+!onboarded and redirects back to onboarding.
+        setOnboarded(true);
         setPendingOAuthFlow(false);
         router.replace('/(tabs)' as any);
     });
