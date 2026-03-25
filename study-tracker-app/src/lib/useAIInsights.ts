@@ -34,7 +34,7 @@ export function useAIInsights(): AIInsightsState {
   const { subjects } = useSubjects();
   const { bootReady } = useBoot();
   const { user } = useAuth();
-  const cacheKey = user?.id ? `ai_insights_local_cache:${user.id}` : null;
+  const cacheKey = user?.id ? `ai_insights_local_cache.${user.id}` : null;
 
   const [insights, setInsights] = useState<readonly AIInsight[] | null>(null);
   const [generatedAt, setGeneratedAt] = useState<string | null>(null);

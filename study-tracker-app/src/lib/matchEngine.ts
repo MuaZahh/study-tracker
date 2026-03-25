@@ -30,7 +30,7 @@ export function getGridLayout(pairCount: number): { cols: number; rows: number }
   return { cols: 3, rows: 4 };
 }
 
-const BEST_KEY_PREFIX = 'match-best:';
+const BEST_KEY_PREFIX = 'match-best.';
 
 export async function getPersonalBest(subjectId: string): Promise<number | null> {
   const val = await SecureStorage.getItem(`${BEST_KEY_PREFIX}${subjectId}`);

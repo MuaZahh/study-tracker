@@ -94,8 +94,8 @@ export const SecureStorage = {
     for (const key of KNOWN_KEYS) {
       try { await SecureStore.deleteItemAsync(key); } catch (err) { if (__DEV__) console.warn('[SecureStorage] clear failed for key:', key, err); }
     }
-    // Dynamic-prefix keys — match-best:{subjectId} (matchEngine.ts),
-    // ai_insights_local_cache:{userId} (useAIInsights.ts).
+    // Dynamic-prefix keys — match-best.{subjectId} (matchEngine.ts),
+    // ai_insights_local_cache.{userId} (useAIInsights.ts).
     // These cannot be enumerated statically; expo-secure-store has no
     // listKeys API. They are low-risk (small, per-entity caches) and
     // will be orphaned on sign-out but overwritten on next use.
