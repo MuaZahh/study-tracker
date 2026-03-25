@@ -1,24 +1,52 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useCallback } from 'react';
+import { Text, StyleSheet, Platform } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
-import {WifiSlash, ArrowClockwise} from 'phosphor-react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  Easing,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WifiSlash } from 'phosphor-react-native';
 import { useTheme } from './ThemeContext';
-import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { Typography, Spacing, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 
+// ── Constants ────────────────────────────────────────────────────────────────
+
+/** How often to poll connectivity as a fallback (ms). */
+const POLL_INTERVAL_MS = 30_000;
+
+/** Debounce before confirming disconnection via ping (ms). */
+const DISCONNECT_DEBOUNCE_MS = 2_000;
+
+/** Timeout for the reachability ping (ms). */
+const PING_TIMEOUT_MS = 5_000;
+
+/** Banner slide animation duration (ms). */
+const BANNER_ANIM_DURATION = 300;
+
+/** Height of the banner content area (excluding safe area inset). */
+const BANNER_CONTENT_HEIGHT = 36;
+
+// ── Context ──────────────────────────────────────────────────────────────────
+
 interface NetworkContextValue {
-  isConnected: boolean;
+  readonly isConnected: boolean;
 }
 
 const NetworkContext = createContext<NetworkContextValue>({ isConnected: true });
 
 export const useNetwork = () => useContext(NetworkContext);
 
-/** Lightweight ping — the only source of truth for connectivity. */
+// ── Reachability ping ────────────────────────────────────────────────────────
+
+/** Lightweight ping -- the only source of truth for connectivity. */
 async function pingInternet(): Promise<boolean> {
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
+    const timeout = setTimeout(() => controller.abort(), PING_TIMEOUT_MS);
     const res = await fetch('https://clients3.google.com/generate_204', {
       method: 'HEAD',
       signal: controller.signal,
@@ -30,36 +58,65 @@ async function pingInternet(): Promise<boolean> {
   }
 }
 
+// ── Provider ─────────────────────────────────────────────────────────────────
+
 export function NetworkProvider({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  // Start as connected — only show overlay after a confirmed ping failure
-  const [isConnected, setIsConnected] = useState(true);
-  const [checking, setChecking] = useState(false);
-  const [retryFailed, setRetryFailed] = useState(false);
-  const retryFailedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Track connectivity with a ref (avoids re-renders on every NetInfo event)
+  // and a shared value to drive the banner animation.
+  const connectedRef = useRef(true);
+  const isConnectedShared = useSharedValue(1); // 1 = connected, 0 = disconnected
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  // We still expose a React state for consumers that need to read isConnected.
+  const [isConnected, setIsConnected] = React.useState(true);
+
+  const markConnected = useCallback(() => {
+    if (!connectedRef.current) {
+      connectedRef.current = true;
+      setIsConnected(true);
+      isConnectedShared.value = withTiming(1, {
+        duration: BANNER_ANIM_DURATION,
+        easing: Easing.bezier(0.23, 1, 0.32, 1),
+      });
+    }
+  }, [isConnectedShared]);
+
+  const markDisconnected = useCallback(() => {
+    if (connectedRef.current) {
+      connectedRef.current = false;
+      setIsConnected(false);
+      isConnectedShared.value = withTiming(0, {
+        duration: BANNER_ANIM_DURATION,
+        easing: Easing.bezier(0.23, 1, 0.32, 1),
+      });
+    }
+  }, [isConnectedShared]);
+
+  // 1) NetInfo event listener -- fires on connectivity changes
   useEffect(() => {
     const unsubscribe = NetInfo.addEventListener((state) => {
       const netInfoSaysConnected = state.isConnected !== false;
 
       if (netInfoSaysConnected) {
-        // NetInfo says connected — trust it, dismiss overlay immediately
+        // NetInfo says connected -- trust it, dismiss banner immediately
         if (debounceTimer.current) clearTimeout(debounceTimer.current);
-        setIsConnected(true);
-        setRetryFailed(false);
+        markConnected();
       } else {
-        // NetInfo says disconnected — don't trust it blindly.
-        // Wait 2s then verify with a real ping before showing overlay.
+        // NetInfo says disconnected -- debounce + verify with a real ping
         if (debounceTimer.current) clearTimeout(debounceTimer.current);
         debounceTimer.current = setTimeout(async () => {
           const reachable = await pingInternet();
-          if (!reachable) {
-            setIsConnected(false);
+          if (reachable) {
+            markConnected();
+          } else {
+            markDisconnected();
           }
-        }, 2000);
+        }, DISCONNECT_DEBOUNCE_MS);
       }
     });
 
@@ -67,135 +124,91 @@ export function NetworkProvider({ children }: { children: React.ReactNode }) {
       unsubscribe();
       if (debounceTimer.current) clearTimeout(debounceTimer.current);
     };
-  }, []);
+  }, [markConnected, markDisconnected]);
 
-  const handleRetry = useCallback(async () => {
-    setChecking(true);
-    setRetryFailed(false);
-
-    const online = await pingInternet();
-    setIsConnected(online);
-
-    if (!online) {
-      setRetryFailed(true);
-      if (retryFailedTimer.current) clearTimeout(retryFailedTimer.current);
-      retryFailedTimer.current = setTimeout(() => setRetryFailed(false), 4000);
-    }
-
-    setChecking(false);
-  }, []);
-
+  // 2) Periodic reachability check every 30s (fallback for unreliable Android events)
   useEffect(() => {
+    pollTimer.current = setInterval(async () => {
+      const state = await NetInfo.fetch();
+      const netInfoSaysConnected = state.isConnected !== false;
+
+      if (!netInfoSaysConnected) {
+        // NetInfo already says disconnected -- verify with ping
+        const reachable = await pingInternet();
+        if (reachable) {
+          markConnected();
+        } else {
+          markDisconnected();
+        }
+      } else if (!connectedRef.current) {
+        // NetInfo says connected but we think we're offline -- verify
+        const reachable = await pingInternet();
+        if (reachable) {
+          markConnected();
+        }
+      }
+    }, POLL_INTERVAL_MS);
+
     return () => {
-      if (retryFailedTimer.current) clearTimeout(retryFailedTimer.current);
+      if (pollTimer.current) clearInterval(pollTimer.current);
     };
-  }, []);
+  }, [markConnected, markDisconnected]);
+
+  // Banner total height includes safe area top inset
+  const bannerTotalHeight = insets.top + BANNER_CONTENT_HEIGHT;
+
+  const bannerAnimStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateY:
+          isConnectedShared.value === 1
+            ? -bannerTotalHeight
+            : -bannerTotalHeight * isConnectedShared.value,
+      },
+    ],
+    opacity: 1 - isConnectedShared.value,
+  }));
 
   const value = useMemo(() => ({ isConnected }), [isConnected]);
 
   return (
     <NetworkContext.Provider value={value}>
       {children}
-      {!isConnected && (
-        <View style={styles.overlay}>
-          <View style={styles.card}>
-            <View style={styles.iconCircle}>
-              <WifiSlash size={32} color={colors.destructiveRed} />
-            </View>
-            <Text style={styles.title}>No Internet Connection</Text>
-            <Text style={styles.message}>
-              Please check your connection and try again.
-            </Text>
-            {retryFailed && (
-              <Text style={styles.retryFailedText}>
-                Still no connection. Please check your wifi or mobile data.
-              </Text>
-            )}
-            <TouchableOpacity
-              style={[styles.retryButton, checking && styles.retryButtonDisabled]}
-              onPress={handleRetry}
-              activeOpacity={0.8}
-              disabled={checking}
-            >
-              {checking ? (
-                <ActivityIndicator size="small" color={colors.accentText} />
-              ) : (
-                <>
-                  <ArrowClockwise size={18} color={colors.accentText} />
-                  <Text style={styles.retryText}>Retry</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <Animated.View
+        style={[
+          styles.banner,
+          { paddingTop: insets.top, height: bannerTotalHeight },
+          bannerAnimStyle,
+        ]}
+        pointerEvents="none"
+      >
+        {/* WifiSlash: always white on orange bg */}
+        <WifiSlash size={ms(14, 0.3)} color="#FFFFFF" weight="bold" />
+        <Text style={styles.bannerText}>No Internet Connection</Text>
+      </Animated.View>
     </NetworkContext.Provider>
   );
 }
 
+// ── Styles ───────────────────────────────────────────────────────────────────
+
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    overlay: {
-      ...StyleSheet.absoluteFillObject,
-      backgroundColor: colors.overlay,
-      justifyContent: 'center',
-      alignItems: 'center',
-      zIndex: 9999,
-    },
-    card: {
-      backgroundColor: colors.card,
-      borderRadius: BorderRadius.xl,
-      padding: Spacing.xl,
-      marginHorizontal: Spacing.xl,
-      alignItems: 'center',
-      width: '85%',
-      maxWidth: 340,
-    },
-    iconCircle: {
-      width: ms(72, 0.3),
-      height: ms(72, 0.3),
-      borderRadius: ms(36, 0.3),
-      backgroundColor: colors.redDim,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: Spacing.lg,
-    },
-    title: {
-      ...Typography.h2,
-      color: colors.primaryText,
-      textAlign: 'center',
-      marginBottom: Spacing.sm,
-    },
-    message: {
-      ...Typography.body,
-      color: colors.secondaryText,
-      textAlign: 'center',
-      lineHeight: ms(22, 0.3),
-      marginBottom: Spacing.md,
-    },
-    retryFailedText: {
-      ...Typography.bodySmall,
-      color: colors.destructiveRed,
-      textAlign: 'center',
-      marginBottom: Spacing.md,
-    },
-    retryButton: {
+    banner: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      backgroundColor: colors.orange,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: Spacing.sm,
-      backgroundColor: colors.accent,
-      borderRadius: BorderRadius.md,
-      paddingVertical: Spacing.smd,
-      paddingHorizontal: Spacing.xl,
-      minWidth: 140,
-      height: 48,
+      zIndex: 9999,
     },
-    retryButtonDisabled: {
-      opacity: 0.4,
-    },
-    retryText: {
-      ...Typography.button,
-      color: colors.accentText,
+    bannerText: {
+      ...Typography.caption,
+      color: '#FFFFFF',
+      letterSpacing: 0.3,
     },
   });

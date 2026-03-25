@@ -35,7 +35,8 @@ export const SecureStorage = {
         3000,
         null,
       );
-    } catch {
+    } catch (err) {
+      if (__DEV__) console.warn('[SecureStorage] getItem failed:', err);
       return null;
     }
   },
@@ -54,8 +55,8 @@ export const SecureStorage = {
           );
         }
       }
-    } catch {
-      // Silent fail — non-critical cache
+    } catch (err) {
+      if (__DEV__) console.warn('[SecureStorage] setItem failed:', err);
     }
   },
   removeItem: async (key: string): Promise<void> => {
@@ -70,14 +71,33 @@ export const SecureStorage = {
         await SecureStore.deleteItemAsync(chunkKey);
         i++;
       }
-    } catch {
-      // Silent fail
+    } catch (err) {
+      if (__DEV__) console.warn('[SecureStorage] removeItem failed:', err);
     }
   },
   clear: async (): Promise<void> => {
-    const KNOWN_KEYS = ['auth:onboarded', 'insight_rotation_state', 'revision_purge_week', 'ai_insights_local_cache'];
+    // Static keys — update this list when adding new SecureStorage.setItem() calls
+    const KNOWN_KEYS = [
+      'auth_onboarded',          // AuthContext.tsx — cached onboarded status
+      'insight_rotation_state',  // bootPreloader.ts — home insight carousel position
+      'revision_purge_week',     // bootPreloader.ts — weekly revision purge marker
+      'homeData_cache',          // bootPreloader.ts, BootContext.tsx — precomputed home data
+      'boot_result_cache',       // BootContext.tsx — cached boot result
+      'subjects_cache',          // SubjectsContext.tsx — cached subjects list
+      'theme_mode',              // ThemeContext.tsx — user theme preference
+      'upsell_open_days',        // useUpsellTriggers.ts — days the app was opened
+      'upsell_7day_shown',       // useUpsellTriggers.ts — 7-day milestone modal shown
+      'upsell_10session_shown',  // useUpsellTriggers.ts — 10-session banner shown
+      'upsell_sessions_count',   // useUpsellTriggers.ts — study session counter
+      'upsell_banner_dismissed_at', // useUpsellTriggers.ts — banner dismiss timestamp
+    ];
     for (const key of KNOWN_KEYS) {
-      try { await SecureStore.deleteItemAsync(key); } catch { /* silent */ }
+      try { await SecureStore.deleteItemAsync(key); } catch (err) { if (__DEV__) console.warn('[SecureStorage] clear failed for key:', key, err); }
     }
+    // Dynamic-prefix keys — match-best:{subjectId} (matchEngine.ts),
+    // ai_insights_local_cache:{userId} (useAIInsights.ts).
+    // These cannot be enumerated statically; expo-secure-store has no
+    // listKeys API. They are low-risk (small, per-entity caches) and
+    // will be orphaned on sign-out but overwritten on next use.
   },
 };

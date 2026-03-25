@@ -46,7 +46,7 @@ const AuthContext = createContext<AuthContextType>({
 
 export const useAuth = () => useContext(AuthContext);
 
-const PROFILE_CACHE_KEY = 'auth:onboarded';
+const PROFILE_CACHE_KEY = 'auth_onboarded';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -156,6 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const handleSignIn = useCallback(async (email: string, password: string) => {
     perf.start('auth:signIn');
     profileFetchedRef.current = false; // Allow profile fetch for new sign-in
+    await SecureStorage.removeItem(PROFILE_CACHE_KEY); // Clear stale cache to prevent cross-account pollution
     await authService.signIn(email, password);
     perf.end('auth:signIn');
   }, []);
@@ -193,17 +194,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const handleDeleteAccount = useCallback(async () => {
-    await authService.deleteAccount();
-    // Sign out first — clears Supabase session tokens from storage
-    await supabase.auth.signOut().catch(() => { });
-    // Then clear app-level caches
-    cacheClearAll();
-    await SecureStorage.clear();
-    setSession(null);
-    setUser(null);
-    setOnboarded(false);
-    setPendingOAuthFlow(false);
-    profileFetchedRef.current = false;
+    setLoading(true);
+    try {
+      await authService.deleteAccount();
+      // Sign out first — clears Supabase session tokens from storage
+      await supabase.auth.signOut().catch(() => { });
+      // Then clear app-level caches
+      cacheClearAll();
+      await SecureStorage.clear();
+      setSession(null);
+      setUser(null);
+      setOnboarded(false);
+      setPendingOAuthFlow(false);
+      profileFetchedRef.current = false;
+    } catch (err) {
+      Sentry.captureException(err);
+      if (__DEV__) console.error('[AuthContext] deleteAccount failed:', err);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   const value = useMemo(
