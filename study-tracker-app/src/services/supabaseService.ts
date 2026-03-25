@@ -270,7 +270,7 @@ export async function completeOnboarding(
       .from('subjects')
       .delete()
       .eq('user_id', user.id);
-    if (delErr) throw delErr;
+    if (delErr) throw new Error(`Cleanup failed: ${delErr.message}`);
   }
 
   // 1. Batch-insert subjects + chapters (skip if user selected none)
@@ -290,7 +290,7 @@ export async function completeOnboarding(
       .from('subjects')
       .insert(subjectRows)
       .select('id, sort_order');
-    if (subErr) throw subErr;
+    if (subErr) throw new Error(`Subject creation failed: ${subErr.message}`);
     if (!newSubjects) throw new Error('Failed to create subjects');
 
     // Sort by sort_order to match input order
@@ -329,7 +329,7 @@ export async function completeOnboarding(
     .from('profiles')
     .update(profileUpdate)
     .eq('id', user.id);
-  if (profileErr) throw profileErr;
+  if (profileErr) throw new Error(`Profile update failed: ${profileErr.message}`);
 }
 
 /**
