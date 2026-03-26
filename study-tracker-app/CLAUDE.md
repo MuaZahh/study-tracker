@@ -15,7 +15,7 @@ Expo 54 / React Native 0.81 / React 19 / TypeScript 5.9 / Supabase / Reanimated 
 - **testID convention**: `screen-name.element-type.descriptor` (e.g., `sign-in.button.submit`, `settings.row.account`)
 
 ## Routing (Expo Router)
-- `app/(auth)/` -- auth screens (`auth.tsx` — unified auth screen with 4 animated states: ① Initial (email + Google), ② Sign In (password + lockout), ③ Email Sign Up (name + password + ToS), ④ Google New User (profile card + ToS). Single screen, no router navigation between states.) + terms, privacy + onboarding flow (step1-boards -> step2-subjects -> step3-timezone -> step4-complete); `auth-choice.tsx` deleted; onboarding is 3 steps: boards+subjects, timezone, customize (theme + weekly goal)
+- `app/(auth)/` -- auth screens (`auth.tsx` — unified auth screen with 4 animated states: ① Initial (email + Google), ② Sign In (password + lockout), ③ Email Sign Up (name + password + ToS), ④ Google New User (profile card + ToS). Single screen, no router navigation between states.) + terms, privacy + onboarding flow (11 steps: step1-feeling -> step2-struggles -> step3-motivation -> step4-success -> step5-revision -> step6-boards -> step7-subjects -> step8-setup -> step9-summary -> step10-paywall -> step11-complete); personal questions first (steps 1-5), then functional setup (steps 6-11)
 - `app/(tabs)/(home)/` -- home tab: dashboard (vertical stack: CalendarStrip -> Today's Revisions -> Weekly Analytics), subject detail `subject/[id].tsx`, study modes (`study-flashcards`, `study-learn`, `study-match`), AI insights screen (`ai-insights.tsx`), today's plan
 - `app/(tabs)/(subjects)/` -- subjects grid tab with SubjectCard; also has subject detail + all three study mode routes
 - `app/(tabs)/(timer)/` -- stopwatch + countdown timer; subject picker modal + "Recent Timers" section inline with "VIEW ALL" (h2 title), shows 2 preview cards, VIEW ALL opens BottomSheet with search; keeps max 20 sessions, uses `started_at` for relative dates (not `created_at`); timer stack index has `animation: 'none'`; timer option descriptions use `colors.secondaryText`; session name defaults to subject name if left blank; state resets on user change
@@ -26,7 +26,7 @@ Expo 54 / React Native 0.81 / React 19 / TypeScript 5.9 / Supabase / Reanimated 
 ### Provider Stack
 ```
 Root (_layout.tsx): SafeAreaProvider(initialMetrics) -> ThemeProvider -> NetworkProvider -> AlertProvider -> AuthProvider
-Auth group: OnboardingProvider (in onboarding/_layout.tsx with persistent StepProgressBar)
+Auth group: OnboardingProvider (in onboarding/_layout.tsx with persistent OnboardingProgressBar)
 Tabs (_layout.tsx): SubjectsProvider -> BootProvider -> SubscriptionProvider -> FABProvider
 ```
 
@@ -47,7 +47,7 @@ Single `loadAllData()` function on mount fetches past papers, flashcards, and fl
 - `src/lib/shuffle.ts` -- immutable Fisher-Yates shuffle used by all study modes
 - `src/lib/supabase.ts` -- Supabase client init, chunked secure storage adapter, deep link handling, OAuth URL parsing
 - `src/lib/secureStorage.ts` -- `SecureStorage` wrapper around `expo-secure-store` for encrypted app caches
-- `src/constants/timezones.ts` -- full IANA timezone list (~440 entries) + `getGMTOffset()` helper; shared between onboarding step3 and `settings/timezone.tsx`
+- `src/constants/timezones.ts` -- full IANA timezone list (~440 entries) + `getGMTOffset()` helper; shared between onboarding step8-setup and `settings/timezone.tsx`
 - `src/lib/networkSecurity.ts` -- runtime HTTPS + `.supabase.co` hostname validation
 - `src/lib/dataCache.ts` -- stale-while-revalidate in-memory cache with `onCacheUpdate()` listeners
 - `src/lib/pdfToImages.ts` -- PDF processing for AI flashcard generation
@@ -282,10 +282,27 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 - **Study mode**: tab bar hidden when on `study-flashcards`, `study-learn`, or `study-match` screens
 
 ## Onboarding
-- **3 steps** (restructured): step1 = boards + subjects, step2 = timezone, step3 = customize (theme picker + weekly study goal)
-- **StepProgressBar**: persistent across all onboarding steps in onboarding/_layout.tsx
-- **Weekly goal**: saved to `profiles.weekly_goal_hours` (default 10), configurable via onboarding step3 and settings/customization screen
-- **Timezone step**: uses full IANA timezone list (~440 entries) from `src/constants/timezones.ts`; shared between onboarding step3 and `settings/timezone.tsx`; `getGMTOffset()` helper formats offsets
+- **11 steps** (restructured — personal questions first, then functional setup):
+  - step1-feeling = exam feelings (emoji pills)
+  - step2-struggles = study struggles (multi-select + Other)
+  - step3-motivation = why do you want to do well (single-select + Other)
+  - step4-success = what does success look like (single-select + Other)
+  - step5-revision = how do you usually revise (multi-select + Other)
+  - step6-boards = board accordion (Cambridge expanded, tiers as pills)
+  - step7-subjects = subject wrap chips with search
+  - step8-setup = timezone + weekly study goal (combined)
+  - step9-summary = personalized study plan summary
+  - step10-paywall = Recall+ soft paywall (skippable via "Start free")
+  - step11-complete = completion with personal data persistence
+- **OnboardingProgressBar**: single continuous bar (no segments/labels), persistent across all onboarding steps in onboarding/_layout.tsx; replaces old `StepProgressBar`
+- **OnboardingScreenWrapper**: shared wrapper component (back chevron + progress bar top row, headline, continue button, skip link)
+- **OnboardingChip**: reusable pill component, also used in settings/manage-subjects
+- **Personal fields**: stored in profiles: `exam_feeling`, `study_struggles`, `study_motivation`, `success_goal`, `revision_methods` (all feel-good only, no analytics)
+- **Screens 2-5**: have "Other" option with text input
+- **Screens 1-5**: have Skip link
+- **`themeMode` removed from OnboardingContext**: theme picker only available in settings/customization
+- **Weekly goal**: saved to `profiles.weekly_goal_hours` (default 10), configurable via onboarding step8 and settings/customization screen
+- **Timezone step**: uses full IANA timezone list (~440 entries) from `src/constants/timezones.ts`; shared between onboarding step8 and `settings/timezone.tsx`; `getGMTOffset()` helper formats offsets
 
 ## Account Screen
 - Centered avatar display
@@ -295,13 +312,13 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 ## Customization Screen (`settings/customization.tsx`)
 - Theme picker: Light / Dark / System radio options
 - Weekly study goal: +/- stepper with debounced save to Supabase
-- Accessible from both settings and onboarding step3
+- Accessible from settings (theme picker removed from onboarding)
 
 ## Timezone Screen (`settings/timezone.tsx`)
 - Separate settings screen for timezone selection (not bundled into customization)
 - Full IANA timezone list (~440) from `src/constants/timezones.ts`
 - `getGMTOffset()` helper used for display labels
-- Same timezone list shared with onboarding step3
+- Same timezone list shared with onboarding step8-setup
 
 ## Hardcoded Colors
 - All 58 previously hardcoded colors replaced with theme tokens across the entire codebase
@@ -398,7 +415,7 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 
 ### Onboarded Flag
 - `profiles.onboarded` is the single source of truth
-- `setOnboarded(true)` called in `step4-complete.tsx` handleGoHome BEFORE `router.replace('/(tabs)')`
+- `setOnboarded(true)` called in `step11-complete.tsx` handleGoHome BEFORE `router.replace('/(tabs)')`
 - `fetchProfile` always trusts the server value — no guard preventing false from overwriting true
 - Per-user SecureStorage cache: `auth_onboarded.{userId}` — prevents cross-account pollution after delete + re-sign-up
 
@@ -408,8 +425,8 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 - If deps change → effect re-runs → new subscription → `INITIAL_SESSION` fires → infinite loop
 
 ### Other Auth Patterns
-- **Email sign-up**: credentials stored in `OnboardingContext` (memory) until step4; `signUp()` called at step4 completion
-- **Google sign-up step4**: already authenticated → skip `signUp()`, just call `completeOnboarding()`
+- **Email sign-up**: credentials stored in `OnboardingContext` (memory) until step11; `signUp()` called at step11 completion
+- **Google sign-up step11**: already authenticated → skip `signUp()`, just call `completeOnboarding()`
 - **Legal screens**: separate Terms and Privacy screens in both `(auth)/` and `settings/`
 - Session storage: chunked `expo-secure-store` adapter (>1800 bytes split)
 - Input focus state: accent border at 30% opacity
