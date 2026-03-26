@@ -42,7 +42,8 @@ function getWeekStart(todayStr: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-// Helper: compute streak
+// Helper: compute streak — counts consecutive days with at least one completed revision.
+// Starts from today (if today has completions) or yesterday, and counts backwards.
 function computeStreak(allSessions: StudySession[]): number {
   const completedDates = new Set<string>();
   for (const s of allSessions) {
@@ -54,7 +55,12 @@ function computeStreak(allSessions: StudySession[]): number {
 
   const today = todayLocal();
   const d = new Date(today + 'T00:00:00');
-  d.setDate(d.getDate() - 1); // start from yesterday
+
+  // If today has completions, start counting from today.
+  // Otherwise start from yesterday (the user might complete something later today).
+  if (!completedDates.has(today)) {
+    d.setDate(d.getDate() - 1);
+  }
 
   let streak = 0;
   while (completedDates.has(d.toISOString().slice(0, 10))) {
