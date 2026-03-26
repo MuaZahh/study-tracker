@@ -74,8 +74,10 @@ export default function AuthScreen() {
   const onboardingContext = useOnboarding();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  // State machine
-  const [authState, setAuthState] = useState<AuthState>('initial');
+  // State machine — initialized from AuthContext in case of remount after deep link corruption
+  const [authState, setAuthState] = useState<AuthState>(() =>
+    pendingGoogleUser ? 'googleNewUser' : 'initial'
+  );
 
   // Email field
   const [email, setEmail] = useState('');
@@ -142,11 +144,14 @@ export default function AuthScreen() {
   // Restore Google new-user state from AuthContext on remount.
   // The OAuth deep link corrupts Expo Router, causing this component to
   // unmount/remount. pendingGoogleUser in AuthContext survives that cycle.
+  // Both deps needed: pendingGoogleUser changes when OAuth completes,
+  // authState changes when component remounts (resets to 'initial').
   useEffect(() => {
     if (pendingGoogleUser && authState === 'initial') {
+      if (__DEV__) console.log('[auth] Restoring googleNewUser state from AuthContext');
       setAuthState('googleNewUser');
     }
-  }, [pendingGoogleUser]);
+  }, [pendingGoogleUser, authState]);
 
   // Lockout countdown timer (State ②)
   useEffect(() => {
@@ -728,7 +733,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     startOverLink: {
       alignSelf: 'center',
-      marginTop: Spacing.xl,
+      marginVertical: Spacing.smd,
     },
     startOverText: {
       ...Typography.body,
