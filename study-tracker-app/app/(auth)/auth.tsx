@@ -58,6 +58,13 @@ function toUserMessage(error: unknown): string {
 
 type AuthState = 'initial' | 'signIn' | 'signUp' | 'googleNewUser';
 
+// Module-level storage for Google user data — survives component unmount/remount.
+// React state setters are silently dropped in React 19 when called from unmounted
+// components. This mutable variable is the only reliable way to pass data from
+// the OLD component instance (where handleGoogleSignIn runs) to the NEW instance
+// (that mounts after the +not-found redirect).
+let _pendingGoogleUser: { name: string; email: string } | null = null;
+
 // ── Email validation ──────────────────────────────────────────────────────────
 
 const isValidEmail = (e: string) =>
@@ -68,15 +75,15 @@ const isValidEmail = (e: string) =>
 export default function AuthScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { signIn, signOut, setPendingOAuthFlow, pendingGoogleUser, setPendingGoogleUser } = useAuth();
+  const { signIn, signOut, setPendingOAuthFlow } = useAuth();
   const { colors } = useTheme();
   const { alert } = useAlert();
   const onboardingContext = useOnboarding();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  // State machine — initialized from AuthContext in case of remount after deep link corruption
+  // State machine — initialized from module-level variable in case of remount after deep link corruption
   const [authState, setAuthState] = useState<AuthState>(() =>
-    pendingGoogleUser ? 'googleNewUser' : 'initial'
+    _pendingGoogleUser ? 'googleNewUser' : 'initial'
   );
 
   // Email field
@@ -141,17 +148,20 @@ export default function AuthScreen() {
     return () => clearTimeout(timer);
   }, [authState]);
 
-  // Restore Google new-user state from AuthContext on remount.
-  // The OAuth deep link corrupts Expo Router, causing this component to
-  // unmount/remount. pendingGoogleUser in AuthContext survives that cycle.
-  // Both deps needed: pendingGoogleUser changes when OAuth completes,
-  // authState changes when component remounts (resets to 'initial').
+  // Periodic check for module-level pending Google user data.
+  // The useState initializer handles the case where data exists at mount time.
+  // This interval handles the case where data arrives AFTER mount (async).
   useEffect(() => {
-    if (pendingGoogleUser && authState === 'initial') {
-      if (__DEV__) console.log('[auth] Restoring googleNewUser state from AuthContext');
-      setAuthState('googleNewUser');
-    }
-  }, [pendingGoogleUser, authState]);
+    if (authState !== 'initial') return;
+    const interval = setInterval(() => {
+      if (_pendingGoogleUser && authState === 'initial') {
+        if (__DEV__) console.log('[auth] Restoring googleNewUser from module-level storage');
+        setAuthState('googleNewUser');
+        clearInterval(interval);
+      }
+    }, 100);
+    return () => clearInterval(interval);
+  }, [authState]);
 
   // Lockout countdown timer (State ②)
   useEffect(() => {
@@ -246,7 +256,7 @@ export default function AuthScreen() {
     setLockoutSeconds(0);
     setFullName('');
     setTosAccepted(false);
-    setPendingGoogleUser(null);
+    _pendingGoogleUser = null;
   };
 
   // ── Create Account (State ③) ───────────────────────────────────────────────
@@ -305,7 +315,7 @@ export default function AuthScreen() {
         setPendingOAuthFlow(false);
         if (__DEV__) console.log('[auth] Google: existing user, releasing lock');
       } else {
-        setPendingGoogleUser({ name: result.name, email: result.email });
+        _pendingGoogleUser = { name: result.name, email: result.email };
         setAuthState('googleNewUser');
         if (__DEV__) console.log('🔴🔴🔴 [auth] Google: NEW USER — state ④ should be visible now', { name: result.name, email: result.email });
       }
@@ -328,14 +338,14 @@ export default function AuthScreen() {
     // Small delay to ensure navigation is committed before lock releases
     setTimeout(() => {
       setPendingOAuthFlow(false);
-      setPendingGoogleUser(null);
+      _pendingGoogleUser = null;
     }, 100);
   };
 
   // Debug: log state transitions
   useEffect(() => {
-    if (__DEV__) console.log('[auth] State changed:', { authState, hasGoogleUser: !!pendingGoogleUser });
-  }, [authState, pendingGoogleUser]);
+    if (__DEV__) console.log('[auth] State changed:', { authState, hasGoogleUser: !!_pendingGoogleUser });
+  }, [authState]);
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -388,7 +398,7 @@ export default function AuthScreen() {
     >
       <Animated.View layout={layoutTransition} style={styles.container}>
         {/* Debug: show current auth state visually */}
-        {__DEV__ && <Text style={{ color: 'red', textAlign: 'center', fontSize: 10 }}>AUTH STATE: {authState} | pendingGoogleUser: {pendingGoogleUser ? 'YES' : 'NO'}</Text>}
+        {__DEV__ && <Text style={{ color: 'red', textAlign: 'center', fontSize: 10 }}>AUTH STATE: {authState} | googleUser: {_pendingGoogleUser ? 'YES' : 'NO'}</Text>}
 
         {/* Brand — always visible */}
         <Text style={styles.brand}>Recall</Text>
@@ -399,15 +409,15 @@ export default function AuthScreen() {
         </View>
 
         {/* Google profile card — only state ④ */}
-        {authState === 'googleNewUser' && pendingGoogleUser && (
+        {authState === 'googleNewUser' && _pendingGoogleUser && (
           <Animated.View entering={fadeEnter()} exiting={fadeExit()} layout={layoutTransition} style={styles.inputGroup}>
             <View style={styles.profileCardSpaced}>
               <View style={styles.profileAvatar}>
                 <GoogleLogo />
               </View>
               <View style={styles.profileInfo}>
-                <Text style={styles.profileName} numberOfLines={1}>{pendingGoogleUser.name}</Text>
-                <Text style={styles.profileEmail} numberOfLines={1}>{pendingGoogleUser.email}</Text>
+                <Text style={styles.profileName} numberOfLines={1}>{_pendingGoogleUser.name}</Text>
+                <Text style={styles.profileEmail} numberOfLines={1}>{_pendingGoogleUser.email}</Text>
               </View>
             </View>
           </Animated.View>
