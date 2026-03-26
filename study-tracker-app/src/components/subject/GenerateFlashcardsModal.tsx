@@ -308,7 +308,7 @@ export function GenerateFlashcardsModal({
         </TouchableOpacity>
       )}
 
-      {/* Generate / Get Recall+ button */}
+      {/* Generate / Get Credits button */}
       {(isPro || hasCredits) ? (
         <TouchableOpacity
           style={[styles.generateButton, !canGenerate && styles.buttonDisabled]}
@@ -316,24 +316,19 @@ export function GenerateFlashcardsModal({
           disabled={!canGenerate}
           activeOpacity={0.8}
         >
-          <Sparkle size={ms(18)} color={colors.primaryText} weight="fill" />
           <Text style={styles.generateButtonText}>
-            Generate
+            {isPro ? 'Generate with AI' : `Generate with AI · ${totalCredits} credit${totalCredits !== 1 ? 's' : ''}`}
           </Text>
         </TouchableOpacity>
       ) : (
-        <>
-          <TouchableOpacity
-            style={[styles.generateButton, { backgroundColor: colors.purple, marginTop: Spacing.sm }]}
-            onPress={handleBuyCredits}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.generateButtonText}>Get More Credits</Text>
-          </TouchableOpacity>
-        </>
+        <TouchableOpacity
+          style={[styles.generateButton, { marginTop: Spacing.sm }]}
+          onPress={handleBuyCredits}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.generateButtonText}>Get More Credits</Text>
+        </TouchableOpacity>
       )}
-
-      <Text style={styles.limitText}>{limitText}</Text>
     </>
   );
 
@@ -389,8 +384,6 @@ export function GenerateFlashcardsModal({
           {saving ? 'Saving...' : `Add Selected (${selectedCount})`}
         </Text>
       </TouchableOpacity>
-
-      <Text style={styles.limitText}>{limitText}</Text>
     </>
   );
 
@@ -638,13 +631,12 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       gap: sw(6),
       backgroundColor: colors.purple,
-      borderRadius: BorderRadius.md,
-      paddingVertical: sh(14),
+      borderRadius: BorderRadius.full,
+      paddingVertical: sh(12),
       marginTop: Spacing.sm,
     },
     generateButtonText: {
-      ...Typography.bodyLead,
-      fontFamily: FontFamily.semiBold,
+      ...Typography.button,
       color: '#FFFFFF',
     },
     buttonDisabled: {
