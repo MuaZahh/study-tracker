@@ -204,9 +204,9 @@ function RingLegend({
     <View style={legendStyles.row}>
       <View style={legendStyles.labelRow}>
         <View style={[legendStyles.dot, { backgroundColor: dotColor }]} />
-        <Text style={[legendStyles.label, { color: colors.secondaryText }]}>{label}</Text>
+        <Text style={[legendStyles.label, { color: colors.secondaryText }]} numberOfLines={1}>{label}</Text>
       </View>
-      <Text style={[legendStyles.value, { color: valueColor }]}>{value}</Text>
+      <Text style={[legendStyles.value, { color: valueColor }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
     </View>
   );
 }
@@ -233,7 +233,7 @@ const legendStyles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   value: {
-    fontSize: ms(20, 0.3),
+    fontSize: ms(18, 0.3),
     fontFamily: FontFamily.bold,
     letterSpacing: -0.5,
   },
@@ -1304,7 +1304,7 @@ const createStyles = (colors: ThemeColors) =>
     ringRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: sw(20),
+      gap: sw(12),
     },
     ringStats: {
       flex: 1,
