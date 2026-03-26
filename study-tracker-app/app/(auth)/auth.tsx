@@ -237,6 +237,7 @@ export default function AuthScreen() {
         }
         return next;
       });
+    } finally {
       setSigningIn(false);
     }
   }, 2000);
@@ -247,8 +248,13 @@ export default function AuthScreen() {
     // Clear module-level storage FIRST — before signOut triggers a remount
     _pendingGoogleUser = null;
     if (authState === 'googleNewUser') {
-      setPendingOAuthFlow(false);
-      await signOut();
+      try {
+        setPendingOAuthFlow(false);
+        await signOut();
+      } catch {
+        alert('Sign Out Failed', 'Unable to reset. Please try again.');
+        return;
+      }
     }
     setAuthState('initial');
     setPassword('');
@@ -303,13 +309,14 @@ export default function AuthScreen() {
 
   // ── Google Sign In (→ State ④ or tabs) ────────────────────────────────────
 
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = useDebouncePress(async () => {
     setGoogleLoading(true);
     setPendingOAuthFlow(true);
     try {
       const result = await db.signInWithGoogle();
       if (result === null) {
         setPendingOAuthFlow(false);
+        _pendingGoogleUser = null;
         return;
       }
       if (result.isExistingUser) {
@@ -318,7 +325,7 @@ export default function AuthScreen() {
       } else {
         _pendingGoogleUser = { name: result.name, email: result.email };
         setAuthState('googleNewUser');
-        if (__DEV__) console.log('🔴🔴🔴 [auth] Google: NEW USER — state ④ should be visible now', { name: result.name, email: result.email });
+        if (__DEV__) console.log('[auth] Google: new user — state ④ active', { name: result.name, email: result.email });
       }
     } catch (err: unknown) {
       setPendingOAuthFlow(false);
@@ -326,21 +333,26 @@ export default function AuthScreen() {
     } finally {
       setGoogleLoading(false);
     }
-  };
+  });
 
   // ── Google Confirm (State ④ → onboarding) ──────────────────────────────────
 
   const handleGoogleConfirm = () => {
-    onboardingContext.reset();
-    onboardingContext.updateData({ isGoogleAuth: true });
-    // Navigate FIRST, then release the lock — prevents the routing effect
-    // from interfering before the navigation takes effect
-    router.replace('/(auth)/onboarding/step1-boards');
-    // Small delay to ensure navigation is committed before lock releases
-    setTimeout(() => {
-      setPendingOAuthFlow(false);
-      _pendingGoogleUser = null;
-    }, 100);
+    try {
+      onboardingContext.reset();
+      onboardingContext.updateData({ isGoogleAuth: true });
+      // Navigate FIRST, then release the lock — prevents the routing effect
+      // from interfering before the navigation takes effect
+      router.replace('/(auth)/onboarding/step1-boards');
+      // Small delay to ensure navigation is committed before lock releases
+      setTimeout(() => {
+        setPendingOAuthFlow(false);
+        _pendingGoogleUser = null;
+      }, 100);
+    } catch (err) {
+      if (__DEV__) console.error('[auth] handleGoogleConfirm failed:', err);
+      alert('Error', 'Something went wrong. Please try again.');
+    }
   };
 
   // Debug: log state transitions
@@ -398,9 +410,6 @@ export default function AuthScreen() {
       overScrollMode="never"
     >
       <Animated.View layout={layoutTransition} style={styles.container}>
-        {/* Debug: show current auth state visually */}
-        {__DEV__ && <Text style={{ color: 'red', textAlign: 'center', fontSize: 10 }}>AUTH STATE: {authState} | googleUser: {_pendingGoogleUser ? 'YES' : 'NO'}</Text>}
-
         {/* Brand — always visible */}
         <Text style={styles.brand}>Recall</Text>
 
