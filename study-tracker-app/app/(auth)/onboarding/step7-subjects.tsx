@@ -17,9 +17,9 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 11;
+const TOTAL_STEPS = 12;
 const CURRENT_STEP = 7;
-const NEXT_ROUTE = '/(auth)/onboarding/step8-setup' as const;
+const NEXT_ROUTE = '/(auth)/onboarding/step8-timezone' as const;
 const BACK_ROUTE = '/(auth)/onboarding/step6-boards' as const;
 
 /** Strip subject codes like "(0620)" from display names. */

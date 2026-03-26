@@ -12,7 +12,6 @@ import { useRouter } from 'expo-router';
 import { CaretDown, CaretLeft, CaretRight } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { OnboardingProgressBar } from '@/src/components/onboarding/OnboardingProgressBar';
-import { OnboardingChip } from '@/src/components/onboarding/OnboardingChip';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { CURRICULUMS, BoardDef } from '@/src/data/onboarding/curriculums';
@@ -23,7 +22,7 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 11;
+const TOTAL_STEPS = 12;
 const CURRENT_STEP = 6;
 const NEXT_ROUTE = '/(auth)/onboarding/step7-subjects';
 const BACK_ICON_SIZE = 20;
@@ -34,7 +33,7 @@ export default function Step6BoardsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { updateData } = useOnboarding();
+  const { data, updateData } = useOnboarding();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // First board expanded by default
@@ -42,26 +41,43 @@ export default function Step6BoardsScreen() {
     CURRICULUMS.length > 0 ? CURRICULUMS[0].id : null,
   );
 
+  // Track selected tier locally
+  const [selectedBoardId, setSelectedBoardId] = useState<string | null>(
+    data.selectedTiers[0]?.boardId ?? null,
+  );
+  const [selectedTierId, setSelectedTierId] = useState<string | null>(
+    data.selectedTiers[0]?.tierId ?? null,
+  );
+
   const handleBack = useDebouncePress(() => {
-    router.back();
+    router.push('/(auth)/onboarding/step5-revision');
   });
 
   const toggleBoard = useCallback(
     (board: BoardDef, index: number) => {
-      // Only the first board is active; others are "coming soon"
       if (index > 0) return;
-
       setExpandedBoardId((prev) => (prev === board.id ? null : board.id));
     },
     [],
   );
 
-  const handleTierSelect = useDebouncePress(
-    (boardId: string, tierId: string) => {
-      updateData({ selectedTiers: [{ boardId, tierId }] });
+  const handleTierSelect = (boardId: string, tierId: string) => {
+    setSelectedBoardId(boardId);
+    setSelectedTierId(tierId);
+  };
+
+  const handleContinue = useDebouncePress(() => {
+    if (selectedBoardId && selectedTierId) {
+      updateData({ selectedTiers: [{ boardId: selectedBoardId, tierId: selectedTierId }] });
       router.push(NEXT_ROUTE);
-    },
-  );
+    }
+  });
+
+  const handleSkip = useDebouncePress(() => {
+    updateData({ selectedTiers: [], selectedSubjects: [] });
+    // Skip both boards AND subjects — go straight to setup
+    router.push('/(auth)/onboarding/step8-timezone');
+  });
 
   return (
     <View
@@ -93,17 +109,11 @@ export default function Step6BoardsScreen() {
       {/* Headline */}
       <View style={styles.headlineArea}>
         <Text style={styles.headline}>What are you studying for?</Text>
+        <Text style={styles.subtitle}>Pick your exam board and level.</Text>
       </View>
 
-      {/* Accordion list */}
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        bounces={false}
-        overScrollMode="never"
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
+      {/* Accordion list — centered vertically */}
+      <View style={styles.accordionArea}>
         {CURRICULUMS.map((board, index) => {
           const isActive = index === 0;
           const isExpanded = expandedBoardId === board.id && isActive;
@@ -158,21 +168,53 @@ export default function Step6BoardsScreen() {
               {/* Tier pills (expanded) */}
               {isExpanded && (
                 <View style={styles.tiersContainer}>
-                  {board.tiers.map((tier) => (
-                    <OnboardingChip
-                      key={tier.id}
-                      label={tier.name}
-                      selected={false}
-                      onPress={() => handleTierSelect(board.id, tier.id)}
-                      testID={`step6.tier.${board.id}.${tier.id}`}
-                    />
-                  ))}
+                  {board.tiers.map((tier) => {
+                    const isSelected = selectedBoardId === board.id && selectedTierId === tier.id;
+                    return (
+                      <TouchableOpacity
+                        key={tier.id}
+                        style={[
+                          styles.tierPill,
+                          isSelected && { backgroundColor: colors.accent, borderColor: colors.accent },
+                        ]}
+                        onPress={() => handleTierSelect(board.id, tier.id)}
+                        activeOpacity={0.7}
+                        testID={`step6.tier.${board.id}.${tier.id}`}
+                      >
+                        <Text style={[
+                          styles.tierPillText,
+                          isSelected && { color: colors.accentText },
+                        ]}>{tier.name}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
               )}
             </View>
           );
         })}
-      </ScrollView>
+      </View>
+
+      {/* Bottom: Continue + Skip */}
+      <View style={styles.bottomArea}>
+        <TouchableOpacity
+          style={[styles.continueButton, (!selectedTierId) && styles.continueButtonDisabled]}
+          onPress={handleContinue}
+          activeOpacity={0.8}
+          disabled={!selectedTierId}
+          testID="step6.button.continue"
+        >
+          <Text style={styles.continueButtonText}>Continue</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.skipLink}
+          onPress={handleSkip}
+          activeOpacity={0.7}
+          testID="step6.button.skip"
+        >
+          <Text style={styles.skipText}>Skip</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -200,22 +242,24 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.h1,
       color: colors.primaryText,
     },
-    scrollView: {
-      flex: 1,
-      marginTop: Spacing.lg,
+    subtitle: {
+      ...Typography.body,
+      color: colors.secondaryText,
+      marginTop: Spacing.xs,
     },
-    scrollContent: {
-      flexGrow: 1,
+    accordionArea: {
+      flex: 1,
+      justifyContent: 'center',
       gap: Spacing.smd,
     },
     boardSection: {
-      gap: Spacing.sm,
+      gap: Spacing.smd,
     },
     boardHeader: {
       backgroundColor: colors.card,
-      borderRadius: BorderRadius.lg,
-      paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.smd,
+      borderRadius: BorderRadius.xl,
+      paddingHorizontal: Spacing.mld,
+      paddingVertical: Spacing.md,
     },
     boardHeaderDisabled: {
       opacity: 0.4,
@@ -226,7 +270,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'space-between',
     },
     boardName: {
-      ...Typography.bodyLead,
+      ...Typography.h3,
       color: colors.primaryText,
       flex: 1,
       marginRight: Spacing.sm,
@@ -239,9 +283,47 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.secondaryText,
     },
     tiersContainer: {
-      paddingLeft: Spacing.lg,
-      flexDirection: 'row',
-      flexWrap: 'wrap',
+      flexDirection: 'column',
       gap: Spacing.sm,
+      paddingHorizontal: Spacing.xs,
+    },
+    tierPill: {
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.full,
+      paddingVertical: Spacing.smd,
+      paddingHorizontal: Spacing.mld,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    tierPillText: {
+      ...Typography.bodyLead,
+      color: colors.primaryText,
+      textAlign: 'center',
+    },
+    bottomArea: {
+      paddingBottom: Spacing.md,
+      gap: Spacing.smd,
+    },
+    continueButton: {
+      backgroundColor: colors.accent,
+      borderRadius: BorderRadius.full,
+      paddingVertical: Spacing.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    continueButtonDisabled: {
+      opacity: 0.4,
+    },
+    continueButtonText: {
+      ...Typography.button,
+      color: colors.accentText,
+    },
+    skipLink: {
+      alignSelf: 'center',
+    },
+    skipText: {
+      ...Typography.body,
+      color: colors.secondaryText,
+      textAlign: 'center',
     },
   });

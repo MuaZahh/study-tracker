@@ -25,9 +25,9 @@ import {
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
-const TOTAL_STEPS = 11;
-const CURRENT_STEP = 10;
-const NEXT_ROUTE = '/(auth)/onboarding/step11-complete' as const;
+const TOTAL_STEPS = 12;
+const CURRENT_STEP = 11;
+const NEXT_ROUTE = '/(auth)/onboarding/step12-complete' as const;
 const BACK_ICON_SIZE = 20;
 const BACK_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 const FEATURE_ICON_SIZE = 24;
@@ -50,7 +50,7 @@ const FEATURES: readonly FeatureRow[] = [
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-export default function Step10PaywallScreen() {
+export default function Step11PaywallScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -196,7 +196,7 @@ export default function Step10PaywallScreen() {
           activeOpacity={0.8}
           accessibilityRole="button"
           accessibilityLabel="Start Recall+"
-          testID="step10.button.subscribe"
+          testID="step11.button.subscribe"
         >
           {purchasing || !offeringsLoaded ? (
             <ActivityIndicator color={colors.accentText} />
@@ -216,7 +216,7 @@ export default function Step10PaywallScreen() {
           activeOpacity={0.8}
           accessibilityRole="button"
           accessibilityLabel="Start free"
-          testID="step10.button.free"
+          testID="step11.button.free"
         >
           <Text style={styles.secondaryButtonText}>Start free</Text>
         </TouchableOpacity>

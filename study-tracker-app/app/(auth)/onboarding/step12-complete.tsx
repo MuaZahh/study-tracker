@@ -8,6 +8,7 @@ import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { OnboardingProgressBar } from '@/src/components/onboarding/OnboardingProgressBar';
+import { clearPendingGoogleUser } from '@/app/(auth)/auth';
 import { completeOnboarding, OnboardingPersonalData } from '@/src/services/supabaseService';
 import { supabase } from '@/src/lib/supabase';
 import { getSubject } from '@/src/data/onboarding/curriculums';
@@ -16,8 +17,8 @@ import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { getGMTOffset } from '@/src/constants/timezones';
 
-const TOTAL_STEPS = 11;
-const CURRENT_STEP = 11;
+const TOTAL_STEPS = 12;
+const CURRENT_STEP = 12;
 
 function toUserMessage(error: unknown): string {
   const msg = error instanceof Error ? error.message : String(error);
@@ -31,7 +32,7 @@ function toUserMessage(error: unknown): string {
 
 type Status = 'saving' | 'done' | 'error';
 
-export default function Step11CompleteScreen() {
+export default function Step12CompleteScreen() {
   const { data, updateData } = useOnboarding();
   const { signUp, setOnboarded, setPendingOAuthFlow } = useAuth();
   const { colors } = useTheme();
@@ -85,7 +86,7 @@ export default function Step11CompleteScreen() {
       const { data: { session: currentSession }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw new Error('Unable to verify your session. Please go back and try again.');
       const alreadyAuthenticated = !!currentSession;
-      if (__DEV__) console.log('[step11] alreadyAuthenticated:', alreadyAuthenticated, 'isGoogleAuth:', data.isGoogleAuth, 'credentials:', !!data.credentials);
+      if (__DEV__) console.log('[step12] alreadyAuthenticated:', alreadyAuthenticated, 'isGoogleAuth:', data.isGoogleAuth, 'credentials:', !!data.credentials);
       if (!alreadyAuthenticated) {
         const creds = data.credentials;
         if (!creds) throw new Error('Your sign-up details were lost. Please start over.');
@@ -157,6 +158,8 @@ export default function Step11CompleteScreen() {
   };
 
   const handleGoHome = useDebouncePress(() => {
+    // Clean up module-level auth state before leaving onboarding
+    clearPendingGoogleUser();
     // Mark as onboarded in AuthContext BEFORE navigating — otherwise
     // the routing effect sees session+!onboarded and redirects back to onboarding.
     setOnboarded(true);
@@ -166,7 +169,7 @@ export default function Step11CompleteScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Progress bar — full (11/11) */}
+      {/* Progress bar — full (12/12) */}
       <View style={styles.progressBarArea}>
         <OnboardingProgressBar progress={CURRENT_STEP / TOTAL_STEPS} />
       </View>

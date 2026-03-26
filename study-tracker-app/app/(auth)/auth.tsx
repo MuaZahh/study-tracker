@@ -11,7 +11,9 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
   FadeInDown,
+  FadeInUp,
   FadeOutDown,
+  FadeOutUp,
   Easing,
   Layout,
 } from 'react-native-reanimated';
@@ -25,11 +27,16 @@ const EXIT_MS = 180;
 // Stagger delay between cascading fields
 const STAGGER_MS = 60;
 
-// Pre-built enter/exit animations with custom easing
-const fadeEnter = (delay = 0) =>
+// Forward: elements slide down in, down out (advancing through states)
+// Backward: elements slide up in, up out (going back / start over)
+const fadeEnterForward = (delay = 0) =>
   FadeInDown.duration(ENTER_MS).delay(delay).easing(EASE_OUT);
-const fadeExit = () =>
+const fadeExitForward = () =>
   FadeOutDown.duration(EXIT_MS).easing(EASE_OUT);
+const fadeEnterBackward = (delay = 0) =>
+  FadeInUp.duration(ENTER_MS).delay(delay).easing(EASE_OUT);
+const fadeExitBackward = () =>
+  FadeOutUp.duration(EXIT_MS).easing(EASE_OUT);
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -43,6 +50,7 @@ import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
+import { supabase } from '@/src/lib/supabase';
 import * as db from '@/src/services/supabaseService';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -65,6 +73,21 @@ type AuthState = 'initial' | 'signIn' | 'signUp' | 'googleNewUser';
 // (that mounts after the +not-found redirect).
 let _pendingGoogleUser: { name: string; email: string } | null = null;
 
+// When navigating back from onboarding to auth, tells auth which state to restore.
+// Set by onboarding step1 back button, read by auth useState initializer.
+let _returnAuthState: AuthState | null = null;
+
+/** Called from onboarding step1 to set the return state before navigating back. */
+export function setReturnAuthState(state: AuthState | null) {
+  _returnAuthState = state;
+}
+
+/** Called from step12-complete when onboarding finishes — cleans up module-level state. */
+export function clearPendingGoogleUser() {
+  _pendingGoogleUser = null;
+  _returnAuthState = null;
+}
+
 // ── Email validation ──────────────────────────────────────────────────────────
 
 const isValidEmail = (e: string) =>
@@ -75,26 +98,34 @@ const isValidEmail = (e: string) =>
 export default function AuthScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { signIn, signOut, setOnboarded, setLoading, setPendingOAuthFlow } = useAuth();
+  const { signIn, setOnboarded, setLoading, setPendingOAuthFlow } = useAuth();
   const { colors } = useTheme();
   const { alert } = useAlert();
   const onboardingContext = useOnboarding();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  // State machine — initialized from module-level variable in case of remount after deep link corruption
-  const [authState, setAuthState] = useState<AuthState>(() =>
-    _pendingGoogleUser ? 'googleNewUser' : 'initial'
-  );
+  // State machine — initialized from module-level variables:
+  // 1. _pendingGoogleUser: restores state ④ after deep link corruption OR back from onboarding
+  // 2. _returnAuthState: restores state ③ (signUp) when user taps back on onboarding step1
+  const [authState, setAuthState] = useState<AuthState>(() => {
+    if (_pendingGoogleUser) return 'googleNewUser';
+    if (_returnAuthState) { const s = _returnAuthState; _returnAuthState = null; return s; }
+    return 'initial';
+  });
 
-  // Email field
-  const [email, setEmail] = useState('');
+  // Email field — pre-fill from OnboardingContext if returning from onboarding
+  const [email, setEmail] = useState(() =>
+    onboardingContext.data.credentials?.email ?? ''
+  );
   const [emailTouched, setEmailTouched] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [checking, setChecking] = useState(false);
 
   // Password field (State ②)
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState(() =>
+    onboardingContext.data.credentials?.password ?? ''
+  );
   const [showPassword, setShowPassword] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
 
@@ -105,7 +136,9 @@ export default function AuthScreen() {
   const lockoutTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Sign Up fields (State ③)
-  const [fullName, setFullName] = useState('');
+  const [fullName, setFullName] = useState(() =>
+    onboardingContext.data.credentials?.fullName ?? ''
+  );
   const [tosAccepted, setTosAccepted] = useState(false);
   const [creatingAccount, setCreatingAccount] = useState(false);
 
@@ -115,6 +148,13 @@ export default function AuthScreen() {
   const emailInputRef = useRef<TextInput>(null);
   const passwordInputRef = useRef<TextInput>(null);
   const fullNameInputRef = useRef<TextInput>(null);
+
+  // Animation direction: 'forward' when advancing states, 'backward' when starting over
+  const [animDir, setAnimDir] = useState<'forward' | 'backward'>('forward');
+  const fadeEnter = (delay = 0) =>
+    animDir === 'forward' ? fadeEnterForward(delay) : fadeEnterBackward(delay);
+  const fadeExit = () =>
+    animDir === 'forward' ? fadeExitForward() : fadeExitBackward();
 
   // Derived validation
   const emailEmpty = submitted && email.trim() === '';
@@ -197,6 +237,7 @@ export default function AuthScreen() {
     // Client-side validation
     if (!isValidEmail(email)) return;
 
+    setAnimDir('forward');
     setChecking(true);
     try {
       const exists = await db.checkEmailExists(email.trim());
@@ -247,15 +288,13 @@ export default function AuthScreen() {
   const handleStartOver = async () => {
     // Clear module-level storage FIRST — before signOut triggers a remount
     _pendingGoogleUser = null;
-    if (authState === 'googleNewUser') {
-      try {
-        setPendingOAuthFlow(false);
-        await signOut();
-      } catch {
-        alert('Sign Out Failed', 'Unable to reset. Please try again.');
-        return;
-      }
-    }
+    _returnAuthState = null;
+
+    // Set backward animation direction so elements slide UP (going back)
+    setAnimDir('backward');
+
+    // Reset local state immediately so the UI animates back to state ①
+    // BEFORE signOut fires (which would cause routing flicker).
     setAuthState('initial');
     setPassword('');
     setShowPassword(false);
@@ -264,6 +303,13 @@ export default function AuthScreen() {
     setLockoutSeconds(0);
     setFullName('');
     setTosAccepted(false);
+
+    // For Google state ④: sign out quietly without triggering loading flash.
+    // We use supabase.auth.signOut() directly instead of AuthContext.signOut()
+    // because the latter sets loading=true which flickers the showGuard.
+    // The onAuthStateChange listener will handle the rest (clear session, etc).
+    setPendingOAuthFlow(false);
+    supabase.auth.signOut().catch(() => {});
   };
 
   // ── Create Account (State ③) ───────────────────────────────────────────────
@@ -336,6 +382,7 @@ export default function AuthScreen() {
         setOnboarded(false);
         setLoading(false);
         _pendingGoogleUser = { name: result.name, email: result.email };
+        setAnimDir('forward');
         setAuthState('googleNewUser');
         if (__DEV__) console.log('[auth] Google: new user — state ④ active', { name: result.name, email: result.email });
       }
@@ -357,10 +404,11 @@ export default function AuthScreen() {
       // Navigate FIRST, then release the lock — prevents the routing effect
       // from interfering before the navigation takes effect
       router.replace('/(auth)/onboarding/step1-feeling');
-      // Small delay to ensure navigation is committed before lock releases
+      // Small delay to ensure navigation is committed before lock releases.
+      // Keep _pendingGoogleUser alive — needed if user taps back on step1
+      // to return to state ④. Cleared in step12-complete on onboarding finish.
       setTimeout(() => {
         setPendingOAuthFlow(false);
-        _pendingGoogleUser = null;
       }, 100);
     } catch (err) {
       if (__DEV__) console.error('[auth] handleGoogleConfirm failed:', err);

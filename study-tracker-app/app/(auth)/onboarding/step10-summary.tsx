@@ -12,10 +12,10 @@ import {
 } from '@/src/constants/theme';
 import { getSubject } from '@/src/data/onboarding/curriculums';
 
-const TOTAL_STEPS = 11;
-const CURRENT_STEP = 9;
-const NEXT_ROUTE = '/(auth)/onboarding/step10-paywall' as const;
-const BACK_ROUTE = '/(auth)/onboarding/step8-setup' as const;
+const TOTAL_STEPS = 12;
+const CURRENT_STEP = 10;
+const NEXT_ROUTE = '/(auth)/onboarding/step11-paywall' as const;
+const BACK_ROUTE = '/(auth)/onboarding/step9-goals' as const;
 
 interface SummaryStats {
   readonly subjectCount: number;
@@ -41,7 +41,7 @@ function computeSummaryStats(data: {
   };
 }
 
-export default function Step9SummaryScreen() {
+export default function Step10SummaryScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { data } = useOnboarding();
@@ -50,7 +50,6 @@ export default function Step9SummaryScreen() {
   const stats = useMemo(() => computeSummaryStats(data), [data]);
 
   const handleContinue = useCallback(() => {
-    // step10-paywall is created in a later task
     router.push(NEXT_ROUTE as never);
   }, [router]);
 
