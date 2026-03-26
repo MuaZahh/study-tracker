@@ -368,20 +368,61 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 - Confidence data: loaded on subject mount (not gated to insights tab), passed from subject detail -> ChapterList -> ChapterItem as prop
 
 ## Auth Patterns
-- **Routing logic** (`_layout.tsx`): `session && !inTabsGroup && !inOnboarding` → tabs. `!session && !inAuthGroup` → `auth`. Uses `!inTabsGroup` (not `inAuthGroup`) to handle OAuth deep link corruption where user lands on `+not-found`.
-- **`pendingOAuthFlow` gate**: boolean in AuthContext prevents race conditions during Google OAuth; set true before OAuth redirect, cleared after session resolved. Guard screen shows plain background (no spinner) — home skeleton handles loading UI.
-- **Google OAuth deep link**: Callback URL (`studytrackerapp://google-auth#...`) corrupts Expo Router state, landing on `+not-found`. The `!inTabsGroup` routing condition catches this.
-- **Existing user detection**: `signInWithGoogle()` checks `profile.onboarded === true` first, falls back to checking subjects count > 0 (for users who onboarded before `onboarded` column). Backfills `onboarded=true` on fallback match.
-- **Unified auth screen** (`auth.tsx`): Single screen with `AuthState` state machine (`initial | signIn | signUp | googleNewUser`). Email entered → `checkEmailExists` RPC → animates to ② (sign-in) or ③ (sign-up). Google OAuth → existing user → tabs, new user → ④ (confirmation + ToS).
-- **No `pendingNewUserAlert` pattern**: Old sign-in.tsx used a module-level flag for Google new-user detection. The unified screen transitions directly to state ④ — no sign-out, no alert, no flag needed.
-- **Google new user stays signed in**: Unlike the old flow which signed out and redirected, the unified screen keeps the Google session alive for onboarding. `setPendingOAuthFlow` is released when user taps "Continue to Setup" in state ④.
-- **"← Start over"**: Universal reset — returns to ① from any state. From ④, signs out the Google session first.
-- **Email sign-up**: credentials stored in `OnboardingContext` (memory) until step4; `signUp()` called at step4 completion. ToS acceptance required in state ③ before Continue is enabled.
-- **Google sign-up step4**: already authenticated → skip `signUp()`, just call `completeOnboarding()`.
-- **Onboarding back button**: Removed from step1-boards — caused "page not found" due to navigation stack issues after OAuth.
-- **Legal screens**: separate Terms and Privacy screens in both `(auth)/` and `settings/`.
+
+### Routing Rules (`_layout.tsx`)
+- `pendingOAuthFlow=true` + on `+not-found` or outside auth → redirect to `/(auth)/auth`
+- `pendingOAuthFlow=true` + in auth group → block routing (let auth screen handle it)
+- No session + not in auth → auth screen
+- Session + !onboarded + not in auth/onboarding → auth screen (handles stale sessions from deleted accounts)
+- Session + onboarded + not in tabs → tabs
+- **NEVER sign out from the routing effect** — only the auth screen and delete account should call signOut. Calling signOut from routing causes race conditions with active OAuth flows.
+
+### Google OAuth Deep Link Corruption (Critical)
+- Google OAuth callback (`studytrackerapp://google-auth#...`) corrupts Expo Router navigation state, landing on `+not-found`
+- **Solution**: `pendingGoogleUser` stored in AuthContext (not local useState) — survives component unmount/remount when router state corrupts
+- On remount, `useEffect` reads `pendingGoogleUser` from AuthContext → restores state ④
+- During `pendingOAuthFlow`, routing detects `+not-found` or !inAuthGroup → redirects back to `/(auth)/auth`
+
+### Unified Auth Screen (`auth.tsx`)
+- Single screen with `AuthState` state machine (`initial | signIn | signUp | googleNewUser`)
+- Email entered → `checkEmailExists` RPC → animates to ② (sign-in) or ③ (sign-up)
+- Google OAuth → existing user → tabs, new user → ④ (confirmation + ToS)
+- `pendingGoogleUser` in AuthContext (not local state) — survives deep link remounts
+- "← Start over": returns to ① from any state. From ④, signs out Google session first.
+
+### Existing User Detection
+- `signInWithGoogle()` checks `profile.onboarded === true` ONLY — no subject count fallback
+- A user who completed onboarding with 0 subjects is still an existing user
+
+### Onboarded Flag
+- `profiles.onboarded` is the single source of truth
+- `setOnboarded(true)` called in `step4-complete.tsx` handleGoHome BEFORE `router.replace('/(tabs)')`
+- `fetchProfile` always trusts the server value — no guard preventing false from overwriting true
+- Per-user SecureStorage cache: `auth_onboarded.{userId}` — prevents cross-account pollution after delete + re-sign-up
+
+### Auth Listener Stability
+- `onAuthStateChange` useEffect in AuthContext must have STABLE dependencies
+- `cacheOnboarded` uses `useRef` for userId (not `user` in deps) to stay stable
+- If deps change → effect re-runs → new subscription → `INITIAL_SESSION` fires → infinite loop
+
+### Other Auth Patterns
+- **Email sign-up**: credentials stored in `OnboardingContext` (memory) until step4; `signUp()` called at step4 completion
+- **Google sign-up step4**: already authenticated → skip `signUp()`, just call `completeOnboarding()`
+- **Legal screens**: separate Terms and Privacy screens in both `(auth)/` and `settings/`
 - Session storage: chunked `expo-secure-store` adapter (>1800 bytes split)
 - Input focus state: accent border at 30% opacity
+
+## SecureStorage Key Rules
+- `expo-secure-store` only allows alphanumeric, `.`, `-`, `_` in keys — NO colons `:`
+- Per-user keys use dot separator: `auth_onboarded.{userId}`, `match-best.{subjectId}`, `ai_insights_local_cache.{userId}`
+- Global keys: `theme_mode`, `revision_purge_week`, `homeData_cache`, `upsell_*`
+
+## Development Process (MANDATORY)
+- **After every feature, bug fix batch, or planning session** → automatically update CLAUDE.md with relevant context
+- After any architectural change → update the relevant section
+- After any new routing rule, auth pattern, or provider change → update CLAUDE.md immediately
+- Do NOT wait for the user to ask — update proactively as part of the task completion
+- Keep entries concise — one line per concept, no verbose explanations
 
 ## Build & Deploy
 - **Version bumping**: After every batch of changes, bump `version` in `app.json` (e.g. "1.0.0" → "1.0.1"). EAS auto-increments `versionCode` for Android. The version shows in Settings as "Recall v{version}".

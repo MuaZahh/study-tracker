@@ -720,6 +720,7 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.captionSmall,
       color: colors.secondaryText,
       textAlign: 'center',
+      marginTop: Spacing.smd,
     },
     legalLink: {
       color: colors.secondaryText,
