@@ -75,7 +75,7 @@ const isValidEmail = (e: string) =>
 export default function AuthScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { signIn, signOut, setPendingOAuthFlow } = useAuth();
+  const { signIn, signOut, setOnboarded, setLoading, setPendingOAuthFlow } = useAuth();
   const { colors } = useTheme();
   const { alert } = useAlert();
   const onboardingContext = useOnboarding();
@@ -280,7 +280,7 @@ export default function AuthScreen() {
         },
         isGoogleAuth: false,
       });
-      router.replace('/(auth)/onboarding/step1-boards');
+      router.replace('/(auth)/onboarding/step1-feeling');
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : String(error);
       if (msg.toLowerCase().includes('already registered')) {
@@ -315,19 +315,32 @@ export default function AuthScreen() {
     try {
       const result = await db.signInWithGoogle();
       if (result === null) {
+        // User cancelled — release lock and unblock loading
+        setLoading(false);
         setPendingOAuthFlow(false);
         _pendingGoogleUser = null;
         return;
       }
       if (result.isExistingUser) {
+        // Existing onboarded user — set onboarded BEFORE releasing the lock
+        // so routing sees session+onboarded and goes to tabs (not auth).
+        // fetchProfile was skipped during OAuth, so we must set these explicitly.
+        setOnboarded(true);
+        setLoading(false);
         setPendingOAuthFlow(false);
         if (__DEV__) console.log('[auth] Google: existing user, releasing lock');
       } else {
+        // New or not-onboarded user — show confirmation screen (state ④).
+        // Keep pendingOAuthFlow=true so routing stays blocked.
+        // Explicitly set onboarded=false + unblock loading.
+        setOnboarded(false);
+        setLoading(false);
         _pendingGoogleUser = { name: result.name, email: result.email };
         setAuthState('googleNewUser');
         if (__DEV__) console.log('[auth] Google: new user — state ④ active', { name: result.name, email: result.email });
       }
     } catch (err: unknown) {
+      setLoading(false);
       setPendingOAuthFlow(false);
       alert('Google Sign-In Failed', toUserMessage(err));
     } finally {
@@ -343,7 +356,7 @@ export default function AuthScreen() {
       onboardingContext.updateData({ isGoogleAuth: true });
       // Navigate FIRST, then release the lock — prevents the routing effect
       // from interfering before the navigation takes effect
-      router.replace('/(auth)/onboarding/step1-boards');
+      router.replace('/(auth)/onboarding/step1-feeling');
       // Small delay to ensure navigation is committed before lock releases
       setTimeout(() => {
         setPendingOAuthFlow(false);
