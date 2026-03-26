@@ -1,60 +1,84 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import * as Sentry from '@sentry/react-native';
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import Animated, { FadeInDown, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { CaretLeft, Sparkle, Cards, Palette, Star } from 'phosphor-react-native';
+import { CaretLeft, Check, X as XIcon, Sparkle } from 'phosphor-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { PACKAGE_TYPE } from 'react-native-purchases';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { OnboardingProgressBar } from '@/src/components/onboarding/OnboardingProgressBar';
+import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import {
   Typography,
+  FontFamily,
   Spacing,
   BorderRadius,
   ThemeColors,
 } from '@/src/constants/theme';
-
-// ── Constants ────────────────────────────────────────────────────────────────
+import { ms } from '@/src/constants/responsive';
 
 const TOTAL_STEPS = 11;
 const CURRENT_STEP = 10;
 const NEXT_ROUTE = '/(auth)/onboarding/step11-complete' as const;
-const BACK_ICON_SIZE = 20;
-const BACK_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
-const FEATURE_ICON_SIZE = 24;
 
-// ── Feature list data ────────────────────────────────────────────────────────
+const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+const STAGGER_MS = 60;
+const ENTER_MS = 350;
 
-interface FeatureRow {
-  readonly id: string;
-  readonly label: string;
-  readonly iconType: 'sparkle' | 'cards' | 'palette' | 'star';
-  readonly colorKey: 'purple' | 'secondaryText';
+// Personalized subtitle based on quiz answers
+function getPersonalizedSubtitle(struggles: string[], motivation: string | null): string {
+  // Match their biggest struggle to a benefit
+  if (struggles.includes('forget_material')) {
+    return 'You said you forget what you studied.\nRecall+ helps you remember.';
+  }
+  if (struggles.includes('procrastinate')) {
+    return 'You said you procrastinate.\nRecall+ keeps you on track.';
+  }
+  if (struggles.includes('dont_know_where_to_start')) {
+    return "Not sure where to start?\nRecall+ shows you exactly what to study next.";
+  }
+  if (struggles.includes('cant_stay_focused')) {
+    return "Struggling to stay focused?\nRecall+ breaks it down into manageable sessions.";
+  }
+  // Fallback to motivation
+  if (motivation === 'family_proud') return 'Make them proud.\nRecall+ gives you the edge.';
+  if (motivation === 'dream_uni') return 'Your dream uni is waiting.\nRecall+ gets you there.';
+  if (motivation === 'prove_myself') return "Show them what you've got.\nRecall+ is your secret weapon.";
+  // Generic fallback
+  return 'Get the tools to ace your exams.';
 }
 
-const FEATURES: readonly FeatureRow[] = [
-  { id: 'insights', label: 'AI-powered study insights', iconType: 'sparkle', colorKey: 'purple' },
-  { id: 'flashcards', label: '40 flashcard generations/month', iconType: 'cards', colorKey: 'purple' },
-  { id: 'themes', label: 'Premium themes', iconType: 'palette', colorKey: 'secondaryText' },
-  { id: 'support', label: 'Priority support', iconType: 'star', colorKey: 'secondaryText' },
-] as const;
+// Comparison table data
+interface ComparisonRow {
+  readonly label: string;
+  readonly free: string | boolean;
+  readonly plus: string | boolean;
+}
 
-// ── Component ────────────────────────────────────────────────────────────────
+const COMPARISON: readonly ComparisonRow[] = [
+  { label: 'AI flashcard generations', free: '5/month', plus: '40/month' },
+  { label: 'AI study insights', free: '5/month', plus: '4/week' },
+  { label: 'Premium themes', free: false, plus: true },
+  { label: 'Priority support', free: false, plus: true },
+] as const;
 
 export default function Step10PaywallScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { isPro, offering, purchasePackage } = useSubscription();
+  const { data } = useOnboarding();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [purchasing, setPurchasing] = useState(false);
@@ -83,8 +107,13 @@ export default function Step10PaywallScreen() {
   const priceString = monthlyPackage?.product?.priceString ?? null;
   const offeringsLoaded = offering !== null;
 
+  const personalizedSubtitle = useMemo(
+    () => getPersonalizedSubtitle(data.studyStruggles, data.studyMotivation),
+    [data.studyStruggles, data.studyMotivation],
+  );
+
   const handleBack = useDebouncePress(() => {
-    router.back();
+    router.push('/(auth)/onboarding/step9-goals');
   });
 
   const handlePurchase = useCallback(async () => {
@@ -92,9 +121,12 @@ export default function Step10PaywallScreen() {
     setPurchasing(true);
     try {
       await purchasePackage(monthlyPackage);
-      // If purchase succeeds, isPro will update and useEffect will navigate
-    } catch {
-      // Purchase failed or cancelled — re-enable buttons
+    } catch (err: any) {
+      // RevenueCat throws with userCancelled flag — don't show error for cancellations
+      const isCancelled = err?.userCancelled === true || err?.code === 'PURCHASE_CANCELLED_ERROR';
+      if (!isCancelled) {
+        Sentry.captureException(err, { tags: { location: 'step10.handlePurchase' } });
+      }
     } finally {
       setPurchasing(false);
     }
@@ -104,128 +136,138 @@ export default function Step10PaywallScreen() {
     router.push(NEXT_ROUTE);
   });
 
-  const renderFeatureIcon = useCallback(
-    (feature: FeatureRow) => {
-      const iconColor = colors[feature.colorKey];
-      const props = { size: FEATURE_ICON_SIZE, weight: 'fill' as const, color: iconColor };
-
-      switch (feature.iconType) {
-        case 'sparkle':
-          return <Sparkle {...props} />;
-        case 'cards':
-          return <Cards {...props} />;
-        case 'palette':
-          return <Palette {...props} />;
-        case 'star':
-          return <Star {...props} />;
-      }
-    },
-    [colors],
-  );
-
-  // Don't render if already pro (will redirect)
   if (isPro) return null;
 
+  const fadeIn = (delay: number) =>
+    FadeInDown.duration(ENTER_MS).delay(delay).easing(EASE_OUT);
+
   return (
-    <View
-      style={[
-        styles.container,
-        { paddingBottom: insets.bottom + Spacing.md },
-      ]}
-    >
+    <View style={[styles.container, { paddingBottom: insets.bottom + Spacing.md }]}>
+      {/* Subtle purple glow at top — very faint, not a hard gradient */}
+      <LinearGradient
+        colors={[colors.purple + '0D', colors.purple + '05', 'transparent']}
+        locations={[0, 0.4, 1]}
+        style={styles.gradientBg}
+        start={{ x: 0.3, y: 0 }}
+        end={{ x: 0.7, y: 1 }}
+      />
+
       {/* Top row: back chevron + progress bar */}
       <View style={styles.topRow}>
         <Pressable
           onPress={handleBack}
-          hitSlop={BACK_HIT_SLOP}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           accessibilityRole="button"
           accessibilityLabel="Go back"
           testID="onboarding.button.back"
         >
-          <CaretLeft
-            size={BACK_ICON_SIZE}
-            color={colors.secondaryText}
-            weight="bold"
-          />
+          <CaretLeft size={20} color={colors.secondaryText} weight="bold" />
         </Pressable>
-        <View style={styles.progressBarWithBack}>
+        <View style={styles.progressBarArea}>
           <OnboardingProgressBar progress={CURRENT_STEP / TOTAL_STEPS} />
         </View>
       </View>
 
-      {/* Headline */}
-      <View style={styles.headlineArea}>
-        <Text style={styles.headline}>Unlock the full experience.</Text>
-      </View>
+      {/* Hero section */}
+      <Animated.View entering={fadeIn(0)} style={styles.heroArea}>
+        <View style={styles.recallPlusBadge}>
+          <Sparkle size={ms(16)} color="#FFFFFF" weight="fill" />
+          <Text style={styles.recallPlusBadgeText}>Recall+</Text>
+        </View>
+        <Text style={styles.headline}>Study smarter,{'\n'}not harder.</Text>
+        <Text style={styles.personalizedSubtitle}>{personalizedSubtitle}</Text>
+      </Animated.View>
 
-      {/* Content area */}
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        bounces={false}
-        overScrollMode="never"
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Feature list */}
-        <View style={styles.featureList}>
-          {FEATURES.map((feature) => (
-            <View key={feature.id} style={styles.featureRow}>
-              {renderFeatureIcon(feature)}
-              <Text style={styles.featureText}>{feature.label}</Text>
-            </View>
-          ))}
+      {/* Comparison table */}
+      <Animated.View entering={fadeIn(STAGGER_MS * 2)} style={styles.comparisonCard}>
+        {/* Header row */}
+        <View style={styles.compHeaderRow}>
+          <View style={styles.compLabelCol} />
+          <Text style={styles.compHeaderFree}>Free</Text>
+          <Text style={styles.compHeaderPlus}>Recall+</Text>
         </View>
 
-        {/* Price display */}
-        {priceString ? (
-          <Text style={styles.priceText}>{priceString}/month</Text>
-        ) : null}
-      </ScrollView>
+        {/* Data rows */}
+        {COMPARISON.map((row, i) => (
+          <View
+            key={row.label}
+            style={[styles.compRow, i < COMPARISON.length - 1 && styles.compRowBorder]}
+          >
+            <Text style={styles.compLabel} numberOfLines={1}>{row.label}</Text>
+            <View style={styles.compValueCol}>
+              {typeof row.free === 'boolean' ? (
+                row.free ? (
+                  <Check size={16} color={colors.green} weight="bold" />
+                ) : (
+                  <XIcon size={16} color={colors.border} weight="bold" />
+                )
+              ) : (
+                <Text style={styles.compValueFree}>{row.free}</Text>
+              )}
+            </View>
+            <View style={styles.compValueCol}>
+              {typeof row.plus === 'boolean' ? (
+                row.plus ? (
+                  <Check size={16} color={colors.green} weight="bold" />
+                ) : (
+                  <XIcon size={16} color={colors.border} weight="bold" />
+                )
+              ) : (
+                <Text style={styles.compValuePlus}>{row.plus}</Text>
+              )}
+            </View>
+          </View>
+        ))}
+      </Animated.View>
+
+      {/* Spacer */}
+      <View style={styles.spacer} />
+
+      {/* Price + trust signal */}
+      <Animated.View entering={fadeIn(STAGGER_MS * 4)} style={styles.priceArea}>
+        {priceString && (
+          <View style={styles.pricePill}>
+            <Text style={styles.priceText}>{priceString}</Text>
+            <Text style={styles.pricePeriod}>/month</Text>
+          </View>
+        )}
+        <Text style={styles.trustSignal}>Cancel anytime. No commitments.</Text>
+      </Animated.View>
 
       {/* Bottom buttons */}
-      <View style={styles.bottomArea}>
-        {/* Primary CTA: Start Recall+ */}
+      <Animated.View entering={fadeIn(STAGGER_MS * 5)} style={styles.bottomArea}>
         <TouchableOpacity
           style={[
             styles.primaryButton,
-            (purchasing || !offeringsLoaded) && styles.buttonDisabled,
+            purchasing && styles.buttonDisabled,
           ]}
           onPress={handlePurchase}
           disabled={purchasing || !offeringsLoaded}
           activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="Start Recall+"
           testID="step10.button.subscribe"
         >
-          {purchasing || !offeringsLoaded ? (
+          {purchasing ? (
             <ActivityIndicator color={colors.accentText} />
           ) : (
-            <Text style={styles.primaryButtonText}>Start Recall+</Text>
+            <Text style={styles.primaryButtonText}>
+              {priceString ? `Start Recall+ — ${priceString}/mo` : 'Start Recall+'}
+            </Text>
           )}
         </TouchableOpacity>
 
-        {/* Secondary: Start free */}
         <TouchableOpacity
-          style={[
-            styles.secondaryButton,
-            purchasing && styles.buttonDisabled,
-          ]}
+          style={[styles.secondaryButton, purchasing && styles.buttonDisabled]}
           onPress={handleStartFree}
           disabled={purchasing}
           activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="Start free"
           testID="step10.button.free"
         >
-          <Text style={styles.secondaryButtonText}>Start free</Text>
+          <Text style={styles.secondaryButtonText}>Continue for free</Text>
         </TouchableOpacity>
-      </View>
+      </Animated.View>
     </View>
   );
 }
-
-// ── Styles ───────────────────────────────────────────────────────────────────
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
@@ -234,52 +276,154 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.offWhite,
       paddingHorizontal: Spacing.lg,
     },
+    gradientBg: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 300,
+    },
     topRow: {
       flexDirection: 'row',
       alignItems: 'center',
       paddingTop: Spacing.md,
     },
-    progressBarWithBack: {
+    progressBarArea: {
       flex: 1,
       marginLeft: Spacing.smd,
     },
-    headlineArea: {
-      marginTop: Spacing.lg,
+
+    // Hero
+    heroArea: {
+      marginTop: Spacing.xl,
+    },
+    recallPlusBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.xs,
+      backgroundColor: colors.purple,
+      borderRadius: BorderRadius.full,
+      paddingVertical: Spacing.xs,
+      paddingHorizontal: Spacing.smd,
+      alignSelf: 'flex-start',
+      marginBottom: Spacing.md,
+    },
+    recallPlusBadgeText: {
+      ...Typography.caption,
+      color: '#FFFFFF',
+      fontFamily: FontFamily.bold,
     },
     headline: {
       ...Typography.h1,
       color: colors.primaryText,
+      marginBottom: Spacing.sm,
     },
-    scrollView: {
-      flex: 1,
-      marginTop: Spacing.lg,
+    personalizedSubtitle: {
+      ...Typography.body,
+      color: colors.secondaryText,
+      lineHeight: ms(22, 0.3),
     },
-    scrollContent: {
-      flexGrow: 1,
+
+    // Comparison table
+    comparisonCard: {
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.xl,
+      padding: Spacing.md,
+      marginTop: Spacing.xl,
     },
-    featureList: {
-      gap: Spacing.md,
-    },
-    featureRow: {
+    compHeaderRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Spacing.smd,
+      marginBottom: Spacing.smd,
     },
-    featureText: {
-      ...Typography.body,
+    compLabelCol: {
+      flex: 1,
+    },
+    compHeaderFree: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+      width: 70,
+      textAlign: 'center',
+    },
+    compHeaderPlus: {
+      ...Typography.caption,
+      color: colors.purple,
+      fontFamily: FontFamily.bold,
+      width: 70,
+      textAlign: 'center',
+    },
+    compRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: Spacing.smd,
+    },
+    compRowBorder: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    compLabel: {
+      ...Typography.bodySmall,
       color: colors.primaryText,
+      flex: 1,
+      marginRight: Spacing.sm,
+    },
+    compValueCol: {
+      width: 70,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    compValueFree: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+      textAlign: 'center',
+    },
+    compValuePlus: {
+      ...Typography.caption,
+      color: colors.primaryText,
+      fontFamily: FontFamily.bold,
+      textAlign: 'center',
+    },
+
+    spacer: {
+      flex: 1,
+    },
+
+    // Price
+    priceArea: {
+      alignItems: 'center',
+      marginBottom: Spacing.md,
+    },
+    pricePill: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.full,
+      borderWidth: 1,
+      borderColor: colors.accent,
+      paddingVertical: Spacing.sm,
+      paddingHorizontal: Spacing.mld,
+      marginBottom: Spacing.sm,
     },
     priceText: {
-      ...Typography.bodyLead,
+      ...Typography.h3,
       color: colors.primaryText,
-      marginTop: Spacing.lg,
     },
+    pricePeriod: {
+      ...Typography.body,
+      color: colors.secondaryText,
+      marginLeft: Spacing.xs,
+    },
+    trustSignal: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+    },
+
+    // Bottom buttons
     bottomArea: {
-      paddingTop: Spacing.md,
       gap: Spacing.smd,
     },
     primaryButton: {
-      backgroundColor: colors.accent,
+      backgroundColor: colors.purple,
       borderRadius: BorderRadius.full,
       paddingVertical: Spacing.md,
       alignItems: 'center',
@@ -287,7 +431,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     primaryButtonText: {
       ...Typography.button,
-      color: colors.accentText,
+      color: '#FFFFFF',
     },
     secondaryButton: {
       backgroundColor: colors.card,

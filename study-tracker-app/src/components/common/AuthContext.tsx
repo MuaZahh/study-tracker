@@ -57,6 +57,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pendingOAuthFlow, setPendingOAuthFlow] = useState(false);
   const profileFetchedRef = useRef(false);
 
+  // Ref mirror of pendingOAuthFlow — the auth listener closure captures stale
+  // state, but refs give it the live value. When OAuth is pending, the listener
+  // must NOT run fetchProfile (the Google sign-in handler is the sole decision-maker).
+  const pendingOAuthRef = useRef(false);
+
   // Use ref for user ID to avoid re-creating this callback when user changes
   const userIdRef = useRef<string | null>(null);
   useEffect(() => { userIdRef.current = user?.id ?? null; }, [user]);
@@ -92,14 +97,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .eq('id', userId)
         .single();
       if (error) {
-        // PGRST116 = row not found — user was deleted or profile missing. Force sign-out.
-        if (error.code === 'PGRST116' || error.message?.includes('JWT')) {
-          if (__DEV__) console.warn('[AuthContext] profile not found or invalid JWT — signing out');
-          supabase.auth.signOut().catch(() => {});
+        if (error.code === 'PGRST116') {
+          // Row not found — profile doesn't exist yet (new user) or was deleted.
+          // Do NOT sign out here — the profile may be about to be created by
+          // a DB trigger, and signing out mid-flow destroys active OAuth sessions.
+          if (__DEV__) console.warn('[AuthContext] profile not found (PGRST116) — treating as not onboarded');
+          setOnboarded(false);
+        } else if (error.message?.includes('JWT')) {
+          if (__DEV__) console.warn('[AuthContext] invalid JWT — signing out');
+          Sentry.captureException(new Error('Invalid JWT detected'), { extra: { errorMessage: error.message } });
+          supabase.auth.signOut().catch((signOutErr) => {
+            Sentry.captureException(signOutErr, { tags: { location: 'AuthContext.jwtSignOut' } });
+          });
         } else {
           if (__DEV__) console.warn('[AuthContext] fetchProfile network sync failed:', error.message);
         }
-        if (!cacheHit) setLoading(false); // Unblock even on error
+        if (!cacheHit) setLoading(false);
         return;
       }
       const serverVal = profile?.onboarded ?? false;
@@ -128,12 +141,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         Sentry.setUser({ id: s.user.id });
         if (!profileFetchedRef.current) {
           profileFetchedRef.current = true;
-          // fetchProfile reads cache -> sets onboarded -> calls setLoading(false).
-          // Loading stays true until onboarded is known, so _layout.tsx routing
-          // never evaluates with stale onboarded=false for a returning user.
-          fetchProfile(s.user.id).catch((err) =>
-            { if (__DEV__) console.error('[AuthContext] fetchProfile threw unexpectedly:', err); }
-          );
+
+          // During Google OAuth, the sign-in handler checks the profile itself
+          // and sets onboarded explicitly. Running fetchProfile here would race
+          // with that check and can read stale data (e.g. old profile not yet
+          // deleted after account deletion). Skip it — the Google handler will
+          // call setOnboarded + setLoading(false) when it's done.
+          if (pendingOAuthRef.current) {
+            if (__DEV__) console.log('[AuthContext] OAuth pending — skipping fetchProfile');
+          } else {
+            fetchProfile(s.user.id).catch((err) =>
+              { if (__DEV__) console.error('[AuthContext] fetchProfile threw unexpectedly:', err); }
+            );
+          }
         }
       } else {
         // No session — clear state and unblock immediately
@@ -178,6 +198,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     setUser(null);
     setOnboarded(false);
+    pendingOAuthRef.current = false;
     setPendingOAuthFlow(false);
     profileFetchedRef.current = false;
     try {
@@ -209,13 +230,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authService.deleteAccount();
       // Sign out first — clears Supabase session tokens from storage
-      await supabase.auth.signOut().catch(() => { });
+      await supabase.auth.signOut().catch((err) => {
+        Sentry.captureException(err, { tags: { location: 'AuthContext.deleteAccount.signOut' } });
+      });
       // Then clear app-level caches
       cacheClearAll();
       await SecureStorage.clear();
       setSession(null);
       setUser(null);
       setOnboarded(false);
+      pendingOAuthRef.current = false;
       setPendingOAuthFlow(false);
       profileFetchedRef.current = false;
     } catch (err) {
@@ -234,9 +258,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       setLoading,
       onboarded,
-      setOnboarded: (val: boolean) => { setOnboarded(val); cacheOnboarded(val, user?.id).catch(() => {}); },
+      setOnboarded: (val: boolean) => { setOnboarded(val); cacheOnboarded(val, user?.id).catch((err) => { if (__DEV__) console.warn('[AuthContext] setOnboarded cache failed:', err); }); },
       pendingOAuthFlow,
-      setPendingOAuthFlow,
+      setPendingOAuthFlow: (val: boolean) => { pendingOAuthRef.current = val; setPendingOAuthFlow(val); },
       signIn: handleSignIn,
       signUp: handleSignUp,
       signOut: handleSignOut,

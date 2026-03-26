@@ -160,6 +160,7 @@ export default function Step8TimezoneScreen() {
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           accessibilityRole="button"
           accessibilityLabel="Go back"
+          testID="onboarding.button.back"
         >
           <CaretLeft size={20} color={colors.secondaryText} weight="bold" />
         </Pressable>
@@ -183,7 +184,7 @@ export default function Step8TimezoneScreen() {
         style={styles.flatList}
       />
 
-      {/* Bottom: Continue + Skip */}
+      {/* Bottom: Continue */}
       <View style={styles.bottomArea}>
         <TouchableOpacity
           style={styles.continueButton}
@@ -192,14 +193,6 @@ export default function Step8TimezoneScreen() {
           testID="step8.button.continue"
         >
           <Text style={styles.continueButtonText}>Continue</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.skipLink}
-          onPress={handleSkip}
-          activeOpacity={0.7}
-          testID="step8.button.skip"
-        >
-          <Text style={styles.skipText}>Skip</Text>
         </TouchableOpacity>
       </View>
     </View>

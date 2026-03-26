@@ -50,7 +50,7 @@ function toDateStr(d: Date): string {
   return formatLocalDate(d);
 }
 
-const SESSION_ORDER: Record<string, number> = { JN: 0, MJ: 1, ON: 2 };
+const SESSION_ORDER: Record<string, number> = { JAN: 0, FM: 1, MJ: 2, ON: 3 };
 
 function sortPapersChronologically(papers: readonly PastPaper[]): PastPaper[] {
   return [...papers].sort((a, b) => {

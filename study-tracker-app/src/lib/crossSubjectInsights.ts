@@ -74,8 +74,8 @@ function groupBy<T>(items: T[], keyFn: (item: T) => string): Map<string, T[]> {
   return map;
 }
 
-/** Sort past papers chronologically: year asc, then session order (JN < MJ < ON) */
-const SESSION_ORDER: Record<string, number> = { JN: 0, MJ: 1, ON: 2 };
+/** Sort past papers chronologically: year asc, then session order (JAN < FM < MJ < ON) */
+const SESSION_ORDER: Record<string, number> = { JAN: 0, FM: 1, MJ: 2, ON: 3 };
 function sortPapersChronologically(papers: PastPaper[]): PastPaper[] {
   return [...papers].sort((a, b) => {
     if (a.year !== b.year) return a.year - b.year;

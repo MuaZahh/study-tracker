@@ -1,8 +1,8 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Rocket } from 'phosphor-react-native';
+import { Rocket, CaretLeft } from 'phosphor-react-native';
 import * as Sentry from '@sentry/react-native';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useAuth } from '@/src/components/common/AuthContext';
@@ -168,24 +168,38 @@ export default function Step11CompleteScreen() {
   });
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Progress bar — full (11/11) */}
-      <View style={styles.progressBarArea}>
-        <OnboardingProgressBar progress={CURRENT_STEP / TOTAL_STEPS} />
+    <View style={[styles.container, { paddingBottom: insets.bottom + Spacing.md }]}>
+      {/* Top row: back chevron + progress bar */}
+      <View style={styles.topRow}>
+        <Pressable
+          onPress={() => router.push('/(auth)/onboarding/step10-paywall')}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          testID="onboarding.button.back"
+        >
+          <CaretLeft size={20} color={colors.secondaryText} weight="bold" />
+        </Pressable>
+        <View style={styles.progressBarWithBack}>
+          <OnboardingProgressBar progress={CURRENT_STEP / TOTAL_STEPS} />
+        </View>
       </View>
 
       <View style={styles.content}>
         {status === 'saving' && (
           <>
-            <ActivityIndicator size="large" color={colors.accent} />
-            <Text style={styles.loadingText}>Setting up Recall...</Text>
+            <View style={styles.iconCircle}>
+              <Rocket size={48} color={colors.primaryText} weight="fill" />
+            </View>
+            <Text style={styles.heroTitle}>Setting things up...</Text>
+            <ActivityIndicator size="small" color={colors.secondaryText} style={{ marginTop: Spacing.lg }} />
           </>
         )}
 
         {status === 'done' && (
           <>
             <View style={styles.iconCircle}>
-              <Rocket size={48} color={colors.primaryText} />
+              <Rocket size={48} color={colors.primaryText} weight="fill" />
             </View>
             <Text style={styles.heroTitle}>You're ready. Let's crush it.</Text>
             <Text style={styles.heroSubtitle}>
@@ -225,30 +239,30 @@ export default function Step11CompleteScreen() {
             <Text style={styles.errorTitle}>Setup Failed</Text>
             <Text style={styles.errorText}>{errorMsg}</Text>
             <TouchableOpacity
-              style={[styles.button, { backgroundColor: colors.destructiveRed }]}
+              style={[styles.continueButton, { backgroundColor: colors.red }]}
               onPress={saveOnboardingData}
               activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityLabel="Retry setup"
               testID="onboarding-complete.button.retry"
             >
-              <Text style={styles.buttonText}>Try Again</Text>
+              <Text style={styles.continueButtonText}>Try Again</Text>
             </TouchableOpacity>
           </>
         )}
       </View>
 
       {status === 'done' && (
-        <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.md }]}>
+        <View style={styles.bottomArea}>
           <TouchableOpacity
-            style={styles.button}
+            style={styles.continueButton}
             onPress={handleGoHome}
             activeOpacity={0.8}
             testID="onboarding-complete.button.start"
             accessibilityRole="button"
             accessibilityLabel="Let's crush it"
           >
-            <Text style={styles.buttonText}>Let's crush it!</Text>
+            <Text style={styles.continueButtonText}>Let's crush it!</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -261,10 +275,16 @@ const createStyles = (colors: ThemeColors) =>
     container: {
       flex: 1,
       backgroundColor: colors.offWhite,
-    },
-    progressBarArea: {
       paddingHorizontal: Spacing.lg,
+    },
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
       paddingTop: Spacing.md,
+    },
+    progressBarWithBack: {
+      flex: 1,
+      marginLeft: Spacing.smd,
     },
     content: {
       flex: 1,
@@ -308,6 +328,8 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: Spacing.sm,
       paddingHorizontal: Spacing.smd,
       gap: Spacing.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
     },
     summaryDot: {
       width: 6,
@@ -336,21 +358,17 @@ const createStyles = (colors: ThemeColors) =>
       textAlign: 'center',
       marginBottom: Spacing.xl,
     },
-    footer: {
-      paddingHorizontal: Spacing.lg,
-      paddingVertical: Spacing.md,
-      backgroundColor: colors.offWhite,
+    bottomArea: {
+      paddingTop: Spacing.md,
     },
-    button: {
+    continueButton: {
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.full,
       paddingVertical: Spacing.md,
-      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: Spacing.xs,
     },
-    buttonText: {
+    continueButtonText: {
       ...Typography.button,
       color: colors.accentText,
     },

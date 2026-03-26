@@ -139,10 +139,7 @@ export default function Step6BoardsScreen() {
               >
                 <View style={styles.boardHeaderContent}>
                   <Text
-                    style={[
-                      styles.boardName,
-                      !isActive && styles.boardNameDisabled,
-                    ]}
+                    style={styles.boardName}
                     numberOfLines={1}
                   >
                     {board.shortName ?? board.name}
@@ -179,6 +176,8 @@ export default function Step6BoardsScreen() {
                         ]}
                         onPress={() => handleTierSelect(board.id, tier.id)}
                         activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${tier.name}${isSelected ? ', selected' : ''}`}
                         testID={`step6.tier.${board.id}.${tier.id}`}
                       >
                         <Text style={[
@@ -202,11 +201,13 @@ export default function Step6BoardsScreen() {
           onPress={handleContinue}
           activeOpacity={0.8}
           disabled={!selectedTierId}
+          accessibilityRole="button"
+          accessibilityLabel="Continue"
           testID="step6.button.continue"
         >
           <Text style={styles.continueButtonText}>Continue</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={handleSkip} activeOpacity={0.7} testID="step6.button.skip">
+        <TouchableOpacity onPress={handleSkip} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Skip" testID="step6.button.skip">
           <Text style={styles.skipText}>Skip</Text>
         </TouchableOpacity>
       </View>
@@ -268,9 +269,6 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
       flex: 1,
       marginRight: Spacing.sm,
-    },
-    boardNameDisabled: {
-      color: colors.primaryText,
     },
     comingSoonLabel: {
       ...Typography.caption,

@@ -305,14 +305,33 @@ export async function completeOnboarding(
     updated_at: new Date().toISOString(),
   };
   if (weeklyGoalHours != null) {
-    profileUpdate.weekly_goal_hours = weeklyGoalHours;
+    const safeGoal = Math.max(1, Math.min(40, Math.round(Number(weeklyGoalHours))));
+    if (Number.isFinite(safeGoal)) {
+      profileUpdate.weekly_goal_hours = safeGoal;
+    }
   }
   if (personalData) {
-    profileUpdate.exam_feeling = personalData.examFeeling;
-    profileUpdate.study_struggles = personalData.studyStruggles;
-    profileUpdate.study_motivation = personalData.studyMotivation;
-    profileUpdate.success_goal = personalData.successGoal;
-    profileUpdate.revision_methods = personalData.revisionMethods;
+    const ALLOWED_FEELINGS = new Set(['confident', 'good', 'okay', 'worried', 'stressed']);
+    const ALLOWED_STRUGGLES = new Set(['procrastinate', 'forget_material', 'dont_know_where_to_start', 'cant_stay_focused']);
+    const ALLOWED_MOTIVATIONS = new Set(['family_proud', 'dream_uni', 'prove_myself', 'just_pass']);
+    const ALLOWED_GOALS = new Set(['top_grades', 'pass_everything', 'improve_grades', 'feel_prepared']);
+    const ALLOWED_REVISIONS = new Set(['reread_notes', 'practice_questions', 'flashcards', 'watch_videos', 'no_method']);
+    const OTHER_MAX = 200;
+
+    const sanitizeField = (val: string | null, allowed: Set<string>): string | null => {
+      if (!val) return null;
+      if (allowed.has(val)) return val;
+      if (val.startsWith('other: ')) return 'other: ' + val.slice(7).trim().slice(0, OTHER_MAX);
+      return null;
+    };
+    const sanitizeArray = (arr: string[], allowed: Set<string>): string[] =>
+      arr.map(v => sanitizeField(v, allowed)).filter((v): v is string => v !== null);
+
+    profileUpdate.exam_feeling = sanitizeField(personalData.examFeeling, ALLOWED_FEELINGS);
+    profileUpdate.study_struggles = sanitizeArray(personalData.studyStruggles, ALLOWED_STRUGGLES);
+    profileUpdate.study_motivation = sanitizeField(personalData.studyMotivation, ALLOWED_MOTIVATIONS);
+    profileUpdate.success_goal = sanitizeField(personalData.successGoal, ALLOWED_GOALS);
+    profileUpdate.revision_methods = sanitizeArray(personalData.revisionMethods, ALLOWED_REVISIONS);
   }
   const { error: profileErr } = await supabase
     .from('profiles')
@@ -1016,9 +1035,9 @@ export async function createPastPaper(
   chapterIds: string[],
   chapters: Chapter[]
 ): Promise<PastPaper> {
-  const validSessions = ['ON', 'JN', 'MJ'] as const;
+  const validSessions = ['JAN', 'FM', 'ON', 'MJ'] as const;
   const sanitizedSession = data.session?.toUpperCase().trim() as typeof validSessions[number];
-  if (!validSessions.includes(sanitizedSession)) throw new Error('Session must be ON, JN, or MJ');
+  if (!validSessions.includes(sanitizedSession)) throw new Error('Session must be JAN, FM, MJ, or ON');
   const sanitizedYear = validateYear(data.year);
   const sanitizedPaperNumber = trimAndLimit(data.paperNumber, LIMITS.paperNumber, 'Paper number');
   const sanitizedScore = validateScore(data.score);
@@ -1076,12 +1095,12 @@ export async function updatePastPaper(
   chapterIds?: string[],
   chapters?: Chapter[]
 ): Promise<Chapter[] | undefined> {
-  const validSessions = ['ON', 'JN', 'MJ'] as const;
+  const validSessions = ['JAN', 'FM', 'ON', 'MJ'] as const;
   // Update paper fields
   const dbUpdates: Record<string, unknown> = {};
   if (updates.session !== undefined) {
     const sanitizedSession = updates.session.toUpperCase().trim() as typeof validSessions[number];
-    if (!validSessions.includes(sanitizedSession)) throw new Error('Session must be ON, JN, or MJ');
+    if (!validSessions.includes(sanitizedSession)) throw new Error('Session must be JAN, FM, MJ, or ON');
     dbUpdates.session = sanitizedSession;
   }
   if (updates.year !== undefined) dbUpdates.year = validateYear(updates.year);

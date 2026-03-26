@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import * as Sentry from '@sentry/react-native';
 import {
   View,
   Text,
@@ -309,7 +310,10 @@ export default function AuthScreen() {
     // because the latter sets loading=true which flickers the showGuard.
     // The onAuthStateChange listener will handle the rest (clear session, etc).
     setPendingOAuthFlow(false);
-    supabase.auth.signOut().catch(() => {});
+    supabase.auth.signOut().catch((err) => {
+      if (__DEV__) console.warn('[auth] signOut during startOver failed:', err);
+      Sentry.captureException(err, { tags: { location: 'auth.handleStartOver.signOut' } });
+    });
   };
 
   // ── Create Account (State ③) ───────────────────────────────────────────────
@@ -583,7 +587,7 @@ export default function AuthScreen() {
                 testID="auth.input.password"
                 accessibilityLabel="Password"
               />
-              <TouchableOpacity onPress={() => setShowPassword(!showPassword)} hitSlop={8} accessibilityRole="button" accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
+              <TouchableOpacity onPress={() => setShowPassword(!showPassword)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
                 {showPassword ? <Eye size={20} color={colors.secondaryText} /> : <EyeSlash size={20} color={colors.secondaryText} />}
               </TouchableOpacity>
               {authState === 'signUp' && passwordValid && <Check size={18} color={colors.green} weight="bold" />}

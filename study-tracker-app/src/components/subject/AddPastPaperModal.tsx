@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
+  ActivityIndicator,
   View,
   Text,
   TextInput,
@@ -9,14 +10,16 @@ import {
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Svg, { Path } from 'react-native-svg';
+import { Camera } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
+import { usePaperScanner } from '@/src/lib/usePaperScanner';
 import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
-import { sw, sh, ms } from '@/src/constants/responsive';
+import { sh, ms } from '@/src/constants/responsive';
 import { PastPaper, Chapter, SESSION_LABELS } from '@/src/types/database';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
-const SESSIONS: PastPaper['session'][] = ['MJ', 'ON', 'JN'];
+const SESSIONS: PastPaper['session'][] = ['JAN', 'FM', 'MJ', 'ON'];
 
 interface AddPastPaperModalProps {
   visible: boolean;
@@ -44,8 +47,18 @@ export function AddPastPaperModal({
   const [selectedChapterIds, setSelectedChapterIds] = useState<Set<string>>(new Set());
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { scanning, scan } = usePaperScanner();
 
   const isEditing = editingPaper !== null;
+
+  const handleScan = useCallback(async () => {
+    const result = await scan();
+    if (result) {
+      if (result.session) setSession(result.session);
+      if (result.year) setYear(String(result.year));
+      if (result.paperNumber) setPaperNumber(result.paperNumber);
+    }
+  }, [scan]);
 
   useEffect(() => {
     if (visible && editingPaper) {
@@ -56,7 +69,7 @@ export function AddPastPaperModal({
       setScoreTotal('100');
       setSelectedChapterIds(new Set(editingPaper.difficultChapters.map((ch) => ch.id)));
     } else if (visible) {
-      setSession('MJ');
+      setSession('JAN');
       setYear('');
       setPaperNumber('');
       setScoreNumerator('');
@@ -93,7 +106,7 @@ export function AddPastPaperModal({
   }, [canSubmit, scoreNumerator, scoreTotal, session, year, paperNumber, selectedChapterIds, onSubmit]));
 
   const resetForm = () => {
-    setSession('MJ');
+    setSession('JAN');
     setYear('');
     setPaperNumber('');
     setScoreNumerator('');
@@ -115,9 +128,29 @@ export function AddPastPaperModal({
           showsVerticalScrollIndicator={false}
           bottomOffset={20}
         >
-          <Text style={styles.title}>
-            {isEditing ? 'Edit Past Paper' : 'Add Past Paper'}
-          </Text>
+          <View style={styles.titleRow}>
+            <Text style={styles.title}>
+              {isEditing ? 'Edit Past Paper' : 'Add Past Paper'}
+            </Text>
+            {!isEditing && (
+              <TouchableOpacity
+                onPress={handleScan}
+                disabled={scanning}
+                activeOpacity={0.7}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={styles.scanButton}
+                accessibilityRole="button"
+                accessibilityLabel="Scan paper code with camera"
+                testID="add-paper.button.scan"
+              >
+                {scanning ? (
+                  <ActivityIndicator size="small" color={colors.secondaryText} />
+                ) : (
+                  <Camera size={ms(22)} color={colors.secondaryText} />
+                )}
+              </TouchableOpacity>
+            )}
+          </View>
 
           {/* Session picker */}
           <Text style={styles.label}>SESSION</Text>
@@ -250,10 +283,25 @@ export function AddPastPaperModal({
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: Spacing.lg,
+    },
     title: {
       ...Typography.h3,
       color: colors.primaryText,
-      marginBottom: Spacing.lg,
+    },
+    scanButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.card2,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     label: {
       ...Typography.overline,
@@ -262,9 +310,9 @@ const createStyles = (colors: ThemeColors) =>
     },
     input: {
       backgroundColor: colors.card2,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.lg,
       borderWidth: 1,
-      borderColor: colors.track,
+      borderColor: colors.border,
       padding: Spacing.md,
       ...Typography.body,
       color: colors.primaryText,
@@ -285,27 +333,29 @@ const createStyles = (colors: ThemeColors) =>
     },
     sessionRow: {
       flexDirection: 'row',
-      gap: sw(8),
+      gap: Spacing.sm,
       marginBottom: Spacing.md,
     },
     sessionChip: {
-      paddingHorizontal: sw(14),
-      paddingVertical: sh(8),
-      borderRadius: BorderRadius.md,
+      flex: 1,
+      paddingVertical: Spacing.sm,
+      borderRadius: BorderRadius.full,
       backgroundColor: colors.card2,
       borderWidth: 1,
       borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     sessionChipSelected: {
       backgroundColor: colors.card2,
       borderColor: colors.accent,
     },
     sessionChipText: {
-      ...Typography.body,
+      ...Typography.captionSmall,
       color: colors.secondaryText,
     },
     sessionChipTextSelected: {
-      ...Typography.body,
+      ...Typography.captionSmall,
       fontFamily: FontFamily.semiBold,
       color: colors.primaryText,
     },
@@ -316,9 +366,9 @@ const createStyles = (colors: ThemeColors) =>
     chapterRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: sh(10),
+      paddingVertical: Spacing.smd,
       paddingHorizontal: Spacing.md,
-      gap: sw(12),
+      gap: Spacing.smd,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },
@@ -344,8 +394,8 @@ const createStyles = (colors: ThemeColors) =>
     chapterNameSelected: {},
     submitButton: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.md,
-      paddingVertical: sh(14),
+      borderRadius: BorderRadius.full,
+      paddingVertical: Spacing.md,
       alignItems: 'center',
       marginTop: Spacing.sm,
     },

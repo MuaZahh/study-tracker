@@ -21,7 +21,6 @@ const MIN_GOAL_HOURS = 1;
 const MAX_GOAL_HOURS = 40;
 const DEFAULT_GOAL_HOURS = 10;
 const STEPPER_BUTTON_SIZE = 48;
-const GOAL_FONT_SIZE = 48;
 
 export default function Step9GoalsScreen() {
   const router = useRouter();
@@ -65,8 +64,6 @@ export default function Step9GoalsScreen() {
       subtitle="Be honest — even a little goes a long way."
       onBack={handleBack}
       onContinue={handleContinue}
-      showSkip
-      onSkip={handleSkip}
     >
       <View style={styles.content}>
         <View style={styles.stepperRow}>
@@ -135,15 +132,14 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     stepperButtonDisabled: {
-      opacity: 0.3,
+      opacity: 0.4,
     },
     goalValueContainer: {
       alignItems: 'center',
       minWidth: 100,
     },
     goalValue: {
-      fontSize: ms(GOAL_FONT_SIZE, 0.3),
-      fontWeight: '800',
+      ...Typography.display,
       color: colors.primaryText,
     },
     goalUnit: {
