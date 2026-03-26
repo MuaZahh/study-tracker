@@ -13,6 +13,8 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
   withDelay,
+  withRepeat,
+  withSequence,
   Easing,
   FadeIn,
 } from 'react-native-reanimated';
@@ -41,6 +43,26 @@ import { useDebouncePress } from '@/src/lib/useDebouncePress';
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const STAGGER_DELAY = 50;
 const SKELETON_ROW_COUNT = 6;
+
+const LOADING_MESSAGES = [
+  'Reading through your notes...',
+  'Connecting the dots...',
+  'Crafting questions...',
+  'Making it stick...',
+  'Brewing flashcards...',
+  'Summoning knowledge...',
+  'Turning pages into power...',
+  'Distilling the good stuff...',
+  'Almost there...',
+  'Polishing your cards...',
+  'Adding a sprinkle of AI magic...',
+  'Finding the key concepts...',
+] as const;
+
+const PDF_LOADING_MESSAGES: readonly string[] = [
+  'Reading your PDF...',
+  ...LOADING_MESSAGES.slice(1),
+];
 
 type ModalState = 'idle' | 'generating' | 'review';
 type InputTab = 'text' | 'pdf';
@@ -333,12 +355,7 @@ export function GenerateFlashcardsModal({
   );
 
   const renderGeneratingState = () => (
-    <View style={styles.generatingContainer}>
-      {Array.from({ length: SKELETON_ROW_COUNT }).map((_, i) => (
-        <SkeletonRow key={i} index={i} styles={styles} />
-      ))}
-      <Text style={styles.analyzingText}>{inputTab === 'pdf' ? 'Reading your PDF...' : 'Analyzing your notes...'}</Text>
-    </View>
+    <GeneratingState inputTab={inputTab} styles={styles} />
   );
 
   const renderReviewState = () => (
@@ -452,6 +469,53 @@ function SkeletonRow({
       <SkeletonBox width={ms(22, 0.3)} height={ms(22, 0.3)} borderRadius={ms(6, 0.3)} />
       <SkeletonBox width="70%" height={ms(15)} borderRadius={4} style={{ marginLeft: Spacing.sm }} />
     </Animated.View>
+  );
+}
+
+// ── Generating State (rotating messages + sparkle) ───────────────────────────
+
+function GeneratingState({
+  inputTab,
+  styles,
+}: {
+  inputTab: InputTab;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  const messages = inputTab === 'pdf' ? PDF_LOADING_MESSAGES : LOADING_MESSAGES;
+  const [msgIndex, setMsgIndex] = useState(0);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setMsgIndex((prev) => (prev + 1) % messages.length);
+    }, 2500);
+    return () => clearInterval(id);
+  }, [messages.length]);
+
+  const sparkleOpacity = useSharedValue(0.3);
+  useEffect(() => {
+    sparkleOpacity.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 800 }),
+        withTiming(0.3, { duration: 800 }),
+      ),
+      -1,
+      false,
+    );
+  }, [sparkleOpacity]);
+  const sparkleStyle = useAnimatedStyle(() => ({ opacity: sparkleOpacity.value }));
+
+  return (
+    <View style={styles.generatingContainer}>
+      {Array.from({ length: SKELETON_ROW_COUNT }).map((_, i) => (
+        <SkeletonRow key={i} index={i} styles={styles} />
+      ))}
+      <View style={styles.analyzingRow}>
+        <Animated.View style={sparkleStyle}>
+          <Sparkle size={ms(16)} color="#8B5CF6" weight="fill" />
+        </Animated.View>
+        <Text style={styles.analyzingText}>{messages[msgIndex]}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -658,11 +722,17 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       paddingVertical: sh(10),
     },
+    analyzingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: sw(6),
+      marginTop: Spacing.lg,
+    },
     analyzingText: {
       ...Typography.body,
       color: colors.purple,
       textAlign: 'center',
-      marginTop: Spacing.lg,
     },
 
     // ── Review state ───────────────────────────────────────────────────────

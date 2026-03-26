@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  withRepeat,
+  withSequence,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
@@ -39,6 +46,17 @@ import type { TimerSession, Flashcard, PastPaper } from '@/src/types/database';
 
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 const DEFAULT_WEEKLY_GOAL_HOURS = 10;
+
+const INSIGHT_LOADING_MESSAGES = [
+  'Analyzing your study patterns...',
+  'Crunching the numbers...',
+  'Looking for weak spots...',
+  'Comparing your progress...',
+  'Finding hidden patterns...',
+  'Connecting the dots...',
+  'Almost there...',
+  'Preparing your insights...',
+] as const;
 
 // ── Category config ──────────────────────────────────────────────────────────
 
@@ -880,6 +898,32 @@ export default function AIInsightsScreen() {
 
   const [selectedInsight, setSelectedInsight] = useState<AIInsight | null>(null);
   const [weeklyGoalHours, setWeeklyGoalHours] = useState(DEFAULT_WEEKLY_GOAL_HOURS);
+  const [loadingMsgIndex, setLoadingMsgIndex] = useState(0);
+
+  // Rotate loading messages while generating
+  useEffect(() => {
+    if (!generating) { setLoadingMsgIndex(0); return; }
+    const id = setInterval(() => {
+      setLoadingMsgIndex((prev) => (prev + 1) % INSIGHT_LOADING_MESSAGES.length);
+    }, 2500);
+    return () => clearInterval(id);
+  }, [generating]);
+
+  // Sparkle pulse animation
+  const sparkleOpacity = useSharedValue(0.3);
+  useEffect(() => {
+    if (!generating) { sparkleOpacity.value = 0.3; return; }
+    sparkleOpacity.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 800 }),
+        withTiming(0.3, { duration: 800 }),
+      ),
+      -1,
+      false,
+    );
+    return () => { sparkleOpacity.value = 0.3; };
+  }, [generating, sparkleOpacity]);
+  const sparkleStyle = useAnimatedStyle(() => ({ opacity: sparkleOpacity.value }));
 
   // Load weekly goal: SecureStorage first (instant), then Supabase in background
   useEffect(() => {
@@ -1021,12 +1065,14 @@ export default function AIInsightsScreen() {
       {generating ? (
         <View style={styles.generatingContainer}>
           <View style={[styles.generatingCard, { backgroundColor: colors.card }]}>
-            <Sparkle size={ms(40)} color={colors.purple} weight="fill" />
+            <Animated.View style={sparkleStyle}>
+              <Sparkle size={ms(40)} color={colors.purple} weight="fill" />
+            </Animated.View>
             <Text style={[styles.generatingTitle, { color: colors.primaryText }]}>
               Generating Insights...
             </Text>
             <Text style={[styles.generatingSubtitle, { color: colors.secondaryText }]}>
-              Analyzing your study patterns
+              {INSIGHT_LOADING_MESSAGES[loadingMsgIndex]}
             </Text>
             <ActivityIndicator
               size="small"
