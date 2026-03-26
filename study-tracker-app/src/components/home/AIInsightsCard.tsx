@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Sparkle, CaretRight } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
-import { Typography, FontFamily, ThemeColors, BorderRadius } from '@/src/constants/theme';
+import { Typography, FontFamily, ThemeColors, BorderRadius, Spacing } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 import type { AIInsight } from '@/src/types/aiInsights';
 
@@ -177,7 +177,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       backgroundColor: colors.purple,
       borderRadius: BorderRadius.full,
-      paddingVertical: sh(12),
+      paddingVertical: Spacing.smd,
       gap: sw(6),
     },
     generateButtonText: {

@@ -873,7 +873,7 @@ export default function AIInsightsScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { insights: rawInsights, generatedAt, loading, generating, error, generate } = useAIInsights();
-  const { isPro, canGenerate: hasCredits, refreshCredits } = useSubscription();
+  const { isPro, canGenerate: hasCredits, totalCredits, refreshCredits } = useSubscription();
   const { subjects } = useSubjects();
   const { session } = useAuth();
   const { bootData } = useBoot();
@@ -1181,14 +1181,14 @@ export default function AIInsightsScreen() {
               onPress={generate}
               disabled={!canGenerate || generating}
             >
-              <ArrowsClockwise size={ms(18)} color={colors.purple} />
+              <ArrowsClockwise size={ms(18)} color="#FFFFFF" />
               <Text style={styles.refreshBtnText}>
                 {generating
                   ? 'Generating...'
                   : isPro
                     ? 'Refresh Insights'
                     : canGenerate
-                      ? 'Refresh (2 credits)'
+                      ? `Refresh Insights (${totalCredits} credits)`
                       : 'No credits remaining'}
               </Text>
             </TouchableOpacity>
@@ -1358,17 +1358,14 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: sw(8),
-      paddingVertical: sh(14),
-      paddingHorizontal: sw(28),
-      backgroundColor: colors.purpleDim,
-      borderWidth: 1,
-      borderColor: colors.purple + '40',
-      borderRadius: BorderRadius.lg,
+      paddingVertical: Spacing.smd,
+      backgroundColor: colors.purple,
+      borderRadius: BorderRadius.full,
+      alignSelf: 'stretch',
     },
     refreshBtnText: {
-      fontSize: ms(15, 0.3),
-      fontFamily: FontFamily.semiBold,
-      color: colors.purple,
+      ...Typography.button,
+      color: '#FFFFFF',
     },
     refreshNote: {
       fontSize: ms(12, 0.3),

@@ -317,7 +317,7 @@ export function GenerateFlashcardsModal({
           activeOpacity={0.8}
         >
           <Text style={styles.generateButtonText}>
-            {isPro ? 'Generate with AI' : `Generate with AI · ${totalCredits} credit${totalCredits !== 1 ? 's' : ''}`}
+            {isPro ? 'Generate with AI' : `Generate with AI (${totalCredits} credit${totalCredits !== 1 ? 's' : ''})`}
           </Text>
         </TouchableOpacity>
       ) : (
@@ -581,7 +581,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
     },
     tabPillTextActive: {
-      color: colors.primaryText,
+      color: '#FFFFFF',
     },
 
     // ── Text input ─────────────────────────────────────────────────────────
@@ -632,7 +632,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: sw(6),
       backgroundColor: colors.purple,
       borderRadius: BorderRadius.full,
-      paddingVertical: sh(12),
+      paddingVertical: Spacing.smd,
       marginTop: Spacing.sm,
     },
     generateButtonText: {
