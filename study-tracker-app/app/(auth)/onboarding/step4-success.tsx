@@ -12,7 +12,7 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 12;
+const TOTAL_STEPS = 11;
 const CURRENT_STEP = 4;
 const NEXT_ROUTE = '/(auth)/onboarding/step5-revision' as const;
 const BACK_ROUTE = '/(auth)/onboarding/step3-motivation' as const;

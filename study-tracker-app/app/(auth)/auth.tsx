@@ -82,7 +82,7 @@ export function setReturnAuthState(state: AuthState | null) {
   _returnAuthState = state;
 }
 
-/** Called from step12-complete when onboarding finishes — cleans up module-level state. */
+/** Called from step11-complete when onboarding finishes — cleans up module-level state. */
 export function clearPendingGoogleUser() {
   _pendingGoogleUser = null;
   _returnAuthState = null;
@@ -406,7 +406,7 @@ export default function AuthScreen() {
       router.replace('/(auth)/onboarding/step1-feeling');
       // Small delay to ensure navigation is committed before lock releases.
       // Keep _pendingGoogleUser alive — needed if user taps back on step1
-      // to return to state ④. Cleared in step12-complete on onboarding finish.
+      // to return to state ④. Cleared in step11-complete on onboarding finish.
       setTimeout(() => {
         setPendingOAuthFlow(false);
       }, 100);
@@ -837,20 +837,20 @@ const createStyles = (colors: ThemeColors) =>
       padding: Spacing.xs,
     },
     checkbox: {
-      width: 18,
-      height: 18,
-      borderRadius: BorderRadius.sm / 2,
+      width: 22,
+      height: 22,
+      borderRadius: 6,
+      borderWidth: 1.5,
+      borderColor: colors.border,
       alignItems: 'center',
       justifyContent: 'center',
     },
     checkboxChecked: {
       backgroundColor: colors.green,
-      borderWidth: 0,
+      borderColor: colors.green,
     },
     checkboxUnchecked: {
       backgroundColor: 'transparent',
-      borderWidth: 1.5,
-      borderColor: colors.border,
     },
     tosText: {
       ...Typography.captionSmall,

@@ -14,7 +14,7 @@ export default function OnboardingLayout() {
                 screenOptions={{
                     headerShown: false,
                     gestureEnabled: false,
-                    animation: 'fade',
+                    animation: 'none',
                     contentStyle: { backgroundColor: colors.offWhite },
                 }}
             >
@@ -27,9 +27,8 @@ export default function OnboardingLayout() {
                 <Stack.Screen name="step7-subjects" />
                 <Stack.Screen name="step8-timezone" />
                 <Stack.Screen name="step9-goals" />
-                <Stack.Screen name="step10-summary" />
-                <Stack.Screen name="step11-paywall" />
-                <Stack.Screen name="step12-complete" options={{ gestureEnabled: false }} />
+                <Stack.Screen name="step10-paywall" />
+                <Stack.Screen name="step11-complete" options={{ gestureEnabled: false }} />
             </Stack>
         </View>
     );

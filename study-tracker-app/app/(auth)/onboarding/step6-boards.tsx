@@ -22,7 +22,7 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 12;
+const TOTAL_STEPS = 11;
 const CURRENT_STEP = 6;
 const NEXT_ROUTE = '/(auth)/onboarding/step7-subjects';
 const BACK_ICON_SIZE = 20;
@@ -206,12 +206,7 @@ export default function Step6BoardsScreen() {
         >
           <Text style={styles.continueButtonText}>Continue</Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.skipLink}
-          onPress={handleSkip}
-          activeOpacity={0.7}
-          testID="step6.button.skip"
-        >
+        <TouchableOpacity onPress={handleSkip} activeOpacity={0.7} testID="step6.button.skip">
           <Text style={styles.skipText}>Skip</Text>
         </TouchableOpacity>
       </View>
@@ -249,7 +244,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     accordionArea: {
       flex: 1,
-      justifyContent: 'center',
       gap: Spacing.smd,
     },
     boardSection: {
@@ -301,8 +295,7 @@ const createStyles = (colors: ThemeColors) =>
       textAlign: 'center',
     },
     bottomArea: {
-      paddingBottom: Spacing.md,
-      gap: Spacing.smd,
+      paddingTop: Spacing.md,
     },
     continueButton: {
       backgroundColor: colors.accent,
@@ -318,12 +311,10 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.button,
       color: colors.accentText,
     },
-    skipLink: {
-      alignSelf: 'center',
-    },
     skipText: {
       ...Typography.body,
       color: colors.secondaryText,
       textAlign: 'center',
+      marginTop: Spacing.smd,
     },
   });

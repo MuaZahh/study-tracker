@@ -17,8 +17,8 @@ import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { getGMTOffset } from '@/src/constants/timezones';
 
-const TOTAL_STEPS = 12;
-const CURRENT_STEP = 12;
+const TOTAL_STEPS = 11;
+const CURRENT_STEP = 11;
 
 function toUserMessage(error: unknown): string {
   const msg = error instanceof Error ? error.message : String(error);
@@ -32,7 +32,7 @@ function toUserMessage(error: unknown): string {
 
 type Status = 'saving' | 'done' | 'error';
 
-export default function Step12CompleteScreen() {
+export default function Step11CompleteScreen() {
   const { data, updateData } = useOnboarding();
   const { signUp, setOnboarded, setPendingOAuthFlow } = useAuth();
   const { colors } = useTheme();
@@ -86,7 +86,7 @@ export default function Step12CompleteScreen() {
       const { data: { session: currentSession }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw new Error('Unable to verify your session. Please go back and try again.');
       const alreadyAuthenticated = !!currentSession;
-      if (__DEV__) console.log('[step12] alreadyAuthenticated:', alreadyAuthenticated, 'isGoogleAuth:', data.isGoogleAuth, 'credentials:', !!data.credentials);
+      if (__DEV__) console.log('[step11] alreadyAuthenticated:', alreadyAuthenticated, 'isGoogleAuth:', data.isGoogleAuth, 'credentials:', !!data.credentials);
       if (!alreadyAuthenticated) {
         const creds = data.credentials;
         if (!creds) throw new Error('Your sign-up details were lost. Please start over.');
@@ -169,7 +169,7 @@ export default function Step12CompleteScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Progress bar — full (12/12) */}
+      {/* Progress bar — full (11/11) */}
       <View style={styles.progressBarArea}>
         <OnboardingProgressBar progress={CURRENT_STEP / TOTAL_STEPS} />
       </View>

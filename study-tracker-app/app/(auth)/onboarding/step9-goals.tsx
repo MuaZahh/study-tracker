@@ -12,9 +12,9 @@ import {
 } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 
-const TOTAL_STEPS = 12;
+const TOTAL_STEPS = 11;
 const CURRENT_STEP = 9;
-const NEXT_ROUTE = '/(auth)/onboarding/step10-summary' as const;
+const NEXT_ROUTE = '/(auth)/onboarding/step10-paywall' as const;
 const BACK_ROUTE = '/(auth)/onboarding/step8-timezone' as const;
 
 const MIN_GOAL_HOURS = 1;
@@ -22,13 +22,6 @@ const MAX_GOAL_HOURS = 40;
 const DEFAULT_GOAL_HOURS = 10;
 const STEPPER_BUTTON_SIZE = 48;
 const GOAL_FONT_SIZE = 48;
-
-function getEncouragingCopy(hours: number): string {
-  if (hours <= 5) return 'Every little bit counts. Consistency beats cramming.';
-  if (hours <= 10) return "A solid commitment. You've got this.";
-  if (hours <= 20) return "That's dedication. Remember to take breaks too.";
-  return 'Impressive! Make sure to balance study with rest.';
-}
 
 export default function Step9GoalsScreen() {
   const router = useRouter();
@@ -64,7 +57,6 @@ export default function Step9GoalsScreen() {
 
   const isAtMin = goalHours <= MIN_GOAL_HOURS;
   const isAtMax = goalHours >= MAX_GOAL_HOURS;
-  const encouragingCopy = getEncouragingCopy(goalHours);
 
   return (
     <OnboardingScreenWrapper
@@ -77,7 +69,6 @@ export default function Step9GoalsScreen() {
       onSkip={handleSkip}
     >
       <View style={styles.content}>
-        {/* Stepper */}
         <View style={styles.stepperRow}>
           <TouchableOpacity
             style={[styles.stepperButton, isAtMin && styles.stepperButtonDisabled]}
@@ -116,16 +107,6 @@ export default function Step9GoalsScreen() {
             />
           </TouchableOpacity>
         </View>
-
-        {/* Encouraging copy */}
-        <Text style={styles.encouragingCopy}>{encouragingCopy}</Text>
-      </View>
-
-      {/* Bottom note */}
-      <View style={styles.bottomNote}>
-        <Text style={styles.bottomNoteText}>
-          No pressure — you can always adjust this later.
-        </Text>
       </View>
     </OnboardingScreenWrapper>
   );
@@ -169,20 +150,5 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.captionSmall,
       color: colors.secondaryText,
       marginTop: Spacing.xs,
-    },
-    encouragingCopy: {
-      ...Typography.body,
-      color: colors.secondaryText,
-      textAlign: 'center',
-      marginTop: Spacing.xl,
-      paddingHorizontal: Spacing.lg,
-    },
-    bottomNote: {
-      paddingBottom: Spacing.md,
-    },
-    bottomNoteText: {
-      ...Typography.captionSmall,
-      color: colors.secondaryText,
-      textAlign: 'center',
     },
   });

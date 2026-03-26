@@ -8,7 +8,7 @@ import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { setReturnAuthState } from '@/app/(auth)/auth';
 import { Spacing, ThemeColors } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 12;
+const TOTAL_STEPS = 11;
 const CURRENT_STEP = 1;
 const NEXT_ROUTE = '/(auth)/onboarding/step2-struggles' as const;
 

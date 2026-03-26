@@ -1,17 +1,20 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { CheckCircle, MagnifyingGlass } from 'phosphor-react-native';
+import { CaretLeft, CheckCircle, MagnifyingGlass } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { OnboardingScreenWrapper } from '@/src/components/onboarding/OnboardingScreenWrapper';
+import { OnboardingProgressBar } from '@/src/components/onboarding/OnboardingProgressBar';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
+import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import {
   Typography,
   Spacing,
@@ -21,7 +24,7 @@ import {
 import { ms } from '@/src/constants/responsive';
 import { TIMEZONES, getDeviceTimezone, getGMTOffset } from '@/src/constants/timezones';
 
-const TOTAL_STEPS = 12;
+const TOTAL_STEPS = 11;
 const CURRENT_STEP = 8;
 const NEXT_ROUTE = '/(auth)/onboarding/step9-goals' as const;
 const BACK_ROUTE_SUBJECTS = '/(auth)/onboarding/step7-subjects' as const;
@@ -35,6 +38,7 @@ export default function Step8TimezoneScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { data, updateData } = useOnboarding();
+  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const flatListRef = useRef<FlatList>(null);
 
@@ -53,21 +57,20 @@ export default function Step8TimezoneScreen() {
     return TIMEZONES.filter((tz) => tz.toLowerCase().includes(query));
   }, [searchQuery]);
 
-  const handleContinue = useCallback(() => {
+  const handleContinue = useDebouncePress(() => {
     updateData({ timezoneOffset: selectedTimezone });
     router.push(NEXT_ROUTE);
-  }, [selectedTimezone, updateData, router]);
+  });
 
-  const handleSkip = useCallback(() => {
+  const handleSkip = useDebouncePress(() => {
     updateData({ timezoneOffset: detectedTimezone });
     router.push(NEXT_ROUTE);
-  }, [detectedTimezone, updateData, router]);
+  });
 
-  // If user skipped boards (no tiers selected), back goes to boards, not subjects
   const skippedBoards = data.selectedTiers.length === 0;
-  const handleBack = useCallback(() => {
+  const handleBack = useDebouncePress(() => {
     router.push(skippedBoards ? BACK_ROUTE_BOARDS : BACK_ROUTE_SUBJECTS);
-  }, [router, skippedBoards]);
+  });
 
   const handleSelectTimezone = useCallback((tz: string) => {
     setSelectedTimezone(tz);
@@ -106,16 +109,15 @@ export default function Step8TimezoneScreen() {
     [selectedTimezone, styles, handleSelectTimezone],
   );
 
-  return (
-    <OnboardingScreenWrapper
-      progress={CURRENT_STEP / TOTAL_STEPS}
-      headline="Where in the world are you?"
-      subtitle="We'll use this to schedule your revisions at the right time."
-      onBack={handleBack}
-      onContinue={handleContinue}
-      showSkip
-      onSkip={handleSkip}
-    >
+  // Header rendered inside FlatList to avoid nested ScrollView
+  const ListHeader = useMemo(() => (
+    <View>
+      {/* Headline */}
+      <Text style={styles.headline}>Where in the world are you?</Text>
+      <Text style={styles.subtitle}>
+        We'll use this to schedule your revisions at the right time.
+      </Text>
+
       {/* Detected timezone card */}
       <View style={styles.detectedCard}>
         <View style={styles.detectedInfo}>
@@ -126,25 +128,17 @@ export default function Step8TimezoneScreen() {
             {getGMTOffset(selectedTimezone)}
           </Text>
         </View>
-        {isAutoDetected ? (
+        {isAutoDetected && (
           <View style={styles.detectedBadge}>
-            <CheckCircle
-              size={ms(16)}
-              color={colors.successGreen}
-              weight="fill"
-            />
+            <CheckCircle size={ms(16)} color={colors.green} weight="fill" />
             <Text style={styles.detectedLabel}>Detected automatically</Text>
           </View>
-        ) : null}
+        )}
       </View>
 
       {/* Search bar */}
       <View style={styles.searchContainer}>
-        <MagnifyingGlass
-          size={ms(18)}
-          color={colors.secondaryText}
-          style={styles.searchIcon}
-        />
+        <MagnifyingGlass size={ms(18)} color={colors.secondaryText} />
         <TextInput
           style={styles.searchInput}
           value={searchQuery}
@@ -154,24 +148,92 @@ export default function Step8TimezoneScreen() {
           testID="step8.input.searchTimezone"
         />
       </View>
+    </View>
+  ), [selectedTimezone, isAutoDetected, searchQuery, colors, styles]);
 
-      {/* Timezone list */}
+  return (
+    <View style={[styles.container, { paddingBottom: insets.bottom + Spacing.md }]}>
+      {/* Top row: back chevron + progress bar */}
+      <View style={styles.topRow}>
+        <Pressable
+          onPress={handleBack}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <CaretLeft size={20} color={colors.secondaryText} weight="bold" />
+        </Pressable>
+        <View style={styles.progressBarArea}>
+          <OnboardingProgressBar progress={CURRENT_STEP / TOTAL_STEPS} />
+        </View>
+      </View>
+
+      {/* FlatList with header — no nested ScrollView */}
       <FlatList
         ref={flatListRef}
         data={filteredTimezones}
         keyExtractor={(item) => item}
         renderItem={renderTimezoneItem}
-        contentContainerStyle={styles.tzList}
+        ListHeaderComponent={ListHeader}
+        contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        bounces={false}
+        overScrollMode="never"
         style={styles.flatList}
       />
-    </OnboardingScreenWrapper>
+
+      {/* Bottom: Continue + Skip */}
+      <View style={styles.bottomArea}>
+        <TouchableOpacity
+          style={styles.continueButton}
+          onPress={handleContinue}
+          activeOpacity={0.8}
+          testID="step8.button.continue"
+        >
+          <Text style={styles.continueButtonText}>Continue</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.skipLink}
+          onPress={handleSkip}
+          activeOpacity={0.7}
+          testID="step8.button.skip"
+        >
+          <Text style={styles.skipText}>Skip</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.offWhite,
+      paddingHorizontal: Spacing.lg,
+    },
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingTop: Spacing.md,
+    },
+    progressBarArea: {
+      flex: 1,
+      marginLeft: Spacing.smd,
+    },
+    headline: {
+      ...Typography.h1,
+      color: colors.primaryText,
+      marginTop: Spacing.lg,
+    },
+    subtitle: {
+      ...Typography.body,
+      color: colors.secondaryText,
+      marginTop: Spacing.xs,
+      marginBottom: Spacing.lg,
+    },
+
     // Detected timezone card
     detectedCard: {
       backgroundColor: colors.card,
@@ -200,7 +262,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     detectedLabel: {
       ...Typography.captionSmall,
-      color: colors.successGreen,
+      color: colors.green,
     },
 
     // Search bar
@@ -210,10 +272,8 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.card2,
       borderRadius: BorderRadius.lg,
       paddingHorizontal: Spacing.md,
-      marginBottom: Spacing.md,
-    },
-    searchIcon: {
-      marginRight: Spacing.sm,
+      marginBottom: Spacing.smd,
+      gap: Spacing.sm,
     },
     searchInput: {
       flex: 1,
@@ -226,8 +286,8 @@ const createStyles = (colors: ThemeColors) =>
     flatList: {
       flex: 1,
     },
-    tzList: {
-      paddingBottom: Spacing.xl,
+    listContent: {
+      paddingBottom: Spacing.md,
     },
     tzItem: {
       flexDirection: 'row',
@@ -253,5 +313,29 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.captionSmall,
       color: colors.secondaryText,
       marginLeft: Spacing.sm,
+    },
+
+    // Bottom
+    bottomArea: {
+      paddingTop: Spacing.smd,
+    },
+    continueButton: {
+      backgroundColor: colors.accent,
+      borderRadius: BorderRadius.full,
+      paddingVertical: Spacing.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    continueButtonText: {
+      ...Typography.button,
+      color: colors.accentText,
+    },
+    skipLink: {
+      alignSelf: 'center',
+      marginTop: Spacing.smd,
+    },
+    skipText: {
+      ...Typography.body,
+      color: colors.secondaryText,
     },
   });
