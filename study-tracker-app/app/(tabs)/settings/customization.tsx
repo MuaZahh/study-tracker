@@ -321,26 +321,40 @@ export default function CustomizationScreen() {
         <Text style={styles.sectionLabel}>WEEKLY STUDY GOAL</Text>
         {goalHours !== null ? (
           <View style={styles.goalCard}>
-            <TouchableOpacity
-              style={[styles.goalBtn, goalHours <= MIN_GOAL && { opacity: 0.4 }]}
-              onPress={() => handleGoalChange(-1)}
-              disabled={goalHours <= MIN_GOAL}
-              activeOpacity={0.6}
-            >
-              <Minus size={ms(18)} color={colors.primaryText} />
-            </TouchableOpacity>
-            <View style={styles.goalCenter}>
-              <Text style={styles.goalValue}>{goalHours}</Text>
-              <Text style={styles.goalUnit}>hours / week</Text>
+            <Text style={styles.goalQuestion}>
+              How many hours a week can you study?
+            </Text>
+
+            <View style={styles.stepperRow}>
+              <TouchableOpacity
+                style={[styles.stepperButton, goalHours <= MIN_GOAL && styles.stepperButtonDisabled]}
+                onPress={() => handleGoalChange(-1)}
+                disabled={goalHours <= MIN_GOAL}
+                activeOpacity={0.6}
+                accessibilityRole="button"
+                accessibilityLabel="Decrease weekly study goal"
+              >
+                <Minus size={ms(20)} color={colors.secondaryText} weight="bold" />
+              </TouchableOpacity>
+
+              <View style={styles.goalValueContainer}>
+                <Text style={styles.goalValue}>{goalHours}</Text>
+                <Text style={styles.goalUnit}>hrs / week</Text>
+              </View>
+
+              <TouchableOpacity
+                style={[styles.stepperButton, goalHours >= MAX_GOAL && styles.stepperButtonDisabled]}
+                onPress={() => handleGoalChange(1)}
+                disabled={goalHours >= MAX_GOAL}
+                activeOpacity={0.6}
+                accessibilityRole="button"
+                accessibilityLabel="Increase weekly study goal"
+              >
+                <Plus size={ms(20)} color={colors.secondaryText} weight="bold" />
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity
-              style={[styles.goalBtn, goalHours >= MAX_GOAL && { opacity: 0.4 }]}
-              onPress={() => handleGoalChange(1)}
-              disabled={goalHours >= MAX_GOAL}
-              activeOpacity={0.6}
-            >
-              <Plus size={ms(18)} color={colors.primaryText} />
-            </TouchableOpacity>
+
+            <Text style={styles.goalHint}>You can always change this later</Text>
           </View>
         ) : (
           <View style={[styles.goalCard, { justifyContent: 'center' }]}>
@@ -468,35 +482,56 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
     },
 
-    // ── Weekly goal ──
+    // ── Weekly goal (matches onboarding stepper) ──
     goalCard: {
       backgroundColor: colors.card,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.lg,
+      padding: Spacing.lg,
+      alignItems: 'center',
+    },
+    goalQuestion: {
+      ...Typography.body,
+      color: colors.secondaryText,
+      textAlign: 'center',
+      marginBottom: Spacing.lg,
+    },
+    stepperRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: Spacing.md,
-      paddingHorizontal: Spacing.md,
+      justifyContent: 'center',
+      gap: Spacing.xl,
     },
-    goalBtn: {
+    stepperButton: {
       width: ms(44),
       height: ms(44),
       borderRadius: ms(22),
-      backgroundColor: colors.card2,
+      borderWidth: 1,
+      borderColor: colors.border,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    goalCenter: {
-      flex: 1,
+    stepperButtonDisabled: {
+      opacity: 0.3,
+    },
+    goalValueContainer: {
       alignItems: 'center',
+      minWidth: 80,
     },
     goalValue: {
-      ...Typography.h2,
+      fontSize: ms(40, 0.3),
+      fontWeight: '800',
       color: colors.primaryText,
     },
     goalUnit: {
       ...Typography.captionSmall,
       color: colors.secondaryText,
       marginTop: Spacing.xs,
+    },
+    goalHint: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+      textAlign: 'center',
+      marginTop: Spacing.lg,
     },
 
     // ── Theme divider ──

@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import {
     CaretLeft,
     CaretRight,
+    CaretDown,
     Check,
     MagnifyingGlass,
     Plus,
@@ -27,7 +28,7 @@ import { OnboardingSubjectPayload, applySubjectChanges, backfillCurriculumMetada
 import { supabase } from '@/src/lib/supabase';
 import { Typography, Spacing, BorderRadius, FontFamily, ThemeColors } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
-import StepProgressBar from '@/src/components/onboarding/StepProgressBar';
+import { OnboardingChip } from '@/src/components/onboarding/OnboardingChip';
 import { ManageSubjectsSkeleton } from '@/src/components/common/Skeleton';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -45,20 +46,7 @@ interface SelectedSubject {
 
 type Step = 'boards' | 'subjects' | 'review';
 
-// WARNING_COLOR removed — use colors.orange from theme directly
-
-const MIN_GOAL_HOURS = 1;
-const MAX_GOAL_HOURS = 40;
-
-const STEP_LABELS = ['Boards', 'Subjects', 'Review'];
-
-function stepToNumber(step: Step): number {
-    switch (step) {
-        case 'boards': return 1;
-        case 'subjects': return 2;
-        case 'review': return 3;
-    }
-}
+const CHEVRON_SIZE = 18;
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -79,20 +67,6 @@ function buildExistingSubjects(subjects: { board_id?: string | null; tier_id?: s
         }
     }
     return result;
-}
-
-/** Derive which tiers are in use from a list of selected subjects. */
-function deriveTiersFromSubjects(subjects: SelectedSubject[]): SelectedTier[] {
-    const seen = new Set<string>();
-    const tiers: SelectedTier[] = [];
-    for (const s of subjects) {
-        const key = `${s.boardId}|${s.tierId}`;
-        if (!seen.has(key)) {
-            seen.add(key);
-            tiers.push({ boardId: s.boardId, tierId: s.tierId });
-        }
-    }
-    return tiers;
 }
 
 function subjectKey(s: SelectedSubject): string {
@@ -124,54 +98,16 @@ export default function ManageSubjectsScreen() {
     const [selectedTiers, setSelectedTiers] = useState<SelectedTier[]>([]);
     const [selectedSubjects, setSelectedSubjects] = useState<SelectedSubject[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
-    const [activeTier, setActiveTier] = useState('all');
 
-    // ── Weekly goal state ────────────────────────────────────────────────
-    const [goalHours, setGoalHours] = useState<number | null>(null);
-    const goalSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    // ── Accordion state for boards step ────────────────────────────────────
+    const [expandedBoardId, setExpandedBoardId] = useState<string | null>(
+        CURRICULUMS.length > 0 ? CURRICULUMS[0].id : null,
+    );
 
     useEffect(() => {
         return () => {
             mountedRef.current = false;
-            if (goalSaveTimer.current) clearTimeout(goalSaveTimer.current);
         };
-    }, []);
-
-    // Load current weekly goal from profile
-    useEffect(() => {
-        (async () => {
-            try {
-                const { data: { user } } = await supabase.auth.getUser();
-                if (!user) return;
-                const { data } = await supabase
-                    .from('profiles')
-                    .select('weekly_goal_hours')
-                    .eq('id', user.id)
-                    .single();
-                if (data?.weekly_goal_hours != null && mountedRef.current) {
-                    setGoalHours(data.weekly_goal_hours);
-                }
-            } catch (error) {
-                if (__DEV__) console.error('Failed to load weekly goal:', error);
-            }
-        })();
-    }, []);
-
-    const handleGoalChange = useCallback((newHours: number) => {
-        setGoalHours(newHours);
-        if (goalSaveTimer.current) clearTimeout(goalSaveTimer.current);
-        goalSaveTimer.current = setTimeout(async () => {
-            try {
-                const { data: { user } } = await supabase.auth.getUser();
-                if (!user) return;
-                await supabase
-                    .from('profiles')
-                    .update({ weekly_goal_hours: newHours })
-                    .eq('id', user.id);
-            } catch (error) {
-                if (__DEV__) console.error('Failed to save weekly goal:', error);
-            }
-        }, 500);
     }, []);
 
     // Backfill metadata, then seed selection state from DB subjects
@@ -194,7 +130,6 @@ export default function ManageSubjectsScreen() {
     useEffect(() => {
         if (loading) return;
         const existing = buildExistingSubjects(contextSubjects);
-        const tiers = deriveTiersFromSubjects(existing);
         setInitialSubjects(existing);
         setSelectedSubjects(existing);
         // Don't auto-select tiers — user expands boards manually
@@ -211,7 +146,6 @@ export default function ManageSubjectsScreen() {
         setSelectedTiers(prev => {
             const exists = prev.some(t => t.boardId === boardId && t.tierId === tierId);
             if (exists) {
-                // Remove tier — subjects stay in selectedSubjects so re-selecting restores them
                 return prev.filter(t => !(t.boardId === boardId && t.tierId === tierId));
             }
             return [...prev, { boardId, tierId }];
@@ -247,7 +181,7 @@ export default function ManageSubjectsScreen() {
         });
     }, []);
 
-    // ── Sections for step 2 ────────────────────────────────────────────────
+    // ── Sections for subjects step ──────────────────────────────────────────
 
     const allSections = useMemo(() => {
         const sections: { boardName: string; tierName: string; boardId: string; tierId: string; subjects: any[] }[] = [];
@@ -270,7 +204,6 @@ export default function ManageSubjectsScreen() {
     const filteredSections = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
         return allSections
-            .filter(s => activeTier === 'all' || s.tierId === activeTier)
             .map(section => ({
                 ...section,
                 subjects: q
@@ -278,21 +211,15 @@ export default function ManageSubjectsScreen() {
                     : section.subjects,
             }))
             .filter(section => section.subjects.length > 0);
-    }, [allSections, activeTier, searchQuery]);
+    }, [allSections, searchQuery]);
 
     // ── Diff computation for review step ───────────────────────────────────
-
-    const selectedTierKeys = useMemo(
-        () => new Set(selectedTiers.map(tierKey)),
-        [selectedTiers],
-    );
 
     const { toAdd, toRemove, unchangedCount } = useMemo(() => {
         const added: SelectedSubject[] = [];
         const removed: SelectedSubject[] = [];
         let unchanged = 0;
 
-        // Count ALL selected subjects regardless of tier selection state
         for (const s of selectedSubjects) {
             if (!initialSubjectKeys.has(subjectKey(s))) {
                 added.push(s);
@@ -301,7 +228,6 @@ export default function ManageSubjectsScreen() {
             }
         }
 
-        // Removed = initial subjects that the user explicitly unchecked
         for (const s of initialSubjects) {
             if (!selectedSubjectKeys.has(subjectKey(s))) {
                 removed.push(s);
@@ -330,7 +256,6 @@ export default function ManageSubjectsScreen() {
                 };
             });
 
-            // Find DB ids for subjects being removed
             const removeIds = toRemove
                 .map(r => {
                     const match = contextSubjects.find(
@@ -340,7 +265,6 @@ export default function ManageSubjectsScreen() {
                 })
                 .filter((id): id is string => id != null);
 
-            // Compute next sort order from subjects that will remain
             const remainingCount = contextSubjects.length - removeIds.length;
 
             await applySubjectChanges(addPayloads, removeIds, remainingCount);
@@ -359,7 +283,7 @@ export default function ManageSubjectsScreen() {
     const handleBack = () => {
         switch (step) {
             case 'boards': router.back(); break;
-            case 'subjects': router.back(); break;
+            case 'subjects': setStep('boards'); break;
             case 'review': setStep('subjects'); break;
         }
     };
@@ -379,15 +303,13 @@ export default function ManageSubjectsScreen() {
     return (
         <View style={[styles.container, { paddingTop: insets.top }]}>
             {/* Header */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm }}>
-                <TouchableOpacity style={{ width: ms(44), height: ms(44), alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()} activeOpacity={0.7}>
+            <View style={styles.headerRow}>
+                <TouchableOpacity style={styles.backButton} onPress={handleBack} activeOpacity={0.7}>
                     <CaretLeft size={24} color={colors.primaryText} weight="bold" />
                 </TouchableOpacity>
-                <Text style={{ ...Typography.h3, color: colors.primaryText, textAlign: 'center', flex: 1 }}>Manage Subjects</Text>
-                <View style={{ width: ms(44) }} />
+                <Text style={styles.headerTitle}>Manage Subjects</Text>
+                <View style={styles.backButton} />
             </View>
-
-            <StepProgressBar currentStep={stepToNumber(step)} steps={STEP_LABELS} />
 
             {step === 'boards' && (
                 <BoardsStep
@@ -397,7 +319,8 @@ export default function ManageSubjectsScreen() {
                     isTierSelected={isTierSelected}
                     toggleTier={toggleTier}
                     selectedCountForTier={selectedCountForTier}
-                    onBack={handleBack}
+                    expandedBoardId={expandedBoardId}
+                    setExpandedBoardId={setExpandedBoardId}
                     onNext={() => setStep('subjects')}
                     insets={insets}
                 />
@@ -407,17 +330,13 @@ export default function ManageSubjectsScreen() {
                 <SubjectsStep
                     colors={colors}
                     styles={styles}
-                    allSections={allSections}
                     filteredSections={filteredSections}
                     searchQuery={searchQuery}
                     setSearchQuery={setSearchQuery}
-                    activeTier={activeTier}
-                    setActiveTier={setActiveTier}
                     isSubjectSelected={isSubjectSelected}
                     toggleSubject={toggleSubject}
                     initialSubjectKeys={initialSubjectKeys}
                     selectedSubjects={selectedSubjects}
-                    onBack={handleBack}
                     onNext={() => setStep('review')}
                     insets={insets}
                 />
@@ -432,7 +351,6 @@ export default function ManageSubjectsScreen() {
                     unchangedCount={unchangedCount}
                     hasChanges={hasChanges}
                     saving={saving}
-                    onBack={handleBack}
                     onSave={doSave}
                     insets={insets}
                 />
@@ -441,10 +359,11 @@ export default function ManageSubjectsScreen() {
     );
 }
 
-// ── Step 1: Boards ─────────────────────────────────────────────────────────
+// ── Step 1: Boards (Accordion Layout) ───────────────────────────────────────
 
 function BoardsStep({
-    colors, styles, selectedTiers, isTierSelected, toggleTier, selectedCountForTier, onBack, onNext, insets,
+    colors, styles, selectedTiers, isTierSelected, toggleTier, selectedCountForTier,
+    expandedBoardId, setExpandedBoardId, onNext, insets,
 }: {
     colors: ThemeColors;
     styles: ReturnType<typeof createStyles>;
@@ -452,49 +371,90 @@ function BoardsStep({
     isTierSelected: (boardId: string, tierId: string) => boolean;
     toggleTier: (boardId: string, tierId: string) => void;
     selectedCountForTier: (boardId: string, tierId: string) => number;
-    onBack: () => void;
+    expandedBoardId: string | null;
+    setExpandedBoardId: (id: string | null) => void;
     onNext: () => void;
     insets: { bottom: number };
 }) {
+    const toggleBoard = useCallback((boardId: string, index: number) => {
+        // Only the first board is active; others are "coming soon"
+        if (index > 0) return;
+        setExpandedBoardId(expandedBoardId === boardId ? null : boardId);
+    }, [expandedBoardId, setExpandedBoardId]);
+
     return (
         <>
-            <ScrollView style={styles.body} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+            <ScrollView
+                style={styles.body}
+                contentContainerStyle={styles.accordionContent}
+                showsVerticalScrollIndicator={false}
+                bounces={false}
+                overScrollMode="never"
+            >
                 <Text style={styles.subtitle}>Select the exam boards and levels you're taking.</Text>
-                {CURRICULUMS.map(board => (
-                    <View key={board.id} style={styles.boardCard}>
-                        <Text style={styles.boardName}>{board.name}</Text>
-                        <View style={styles.tierGrid}>
-                            {board.tiers.map(tier => {
-                                const active = isTierSelected(board.id, tier.id);
-                                const selCount = selectedCountForTier(board.id, tier.id);
-                                return (
-                                    <TouchableOpacity
-                                        key={tier.id}
-                                        style={[styles.tierPill, active && styles.tierPillActive]}
-                                        onPress={() => toggleTier(board.id, tier.id)}
-                                        activeOpacity={0.7}
+                {CURRICULUMS.map((board, index) => {
+                    const isActive = index === 0;
+                    const isExpanded = expandedBoardId === board.id && isActive;
+
+                    return (
+                        <View key={board.id} style={styles.boardSection}>
+                            {/* Board header — accordion style */}
+                            <TouchableOpacity
+                                onPress={() => toggleBoard(board.id, index)}
+                                style={[
+                                    styles.boardHeader,
+                                    !isActive && styles.boardHeaderDisabled,
+                                ]}
+                                activeOpacity={isActive ? 0.7 : 1}
+                                disabled={!isActive}
+                                accessibilityRole="button"
+                                accessibilityLabel={
+                                    isActive
+                                        ? `${board.shortName ?? board.name}, ${isExpanded ? 'collapse' : 'expand'}`
+                                        : `${board.shortName ?? board.name}, coming soon`
+                                }
+                            >
+                                <View style={styles.boardHeaderContent}>
+                                    <Text
+                                        style={[
+                                            styles.boardName,
+                                            !isActive && styles.boardNameDisabled,
+                                        ]}
+                                        numberOfLines={1}
                                     >
-                                        <Text style={[styles.tierLabel, active && styles.tierLabelActive]}>
-                                            {tier.name}
-                                        </Text>
-                                        <View style={[styles.tierCount, active && styles.tierCountActive]}>
-                                            <Text style={[styles.tierCountText, active && styles.tierCountTextActive]}>
-                                                {tier.subjects.length}
-                                            </Text>
-                                        </View>
-                                        {selCount > 0 && (
-                                            <View style={styles.existingBadge}>
-                                                <Text style={styles.existingBadgeText}>
-                                                    {selCount} selected
-                                                </Text>
-                                            </View>
-                                        )}
-                                    </TouchableOpacity>
-                                );
-                            })}
+                                        {board.shortName ?? board.name}
+                                    </Text>
+                                    {!isActive ? (
+                                        <Text style={styles.comingSoonLabel}>Coming soon</Text>
+                                    ) : isExpanded ? (
+                                        <CaretDown size={CHEVRON_SIZE} color={colors.secondaryText} weight="bold" />
+                                    ) : (
+                                        <CaretRight size={CHEVRON_SIZE} color={colors.secondaryText} weight="bold" />
+                                    )}
+                                </View>
+                            </TouchableOpacity>
+
+                            {/* Tier chips (expanded) */}
+                            {isExpanded && (
+                                <View style={styles.tiersContainer}>
+                                    {board.tiers.map(tier => {
+                                        const active = isTierSelected(board.id, tier.id);
+                                        const selCount = selectedCountForTier(board.id, tier.id);
+                                        return (
+                                            <OnboardingChip
+                                                key={tier.id}
+                                                label={`${tier.name}${selCount > 0 ? ` (${selCount})` : ''}`}
+                                                selected={active}
+                                                onPress={() => toggleTier(board.id, tier.id)}
+                                                testID={`manage-subjects.tier.${board.id}.${tier.id}`}
+                                            />
+                                        );
+                                    })}
+                                </View>
+                            )}
                         </View>
-                    </View>
-                ))}
+                    );
+                })}
             </ScrollView>
 
             <View style={[styles.footer, { paddingBottom: insets.bottom + 80 }]}>
@@ -512,36 +472,31 @@ function BoardsStep({
     );
 }
 
-// ── Step 2: Subjects ───────────────────────────────────────────────────────
+// ── Step 2: Subjects (Wrap Chips with Search) ────────────────────────────────
 
 function SubjectsStep({
-    colors, styles, allSections, filteredSections, searchQuery, setSearchQuery,
-    activeTier, setActiveTier, isSubjectSelected, toggleSubject,
-    initialSubjectKeys, selectedSubjects, onBack, onNext, insets,
+    colors, styles, filteredSections, searchQuery, setSearchQuery,
+    isSubjectSelected, toggleSubject,
+    initialSubjectKeys, selectedSubjects, onNext, insets,
 }: {
     colors: ThemeColors;
     styles: ReturnType<typeof createStyles>;
-    allSections: { boardName: string; tierName: string; boardId: string; tierId: string; subjects: any[] }[];
     filteredSections: { boardName: string; tierName: string; boardId: string; tierId: string; subjects: any[] }[];
     searchQuery: string;
     setSearchQuery: (q: string) => void;
-    activeTier: string;
-    setActiveTier: (t: string) => void;
     isSubjectSelected: (boardId: string, tierId: string, subjectId: string) => boolean;
     toggleSubject: (boardId: string, tierId: string, subjectId: string) => void;
     initialSubjectKeys: Set<string>;
     selectedSubjects: SelectedSubject[];
-    onBack: () => void;
     onNext: () => void;
     insets: { bottom: number };
 }) {
-    const showTierTabs = allSections.length > 1;
+    const totalSelected = selectedSubjects.length;
 
     return (
         <>
-            <Text style={[styles.subtitle, { marginHorizontal: Spacing.lg, marginTop: Spacing.sm }]}>Tick subjects to add, untick to remove.</Text>
-
-            <View style={styles.searchContainer}>
+            {/* Search bar */}
+            <View style={styles.searchBar}>
                 <MagnifyingGlass size={16} color={colors.secondaryText} />
                 <TextInput
                     style={styles.searchInput}
@@ -551,39 +506,18 @@ function SubjectsStep({
                     placeholderTextColor={colors.secondaryText}
                     autoCorrect={false}
                     autoCapitalize="none"
+                    returnKeyType="search"
                 />
             </View>
 
-            {showTierTabs && (
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    style={styles.tierTabsScroll}
-                    contentContainerStyle={styles.tierTabsContent}
-                    bounces={false}
-                    overScrollMode="never"
-                >
-                    <TouchableOpacity
-                        style={[styles.tierTab, activeTier === 'all' && styles.tierTabActive]}
-                        onPress={() => setActiveTier('all')}
-                        activeOpacity={0.7}
-                    >
-                        <Text style={[styles.tierTabText, activeTier === 'all' && styles.tierTabTextActive]}>All</Text>
-                    </TouchableOpacity>
-                    {allSections.map(section => (
-                        <TouchableOpacity
-                            key={section.tierId}
-                            style={[styles.tierTab, activeTier === section.tierId && styles.tierTabActive]}
-                            onPress={() => setActiveTier(section.tierId)}
-                            activeOpacity={0.7}
-                        >
-                            <Text style={[styles.tierTabText, activeTier === section.tierId && styles.tierTabTextActive]}>
-                                {section.tierName}
-                            </Text>
-                        </TouchableOpacity>
-                    ))}
-                </ScrollView>
-            )}
+            {/* Counter row */}
+            <View style={styles.counterRow}>
+                <Text style={styles.counterText}>
+                    {totalSelected > 0
+                        ? `${totalSelected} subject${totalSelected === 1 ? '' : 's'} selected`
+                        : 'Tap to select'}
+                </Text>
+            </View>
 
             <ScrollView
                 style={styles.subjectsScroll}
@@ -597,55 +531,23 @@ function SubjectsStep({
                 ) : (
                     filteredSections.map(section => (
                         <View key={`${section.boardId}-${section.tierId}`}>
-                            {activeTier === 'all' && (
-                                <Text style={styles.sectionLabel}>{section.tierName}</Text>
-                            )}
-                            <View style={styles.listCard}>
-                                {section.subjects.map((subject: any, i: number) => {
+                            <Text style={styles.sectionLabel}>{section.tierName}</Text>
+                            <View style={styles.chipsContainer}>
+                                {section.subjects.map((subject: any) => {
                                     const active = isSubjectSelected(section.boardId, section.tierId, subject.id);
                                     const wasExisting = initialSubjectKeys.has(`${section.boardId}|${section.tierId}|${subject.id}`);
-                                    const isBeingRemoved = wasExisting && !active;
-                                    const { displayName, code } = parseSubjectName(subject.name);
-                                    const isLast = i === section.subjects.length - 1;
-
+                                    const { displayName } = parseSubjectName(subject.name);
+                                    const label = wasExisting && active
+                                        ? `${displayName} ✓`
+                                        : displayName;
                                     return (
-                                        <TouchableOpacity
+                                        <OnboardingChip
                                             key={subject.id}
-                                            style={[
-                                                styles.row,
-                                                active && styles.rowActive,
-                                                isBeingRemoved && styles.rowRemoving,
-                                                !isLast && styles.rowBorder,
-                                            ]}
+                                            label={label}
+                                            selected={active}
                                             onPress={() => toggleSubject(section.boardId, section.tierId, subject.id)}
-                                            activeOpacity={0.6}
-                                        >
-                                            <View style={[
-                                                styles.checkbox,
-                                                active && styles.checkboxSelected,
-                                                isBeingRemoved && styles.checkboxRemoving,
-                                            ]}>
-                                                {active && <Check size={14} color={colors.accentText} weight="bold" />}
-                                            </View>
-                                            <Text
-                                                style={[
-                                                    styles.rowName,
-                                                    active && styles.rowNameSelected,
-                                                    isBeingRemoved && styles.rowNameRemoving,
-                                                ]}
-                                                numberOfLines={1}
-                                            >
-                                                {displayName}
-                                            </Text>
-                                            {wasExisting && active && (
-                                                <View style={styles.existingTag}>
-                                                    <Text style={styles.existingTagText}>existing</Text>
-                                                </View>
-                                            )}
-                                            {code && (
-                                                <Text style={styles.rowCode}>{code}</Text>
-                                            )}
-                                        </TouchableOpacity>
+                                            testID={`manage-subjects.chip.${subject.id}`}
+                                        />
                                     );
                                 })}
                             </View>
@@ -673,7 +575,7 @@ function SubjectsStep({
 // ── Step 3: Review ─────────────────────────────────────────────────────────
 
 function ReviewStep({
-    colors, styles, toAdd, toRemove, unchangedCount, hasChanges, saving, onBack, onSave, insets,
+    colors, styles, toAdd, toRemove, unchangedCount, hasChanges, saving, onSave, insets,
 }: {
     colors: ThemeColors;
     styles: ReturnType<typeof createStyles>;
@@ -682,7 +584,6 @@ function ReviewStep({
     unchangedCount: number;
     hasChanges: boolean;
     saving: boolean;
-    onBack: () => void;
     onSave: () => void;
     insets: { bottom: number };
 }) {
@@ -798,153 +699,106 @@ const createStyles = (colors: ThemeColors) =>
             flex: 1,
             backgroundColor: colors.offWhite,
         },
-        header: {
-            paddingHorizontal: Spacing.lg,
-            paddingTop: Spacing.xs,
-            paddingBottom: Spacing.sm,
+        headerRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: Spacing.md,
+            paddingVertical: Spacing.sm,
         },
         backButton: {
-            marginBottom: Spacing.sm,
-            alignSelf: 'flex-start',
-            padding: Spacing.xs,
-            marginLeft: -Spacing.xs,
+            width: ms(44),
+            height: ms(44),
+            alignItems: 'center',
+            justifyContent: 'center',
         },
-        title: {
-            ...Typography.h2,
+        headerTitle: {
+            ...Typography.h3,
             color: colors.primaryText,
-            marginBottom: Spacing.xs,
+            textAlign: 'center',
+            flex: 1,
         },
         subtitle: {
             ...Typography.body,
             color: colors.secondaryText,
             lineHeight: ms(22, 0.3),
-        },
-        loadingContainer: {
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
+            marginBottom: Spacing.md,
         },
 
-        // ── Step 1: Boards ────────────────────────────────────────────────
+        // ── Step 1: Boards (Accordion) ──────────────────────────────────────
         body: {
             flex: 1,
             paddingHorizontal: Spacing.lg,
         },
-        boardCard: {
+        accordionContent: {
+            flexGrow: 1,
+            gap: Spacing.smd,
+        },
+        boardSection: {
+            gap: Spacing.sm,
+        },
+        boardHeader: {
             backgroundColor: colors.card,
-            borderRadius: ms(16),
-            padding: sw(16),
-            borderWidth: 1,
-            borderColor: colors.border,
-            marginBottom: sh(16),
+            borderRadius: BorderRadius.lg,
+            paddingHorizontal: Spacing.md,
+            paddingVertical: Spacing.smd,
+        },
+        boardHeaderDisabled: {
+            opacity: 0.4,
+        },
+        boardHeaderContent: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
         },
         boardName: {
-            ...Typography.overline,
-            color: colors.secondaryText,
-            marginBottom: 14,
-        },
-        tierGrid: {
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            gap: sw(8),
-        },
-        tierPill: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: sw(6),
-            paddingVertical: sh(10),
-            paddingHorizontal: sw(14),
-            backgroundColor: colors.card2,
-            borderWidth: 1.5,
-            borderColor: colors.border,
-            borderRadius: ms(12),
-            minWidth: sw(90),
-            justifyContent: 'center',
-        },
-        tierPillActive: {
-            backgroundColor: colors.accent,
-            borderColor: colors.accent,
-        },
-        tierLabel: {
-            ...Typography.body,
-            fontFamily: FontFamily.semiBold,
+            ...Typography.bodyLead,
             color: colors.primaryText,
-        },
-        tierLabelActive: {
-            color: colors.accentText,
-        },
-        tierCount: {
-            borderWidth: 1,
-            borderColor: colors.border,
-            paddingHorizontal: ms(10),
-            paddingVertical: sh(3),
-            borderRadius: BorderRadius.full,
-        },
-        tierCountActive: {
-            borderColor: colors.accentText + '50',
-        },
-        tierCountText: {
-            ...Typography.captionSmall,
-            color: colors.secondaryText,
-        },
-        tierCountTextActive: {
-            color: colors.accentText,
-        },
-        existingBadge: {
-            borderWidth: 1,
-            borderColor: colors.accent + '40',
-            paddingHorizontal: ms(10),
-            paddingVertical: sh(3),
-            borderRadius: BorderRadius.full,
-        },
-        existingBadgeText: {
-            ...Typography.overline,
-            color: colors.accent,
-        },
-
-        // ── Step 2: Subjects ──────────────────────────────────────────────
-        searchContainer: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: colors.card2,
-            borderRadius: BorderRadius.sm,
-            marginHorizontal: Spacing.lg,
-            paddingHorizontal: sw(14),
-            height: sh(42),
-            gap: sw(10),
-        },
-        searchInput: {
             flex: 1,
-            ...Typography.bodySmall,
+            marginRight: Spacing.sm,
+        },
+        boardNameDisabled: {
             color: colors.primaryText,
-            paddingVertical: 0,
         },
-        tierTabsScroll: {
-            flexGrow: 0,
-        },
-        tierTabsContent: {
-            paddingHorizontal: Spacing.lg,
-            paddingVertical: 10,
-            gap: 8,
-        },
-        tierTab: {
-            paddingHorizontal: sw(14),
-            paddingVertical: sh(6),
-            borderRadius: BorderRadius.full,
-            backgroundColor: colors.card2,
-            borderWidth: 1.5,
-            borderColor: 'transparent',
-        },
-        tierTabActive: {
-            backgroundColor: 'transparent',
-            borderColor: colors.accent,
-        },
-        tierTabText: {
+        comingSoonLabel: {
             ...Typography.caption,
             color: colors.secondaryText,
         },
-        tierTabTextActive: {
+        tiersContainer: {
+            paddingLeft: Spacing.lg,
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: Spacing.sm,
+        },
+
+        // ── Step 2: Subjects (Wrap Chips) ───────────────────────────────────
+        searchBar: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: colors.card2,
+            borderRadius: BorderRadius.lg,
+            paddingVertical: Spacing.smd,
+            paddingHorizontal: Spacing.md,
+            gap: Spacing.sm,
+            marginHorizontal: Spacing.lg,
+            marginBottom: Spacing.md,
+        },
+        searchInput: {
+            flex: 1,
+            ...Typography.body,
             color: colors.primaryText,
+            padding: 0,
+        },
+        counterRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginHorizontal: Spacing.lg,
+            marginBottom: Spacing.md,
+        },
+        counterText: {
+            ...Typography.captionSmall,
+            color: colors.secondaryText,
         },
         subjectsScroll: {
             flex: 1,
@@ -955,77 +809,14 @@ const createStyles = (colors: ThemeColors) =>
         },
         sectionLabel: {
             ...Typography.overline,
-            color: colors.gray,
-            paddingTop: 10,
-            paddingBottom: 6,
+            color: colors.secondaryText,
+            paddingTop: Spacing.smd,
+            paddingBottom: Spacing.sm,
         },
-        listCard: {
-            backgroundColor: colors.card,
-            borderRadius: BorderRadius.md,
-            borderWidth: 1,
-            borderColor: colors.border,
-            overflow: 'hidden',
-            marginBottom: 4,
-        },
-        row: {
+        chipsContainer: {
             flexDirection: 'row',
-            alignItems: 'center',
-            paddingVertical: sh(12),
-            paddingHorizontal: sw(14),
-            gap: sw(12),
-        },
-        rowActive: {
-            backgroundColor: `${colors.accent}10`,
-        },
-        rowRemoving: {
-            backgroundColor: `${colors.destructiveRed}08`,
-        },
-        rowBorder: {
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: colors.border,
-        },
-        checkbox: {
-            width: ms(22, 0.3),
-            height: ms(22, 0.3),
-            borderRadius: ms(6),
-            borderWidth: 2,
-            borderColor: colors.border,
-            alignItems: 'center',
-            justifyContent: 'center',
-        },
-        checkboxSelected: {
-            backgroundColor: colors.accent,
-            borderColor: colors.accent,
-        },
-        checkboxRemoving: {
-            borderColor: colors.destructiveRed,
-            backgroundColor: 'transparent',
-        },
-        rowName: {
-            flex: 1,
-            ...Typography.bodySmall,
-            color: colors.primaryText,
-        },
-        rowNameSelected: {
-            fontFamily: FontFamily.semiBold,
-        },
-        rowNameRemoving: {
-            color: colors.secondaryText,
-            textDecorationLine: 'line-through',
-        },
-        rowCode: {
-            ...Typography.captionSmall,
-            color: colors.secondaryText,
-        },
-        existingTag: {
-            backgroundColor: `${colors.accent}20`,
-            paddingHorizontal: 6,
-            paddingVertical: 1,
-            borderRadius: 4,
-        },
-        existingTagText: {
-            ...Typography.overline,
-            color: colors.accent,
+            flexWrap: 'wrap',
+            gap: Spacing.sm,
         },
         emptyText: {
             ...Typography.bodySmall,
@@ -1034,7 +825,7 @@ const createStyles = (colors: ThemeColors) =>
             color: colors.secondaryText,
         },
 
-        // ── Step 3: Review ────────────────────────────────────────────────
+        // ── Step 3: Review ──────────────────────────────────────────────────
         reviewContent: {
             paddingBottom: Spacing.lg,
             gap: sh(20),
@@ -1082,6 +873,10 @@ const createStyles = (colors: ThemeColors) =>
             ...Typography.captionSmall,
             color: colors.secondaryText,
         },
+        rowBorder: {
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: colors.border,
+        },
         warningBox: {
             flexDirection: 'row',
             alignItems: 'center',
@@ -1102,56 +897,7 @@ const createStyles = (colors: ThemeColors) =>
             paddingVertical: Spacing.md,
         },
 
-        // ── Weekly Goal ────────────────────────────────────────────────────
-        weeklyGoalSection: {
-            paddingHorizontal: Spacing.lg,
-        },
-        weeklyGoalHeader: {
-            paddingTop: Spacing.xs,
-            paddingBottom: Spacing.sm,
-        },
-        weeklyGoalLabel: {
-            ...Typography.overline,
-            color: colors.gray,
-            marginBottom: Spacing.smd,
-        },
-        weeklyGoalCard: {
-            backgroundColor: colors.card,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: BorderRadius.md,
-            flexDirection: 'row' as const,
-            alignItems: 'center' as const,
-            justifyContent: 'space-between' as const,
-            paddingVertical: Spacing.md,
-            paddingHorizontal: Spacing.md,
-            marginBottom: Spacing.lg,
-        },
-        weeklyGoalBtn: {
-            width: ms(40, 0.3),
-            height: ms(40, 0.3),
-            borderRadius: ms(20, 0.3),
-            backgroundColor: colors.card2,
-            alignItems: 'center' as const,
-            justifyContent: 'center' as const,
-        },
-        weeklyGoalBtnDisabled: {
-            opacity: 0.4,
-        },
-        weeklyGoalValueContainer: {
-            alignItems: 'center' as const,
-        },
-        weeklyGoalValue: {
-            ...Typography.h2,
-            color: colors.primaryText,
-        },
-        weeklyGoalUnit: {
-            ...Typography.captionSmall,
-            color: colors.secondaryText,
-            marginTop: 2,
-        },
-
-        // ── Shared ────────────────────────────────────────────────────────
+        // ── Shared ──────────────────────────────────────────────────────────
         footer: {
             paddingHorizontal: Spacing.lg,
             paddingVertical: Spacing.md,
