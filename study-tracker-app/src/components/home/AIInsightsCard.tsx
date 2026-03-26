@@ -50,13 +50,13 @@ export function AIInsightsCard({
         onPress={guardedViewAll}
       >
         <View style={styles.sparkleCircle}>
-          <Sparkle size={ms(18)} color={colors.purple} weight="fill" />
+          <Sparkle size={ms(18)} color={'#FFFFFF'} weight="fill" />
         </View>
         <Text style={styles.compactTitle}>AI Insights</Text>
         <View style={styles.countBadge}>
           <Text style={styles.countText}>{insights!.length}</Text>
         </View>
-        <CaretRight size={ms(16)} color={colors.secondaryText} weight="bold" />
+        <CaretRight size={ms(16)} color={'#FFFFFF'} weight="bold" />
       </TouchableOpacity>
     );
   }
@@ -108,11 +108,9 @@ const createStyles = (colors: ThemeColors) =>
     compactCard: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.purpleDim,
-      borderRadius: BorderRadius.lg,
-      borderWidth: 1,
-      borderColor: colors.purple + '40',
-      paddingVertical: sh(14),
+      backgroundColor: colors.purple,
+      borderRadius: BorderRadius.full,
+      paddingVertical: Spacing.md,
       paddingHorizontal: sw(14),
       gap: sw(10),
     },
@@ -120,17 +118,17 @@ const createStyles = (colors: ThemeColors) =>
       width: ms(32),
       height: ms(32),
       borderRadius: ms(16),
-      backgroundColor: colors.purple + '20',
+      backgroundColor: 'rgba(255,255,255,0.15)',
       alignItems: 'center',
       justifyContent: 'center',
     },
     compactTitle: {
-      ...Typography.bodyLead,
-      color: colors.primaryText,
+      ...Typography.button,
+      color: '#FFFFFF',
       flex: 1,
     },
     countBadge: {
-      backgroundColor: colors.purple,
+      backgroundColor: 'rgba(255,255,255,0.2)',
       borderRadius: BorderRadius.full,
       paddingHorizontal: sw(8),
       paddingVertical: sh(2),
