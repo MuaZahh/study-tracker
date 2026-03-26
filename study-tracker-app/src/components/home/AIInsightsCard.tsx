@@ -177,7 +177,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       backgroundColor: colors.purple,
       borderRadius: BorderRadius.full,
-      paddingVertical: Spacing.smd,
+      paddingVertical: Spacing.md,
       gap: sw(6),
     },
     generateButtonText: {

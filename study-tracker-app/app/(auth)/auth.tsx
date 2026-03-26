@@ -690,7 +690,7 @@ const createStyles = (colors: ThemeColors) =>
     continueButton: {
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.full,
-      paddingVertical: Spacing.smd,
+      paddingVertical: Spacing.md,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -710,7 +710,7 @@ const createStyles = (colors: ThemeColors) =>
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: BorderRadius.full,
-      paddingVertical: Spacing.smd,
+      paddingVertical: Spacing.md,
     },
     googleButtonText: {
       ...Typography.body,

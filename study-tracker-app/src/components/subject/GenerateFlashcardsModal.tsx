@@ -632,7 +632,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: sw(6),
       backgroundColor: colors.purple,
       borderRadius: BorderRadius.full,
-      paddingVertical: Spacing.smd,
+      paddingVertical: Spacing.md,
       marginTop: Spacing.sm,
     },
     generateButtonText: {

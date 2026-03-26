@@ -1358,7 +1358,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: sw(8),
-      paddingVertical: Spacing.smd,
+      paddingVertical: Spacing.md,
       backgroundColor: colors.purple,
       borderRadius: BorderRadius.full,
       alignSelf: 'stretch',
