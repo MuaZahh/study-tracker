@@ -24,7 +24,11 @@ interface OnboardingData {
     selectedSubjects: SelectedSubject[];
     timezoneOffset: string;
     weeklyGoalHours: number;
-    themeMode: string;
+    examFeeling: string | null;
+    studyStruggles: string[];
+    studyMotivation: string | null;
+    successGoal: string | null;
+    revisionMethods: string[];
     isGoogleAuth: boolean;
 }
 
@@ -40,7 +44,11 @@ const defaultData: OnboardingData = {
     selectedSubjects: [],
     timezoneOffset: '',
     weeklyGoalHours: 10,
-    themeMode: 'dark',
+    examFeeling: null,
+    studyStruggles: [],
+    studyMotivation: null,
+    successGoal: null,
+    revisionMethods: [],
     isGoogleAuth: false,
 };
 
