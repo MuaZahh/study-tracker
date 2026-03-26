@@ -180,8 +180,10 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 - **Disabled buttons**: `opacity: 0.4` ONLY -- never change bg color (enforced in grade buttons, credits buy buttons; dead disabled text styles removed from timer, GenerateFlashcardsModal, ChapterItem)
 - **Destructive actions (buttons)**: `backgroundColor: colors.red` + `color: colors.primaryText` + `borderRadius: BorderRadius.full`
 - **Destructive actions (action sheet)**: `backgroundColor: colors.redDim` + `color: colors.red` + red icon
-- **Primary CTA**: `backgroundColor: colors.accent` + `color: colors.accentText` + `borderRadius: BorderRadius.full`
-- **AI buttons (full-width)**: `backgroundColor: colors.purple` + `color: #FFFFFF` (always white, NOT `colors.primaryText`) + `borderRadius: BorderRadius.full`
+- **Primary CTA**: `backgroundColor: colors.accent` + `color: colors.accentText` + `borderRadius: BorderRadius.full` + `paddingVertical: Spacing.md` + `Typography.button`
+- **AI buttons (full-width)**: `backgroundColor: colors.purple` + `color: #FFFFFF` (always white, NOT `colors.primaryText`) + `borderRadius: BorderRadius.full` + `paddingVertical: Spacing.md` + `Typography.button`
+- **ALL CTA buttons MUST use identical sizing**: `paddingVertical: Spacing.md`, `borderRadius: BorderRadius.full`, `Typography.button` — colors vary but dimensions are uniform across auth, AI, and settings screens
+- **Credits in button text**: Use brackets format: "Generate with AI (5 credits)", not middot separator
 - **AI buttons (chip)**: `backgroundColor: colors.purpleDim` + `borderColor: colors.purple` + `color: colors.purple`
 - **Checkboxes**: `colors.green` for completed states, `colors.accent` for selected states
 - **Inputs**: `backgroundColor: colors.card2` + `borderRadius: BorderRadius.lg` + left icon in `colors.secondaryText`

@@ -30,14 +30,15 @@ export default function PrivacyScreen() {
         bounces={false}
         overScrollMode="never"
       >
-        <Text style={styles.lastUpdated}>Last updated: March 22, 2026</Text>
+        <Text style={styles.lastUpdated}>Last updated: March 26, 2026</Text>
 
         <Text style={styles.sectionTitle}>1. Data We Collect</Text>
         <Text style={styles.body}>
           <Text style={styles.bold}>Account data:</Text> Name and email address for authentication.{'\n\n'}
           <Text style={styles.bold}>Study data:</Text> Subjects, chapters, flashcards, past papers, study sessions, timer sessions, and revision schedules.{'\n\n'}
           <Text style={styles.bold}>Usage data:</Text> App interactions, feature usage, and crash reports.{'\n\n'}
-          <Text style={styles.bold}>Purchase data:</Text> Subscription status and credit balance. Payment details are handled by Google Play or the App Store, not by us.
+          <Text style={styles.bold}>Purchase data:</Text> Subscription status and credit balance. Payment details are handled by Google Play or the App Store, not by us.{'\n\n'}
+          <Text style={styles.bold}>Theme preferences:</Text> Your selected theme is stored locally on your device.
         </Text>
 
         <Text style={styles.sectionTitle}>2. How We Use Your Data</Text>
@@ -60,8 +61,9 @@ export default function PrivacyScreen() {
           We do not sell your data. We do not share your data with advertisers. Third-party services with limited access:{'\n\n'}
           • Supabase — database hosting{'\n'}
           • Anthropic (Claude) — AI generation{'\n'}
-          • RevenueCat — subscription management{'\n'}
-          • Google/Apple — payment processing
+          • RevenueCat — subscription and purchase management{'\n'}
+          • Google/Apple — authentication and payment processing{'\n'}
+          • Sentry — crash reporting (anonymous, no personal data)
         </Text>
 
         <Text style={styles.sectionTitle}>6. Your Rights</Text>

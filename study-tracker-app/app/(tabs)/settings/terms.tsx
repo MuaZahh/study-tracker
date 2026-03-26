@@ -30,7 +30,7 @@ export default function TermsScreen() {
         bounces={false}
         overScrollMode="never"
       >
-        <Text style={styles.lastUpdated}>Last updated: March 22, 2026</Text>
+        <Text style={styles.lastUpdated}>Last updated: March 26, 2026</Text>
 
         <Text style={styles.sectionTitle}>1. Acceptance</Text>
         <Text style={styles.body}>
@@ -44,9 +44,9 @@ export default function TermsScreen() {
 
         <Text style={styles.sectionTitle}>3. Subscription & Credits</Text>
         <Text style={styles.body}>
-          Recall+ is a monthly auto-renewing subscription at $1.99/month. AI credit packs are one-time consumable purchases and are non-refundable once used.{'\n\n'}
-          Free tier includes 5 credits per month. Flashcard generation costs 1 credit, AI insight generation costs 2 credits. Recall+ includes 40 flashcard generations per month and 4 AI insights per week.{'\n\n'}
-          Subscriptions are managed through Google Play or the App Store. You can cancel anytime through your store's subscription settings.
+          Recall+ is a monthly auto-renewing subscription. AI credit packs are one-time consumable purchases and are non-refundable once used.{'\n\n'}
+          Free tier includes 5 credits per month. Flashcard generation costs 1 credit, AI insight generation costs 2 credits. Recall+ includes 40 flashcard generations per month, 4 AI insights per week, and access to premium themes.{'\n\n'}
+          Subscriptions are managed through Google Play or the App Store. You can cancel anytime through your store's subscription settings. Cancellation stops auto-renewal but retains access until the end of the current billing period.
         </Text>
 
         <Text style={styles.sectionTitle}>4. AI Features</Text>

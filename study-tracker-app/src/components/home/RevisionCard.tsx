@@ -220,7 +220,6 @@ function RevisionCardComponent({ items, onToggle, inSheet = false }: RevisionCar
                     borderColor={colors.border}
                   />
                 </View>
-                <Text style={styles.metaText}>{lastRevised}</Text>
               </View>
             )}
           </View>
