@@ -47,14 +47,14 @@ import type { TimerSession, Flashcard, PastPaper } from '@/src/types/database';
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 const DEFAULT_WEEKLY_GOAL_HOURS = 10;
 
+// Sequential messages reflecting actual AI pipeline steps
 const INSIGHT_LOADING_MESSAGES = [
-  'Analyzing your study patterns...',
-  'Crunching the numbers...',
-  'Looking for weak spots...',
-  'Comparing your progress...',
-  'Finding hidden patterns...',
-  'Connecting the dots...',
-  'Almost there...',
+  'Gathering your study data...',
+  'Analyzing revision patterns...',
+  'Checking flashcard progress...',
+  'Comparing across subjects...',
+  'Identifying weak areas...',
+  'Generating recommendations...',
   'Preparing your insights...',
 ] as const;
 

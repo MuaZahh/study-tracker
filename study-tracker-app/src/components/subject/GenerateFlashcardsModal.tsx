@@ -44,24 +44,25 @@ const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const STAGGER_DELAY = 50;
 const SKELETON_ROW_COUNT = 6;
 
+// Sequential messages reflecting actual AI pipeline steps
 const LOADING_MESSAGES = [
-  'Reading through your notes...',
-  'Connecting the dots...',
-  'Crafting questions...',
-  'Making it stick...',
-  'Brewing flashcards...',
-  'Summoning knowledge...',
-  'Turning pages into power...',
-  'Distilling the good stuff...',
-  'Almost there...',
-  'Polishing your cards...',
-  'Adding a sprinkle of AI magic...',
-  'Finding the key concepts...',
+  'Reading your notes...',
+  'Identifying key concepts...',
+  'Extracting important details...',
+  'Generating questions...',
+  'Creating answer choices...',
+  'Polishing your flashcards...',
+  'Almost ready...',
 ] as const;
 
 const PDF_LOADING_MESSAGES: readonly string[] = [
   'Reading your PDF...',
-  ...LOADING_MESSAGES.slice(1),
+  'Extracting text from pages...',
+  'Identifying key concepts...',
+  'Generating questions...',
+  'Creating answer choices...',
+  'Polishing your flashcards...',
+  'Almost ready...',
 ];
 
 type ModalState = 'idle' | 'generating' | 'review';
@@ -513,7 +514,7 @@ function GeneratingState({
         <Animated.View style={sparkleStyle}>
           <Sparkle size={ms(16)} color="#8B5CF6" weight="fill" />
         </Animated.View>
-        <Text style={styles.analyzingText}>{messages[msgIndex]}</Text>
+        <Text style={styles.analyzingText} numberOfLines={1}>{messages[msgIndex]}</Text>
       </View>
     </View>
   );
