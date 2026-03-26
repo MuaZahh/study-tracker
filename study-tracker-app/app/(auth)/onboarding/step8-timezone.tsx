@@ -86,6 +86,9 @@ export default function Step8TimezoneScreen() {
         ]}
         onPress={() => handleSelectTimezone(item)}
         activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.replace(/_/g, ' ')}, ${getGMTOffset(item)}${item === selectedTimezone ? ', selected' : ''}`}
+        testID={`step8.tz.${item}`}
       >
         <Text
           style={[
@@ -145,6 +148,7 @@ export default function Step8TimezoneScreen() {
           onChangeText={setSearchQuery}
           placeholder="Search timezones..."
           placeholderTextColor={colors.secondaryText}
+          accessibilityLabel="Search timezones"
           testID="step8.input.searchTimezone"
         />
       </View>
@@ -189,7 +193,9 @@ export default function Step8TimezoneScreen() {
         <TouchableOpacity
           style={styles.continueButton}
           onPress={handleContinue}
-          activeOpacity={0.8}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Continue"
           testID="step8.button.continue"
         >
           <Text style={styles.continueButtonText}>Continue</Text>
@@ -322,13 +328,5 @@ const createStyles = (colors: ThemeColors) =>
     continueButtonText: {
       ...Typography.button,
       color: colors.accentText,
-    },
-    skipLink: {
-      alignSelf: 'center',
-      marginTop: Spacing.smd,
-    },
-    skipText: {
-      ...Typography.body,
-      color: colors.secondaryText,
     },
   });

@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -199,7 +198,7 @@ export default function Step6BoardsScreen() {
         <TouchableOpacity
           style={[styles.continueButton, (!selectedTierId) && styles.continueButtonDisabled]}
           onPress={handleContinue}
-          activeOpacity={0.8}
+          activeOpacity={0.7}
           disabled={!selectedTierId}
           accessibilityRole="button"
           accessibilityLabel="Continue"

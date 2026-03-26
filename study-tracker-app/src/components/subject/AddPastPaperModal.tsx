@@ -160,6 +160,10 @@ export function AddPastPaperModal({
                 key={s}
                 style={[styles.sessionChip, session === s && styles.sessionChipSelected]}
                 onPress={() => setSession(s)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`${SESSION_LABELS[s]}${session === s ? ', selected' : ''}`}
+                testID={`add-paper.chip.session.${s}`}
               >
                 <Text style={[styles.sessionChipText, session === s && styles.sessionChipTextSelected]}>
                   {SESSION_LABELS[s]}
@@ -182,6 +186,8 @@ export function AddPastPaperModal({
             }}
             keyboardType="number-pad"
             maxLength={4}
+            accessibilityLabel="Year"
+            testID="add-paper.input.year"
           />
 
           {/* Paper Number */}
@@ -194,6 +200,8 @@ export function AddPastPaperModal({
             onChangeText={setPaperNumber}
             keyboardType="default"
             maxLength={50}
+            accessibilityLabel="Paper number"
+            testID="add-paper.input.paperNumber"
           />
 
           {/* Score as fraction */}
@@ -210,6 +218,8 @@ export function AddPastPaperModal({
               }}
               keyboardType="number-pad"
               maxLength={4}
+              accessibilityLabel="Score numerator"
+              testID="add-paper.input.scoreNumerator"
             />
             <Text style={styles.scoreDivider}>/</Text>
             <TextInput
@@ -223,6 +233,8 @@ export function AddPastPaperModal({
               }}
               keyboardType="number-pad"
               maxLength={4}
+              accessibilityLabel="Score total"
+              testID="add-paper.input.scoreTotal"
             />
           </View>
 
@@ -247,6 +259,10 @@ export function AddPastPaperModal({
                       onPress={() => toggleChapter(ch.id)}
                       activeOpacity={0.7}
                       hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: isSelected }}
+                      accessibilityLabel={ch.name}
+                      testID={`add-paper.checkbox.${ch.id}`}
                     >
                       <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
                         {isSelected && (
@@ -269,8 +285,11 @@ export function AddPastPaperModal({
           <TouchableOpacity
             style={[styles.submitButton, !canSubmit && styles.submitButtonDisabled]}
             onPress={handleSubmit}
-            activeOpacity={0.8}
+            activeOpacity={0.7}
             disabled={!canSubmit}
+            accessibilityRole="button"
+            accessibilityLabel={isEditing ? 'Save paper' : 'Add paper'}
+            testID="add-paper.button.submit"
           >
             <Text style={styles.submitButtonText}>
               {isEditing ? 'Save' : 'Add Paper'}
@@ -376,8 +395,8 @@ const createStyles = (colors: ThemeColors) =>
       width: ms(22, 0.3),
       height: ms(22, 0.3),
       borderRadius: ms(6, 0.3),
-      borderWidth: 2,
-      borderColor: colors.track,
+      borderWidth: 1.5,
+      borderColor: colors.border,
       alignItems: 'center',
       justifyContent: 'center',
     },

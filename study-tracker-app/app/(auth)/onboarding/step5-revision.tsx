@@ -135,6 +135,7 @@ export default function Step5RevisionScreen() {
           placeholderTextColor={colors.secondaryText}
           maxLength={OTHER_MAX_LENGTH}
           multiline
+          accessibilityLabel="Tell us more about your revision methods"
           testID="step5.input.other"
         />
       )}

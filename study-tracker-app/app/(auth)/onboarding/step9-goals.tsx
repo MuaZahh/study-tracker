@@ -71,7 +71,7 @@ export default function Step9GoalsScreen() {
             style={[styles.stepperButton, isAtMin && styles.stepperButtonDisabled]}
             onPress={handleDecrement}
             disabled={isAtMin}
-            activeOpacity={0.6}
+            activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel="Decrease weekly study goal"
             testID="step9.button.decreaseGoal"
@@ -92,7 +92,7 @@ export default function Step9GoalsScreen() {
             style={[styles.stepperButton, isAtMax && styles.stepperButtonDisabled]}
             onPress={handleIncrement}
             disabled={isAtMax}
-            activeOpacity={0.6}
+            activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel="Increase weekly study goal"
             testID="step9.button.increaseGoal"

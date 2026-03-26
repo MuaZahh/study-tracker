@@ -128,7 +128,7 @@ export function OnboardingScreenWrapper({
           ]}
           onPress={handleContinue}
           disabled={continueDisabled || continueLoading}
-          activeOpacity={0.8}
+          activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel={continueLabel}
           testID="onboarding.button.continue"

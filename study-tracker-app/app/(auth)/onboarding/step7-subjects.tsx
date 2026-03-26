@@ -184,6 +184,7 @@ export default function Step7SubjectsScreen() {
           autoCorrect={false}
           autoCapitalize="none"
           returnKeyType="search"
+          accessibilityLabel="Search subjects"
           testID="step7.input.search"
         />
       </View>
@@ -257,6 +258,6 @@ const createStyles = (colors: ThemeColors) =>
     chipsContainer: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: Spacing.sm,
+      gap: Spacing.smd,
     },
   });

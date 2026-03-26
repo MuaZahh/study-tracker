@@ -243,7 +243,9 @@ export default function Step10PaywallScreen() {
           ]}
           onPress={handlePurchase}
           disabled={purchasing || !offeringsLoaded}
-          activeOpacity={0.8}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Subscribe to Recall+"
           testID="step10.button.subscribe"
         >
           {purchasing ? (
@@ -259,7 +261,9 @@ export default function Step10PaywallScreen() {
           style={[styles.secondaryButton, purchasing && styles.buttonDisabled]}
           onPress={handleStartFree}
           disabled={purchasing}
-          activeOpacity={0.8}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Continue for free"
           testID="step10.button.free"
         >
           <Text style={styles.secondaryButtonText}>Continue for free</Text>

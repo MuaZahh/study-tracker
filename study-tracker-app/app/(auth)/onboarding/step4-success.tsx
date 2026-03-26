@@ -124,6 +124,7 @@ export default function Step4SuccessScreen() {
           placeholderTextColor={colors.secondaryText}
           maxLength={OTHER_MAX_LENGTH}
           multiline
+          accessibilityLabel="Tell us more about your success goal"
           testID="step4.input.other"
         />
       )}

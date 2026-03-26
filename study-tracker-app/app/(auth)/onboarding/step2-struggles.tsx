@@ -135,6 +135,7 @@ export default function Step2StrugglesScreen() {
           placeholderTextColor={colors.secondaryText}
           maxLength={OTHER_MAX_LENGTH}
           multiline
+          accessibilityLabel="Tell us more about your struggles"
           testID="step2.input.other"
         />
       )}

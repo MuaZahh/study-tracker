@@ -126,6 +126,7 @@ export default function Step3MotivationScreen() {
           placeholderTextColor={colors.secondaryText}
           maxLength={OTHER_MAX_LENGTH}
           multiline
+          accessibilityLabel="Tell us more about your motivation"
           testID="step3.input.other"
         />
       )}

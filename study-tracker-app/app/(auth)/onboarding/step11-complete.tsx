@@ -241,7 +241,7 @@ export default function Step11CompleteScreen() {
             <TouchableOpacity
               style={[styles.continueButton, { backgroundColor: colors.red }]}
               onPress={saveOnboardingData}
-              activeOpacity={0.8}
+              activeOpacity={0.7}
               accessibilityRole="button"
               accessibilityLabel="Retry setup"
               testID="onboarding-complete.button.retry"
@@ -257,7 +257,7 @@ export default function Step11CompleteScreen() {
           <TouchableOpacity
             style={styles.continueButton}
             onPress={handleGoHome}
-            activeOpacity={0.8}
+            activeOpacity={0.7}
             testID="onboarding-complete.button.start"
             accessibilityRole="button"
             accessibilityLabel="Let's crush it"
