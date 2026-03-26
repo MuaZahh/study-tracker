@@ -220,6 +220,14 @@ export interface OnboardingSubjectPayload {
   chapters: string[];
 }
 
+export interface OnboardingPersonalData {
+  examFeeling: string | null;
+  studyStruggles: string[];
+  studyMotivation: string | null;
+  successGoal: string | null;
+  revisionMethods: string[];
+}
+
 /**
  * Complete onboarding: batch-insert all subjects, then batch-insert all chapters.
  * Total: 1 getUser + 1 subjects insert + 1 chapters insert + 1 profile update = 4 calls.
@@ -228,6 +236,7 @@ export async function completeOnboarding(
   subjects: OnboardingSubjectPayload[],
   timezoneOffset: string,
   weeklyGoalHours?: number,
+  personalData?: OnboardingPersonalData,
 ): Promise<void> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
@@ -297,6 +306,13 @@ export async function completeOnboarding(
   };
   if (weeklyGoalHours != null) {
     profileUpdate.weekly_goal_hours = weeklyGoalHours;
+  }
+  if (personalData) {
+    profileUpdate.exam_feeling = personalData.examFeeling;
+    profileUpdate.study_struggles = personalData.studyStruggles;
+    profileUpdate.study_motivation = personalData.studyMotivation;
+    profileUpdate.success_goal = personalData.successGoal;
+    profileUpdate.revision_methods = personalData.revisionMethods;
   }
   const { error: profileErr } = await supabase
     .from('profiles')
