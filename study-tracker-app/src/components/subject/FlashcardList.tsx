@@ -56,7 +56,7 @@ export function FlashcardList({ flashcards, chapterName, onAdd, onImport, onGene
   if (flashcards.length === 0) {
     return (
       <View style={styles.wrapper}>
-        {/* Header */}
+        {/* Header — outside emptyContainer so it doesn't affect centering */}
         <View style={styles.headerSectionEmpty}>
           <View style={styles.headerRow}>
             <Text style={styles.headerTitle} numberOfLines={1}>{chapterName}</Text>
@@ -66,7 +66,7 @@ export function FlashcardList({ flashcards, chapterName, onAdd, onImport, onGene
           </View>
         </View>
 
-        {/* Empty state */}
+        {/* Empty state — matches ChapterList/PastPapersTab vertical alignment */}
         <View style={styles.emptyContainer}>
           <View style={styles.emptyIconCircle}>
             <Cards size={ms(32)} color={colors.accent} weight="duotone" />
@@ -165,7 +165,7 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingBottom: sh(100),
+      paddingBottom: sh(140),
     },
     emptyIconCircle: {
       width: ms(64),
