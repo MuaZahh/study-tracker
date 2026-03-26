@@ -78,7 +78,8 @@ export default function Step4CompleteScreen() {
             // Only create an account for email sign-up.
             // Google users are already authenticated (session exists from OAuth).
             // Check session directly instead of relying on isGoogleAuth flag (which can be lost on reload).
-            const { data: { session: currentSession } } = await supabase.auth.getSession();
+            const { data: { session: currentSession }, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError) throw new Error('Unable to verify your session. Please go back and try again.');
             const alreadyAuthenticated = !!currentSession;
             if (__DEV__) console.log('[step4] alreadyAuthenticated:', alreadyAuthenticated, 'isGoogleAuth:', data.isGoogleAuth, 'credentials:', !!data.credentials);
             if (!alreadyAuthenticated) {

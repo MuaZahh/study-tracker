@@ -75,7 +75,7 @@ const SubscriptionContext = createContext<SubscriptionContextType>({
   setProfileName: () => {},
   isPro: false,
   proExpiresAt: null,
-  willRenew: true,
+  willRenew: false,
   canGenerate: false,
   loading: true,
   offering: null,
@@ -112,7 +112,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const [profileName, setProfileName] = useState('');
   const [isPro, setIsPro] = useState(false);
   const [proExpiresAt, setProExpiresAt] = useState<string | null>(null);
-  const [willRenew, setWillRenew] = useState(true);
+  const [willRenew, setWillRenew] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // RevenueCat state
@@ -164,7 +164,10 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
             .update({ ai_credits: MONTHLY_FREE_CREDITS, credits_reset_at: new Date().toISOString() })
             .eq('id', user.id)
             .then(({ error: resetErr }) => {
-              if (resetErr && __DEV__) console.warn('[Subscription] Monthly credit reset failed:', resetErr.message);
+              if (resetErr) {
+                Sentry.captureException(new Error(`Monthly credit reset failed: ${resetErr.message}`));
+                if (__DEV__) console.warn('[Subscription] Monthly credit reset failed:', resetErr.message);
+              }
             });
         }
         // Never overwrite with a lower value — protects optimistic updates
@@ -411,17 +414,12 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         // Do NOT call increment RPC from client to avoid double-crediting
         setPurchasedCredits((prev) => prev + creditAmount);
 
-        // Refresh from DB after delays to pick up webhook changes
-        // Use multiple retries — webhook may take a few seconds to process
-        const refreshWithRetry = async (attempts: number, delay: number) => {
-          for (let i = 0; i < attempts; i++) {
-            await new Promise((r) => setTimeout(r, delay));
-            await fetchProfile();
+        // Refresh from DB after a short delay to pick up webhook changes
+        setTimeout(async () => {
+          try { await fetchProfile(); } catch (err) {
+            Sentry.captureException(err, { extra: { action: 'postPurchaseRefresh' } });
           }
-        };
-        refreshWithRetry(3, 3000).catch((err) => {
-          Sentry.captureException(err, { extra: { action: 'refreshWithRetry:purchaseCredits' } });
-        });
+        }, 3000);
       } catch (err: any) {
         if (err?.userCancelled) return;
         if (err?.code === 'OperationAlreadyInProgressError') return;

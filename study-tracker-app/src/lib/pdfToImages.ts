@@ -32,6 +32,7 @@ async function resolveToFileUri(uri: string, filename: string): Promise<string> 
     return uri;
   }
 
+  if (!cacheDirectory) throw new Error('Device cache unavailable. Please restart the app.');
   const localUri = `${cacheDirectory}pdf_import_${Date.now()}_${filename}`;
   await copyAsync({ from: uri, to: localUri });
   return localUri;

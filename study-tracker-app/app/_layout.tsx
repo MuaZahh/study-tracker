@@ -127,7 +127,7 @@ ErrorUtils.setGlobalHandler((error, isFatal) => {
   originalHandler(error, isFatal);
 });
 
-SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.preventAutoHideAsync().catch((err) => { if (__DEV__) console.warn('[SplashScreen]', err); });
 
 function RootNavigator() {
   const { session, loading, pendingOAuthFlow, onboarded } = useAuth();
@@ -162,7 +162,7 @@ function RootNavigator() {
   useEffect(() => {
     if (!loading && themeReady && !splashHiddenRef.current) {
       splashHiddenRef.current = true;
-      SplashScreen.hideAsync().catch(() => {});
+      SplashScreen.hideAsync().catch((err) => { if (__DEV__) console.warn('[SplashScreen]', err); });
     }
   }, [loading, themeReady]);
 
@@ -192,7 +192,11 @@ function RootNavigator() {
 
     const inOnboarding = segments.join('/').includes('onboarding');
 
-    if (__DEV__) console.log('[Routing]', { hasSession: !!session, inAuthGroup, inTabsGroup, onboarded, inOnboarding });
+    // Only log when routing will actually DO something (redirect)
+    const willRedirect = (!session && !inAuthGroup) ||
+      (session && !onboarded && !inAuthGroup && !inOnboarding) ||
+      (session && onboarded && !inTabsGroup && !inOnboarding);
+    if (__DEV__ && willRedirect) console.log('[Routing]', { hasSession: !!session, inAuthGroup, inTabsGroup, onboarded, inOnboarding });
 
     if (!session && !inAuthGroup) {
       // No session → send to auth screen

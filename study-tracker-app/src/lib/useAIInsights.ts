@@ -63,7 +63,9 @@ export function useAIInsights(): AIInsightsState {
           }
         }
       } catch (err) {
-        if (__DEV__) console.warn('[useAIInsights] local cache parse failed:', err);
+        Sentry.captureException(err, { extra: { action: 'useAIInsights.localCacheParse', cacheKey } });
+        if (__DEV__) console.warn('[useAIInsights] local cache parse failed — clearing:', err);
+        if (cacheKey) SecureStorage.removeItem(cacheKey).catch(() => {});
       }
 
       // Step 2: Background Supabase freshness check
@@ -82,6 +84,7 @@ export function useAIInsights(): AIInsightsState {
           }
         }
       } catch (err) {
+        Sentry.captureException(err, { extra: { action: 'useAIInsights.supabaseCacheCheck' } });
         if (__DEV__) console.warn('[useAIInsights] supabase cache check failed:', err);
       } finally {
         if (!cancelled) setLoading(false);
