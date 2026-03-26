@@ -213,7 +213,9 @@ function RootNavigator() {
   // Show plain background (no spinner) — the home skeleton handles loading UI.
   // pendingOAuthFlow blocks ROUTING (line 173) but NOT rendering —
   // the auth screen needs to be visible so the user can see state ④ (Google confirmation)
-  const showGuard = loading || !themeReady || (!session && !inAuthGroup);
+  // Also guard when session exists but not onboarded and not yet on auth screen —
+  // prevents tabs skeleton from flashing before the redirect to auth completes
+  const showGuard = loading || !themeReady || (!session && !inAuthGroup) || (session && !onboarded && !inAuthGroup);
   if (showGuard) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.offWhite }} />
