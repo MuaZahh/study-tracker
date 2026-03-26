@@ -244,9 +244,11 @@ export default function AuthScreen() {
   // ── Start over (State ②/③/④ → ①) ─────────────────────────────────────────
 
   const handleStartOver = async () => {
+    // Clear module-level storage FIRST — before signOut triggers a remount
+    _pendingGoogleUser = null;
     if (authState === 'googleNewUser') {
-      await signOut();
       setPendingOAuthFlow(false);
+      await signOut();
     }
     setAuthState('initial');
     setPassword('');
@@ -256,7 +258,6 @@ export default function AuthScreen() {
     setLockoutSeconds(0);
     setFullName('');
     setTosAccepted(false);
-    _pendingGoogleUser = null;
   };
 
   // ── Create Account (State ③) ───────────────────────────────────────────────
@@ -719,7 +720,7 @@ const createStyles = (colors: ThemeColors) =>
     divider: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginVertical: Spacing.smd,
+      marginVertical: Spacing.md,
       gap: Spacing.sm,
     },
     dividerLine: {
@@ -743,7 +744,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     startOverLink: {
       alignSelf: 'center',
-      marginVertical: Spacing.smd,
+      marginVertical: Spacing.md,
     },
     startOverText: {
       ...Typography.body,
@@ -788,8 +789,8 @@ const createStyles = (colors: ThemeColors) =>
       flexWrap: 'wrap',
     },
     tosLink: {
-      color: colors.secondaryText,
-      fontFamily: FontFamily.semiBold,
+      color: colors.primaryText,
+      fontFamily: FontFamily.bold,
     },
     profileCard: {
       backgroundColor: colors.card,
