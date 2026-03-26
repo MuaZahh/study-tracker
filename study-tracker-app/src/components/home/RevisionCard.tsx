@@ -209,25 +209,20 @@ function RevisionCardComponent({ items, onToggle, inSheet = false }: RevisionCar
               </TouchableOpacity>
             </View>
 
-            {/* Bottom: centered revision history */}
-            <View style={styles.bottomSection}>
-              {history.length > 0 ? (
-                <>
-                  <View style={styles.timelineRow}>
-                    <Text style={styles.timelineLabel}>REVISION HISTORY</Text>
-                    <RevisionTimeline
-                      history={history}
-                      accentColor={item.iconColor}
-                      borderColor={colors.border}
-                    />
-                    <Text style={styles.timelineCount}>{timesRevised}×</Text>
-                  </View>
-                  <Text style={styles.metaText}>{lastRevised}</Text>
-                </>
-              ) : (
-                <Text style={styles.metaText}>First revision for this chapter</Text>
-              )}
-            </View>
+            {/* Bottom: revision history timeline (only if history exists) */}
+            {history.length > 0 && (
+              <View style={styles.bottomSection}>
+                <View style={styles.timelineRow}>
+                  <Text style={styles.timelineLabel}>REVISION HISTORY</Text>
+                  <RevisionTimeline
+                    history={history}
+                    accentColor={item.iconColor}
+                    borderColor={colors.border}
+                  />
+                </View>
+                <Text style={styles.metaText}>{lastRevised}</Text>
+              </View>
+            )}
           </View>
         );
       })}
