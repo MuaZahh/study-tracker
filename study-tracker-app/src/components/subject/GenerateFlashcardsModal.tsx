@@ -270,15 +270,7 @@ export function GenerateFlashcardsModal({
     router.push('/(tabs)/settings/credits');
   }, [onClose, router]);
 
-  const limitText = useMemo(() => {
-    if (isPro) {
-      return 'Recall+ · Unlimited generations';
-    }
-    if (totalCredits > 0) {
-      return `1 credit \u00B7 ${totalCredits} remaining`;
-    }
-    return 'No credits remaining';
-  }, [isPro, totalCredits]);
+  // Credit costs: flashcards = 1 credit, insights = 2 credits
 
   const renderIdleState = () => (
     <>
@@ -340,7 +332,7 @@ export function GenerateFlashcardsModal({
           activeOpacity={0.8}
         >
           <Text style={styles.generateButtonText}>
-            {isPro ? 'Generate with AI' : `Generate with AI (${totalCredits} credit${totalCredits !== 1 ? 's' : ''})`}
+            {isPro ? 'Generate with AI' : 'Generate with AI (1 credit)'}
           </Text>
         </TouchableOpacity>
       ) : (

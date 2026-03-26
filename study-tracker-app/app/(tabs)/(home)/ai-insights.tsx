@@ -1234,7 +1234,7 @@ export default function AIInsightsScreen() {
                   : isPro
                     ? 'Refresh Insights'
                     : canGenerate
-                      ? `Refresh Insights (${totalCredits} credits)`
+                      ? 'Refresh Insights (2 credits)'
                       : 'No credits remaining'}
               </Text>
             </TouchableOpacity>
