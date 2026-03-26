@@ -66,7 +66,7 @@ export default function TermsScreen() {
 
         <Text style={styles.sectionTitle}>7. Limitation of Liability</Text>
         <Text style={styles.body}>
-          Recall is provided "as is" without warranty of any kind. We are not liable for exam results, data loss, or service interruptions. Our maximum liability is limited to the amount you have paid us in the preceding 12 months.
+          Recall is provided "as is" without warranty of any kind. We are not liable for exam results, data loss, or service interruptions.
         </Text>
 
         <Text style={styles.sectionTitle}>8. Changes</Text>
