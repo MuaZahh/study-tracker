@@ -27,10 +27,11 @@ const BootContext = createContext<BootContextType>({
 
 export const useBoot = () => useContext(BootContext);
 
-/** Persist the display-ready boot result to SecureStorage. */
-function persistBootResult(result: BootResult) {
+/** Persist the display-ready boot result to SecureStorage, tagged with user ID. */
+function persistBootResult(result: BootResult, userId: string) {
   try {
     const serializable = {
+      userId,
       homeData: result.homeData,
       todayRevisions: result.todayRevisions,
       allSessions: result.allSessions,
@@ -38,9 +39,13 @@ function persistBootResult(result: BootResult) {
       streak: result.streak,
       // insights/activeInsight are recomputed each boot — not cached
     };
-    SecureStorage.setItem(BOOT_CACHE_KEY, JSON.stringify(serializable)).catch(() => {});
+    SecureStorage.setItem(BOOT_CACHE_KEY, JSON.stringify(serializable)).catch((err) => {
+      Sentry.captureException(err, { tags: { location: 'BootContext.persistBootResult' } });
+    });
     // Also persist homeData separately for backwards compat
-    SecureStorage.setItem(HOME_DATA_STORAGE_KEY, JSON.stringify(result.homeData)).catch(() => {});
+    SecureStorage.setItem(HOME_DATA_STORAGE_KEY, JSON.stringify(result.homeData)).catch((err) => {
+      Sentry.captureException(err, { tags: { location: 'BootContext.persistHomeData' } });
+    });
   } catch (err) {
     if (__DEV__) console.warn('[BootContext] persist failed:', err);
   }
@@ -67,12 +72,21 @@ export function BootProvider({ children }: { children: ReactNode }) {
   // ── Phase 1: Restore from cache for instant first paint ─────────────────
   // Reads the full cached BootResult so the home screen shows real stale data
   // (revisions, weekly stats, streak) while the network preload refreshes.
+  // Cache is tagged with userId — discard if it belongs to a different user.
   useEffect(() => {
     if (bootReady || !session) return;
     SecureStorage.getItem(BOOT_CACHE_KEY).then((raw) => {
       if (!raw || bootReady) return;
       try {
         const cached = JSON.parse(raw);
+        // Discard stale cache from a different user (prevents cross-account data flash)
+        if (cached.userId && cached.userId !== session.user.id) {
+          if (__DEV__) console.log('[BootContext] cache belongs to different user, discarding');
+          SecureStorage.removeItem(BOOT_CACHE_KEY).catch((err) => {
+            Sentry.captureException(err, { tags: { location: 'BootContext.cacheRemoval' } });
+          });
+          return;
+        }
         setBootData({
           homeData: cached.homeData,
           todayRevisions: cached.todayRevisions ?? [],
@@ -86,7 +100,9 @@ export function BootProvider({ children }: { children: ReactNode }) {
         setBootReady(true);
       } catch (err) {
         if (__DEV__) console.warn('[BootContext] cache parse failed, clearing:', err);
-        SecureStorage.removeItem(BOOT_CACHE_KEY).catch(() => {});
+        SecureStorage.removeItem(BOOT_CACHE_KEY).catch((err2) => {
+          Sentry.captureException(err2, { tags: { location: 'BootContext.cacheRemoval' } });
+        });
       }
     });
   }, [session]);
@@ -120,7 +136,7 @@ export function BootProvider({ children }: { children: ReactNode }) {
         perf.end('boot:network');
         setBootData(result);
         setBootReady(true); // no-op if cache already set this
-        persistBootResult(result);
+        persistBootResult(result, session?.user.id ?? '');
       })
       .catch((err) => {
         console.error('[BootProvider] preload failed:', err);
@@ -138,7 +154,7 @@ export function BootProvider({ children }: { children: ReactNode }) {
         .then((result) => {
           if (bootVersion.current !== version) return;
           setBootData(result);
-          persistBootResult(result);
+          persistBootResult(result, session?.user.id ?? '');
         })
         .catch((err) => {
           console.error('[BootContext] reboot failed:', err);

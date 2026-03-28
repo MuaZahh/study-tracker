@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import * as Sentry from '@sentry/react-native';
 import {
     View,
     Text,
@@ -100,9 +101,10 @@ export default function ManageSubjectsScreen() {
     const [searchQuery, setSearchQuery] = useState('');
 
     // ── Accordion state for boards step ────────────────────────────────────
-    const [expandedBoardId, setExpandedBoardId] = useState<string | null>(
-        CURRICULUMS.length > 0 ? CURRICULUMS[0].id : null,
-    );
+    const [expandedBoardId, setExpandedBoardId] = useState<string | null>(null);
+
+    // ── Tier filter tabs for subjects step ─────────────────────────────────
+    const [activeTierFilter, setActiveTierFilter] = useState<string | null>(null);
 
     useEffect(() => {
         return () => {
@@ -119,6 +121,7 @@ export default function ManageSubjectsScreen() {
                     refreshSubjects(),
                 ]);
             } catch (error) {
+                Sentry.captureException(error, { tags: { location: 'manage-subjects.backfill' } });
                 if (__DEV__) console.error('Failed to backfill metadata:', error);
             } finally {
                 if (mountedRef.current) setLoading(false);
@@ -126,11 +129,14 @@ export default function ManageSubjectsScreen() {
         })();
     }, []);
 
-    // Once loading finishes, seed initial + current selections from context
+    // Once loading finishes, remember what the user already has (for diff)
+    // but DON'T pre-select any tiers or subjects — user picks tiers manually.
+    // When they expand a tier, onboarded subjects in that tier will be pre-checked.
     useEffect(() => {
         if (loading) return;
         const existing = buildExistingSubjects(contextSubjects);
         setInitialSubjects(existing);
+        // Start with onboarded subjects selected so unticking removes them
         setSelectedSubjects(existing);
         // Don't auto-select tiers — user expands boards manually
         setSelectedTiers([]);
@@ -181,6 +187,26 @@ export default function ManageSubjectsScreen() {
         });
     }, []);
 
+    // ── Tier names for filter tabs ────────────────────────────────────────
+
+    const tierNames = useMemo(() => {
+        const names: { id: string; name: string }[] = [];
+        for (const t of selectedTiers) {
+            const tier = getTier(t.boardId, t.tierId);
+            if (tier) {
+                names.push({ id: t.tierId, name: tier.name });
+            }
+        }
+        return names;
+    }, [selectedTiers]);
+
+    const showTierTabs = tierNames.length > 1;
+
+    // Reset tier filter when selected tiers change
+    useEffect(() => {
+        setActiveTierFilter(null);
+    }, [selectedTiers]);
+
     // ── Sections for subjects step ──────────────────────────────────────────
 
     const allSections = useMemo(() => {
@@ -203,7 +229,11 @@ export default function ManageSubjectsScreen() {
 
     const filteredSections = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
-        return allSections
+        // Filter by tier tab first
+        const tierFiltered = activeTierFilter
+            ? allSections.filter(section => section.tierId === activeTierFilter)
+            : allSections;
+        return tierFiltered
             .map(section => ({
                 ...section,
                 subjects: q
@@ -211,7 +241,7 @@ export default function ManageSubjectsScreen() {
                     : section.subjects,
             }))
             .filter(section => section.subjects.length > 0);
-    }, [allSections, searchQuery]);
+    }, [allSections, searchQuery, activeTierFilter]);
 
     // ── Diff computation for review step ───────────────────────────────────
 
@@ -271,6 +301,7 @@ export default function ManageSubjectsScreen() {
             await refreshSubjects();
             router.back();
         } catch (error) {
+            Sentry.captureException(error, { tags: { location: 'manage-subjects.doSave' } });
             alert('Error', 'Failed to save changes. Please try again.');
             if (__DEV__) console.error('Failed to save subject changes:', error);
         } finally {
@@ -339,6 +370,11 @@ export default function ManageSubjectsScreen() {
                     selectedSubjects={selectedSubjects}
                     onNext={() => setStep('review')}
                     insets={insets}
+                    showTierTabs={showTierTabs}
+                    tierNames={tierNames}
+                    activeTierFilter={activeTierFilter}
+                    setActiveTierFilter={setActiveTierFilter}
+                    hasChanges={hasChanges}
                 />
             )}
 
@@ -376,9 +412,7 @@ function BoardsStep({
     onNext: () => void;
     insets: { bottom: number };
 }) {
-    const toggleBoard = useCallback((boardId: string, index: number) => {
-        // Only the first board is active; others are "coming soon"
-        if (index > 0) return;
+    const toggleBoard = useCallback((boardId: string) => {
         setExpandedBoardId(expandedBoardId === boardId ? null : boardId);
     }, [expandedBoardId, setExpandedBoardId]);
 
@@ -392,41 +426,27 @@ function BoardsStep({
                 overScrollMode="never"
             >
                 <Text style={styles.subtitle}>Select the exam boards and levels you're taking.</Text>
-                {CURRICULUMS.map((board, index) => {
-                    const isActive = index === 0;
-                    const isExpanded = expandedBoardId === board.id && isActive;
+                {CURRICULUMS.map((board) => {
+                    const isExpanded = expandedBoardId === board.id;
 
                     return (
                         <View key={board.id} style={styles.boardSection}>
                             {/* Board header — accordion style */}
                             <TouchableOpacity
-                                onPress={() => toggleBoard(board.id, index)}
-                                style={[
-                                    styles.boardHeader,
-                                    !isActive && styles.boardHeaderDisabled,
-                                ]}
-                                activeOpacity={isActive ? 0.7 : 1}
-                                disabled={!isActive}
+                                onPress={() => toggleBoard(board.id)}
+                                style={styles.boardHeader}
+                                activeOpacity={0.7}
                                 accessibilityRole="button"
-                                accessibilityLabel={
-                                    isActive
-                                        ? `${board.shortName ?? board.name}, ${isExpanded ? 'collapse' : 'expand'}`
-                                        : `${board.shortName ?? board.name}, coming soon`
-                                }
+                                accessibilityLabel={`${board.shortName ?? board.name}, ${isExpanded ? 'collapse' : 'expand'}`}
                             >
                                 <View style={styles.boardHeaderContent}>
                                     <Text
-                                        style={[
-                                            styles.boardName,
-                                            !isActive && styles.boardNameDisabled,
-                                        ]}
+                                        style={styles.boardName}
                                         numberOfLines={1}
                                     >
                                         {board.shortName ?? board.name}
                                     </Text>
-                                    {!isActive ? (
-                                        <Text style={styles.comingSoonLabel}>Coming soon</Text>
-                                    ) : isExpanded ? (
+                                    {isExpanded ? (
                                         <CaretDown size={CHEVRON_SIZE} color={colors.secondaryText} weight="bold" />
                                     ) : (
                                         <CaretRight size={CHEVRON_SIZE} color={colors.secondaryText} weight="bold" />
@@ -478,6 +498,7 @@ function SubjectsStep({
     colors, styles, filteredSections, searchQuery, setSearchQuery,
     isSubjectSelected, toggleSubject,
     initialSubjectKeys, selectedSubjects, onNext, insets,
+    showTierTabs, tierNames, activeTierFilter, setActiveTierFilter, hasChanges,
 }: {
     colors: ThemeColors;
     styles: ReturnType<typeof createStyles>;
@@ -490,6 +511,11 @@ function SubjectsStep({
     selectedSubjects: SelectedSubject[];
     onNext: () => void;
     insets: { bottom: number };
+    showTierTabs: boolean;
+    tierNames: { id: string; name: string }[];
+    activeTierFilter: string | null;
+    setActiveTierFilter: (id: string | null) => void;
+    hasChanges: boolean;
 }) {
     const totalSelected = selectedSubjects.length;
 
@@ -509,6 +535,37 @@ function SubjectsStep({
                     returnKeyType="search"
                 />
             </View>
+
+            {/* Tier filter tabs */}
+            {showTierTabs && (
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.tabsScroll}
+                    contentContainerStyle={styles.tabsContent}
+                    bounces={false}
+                >
+                    <TouchableOpacity
+                        style={[styles.tab, activeTierFilter === null && styles.tabActive]}
+                        onPress={() => setActiveTierFilter(null)}
+                        activeOpacity={0.7}
+                        testID="manage-subjects.tab.all"
+                    >
+                        <Text style={[styles.tabText, activeTierFilter === null && styles.tabTextActive]}>All</Text>
+                    </TouchableOpacity>
+                    {tierNames.map((t) => (
+                        <TouchableOpacity
+                            key={t.id}
+                            style={[styles.tab, activeTierFilter === t.id && styles.tabActive]}
+                            onPress={() => setActiveTierFilter(t.id)}
+                            activeOpacity={0.7}
+                            testID={`manage-subjects.tab.${t.id}`}
+                        >
+                            <Text style={[styles.tabText, activeTierFilter === t.id && styles.tabTextActive]}>{t.name}</Text>
+                        </TouchableOpacity>
+                    ))}
+                </ScrollView>
+            )}
 
             {/* Counter row */}
             <View style={styles.counterRow}>
@@ -558,9 +615,10 @@ function SubjectsStep({
 
             <View style={[styles.footer, { paddingBottom: insets.bottom + 80 }]}>
                 <TouchableOpacity
-                    style={styles.button}
+                    style={[styles.button, !hasChanges && { opacity: 0.4 }]}
                     onPress={onNext}
-                    activeOpacity={0.8}
+                    activeOpacity={0.7}
+                    disabled={!hasChanges}
                 >
                     <Text style={styles.buttonText}>
                         Review Changes
@@ -743,9 +801,6 @@ const createStyles = (colors: ThemeColors) =>
             paddingHorizontal: Spacing.md,
             paddingVertical: Spacing.smd,
         },
-        boardHeaderDisabled: {
-            opacity: 0.4,
-        },
         boardHeaderContent: {
             flexDirection: 'row',
             alignItems: 'center',
@@ -756,13 +811,6 @@ const createStyles = (colors: ThemeColors) =>
             color: colors.primaryText,
             flex: 1,
             marginRight: Spacing.sm,
-        },
-        boardNameDisabled: {
-            color: colors.primaryText,
-        },
-        comingSoonLabel: {
-            ...Typography.caption,
-            color: colors.secondaryText,
         },
         tiersContainer: {
             paddingLeft: Spacing.lg,
@@ -799,6 +847,34 @@ const createStyles = (colors: ThemeColors) =>
         counterText: {
             ...Typography.captionSmall,
             color: colors.secondaryText,
+        },
+        // Tier filter tabs
+        tabsScroll: {
+            marginHorizontal: Spacing.lg,
+            marginBottom: Spacing.md,
+            flexGrow: 0,
+        },
+        tabsContent: {
+            gap: Spacing.sm,
+        },
+        tab: {
+            paddingVertical: Spacing.sm,
+            paddingHorizontal: Spacing.md,
+            borderRadius: BorderRadius.full,
+            borderWidth: 1,
+            borderColor: colors.border,
+        },
+        tabActive: {
+            backgroundColor: colors.accent,
+            borderColor: colors.accent,
+        },
+        tabText: {
+            ...Typography.captionSmall,
+            color: colors.secondaryText,
+        },
+        tabTextActive: {
+            color: colors.accentText,
+            fontFamily: FontFamily.semiBold,
         },
         subjectsScroll: {
             flex: 1,

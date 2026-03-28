@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import * as Sentry from '@sentry/react-native';
 import {
+  Dimensions,
   View,
   Text,
   TextInput,
@@ -8,6 +9,8 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
+
+const SCREEN_HEIGHT = Dimensions.get('window').height;
 import Animated, {
   useAnimatedStyle,
   withTiming,
@@ -173,7 +176,10 @@ export default function AuthScreen() {
 
   // Auto-focus email on mount + hide splash
   useEffect(() => {
-    SplashScreen.hideAsync().catch(() => {});
+    SplashScreen.hideAsync().catch((err) => {
+      if (__DEV__) console.warn('[auth] SplashScreen.hideAsync failed:', err);
+      Sentry.addBreadcrumb({ category: 'splash', message: 'hideAsync failed', level: 'error' });
+    });
     const timer = setTimeout(() => {
       emailInputRef.current?.focus();
     }, 100);
@@ -332,6 +338,7 @@ export default function AuthScreen() {
       });
       router.replace('/(auth)/onboarding/step1-feeling');
     } catch (error: unknown) {
+      Sentry.captureException(error);
       const msg = error instanceof Error ? error.message : String(error);
       if (msg.toLowerCase().includes('already registered')) {
         alert(
@@ -353,6 +360,7 @@ export default function AuthScreen() {
       } else {
         alert('Error', 'Something went wrong. Please try again.');
       }
+    } finally {
       setCreatingAccount(false);
     }
   }, 2000);
@@ -468,7 +476,14 @@ export default function AuthScreen() {
 
   return (
     <KeyboardAwareScrollView
-      contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + Spacing.lg }]}
+      contentContainerStyle={[
+        styles.scrollContent,
+        // States ① and ④: fixed top padding so "Recall" doesn't shift between them.
+        // States ② and ③: centered vertically (more fields, needs centering).
+        (authState === 'initial' || authState === 'googleNewUser')
+          ? { paddingTop: insets.top + SCREEN_HEIGHT * 0.25 }
+          : { paddingTop: insets.top + Spacing.lg, justifyContent: 'center' as const },
+      ]}
       bottomOffset={20}
       showsVerticalScrollIndicator={false}
       bounces={false}
@@ -706,7 +721,6 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     scrollContent: {
       flexGrow: 1,
-      justifyContent: 'center',
       paddingHorizontal: Spacing.lg,
       paddingBottom: Spacing.xl,
     },
@@ -881,7 +895,6 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Spacing.smd,
-      marginBottom: Spacing.md,
     },
     profileAvatar: {
       width: 36,

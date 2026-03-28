@@ -17,6 +17,7 @@ import { PACKAGE_TYPE } from 'react-native-purchases';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { OnboardingProgressBar } from '@/src/components/onboarding/OnboardingProgressBar';
+import { useAlert } from '@/src/components/common/AlertContext';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import {
@@ -78,6 +79,7 @@ export default function Step10PaywallScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { isPro, offering, purchasePackage } = useSubscription();
+  const { alert } = useAlert();
   const { data } = useOnboarding();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -122,10 +124,10 @@ export default function Step10PaywallScreen() {
     try {
       await purchasePackage(monthlyPackage);
     } catch (err: any) {
-      // RevenueCat throws with userCancelled flag — don't show error for cancellations
       const isCancelled = err?.userCancelled === true || err?.code === 'PURCHASE_CANCELLED_ERROR';
       if (!isCancelled) {
         Sentry.captureException(err, { tags: { location: 'step10.handlePurchase' } });
+        alert('Purchase Failed', 'Something went wrong. Please try again.');
       }
     } finally {
       setPurchasing(false);
@@ -239,10 +241,10 @@ export default function Step10PaywallScreen() {
         <TouchableOpacity
           style={[
             styles.primaryButton,
-            purchasing && styles.buttonDisabled,
+            (purchasing || !monthlyPackage) && styles.buttonDisabled,
           ]}
           onPress={handlePurchase}
-          disabled={purchasing || !offeringsLoaded}
+          disabled={purchasing || !monthlyPackage}
           activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel="Subscribe to Recall+"

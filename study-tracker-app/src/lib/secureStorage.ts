@@ -1,10 +1,14 @@
 import * as SecureStore from 'expo-secure-store';
+import * as Sentry from '@sentry/react-native';
 
 // Timeout wrapper — prevents app from hanging if SecureStore blocks
 function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
   return Promise.race([
     promise,
-    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+    new Promise<T>((resolve) => setTimeout(() => {
+      Sentry.addBreadcrumb({ category: 'storage', message: `SecureStorage timed out after ${ms}ms`, level: 'warning' });
+      resolve(fallback);
+    }, ms)),
   ]);
 }
 
@@ -37,6 +41,7 @@ export const SecureStorage = {
       );
     } catch (err) {
       if (__DEV__) console.warn('[SecureStorage] getItem failed:', err);
+      Sentry.captureException(err);
       return null;
     }
   },
@@ -57,6 +62,7 @@ export const SecureStorage = {
       }
     } catch (err) {
       if (__DEV__) console.warn('[SecureStorage] setItem failed:', err);
+      Sentry.captureException(err);
     }
   },
   removeItem: async (key: string): Promise<void> => {
@@ -73,10 +79,12 @@ export const SecureStorage = {
       }
     } catch (err) {
       if (__DEV__) console.warn('[SecureStorage] removeItem failed:', err);
+      Sentry.captureException(err);
     }
   },
   clear: async (): Promise<void> => {
-    // Static keys — update this list when adding new SecureStorage.setItem() calls
+    // Static keys — update this list when adding new SecureStorage.setItem() calls.
+    // theme_mode is intentionally EXCLUDED — theme persists across sign-out.
     const KNOWN_KEYS = [
       // auth_onboarded.{userId} — per-user cache, cleaned dynamically (not in static list)
       'insight_rotation_state',  // bootPreloader.ts — home insight carousel position
@@ -84,7 +92,7 @@ export const SecureStorage = {
       'homeData_cache',          // bootPreloader.ts, BootContext.tsx — precomputed home data
       'boot_result_cache',       // BootContext.tsx — cached boot result
       'subjects_cache',          // SubjectsContext.tsx — cached subjects list
-      'theme_mode',              // ThemeContext.tsx — user theme preference
+      // 'theme_mode' — PRESERVED across sign-out (user preference, not user data)
       'upsell_open_days',        // useUpsellTriggers.ts — days the app was opened
       'upsell_7day_shown',       // useUpsellTriggers.ts — 7-day milestone modal shown
       'upsell_10session_shown',  // useUpsellTriggers.ts — 10-session banner shown

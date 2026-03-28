@@ -25,7 +25,7 @@ import { supabase } from '@/src/lib/supabase';
 const IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? '';
 const ANDROID_KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY ?? '';
 
-const ENTITLEMENT_ID = 'recall_plus';
+const ENTITLEMENT_ID = 'Recall+';
 const MONTHLY_FREE_CREDITS = 5;
 
 type CreditPack = '50' | '100';
@@ -291,16 +291,21 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         }
 
         // Get initial customer info
-        const info = await Purchases.getCustomerInfo();
-        if (!cancelled) {
-          const entitlement = info.entitlements.active[ENTITLEMENT_ID];
-          setIsPro(!!entitlement);
-          setProExpiresAt(entitlement?.expirationDate ?? null);
-          setWillRenew(entitlement?.willRenew ?? true);
-          setIsRevenueCatReady(true);
+        try {
+          const info = await Purchases.getCustomerInfo();
+          if (!cancelled) {
+            const entitlement = info.entitlements.active[ENTITLEMENT_ID];
+            setIsPro(!!entitlement);
+            setProExpiresAt(entitlement?.expirationDate ?? null);
+            setWillRenew(entitlement?.willRenew ?? true);
 
-          // Pro status synced via webhook — no client-side write needed
+            // Pro status synced via webhook — no client-side write needed
+          }
+        } catch (err) {
+          if (__DEV__) console.warn('[Subscription] getCustomerInfo failed:', err);
+          Sentry.addBreadcrumb({ category: 'revenuecat', message: 'getCustomerInfo failed', level: 'warning' });
         }
+        if (!cancelled) setIsRevenueCatReady(true);
       } catch (err) {
         if (__DEV__) console.warn('[Subscription] RevenueCat init failed:', err);
         Sentry.captureException(err);
@@ -371,10 +376,11 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       // Find the credit pack in the current offering
       if (!offering) throw new Error('No offerings available');
 
-      const packageId = pack === '50' ? 'recall_credits_50' : 'recall_credits_100';
+      const productId = pack === '50' ? 'recall_credits_50' : 'recall_credits_100';
+      const packageLookupKey = pack === '50' ? '$rc_custom_credits_50' : '$rc_custom_credits_100';
 
       if (__DEV__) {
-        console.log('[purchaseCredits] Looking for:', packageId);
+        console.log('[purchaseCredits] Looking for product:', productId, 'or package:', packageLookupKey);
         console.log('[purchaseCredits] Available packages:', offering.availablePackages.map((p) => ({
           id: p.identifier,
           productId: p.product.identifier,
@@ -382,15 +388,17 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         })));
       }
 
-      // On Google Play, product.identifier may include a base plan suffix
-      // (e.g. "ai_credits_50:base" instead of "ai_credits_50"), so match
-      // by exact ID first, then fall back to startsWith prefix.
+      // Search by product identifier first (exact, then prefix),
+      // then fall back to package identifier (lookup key).
       const pkg =
         offering.availablePackages.find(
-          (p) => p.product.identifier === packageId,
+          (p) => p.product.identifier === productId,
         ) ??
         offering.availablePackages.find(
-          (p) => p.product.identifier.startsWith(packageId),
+          (p) => p.product.identifier.startsWith(productId),
+        ) ??
+        offering.availablePackages.find(
+          (p) => p.identifier === packageLookupKey,
         );
 
       if (!pkg) {
@@ -399,11 +407,11 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
           productId: p.product.identifier,
           type: p.packageType,
         }));
-        Sentry.captureMessage(`Package ${packageId} not found in offering`, {
+        Sentry.captureMessage(`Package ${productId} not found in offering`, {
           level: 'error',
-          extra: { availablePackages: available },
+          extra: { availablePackages: available, packageLookupKey },
         });
-        throw new Error(`Package ${packageId} not found in offering`);
+        throw new Error(`Package ${productId} not found in offering`);
       }
 
       try {
