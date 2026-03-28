@@ -227,7 +227,7 @@ export async function exportAllData(): Promise<{ success: boolean; error?: strin
   return { success: true };
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
-    console.error('[dataTransferService] Export failed:', msg);
+    if (__DEV__) console.error('[dataTransferService] Export failed:', msg);
     return { success: false, error: 'Export failed. Please try again.' };
   }
 }
@@ -431,7 +431,7 @@ export async function importData(jsonString: string): Promise<{ success: boolean
       const papers: ExportPastPaper[] = Array.isArray(exportSubject.pastPapers) ? exportSubject.pastPapers : [];
       for (const paper of papers) {
         const rawSession = sanitizeString(paper.session, 30).toUpperCase();
-        const validSession = rawSession === 'ON' ? 'ON' : rawSession === 'JN' ? 'JN' : rawSession === 'MJ' ? 'MJ' : null;
+        const validSession = rawSession === 'ON' ? 'ON' : rawSession === 'JAN' ? 'JAN' : rawSession === 'FM' ? 'FM' : rawSession === 'MJ' ? 'MJ' : rawSession === 'JN' ? 'JAN' : null;
         if (!validSession) continue; // skip papers with invalid session values
         const newPaper = await retryInsert(() =>
           supabase
@@ -610,7 +610,7 @@ export async function importData(jsonString: string): Promise<{ success: boolean
     return { success: true };
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
-    console.error('[dataTransferService] Import failed:', msg);
+    if (__DEV__) console.error('[dataTransferService] Import failed:', msg);
     return { success: false, error: 'Import failed. Please check the file and try again.' };
   }
 }
@@ -746,7 +746,7 @@ async function importFirestoreBackup(raw: Record<string, unknown>): Promise<{ su
       const papers: any[] = Array.isArray(bs.pastPapers) ? bs.pastPapers : [];
       for (const pp of papers) {
         const session = String(pp.session || '').toUpperCase();
-        const normalizedSession = session === 'ON' ? 'ON' : session === 'JN' ? 'JN' : 'MJ';
+        const normalizedSession = session === 'ON' ? 'ON' : session === 'JAN' ? 'JAN' : session === 'FM' ? 'FM' : session === 'JN' ? 'JAN' : 'MJ';
 
         const newPaper = await retryInsert(() =>
           supabase
@@ -800,7 +800,7 @@ async function importFirestoreBackup(raw: Record<string, unknown>): Promise<{ su
     return { success: true };
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
-    console.error('[dataTransferService] Firestore import failed:', msg);
+    if (__DEV__) console.error('[dataTransferService] Firestore import failed:', msg);
     return { success: false, error: 'Import failed. Please check the file and try again.' };
   }
 }

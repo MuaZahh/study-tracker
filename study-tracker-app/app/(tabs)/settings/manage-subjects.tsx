@@ -482,7 +482,7 @@ function BoardsStep({
                     style={[styles.button, selectedTiers.length === 0 && styles.buttonDisabled]}
                     onPress={onNext}
                     disabled={selectedTiers.length === 0}
-                    activeOpacity={0.8}
+                    activeOpacity={0.7}
                 >
                     <Text style={styles.buttonText}>Continue</Text>
                     <CaretRight size={20} color={colors.accentText} weight="bold" />
@@ -541,6 +541,7 @@ function SubjectsStep({
                 <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
+                    overScrollMode="never"
                     style={styles.tabsScroll}
                     contentContainerStyle={styles.tabsContent}
                     bounces={false}
@@ -734,7 +735,7 @@ function ReviewStep({
                     style={[styles.button, !hasChanges && styles.buttonDisabled]}
                     onPress={onSave}
                     disabled={!hasChanges || saving}
-                    activeOpacity={0.8}
+                    activeOpacity={0.7}
                 >
                     {saving ? (
                         <ActivityIndicator color={colors.accentText} size="small" />
@@ -983,8 +984,8 @@ const createStyles = (colors: ThemeColors) =>
         },
         button: {
             backgroundColor: colors.accent,
-            borderRadius: BorderRadius.md,
-            height: sh(56),
+            borderRadius: BorderRadius.full,
+            paddingVertical: Spacing.md,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',

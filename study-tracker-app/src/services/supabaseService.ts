@@ -300,7 +300,7 @@ export async function completeOnboarding(
   // 3. Mark user as onboarded
   const profileUpdate: Record<string, unknown> = {
     onboarded: true,
-    timezone_offset: timezoneOffset,
+    timezone_offset: trimAndLimit(timezoneOffset, LIMITS.timezoneOffset, 'Timezone offset'),
     tos_accepted_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   };
@@ -446,7 +446,7 @@ export async function backfillCurriculumMetadata(subjects: Subject[]): Promise<b
         curriculum_subject_id: u.curriculum_subject_id,
       })
       .eq('id', u.id);
-    if (error) { console.warn('[backfillCurriculumMetadata] update failed for', u.id, error.message); }
+    if (error) { if (__DEV__) console.warn('[backfillCurriculumMetadata] update failed for', u.id, error.message); }
   }
 
   return true;
@@ -879,7 +879,7 @@ export async function fetchAllFlashcardCounts(): Promise<Map<string, number>> {
     .from('flashcards')
     .select('subject_id');
   if (error) {
-    console.warn('[fetchAllFlashcardCounts] failed:', error.message);
+    if (__DEV__) console.warn('[fetchAllFlashcardCounts] failed:', error.message);
     return new Map();
   }
   const counts = new Map<string, number>();
@@ -983,7 +983,7 @@ export async function fetchAllPastPapers(): Promise<PastPaper[]> {
     .select('*')
     .order('year', { ascending: false });
   if (papersError) {
-    console.warn('[fetchAllPastPapers] papers query failed:', papersError.message);
+    if (__DEV__) console.warn('[fetchAllPastPapers] papers query failed:', papersError.message);
     return [];
   }
   if (!papers || papers.length === 0) return [];
@@ -995,8 +995,8 @@ export async function fetchAllPastPapers(): Promise<PastPaper[]> {
     supabase.from('past_paper_chapters').select('past_paper_id, chapter_id, chapters(*)').in('past_paper_id', paperIds),
     supabase.from('past_paper_notes').select('*').in('past_paper_id', paperIds),
   ]);
-  if (juncResult.error) { console.warn('[fetchAllPastPapers] junction query failed:', juncResult.error.message); }
-  if (notesResult.error) { console.warn('[fetchAllPastPapers] notes query failed:', notesResult.error.message); }
+  if (juncResult.error) { if (__DEV__) console.warn('[fetchAllPastPapers] junction query failed:', juncResult.error.message); }
+  if (notesResult.error) { if (__DEV__) console.warn('[fetchAllPastPapers] notes query failed:', notesResult.error.message); }
 
   const chaptersByPaper = new Map<string, Chapter[]>();
   for (const j of juncResult.data ?? []) {

@@ -641,7 +641,7 @@ export default function AuthScreen() {
           <TouchableOpacity
             style={[styles.continueButton, (isPrimaryDisabled || isPrimaryLoading) && styles.buttonDisabled]}
             onPress={primaryAction}
-            activeOpacity={0.8}
+            activeOpacity={0.7}
             disabled={isPrimaryDisabled || isPrimaryLoading}
             testID={primaryTestID}
             accessibilityLabel={primaryButtonLabel}
@@ -682,7 +682,7 @@ export default function AuthScreen() {
             <TouchableOpacity
               style={[styles.googleButton, (checking || googleLoading) && styles.buttonDisabled]}
               onPress={handleGoogleSignIn}
-              activeOpacity={0.85}
+              activeOpacity={0.7}
               disabled={checking || googleLoading}
               testID="auth.button.google"
               accessibilityLabel="Continue with Google"

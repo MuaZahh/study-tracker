@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -1046,7 +1046,7 @@ export default function AIInsightsScreen() {
         <TouchableOpacity
           onPress={() => router.back()}
           hitSlop={12}
-          activeOpacity={0.6}
+          activeOpacity={0.7}
           style={styles.backBtn}
         >
           <CaretLeft size={ms(22)} color={colors.primaryText} weight="bold" />
@@ -1064,22 +1064,15 @@ export default function AIInsightsScreen() {
 
       {generating ? (
         <View style={styles.generatingContainer}>
-          <View style={[styles.generatingCard, { backgroundColor: colors.card }]}>
-            <Animated.View style={sparkleStyle}>
-              <Sparkle size={ms(40)} color={colors.purple} weight="fill" />
-            </Animated.View>
-            <Text style={[styles.generatingTitle, { color: colors.primaryText }]}>
-              Generating Insights...
-            </Text>
-            <Text style={[styles.generatingSubtitle, { color: colors.secondaryText }]}>
-              {INSIGHT_LOADING_MESSAGES[loadingMsgIndex]}
-            </Text>
-            <ActivityIndicator
-              size="small"
-              color={colors.purple}
-              style={styles.generatingSpinner}
-            />
-          </View>
+          <Animated.View style={sparkleStyle}>
+            <Sparkle size={ms(48)} color={colors.purple} weight="fill" />
+          </Animated.View>
+          <Text style={[styles.generatingTitle, { color: colors.primaryText }]}>
+            Generating Insights
+          </Text>
+          <Text style={[styles.generatingSubtitle, { color: colors.secondaryText }]}>
+            {INSIGHT_LOADING_MESSAGES[loadingMsgIndex]}
+          </Text>
         </View>
       ) : loading ? (
         <View style={{ flex: 1, paddingHorizontal: sw(16), paddingTop: sh(16) }}>
@@ -1229,13 +1222,11 @@ export default function AIInsightsScreen() {
             >
               <ArrowsClockwise size={ms(18)} color="#FFFFFF" />
               <Text style={styles.refreshBtnText}>
-                {generating
-                  ? 'Generating...'
-                  : isPro
-                    ? 'Refresh Insights'
-                    : canGenerate
-                      ? 'Refresh Insights (2 credits)'
-                      : 'No credits remaining'}
+                {isPro
+                  ? 'Refresh Insights'
+                  : canGenerate
+                    ? 'Refresh Insights (2 credits)'
+                    : 'No credits remaining'}
               </Text>
             </TouchableOpacity>
             {!isPro && !canGenerate && (
@@ -1280,8 +1271,8 @@ const createStyles = (colors: ThemeColors) =>
       paddingBottom: sh(12),
     },
     backBtn: {
-      width: ms(36),
-      height: ms(36),
+      width: ms(44),
+      height: ms(44),
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: ms(10),
@@ -1423,15 +1414,6 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: Spacing.xl,
-    },
-    generatingCard: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: Spacing.xxl,
-      paddingHorizontal: Spacing.xl,
-      borderRadius: BorderRadius.xl,
-      width: '100%',
       gap: Spacing.sm,
     },
     generatingTitle: {
@@ -1441,9 +1423,6 @@ const createStyles = (colors: ThemeColors) =>
     generatingSubtitle: {
       ...Typography.bodySmall,
       textAlign: 'center',
-    },
-    generatingSpinner: {
-      marginTop: Spacing.md,
     },
 
     // ── Empty State ──

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MagnifyingGlass } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
@@ -12,6 +12,7 @@ import {
 import { getTier, SubjectDef } from '@/src/data/onboarding/curriculums';
 import {
   Typography,
+  FontFamily,
   Spacing,
   BorderRadius,
   ThemeColors,
@@ -24,7 +25,7 @@ const BACK_ROUTE = '/(auth)/onboarding/step6-boards' as const;
 
 /** Strip subject codes like "(0620)" from display names. */
 function parseSubjectName(name: string): string {
-  return name.replace(/\s*\(\d+\)\s*$/, '');
+  return name.replace(/\s*\(\w+\)\s*$/, '');
 }
 
 /**
@@ -32,44 +33,14 @@ function parseSubjectName(name: string): string {
  * Subjects matching earlier keywords sort first.
  */
 const POPULARITY_ORDER: readonly string[] = [
-  // Sciences
-  'physics',
-  'chemistry',
-  'biology',
-  'environmental',
-  'marine',
-  // Maths
-  'mathematics',
-  'additional mathematics',
-  'international mathematics',
-  // Languages
-  'english first',
-  'english literature',
-  'english as a second',
-  'french',
-  'spanish',
-  // Tech
-  'computer science',
-  'ict',
-  'information',
-  // Business
-  'economics',
-  'business',
-  'accounting',
-  'travel',
-  // Humanities
-  'history',
-  'geography',
-  'sociology',
-  'psychology',
-  'religious',
-  'global perspectives',
-  // Creative
-  'art',
-  'music',
-  'physical education',
-  'food',
-  'design',
+  'physics', 'chemistry', 'biology', 'environmental', 'marine', 'human biology', 'science',
+  'mathematics', 'additional mathematics', 'further', 'statistics',
+  'english first', 'english language', 'english literature', 'english as a second', 'esl',
+  'french', 'spanish', 'german', 'arabic', 'chinese', 'urdu',
+  'computer science', 'ict', 'information',
+  'economics', 'business', 'accounting', 'commerce',
+  'history', 'geography', 'sociology', 'psychology', 'religious', 'global', 'citizenship',
+  'art', 'music', 'physical education', 'drama', 'design', 'food',
 ] as const;
 
 function getPopularityIndex(subjectName: string): number {
@@ -78,10 +49,11 @@ function getPopularityIndex(subjectName: string): number {
   return idx === -1 ? POPULARITY_ORDER.length : idx;
 }
 
-function sortByPopularity(subjects: readonly SubjectDef[]): readonly SubjectDef[] {
-  return [...subjects].sort(
-    (a, b) => getPopularityIndex(a.name) - getPopularityIndex(b.name),
-  );
+// A subject with its tier info attached
+interface SubjectWithTier extends SubjectDef {
+  boardId: string;
+  tierId: string;
+  tierName: string;
 }
 
 export default function Step7SubjectsScreen() {
@@ -90,51 +62,77 @@ export default function Step7SubjectsScreen() {
   const { data, updateData } = useOnboarding();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  // Read tier from previous step
-  const tier = useMemo(() => {
-    if (data.selectedTiers.length === 0) return null;
-    const first = data.selectedTiers[0];
-    return getTier(first.boardId, first.tierId) ?? null;
+  // Build subjects from ALL selected tiers
+  const { allSubjects, tierNames } = useMemo(() => {
+    const subjects: SubjectWithTier[] = [];
+    const names: { id: string; name: string }[] = [];
+
+    for (const st of data.selectedTiers) {
+      const tier = getTier(st.boardId, st.tierId);
+      if (!tier) continue;
+      const tierLabel = tier.name;
+      names.push({ id: st.tierId, name: tierLabel });
+      for (const subject of tier.subjects) {
+        subjects.push({
+          ...subject,
+          boardId: st.boardId,
+          tierId: st.tierId,
+          tierName: tierLabel,
+        });
+      }
+    }
+
+    // Sort by popularity (immutable)
+    const sorted = [...subjects].sort((a, b) => getPopularityIndex(a.name) - getPopularityIndex(b.name));
+
+    return { allSubjects: sorted, tierNames: names };
   }, [data.selectedTiers]);
 
-  const boardId = data.selectedTiers[0]?.boardId ?? '';
-  const tierId = data.selectedTiers[0]?.tierId ?? '';
+  // Filter tab state — null means "All"
+  const [activeTierFilter, setActiveTierFilter] = useState<string | null>(null);
+  const showTabs = tierNames.length > 1;
 
-  // Subjects sorted by popularity
-  const sortedSubjects = useMemo(
-    () => (tier ? sortByPopularity(tier.subjects) : []),
-    [tier],
-  );
-
-  // Local selection state -- initialised from context so back-nav preserves picks
+  // Local selection state — initialised from context so back-nav preserves picks
   const [selected, setSelected] = useState<readonly SelectedSubject[]>(
     data.selectedSubjects,
   );
   const [search, setSearch] = useState('');
 
-  // Filtered by search
+  // Filtered subjects by tier tab + search
   const filteredSubjects = useMemo(() => {
+    let subjects = allSubjects;
+
+    // Filter by tier tab
+    if (activeTierFilter) {
+      subjects = subjects.filter((s) => s.tierId === activeTierFilter);
+    }
+
+    // Filter by search
     const q = search.trim().toLowerCase();
-    if (!q) return sortedSubjects;
-    return sortedSubjects.filter((s) =>
-      parseSubjectName(s.name).toLowerCase().includes(q),
-    );
-  }, [sortedSubjects, search]);
+    if (q) {
+      subjects = subjects.filter((s) =>
+        parseSubjectName(s.name).toLowerCase().includes(q),
+      );
+    }
+
+    return subjects;
+  }, [allSubjects, activeTierFilter, search]);
 
   const isSelected = useCallback(
-    (subjectId: string) => selected.some((s) => s.subjectId === subjectId),
+    (subjectId: string, tierId: string) =>
+      selected.some((s) => s.subjectId === subjectId && s.tierId === tierId),
     [selected],
   );
 
   const handleToggle = useCallback(
-    (subjectId: string) => {
+    (subject: SubjectWithTier) => {
       setSelected((prev) =>
-        prev.some((s) => s.subjectId === subjectId)
-          ? prev.filter((s) => s.subjectId !== subjectId)
-          : [...prev, { boardId, tierId, subjectId }],
+        prev.some((s) => s.subjectId === subject.id && s.tierId === subject.tierId)
+          ? prev.filter((s) => !(s.subjectId === subject.id && s.tierId === subject.tierId))
+          : [...prev, { boardId: subject.boardId, tierId: subject.tierId, subjectId: subject.id }],
       );
     },
-    [boardId, tierId],
+    [],
   );
 
   const handleClearAll = useCallback(() => {
@@ -152,7 +150,6 @@ export default function Step7SubjectsScreen() {
   }, [updateData, router]);
 
   const handleBack = useCallback(() => {
-    // Preserve selections when going back
     updateData({ selectedSubjects: [...selected] });
     router.push(BACK_ROUTE);
   }, [selected, updateData, router]);
@@ -163,7 +160,7 @@ export default function Step7SubjectsScreen() {
   return (
     <OnboardingScreenWrapper
       progress={CURRENT_STEP / TOTAL_STEPS}
-      headline="Nice \u2014 let\u2019s set up your subjects."
+      headline="Pick your subjects."
       onBack={handleBack}
       continueLabel={continueLabel}
       continueDisabled={count === 0}
@@ -189,6 +186,36 @@ export default function Step7SubjectsScreen() {
         />
       </View>
 
+      {/* Tier filter tabs */}
+      {showTabs && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          overScrollMode="never"
+          style={styles.tabsScroll}
+          contentContainerStyle={styles.tabsContent}
+          bounces={false}
+        >
+          <TouchableOpacity
+            style={[styles.tab, activeTierFilter === null && styles.tabActive]}
+            onPress={() => setActiveTierFilter(null)}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.tabText, activeTierFilter === null && styles.tabTextActive]}>All</Text>
+          </TouchableOpacity>
+          {tierNames.map((t) => (
+            <TouchableOpacity
+              key={t.id}
+              style={[styles.tab, activeTierFilter === t.id && styles.tabActive]}
+              onPress={() => setActiveTierFilter(t.id)}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.tabText, activeTierFilter === t.id && styles.tabTextActive]}>{t.name}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      )}
+
       {/* Counter row */}
       <View style={styles.counterRow}>
         <Text style={styles.counterText}>
@@ -211,10 +238,10 @@ export default function Step7SubjectsScreen() {
       <View style={styles.chipsContainer}>
         {filteredSubjects.map((subject) => (
           <OnboardingChip
-            key={subject.id}
+            key={`${subject.tierId}_${subject.id}`}
             label={parseSubjectName(subject.name)}
-            selected={isSelected(subject.id)}
-            onPress={() => handleToggle(subject.id)}
+            selected={isSelected(subject.id, subject.tierId)}
+            onPress={() => handleToggle(subject)}
             testID={`step7.chip.${subject.id}`}
           />
         ))}
@@ -240,6 +267,33 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.body,
       color: colors.primaryText,
       padding: 0,
+    },
+    // Tier filter tabs
+    tabsScroll: {
+      marginBottom: Spacing.md,
+      flexGrow: 0,
+    },
+    tabsContent: {
+      gap: Spacing.sm,
+    },
+    tab: {
+      paddingVertical: Spacing.sm,
+      paddingHorizontal: Spacing.md,
+      borderRadius: BorderRadius.full,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    tabActive: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    tabText: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+    },
+    tabTextActive: {
+      color: colors.accentText,
+      fontFamily: FontFamily.semiBold,
     },
     counterRow: {
       flexDirection: 'row',
