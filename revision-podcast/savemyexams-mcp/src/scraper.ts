@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import type { Element } from "domhandler";
 import type { IndexEntry, TopicEntry, SubtopicEntry } from "./matcher.js";
 
 /**
@@ -41,7 +42,7 @@ export function htmlToMarkdown(html: string): string {
   contentEl
     .find("h1, h2, h3, h4, h5, h6, p, ul, ol, li, blockquote, img")
     .each((_i, el) => {
-      const tag = (el as cheerio.Element).tagName;
+      const tag = (el as Element).tagName;
       const text = $(el).text().trim();
       if (!text && tag !== "img") return;
 
