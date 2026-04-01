@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { getSubjectSlug, buildIndexUrl, buildSubtopicUrl } from "./subjects.js";
+import { getSubjectSlug, buildIndexUrl, buildTopicUrl, buildSubtopicUrl } from "./subjects.js";
 import { fetchPage, parseIndexPage, htmlToMarkdown } from "./scraper.js";
 import { fuzzyMatchChapter, type IndexEntry } from "./matcher.js";
 
@@ -84,7 +84,7 @@ server.registerTool(
     description:
       "Scrape a specific SaveMyExams page URL and return its content as clean markdown.",
     inputSchema: z.object({
-      url: z.string().url().describe("Full SaveMyExams URL to scrape"),
+      url: z.string().url().refine((u) => u.startsWith("https://www.savemyexams.com/"), "URL must be a SaveMyExams page").describe("Full SaveMyExams URL to scrape"),
     }),
   },
   async ({ url }) => {
@@ -176,7 +176,7 @@ server.registerTool(
         }
       } else {
         // No subtopics known — try scraping the topic page directly
-        const topicUrl = `https://www.savemyexams.com/as/${slug}/cie/25/revision-notes/${bestMatch.chapterSlug}/${topic.topicSlug}/`;
+        const topicUrl = buildTopicUrl(slug, bestMatch.chapterSlug, topic.topicSlug);
         try {
           const html = await fetchPage(topicUrl);
           const markdown = htmlToMarkdown(html);

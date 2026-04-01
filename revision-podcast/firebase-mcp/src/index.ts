@@ -19,7 +19,7 @@ server.registerTool(
   async () => {
     const userData = await loadUserData();
     const today = new Date().toISOString().split("T")[0];
-    const revisions = getRevisionsDueOn(userData, today);
+    const revisions = getRevisionsDueOn(userData, today, true);
 
     if (revisions.length === 0) {
       return {
@@ -44,7 +44,7 @@ server.registerTool(
     description:
       "Returns all uncompleted revisions due on a specific date. Useful for checking upcoming or past revisions.",
     inputSchema: z.object({
-      date: z.string().describe("Date in YYYY-MM-DD format"),
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format").describe("Date in YYYY-MM-DD format"),
     }),
   },
   async ({ date }) => {

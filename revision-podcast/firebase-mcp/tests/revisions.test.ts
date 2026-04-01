@@ -99,6 +99,20 @@ describe("getRevisionsDueOn", () => {
     const result = getRevisionsDueOn(empty, "2026-04-01");
     expect(result).toEqual([]);
   });
+
+  it("includes overdue revisions when includeOverdue is true", () => {
+    const result = getRevisionsDueOn(mockUserData, "2026-04-15", true);
+    // Should include the "2026-04-01" revisions that are overdue + the "2026-04-15" one
+    expect(result.length).toBeGreaterThan(0);
+    const halogen = result.find(r => r.chapterName === "Halogen Compounds" && r.revisionCycle === "Day 30");
+    expect(halogen).toBeDefined();
+  });
+
+  it("does not include overdue when includeOverdue is false", () => {
+    const result = getRevisionsDueOn(mockUserData, "2026-04-15", false);
+    const halogen = result.find(r => r.chapterName === "Halogen Compounds" && r.revisionCycle === "Day 30");
+    expect(halogen).toBeUndefined();
+  });
 });
 
 describe("listSubjectsWithChapters", () => {

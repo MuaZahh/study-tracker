@@ -15,7 +15,8 @@ export interface SubjectChapters {
 
 export function getRevisionsDueOn(
   userData: UserData,
-  date: string
+  date: string,
+  includeOverdue = false
 ): DueRevision[] {
   const dismissedSet = new Set(userData.dismissedRevisions);
   const results: DueRevision[] = [];
@@ -25,7 +26,9 @@ export function getRevisionsDueOn(
       for (let i = 0; i < session.revisions.length; i++) {
         const revision = session.revisions[i];
         if (revision.completed) continue;
-        if (revision.date !== date) continue;
+        const isExactMatch = revision.date === date;
+        const isOverdue = includeOverdue && revision.date < date;
+        if (!isExactMatch && !isOverdue) continue;
 
         const dismissedId = `${session.id}-${i}`;
         if (dismissedSet.has(dismissedId)) continue;
