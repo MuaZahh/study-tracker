@@ -17,8 +17,8 @@ import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { getGMTOffset } from '@/src/constants/timezones';
 
-const TOTAL_STEPS = 11;
-const CURRENT_STEP = 11;
+const TOTAL_STEPS = 12;
+const CURRENT_STEP = 12;
 
 function toUserMessage(error: unknown): string {
   const msg = error instanceof Error ? error.message : String(error);
@@ -189,7 +189,7 @@ export default function Step11CompleteScreen() {
         {status === 'saving' && (
           <>
             <View style={styles.iconCircle}>
-              <Rocket size={48} color={colors.primaryText} weight="fill" />
+              <Rocket size={ms(48)} color={colors.primaryText} weight="fill" />
             </View>
             <Text style={styles.heroTitle}>Setting things up...</Text>
             <ActivityIndicator size="small" color={colors.secondaryText} style={{ marginTop: Spacing.lg }} />
@@ -199,7 +199,7 @@ export default function Step11CompleteScreen() {
         {status === 'done' && (
           <>
             <View style={styles.iconCircle}>
-              <Rocket size={48} color={colors.primaryText} weight="fill" />
+              <Rocket size={ms(48)} color={colors.primaryText} weight="fill" />
             </View>
             <Text style={styles.heroTitle}>You're ready. Let's crush it.</Text>
             <Text style={styles.heroSubtitle}>
@@ -293,8 +293,8 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: Spacing.xxl,
     },
     iconCircle: {
-      width: 96,
-      height: 96,
+      width: ms(96),
+      height: ms(96),
       borderRadius: BorderRadius.full,
       backgroundColor: colors.successGreen,
       alignItems: 'center',
@@ -332,9 +332,9 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.border,
     },
     summaryDot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
+      width: ms(6),
+      height: ms(6),
+      borderRadius: ms(3),
       backgroundColor: colors.successGreen,
     },
     summaryText: {

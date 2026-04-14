@@ -29,7 +29,7 @@ const VISIBLE_CARDS = 3;
 
 // Stack offsets — dramatic enough to be clearly visible
 const STACK_SCALE_STEP = 0.08;  // each card is 8% smaller
-const STACK_Y_STEP = 16;        // each card is 16px lower
+const STACK_Y_STEP = sh(16);    // each card is 16px lower (scaled)
 const STACK_OPACITY_STEP = 0.35; // each card is 35% more transparent
 
 function dynamicFontSize(length: number) {
@@ -531,7 +531,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     cardImage: {
       width: '100%',
-      height: 180,
+      height: sh(180),
       borderRadius: BorderRadius.lg,
       marginBottom: Spacing.smd,
     },

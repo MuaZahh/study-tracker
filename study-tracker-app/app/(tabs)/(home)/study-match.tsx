@@ -6,7 +6,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useSegments } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CaretLeft, Trophy, Clock, Lightning, Warning, Cards } from 'phosphor-react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/src/components/common/ThemeContext';
@@ -38,8 +38,9 @@ export default function StudyMatchScreen() {
   const router = useRouter();
   const segments = useSegments();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const upsell = useUpsellTriggers();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(colors, insets.top, insets.bottom), [colors, insets.top, insets.bottom]);
 
   // ── Navigation ──────────────────────────────────────────────────────────
   const goBack = useCallback(() => {
@@ -68,7 +69,7 @@ export default function StudyMatchScreen() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startTimeRef = useRef(0);
   const penaltyRef = useRef(0);
-  const lockRef = useRef(false); // prevent taps during animation
+  const lockRef = useRef(false);
 
   // ── Load flashcards + personal best ────────────────────────────────────
   useEffect(() => {
@@ -140,7 +141,6 @@ export default function StudyMatchScreen() {
       setIsNewRecord(true);
       setPersonalBest(finalTime);
     }
-    // Auto-save timer session (fire-and-forget)
     const durationSeconds = Math.round(finalTime / 1000);
     if (durationSeconds > 10) {
       db.createTimerSession(
@@ -161,14 +161,12 @@ export default function StudyMatchScreen() {
     if (matchedIds.has(tile.id)) return;
 
     if (!selectedTile) {
-      // First selection
       setSelectedTile(tile);
       setTileStates(prev => new Map(prev).set(tile.id, 'selected'));
       return;
     }
 
     if (selectedTile.id === tile.id) {
-      // Deselect
       setSelectedTile(null);
       setTileStates(prev => {
         const next = new Map(prev);
@@ -178,13 +176,11 @@ export default function StudyMatchScreen() {
       return;
     }
 
-    // Second selection — check match
     lockRef.current = true;
     const isMatch = checkMatch(selectedTile, tile);
 
     if (isMatch) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-      // Show correct state
       setTileStates(prev => {
         const next = new Map(prev);
         next.set(selectedTile.id, 'correct');
@@ -206,7 +202,6 @@ export default function StudyMatchScreen() {
         setSelectedTile(null);
         lockRef.current = false;
 
-        // Check win — newMatched includes both tiles we just added
         if (newMatched.size === tiles.length) {
           const finalTime = Date.now() - startTimeRef.current + penaltyRef.current;
           setTimerMs(finalTime);
@@ -214,7 +209,6 @@ export default function StudyMatchScreen() {
         }
       }, 300);
     } else {
-      // Show wrong state + penalty
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       penaltyRef.current += WRONG_MATCH_PENALTY_MS;
       setWrongCount(prev => prev + 1);
@@ -240,18 +234,18 @@ export default function StudyMatchScreen() {
   }, [selectedTile, matchedIds, tiles.length, endGame]);
 
   // ── Grid layout ─────────────────────────────────────────────────────────
-  const pairCount = Math.min(allCards.length, 6);
+  const pairCount = Math.min(allCards.length, 4);
   const { cols, rows } = getGridLayout(pairCount);
   const gridGap = Spacing.sm;
   const gridPadding = Spacing.md;
   const tileWidth = (SCREEN_WIDTH - gridPadding * 2 - gridGap * (cols - 1)) / cols;
-  // Compute tile height from available vertical space (screen - header - safe areas)
-  const availableHeight = SCREEN_HEIGHT * 0.74; // ~74% of screen for grid area
+  const headerHeight = ms(44) + Spacing.sm * 2;
+  const availableHeight = SCREEN_HEIGHT - insets.top - insets.bottom - headerHeight - Spacing.md * 2;
   const tileHeight = (availableHeight - gridGap * (rows - 1)) / rows;
 
   // ── Personal best comparison text ───────────────────────────────────────
   const bestComparisonText = useMemo(() => {
-    if (isNewRecord) return null; // handled separately
+    if (isNewRecord) return null;
     if (personalBest === null) return null;
     const diff = timerMs - personalBest;
     if (diff <= 5000) {
@@ -264,23 +258,23 @@ export default function StudyMatchScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={{ flex: 1, paddingHorizontal: sw(22), paddingTop: sh(16) }}>
-          <SkeletonBox width={ms(24)} height={ms(24)} borderRadius={6} style={{ marginBottom: sh(40) }} />
+      <View style={styles.container}>
+        <View style={{ flex: 1, paddingHorizontal: Spacing.lg, paddingTop: Spacing.md }}>
+          <SkeletonBox width={ms(24)} height={ms(24)} borderRadius={BorderRadius.sm} style={{ marginBottom: sh(40) }} />
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: sh(80) }}>
-            <SkeletonBox width={ms(56)} height={ms(56)} borderRadius={ms(28)} style={{ marginBottom: sh(16) }} />
-            <SkeletonBox width="35%" height={ms(24)} borderRadius={8} style={{ marginBottom: sh(10) }} />
-            <SkeletonBox width="70%" height={ms(14)} borderRadius={6} style={{ marginBottom: sh(24) }} />
-            <SkeletonBox width="55%" height={ms(48)} borderRadius={ms(24)} />
+            <SkeletonBox width={ms(56)} height={ms(56)} borderRadius={BorderRadius.full} style={{ marginBottom: Spacing.md }} />
+            <SkeletonBox width="35%" height={ms(24)} borderRadius={BorderRadius.sm} style={{ marginBottom: Spacing.sm }} />
+            <SkeletonBox width="70%" height={ms(14)} borderRadius={BorderRadius.sm} style={{ marginBottom: Spacing.lg }} />
+            <SkeletonBox width="55%" height={ms(48)} borderRadius={BorderRadius.xxl} />
           </View>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (allCards.length < 3) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity onPress={goBack} hitSlop={12} style={styles.closeBtn}>
             <CaretLeft size={ms(24)} color={colors.primaryText} weight="bold" />
@@ -294,14 +288,14 @@ export default function StudyMatchScreen() {
           <Text style={styles.heading}>Not enough cards</Text>
           <Text style={styles.subtitle}>You need at least 3 flashcards to play Match</Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   // ── Pre-game ────────────────────────────────────────────────────────────
   if (phase === 'pregame') {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity onPress={goBack} hitSlop={12} style={styles.closeBtn}>
             <CaretLeft size={ms(24)} color={colors.primaryText} weight="bold" />
@@ -337,7 +331,7 @@ export default function StudyMatchScreen() {
             <Text style={styles.primaryBtnText}>Start game</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -347,7 +341,7 @@ export default function StudyMatchScreen() {
     const accuracy = pairCount > 0 ? Math.round((pairCount / (pairCount + wrongCount)) * 100) : 100;
 
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <View style={styles.centered}>
           <Text style={styles.resultTime}>{formatTime(timerMs)}</Text>
           {isNewRecord && (
@@ -390,17 +384,17 @@ export default function StudyMatchScreen() {
           <TouchableOpacity style={[styles.primaryBtn, { marginTop: Spacing.lg }]} onPress={startGame} activeOpacity={0.7}>
             <Text style={styles.primaryBtnText}>Play again</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={goBack} style={{ marginTop: Spacing.md }} activeOpacity={0.7}>
+          <TouchableOpacity onPress={goBack} style={styles.doneBtn} activeOpacity={0.7}>
             <Text style={styles.doneLink}>Done</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   // ── Playing ─────────────────────────────────────────────────────────────
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={goBack} hitSlop={12} style={styles.closeBtn}>
@@ -409,7 +403,7 @@ export default function StudyMatchScreen() {
         <View style={styles.headerCenter}>
           <Text style={styles.timerText}>{formatTime(timerMs)}</Text>
         </View>
-        <View style={{ width: ms(24) + Spacing.xs * 2 }} />
+        <View style={{ width: ms(44) }} />
       </View>
 
       {/* Grid */}
@@ -435,17 +429,19 @@ export default function StudyMatchScreen() {
           })}
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 // ── Styles ──────────────────────────────────────────────────────────────────
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (colors: ThemeColors, topInset: number, bottomInset: number) =>
   StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: colors.offWhite,
+      paddingTop: topInset,
+      paddingBottom: bottomInset,
     },
     header: {
       flexDirection: 'row',
@@ -455,7 +451,10 @@ const createStyles = (colors: ThemeColors) =>
       paddingBottom: Spacing.sm,
     },
     closeBtn: {
-      padding: Spacing.xs,
+      minWidth: ms(44),
+      minHeight: ms(44),
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     headerCenter: {
       flex: 1,
@@ -474,7 +473,7 @@ const createStyles = (colors: ThemeColors) =>
     emptyIconCircle: {
       width: ms(64),
       height: ms(64),
-      borderRadius: 9999,
+      borderRadius: BorderRadius.full,
       backgroundColor: colors.accentDim,
       alignItems: 'center',
       justifyContent: 'center',
@@ -500,6 +499,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Spacing.sm,
+      minHeight: ms(44),
     },
     pregameStatText: {
       ...Typography.body,
@@ -508,8 +508,11 @@ const createStyles = (colors: ThemeColors) =>
     primaryBtn: {
       backgroundColor: colors.accent,
       paddingHorizontal: Spacing.xl,
-      paddingVertical: Spacing.smd,
+      paddingVertical: Spacing.md,
       borderRadius: BorderRadius.full,
+      minHeight: ms(44),
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     primaryBtnText: {
       ...Typography.button,
@@ -557,6 +560,13 @@ const createStyles = (colors: ThemeColors) =>
     resultStatValue: {
       ...Typography.bodyLead,
       color: colors.primaryText,
+    },
+    doneBtn: {
+      marginTop: Spacing.md,
+      minHeight: ms(44),
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: Spacing.md,
     },
     doneLink: {
       ...Typography.bodyLead,

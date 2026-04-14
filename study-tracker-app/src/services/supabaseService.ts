@@ -785,7 +785,7 @@ export async function updateFlashcard(
 }
 
 export async function updateFlashcardsBulk(
-  updates: { id: string; confidence: number; times_studied: number; correct_count: number; wrong_count: number; last_studied_at: string }[],
+  updates: { id: string; confidence: Flashcard['confidence']; times_studied: number; correct_count: number; wrong_count: number; last_studied_at: string }[],
 ): Promise<{ succeeded: number; failed: number }> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
@@ -1162,6 +1162,9 @@ export async function createPastPaperNote(
   title: string,
   body: string
 ): Promise<PastPaperNote> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
   const sanitizedTitle = title.trim().slice(0, LIMITS.noteTitle);
   const sanitizedBody = body.trim().slice(0, LIMITS.noteBody);
   const { data, error } = await supabase
@@ -1185,6 +1188,9 @@ export async function updatePastPaperNote(
   title: string,
   body: string
 ): Promise<void> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
   const sanitizedTitle = title.trim().slice(0, LIMITS.noteTitle);
   const sanitizedBody = body.trim().slice(0, LIMITS.noteBody);
   const { error } = await supabase
@@ -1195,6 +1201,9 @@ export async function updatePastPaperNote(
 }
 
 export async function deletePastPaperNote(noteId: string): Promise<void> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
   const { error } = await supabase
     .from('past_paper_notes')
     .delete()

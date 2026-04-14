@@ -1045,7 +1045,7 @@ export default function AIInsightsScreen() {
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => router.back()}
-          hitSlop={12}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           activeOpacity={0.7}
           style={styles.backBtn}
         >
@@ -1059,7 +1059,7 @@ export default function AIInsightsScreen() {
             </Text>
           )}
         </View>
-        <View style={{ width: ms(36) }} />
+        <View style={styles.backBtn} />
       </View>
 
       {generating ? (

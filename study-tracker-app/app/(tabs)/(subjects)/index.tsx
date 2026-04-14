@@ -22,6 +22,8 @@ import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { useFAB } from '@/src/components/common/FABContext';
 import type { HomeData } from '@/src/lib/bootPreloader';
 
+const TAB_BAR_HEIGHT = ms(60);
+
 const ItemSeparator = () => <View style={{ height: sh(10) }} />;
 
 export default function SubjectsScreen() {
@@ -31,13 +33,12 @@ export default function SubjectsScreen() {
   const { alert } = useAlert();
   const { bootData, reboot } = useBoot();
   const router = useRouter();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(colors, insets.bottom), [colors, insets.bottom]);
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
   const [isFocused, setIsFocused] = useState(false);
 
-  // Initialize chapter progress + hours from cache (has optimistic updates), fallback to boot data
   const [chapterData, setChapterData] = useState<Map<string, { completed: number; total: number }>>(
     () => {
       const cached = cacheGet<HomeData>('homeData');
@@ -61,7 +62,6 @@ export default function SubjectsScreen() {
     setTabBarHidden(e.nativeEvent.contentOffset.y > 10);
   }, [setTabBarHidden]);
 
-  // Hydrate from boot data when it arrives — prefer cache (may have optimistic updates)
   useEffect(() => {
     if (!bootData) return;
     const cached = cacheGet<HomeData>('homeData');
@@ -75,7 +75,6 @@ export default function SubjectsScreen() {
     setHoursData(map);
   }, [bootData]);
 
-  // Listen for optimistic homeData updates (from subject detail screen) and timerHours updates
   useEffect(() => {
     return onCacheUpdate((key) => {
       if (key === 'homeData') {
@@ -102,7 +101,6 @@ export default function SubjectsScreen() {
   const subjectsRef = useRef(subjects);
   useEffect(() => { subjectsRef.current = subjects; }, [subjects]);
 
-  // Scroll to top on focus; refetch only if any chapter cache was invalidated
   useFocusEffect(
     useCallback(() => {
       listRef.current?.scrollToOffset({ offset: 0, animated: false });
@@ -205,7 +203,7 @@ export default function SubjectsScreen() {
             activeOpacity={0.7}
             testID="subjects.button.add"
           >
-            <Plus size={20} color={colors.primaryText} />
+            <Plus size={ms(20)} color={colors.primaryText} />
           </TouchableOpacity>
         </View>
 
@@ -249,7 +247,7 @@ export default function SubjectsScreen() {
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (colors: ThemeColors, bottomInset: number) =>
   StyleSheet.create({
     container: {
       flex: 1,
@@ -273,8 +271,8 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
     },
     addButton: {
-      width: 40,
-      height: 40,
+      width: ms(44),
+      height: ms(44),
       borderRadius: BorderRadius.full,
       backgroundColor: colors.card2,
       alignItems: 'center',
@@ -295,7 +293,7 @@ const createStyles = (colors: ThemeColors) =>
     emptyIconCircle: {
       width: ms(64),
       height: ms(64),
-      borderRadius: 9999,
+      borderRadius: BorderRadius.full,
       backgroundColor: colors.accentDim,
       alignItems: 'center',
       justifyContent: 'center',
@@ -308,9 +306,9 @@ const createStyles = (colors: ThemeColors) =>
     emptySubtext: {
       ...Typography.bodySmall,
       color: colors.secondaryText,
-      marginTop: 4,
+      marginTop: Spacing.xs,
     },
     listFooter: {
-      height: 80,
+      height: TAB_BAR_HEIGHT + bottomInset + Spacing.md,
     },
   });

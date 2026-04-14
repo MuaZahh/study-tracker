@@ -1,8 +1,8 @@
 import React, { useMemo, memo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { BookOpen } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { Checkbox } from '@/src/components/common/Checkbox';
 import { FontFamily, ThemeColors, Typography, BorderRadius } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 
@@ -36,13 +36,6 @@ interface RevisionCardProps {
   inSheet?: boolean;
 }
 
-function CheckIcon({ color }: { color: string }) {
-  return (
-    <Svg width={13} height={13} viewBox="0 0 13 13" fill="none">
-      <Path d="M2 6.5L5 9.5L11 3" stroke={color} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
 
 function formatDateLabel(dateStr: string): string {
   const now = new Date();
@@ -72,8 +65,8 @@ function formatLastRevised(dateStr: string | null | undefined): string {
 // ── Mini timeline: 5 boxes showing last 5 scheduled revisions ────────────
 
 const BOX_COUNT = 5;
-const BOX_SIZE = 12;
-const BOX_GAP = 4;
+const BOX_SIZE = ms(12, 0.3);
+const BOX_GAP = ms(4, 0.3);
 
 function RevisionTimeline({
   history,
@@ -121,7 +114,7 @@ const timelineStyles = StyleSheet.create({
   box: {
     width: BOX_SIZE,
     height: BOX_SIZE,
-    borderRadius: 3,
+    borderRadius: ms(3, 0.3),
   },
   boxEmpty: {
     borderWidth: 1,
@@ -203,9 +196,7 @@ function RevisionCardComponent({ items, onToggle, inSheet = false }: RevisionCar
                 accessibilityRole="checkbox"
                 accessibilityLabel={item.completed ? 'Revision completed' : 'Mark revision complete'}
               >
-                <View style={[styles.checkbox, item.completed && styles.checkboxChecked]}>
-                  {item.completed && <CheckIcon color={colors.primaryText} />}
-                </View>
+                <Checkbox checked={item.completed} />
               </TouchableOpacity>
             </View>
 
@@ -294,20 +285,6 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: ms(11, 0.3),
     },
 
-    // Checkbox
-    checkbox: {
-      width: ms(22, 0.3),
-      height: ms(22, 0.3),
-      borderRadius: ms(6),
-      borderWidth: 1.5,
-      borderColor: colors.border,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    checkboxChecked: {
-      backgroundColor: colors.green,
-      borderColor: colors.green,
-    },
 
     // Bottom section: centered
     bottomSection: {

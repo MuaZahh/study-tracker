@@ -12,10 +12,9 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 11;
+const TOTAL_STEPS = 12;
 const CURRENT_STEP = 5;
-// step6-boards will be created in a later task
-const NEXT_ROUTE = '/(auth)/onboarding/step6-boards';
+const NEXT_ROUTE = '/(auth)/onboarding/personalized-solution';
 const BACK_ROUTE = '/(auth)/onboarding/step4-success' as const;
 const OTHER_VALUE = 'other';
 const OTHER_MAX_LENGTH = 200;

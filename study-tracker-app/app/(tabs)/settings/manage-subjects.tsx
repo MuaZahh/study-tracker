@@ -30,6 +30,7 @@ import { supabase } from '@/src/lib/supabase';
 import { Typography, Spacing, BorderRadius, FontFamily, ThemeColors } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 import { OnboardingChip } from '@/src/components/onboarding/OnboardingChip';
+import { SelectionRow } from '@/src/components/common/SelectionRow';
 import { ManageSubjectsSkeleton } from '@/src/components/common/Skeleton';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -461,7 +462,7 @@ function BoardsStep({
                                         const active = isTierSelected(board.id, tier.id);
                                         const selCount = selectedCountForTier(board.id, tier.id);
                                         return (
-                                            <OnboardingChip
+                                            <SelectionRow
                                                 key={tier.id}
                                                 label={`${tier.name}${selCount > 0 ? ` (${selCount})` : ''}`}
                                                 selected={active}
@@ -590,21 +591,18 @@ function SubjectsStep({
                     filteredSections.map(section => (
                         <View key={`${section.boardId}-${section.tierId}`}>
                             <Text style={styles.sectionLabel}>{section.tierName}</Text>
-                            <View style={styles.chipsContainer}>
+                            <View style={styles.rowsContainer}>
                                 {section.subjects.map((subject: any) => {
                                     const active = isSubjectSelected(section.boardId, section.tierId, subject.id);
-                                    const wasExisting = initialSubjectKeys.has(`${section.boardId}|${section.tierId}|${subject.id}`);
-                                    const { displayName } = parseSubjectName(subject.name);
-                                    const label = wasExisting && active
-                                        ? `${displayName} ✓`
-                                        : displayName;
+                                    const { displayName, code } = parseSubjectName(subject.name);
                                     return (
-                                        <OnboardingChip
+                                        <SelectionRow
                                             key={subject.id}
-                                            label={label}
+                                            label={displayName}
+                                            secondaryLabel={code ?? undefined}
                                             selected={active}
                                             onPress={() => toggleSubject(section.boardId, section.tierId, subject.id)}
-                                            testID={`manage-subjects.chip.${subject.id}`}
+                                            testID={`manage-subjects.row.${subject.id}`}
                                         />
                                     );
                                 })}
@@ -815,8 +813,6 @@ const createStyles = (colors: ThemeColors) =>
         },
         tiersContainer: {
             paddingLeft: Spacing.lg,
-            flexDirection: 'row',
-            flexWrap: 'wrap',
             gap: Spacing.sm,
         },
 
@@ -890,9 +886,7 @@ const createStyles = (colors: ThemeColors) =>
             paddingTop: Spacing.smd,
             paddingBottom: Spacing.sm,
         },
-        chipsContainer: {
-            flexDirection: 'row',
-            flexWrap: 'wrap',
+        rowsContainer: {
             gap: Spacing.sm,
         },
         emptyText: {

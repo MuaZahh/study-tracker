@@ -9,7 +9,7 @@ import { useAuth } from '@/src/components/common/AuthContext';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { supabase } from '@/src/lib/supabase';
 import { cacheSet } from '@/src/lib/dataCache';
-import { Typography, Spacing, BorderRadius, ThemeColors, ThemeMode, PREMIUM_THEMES, THEME_REGISTRY, DarkColors, LightColors } from '@/src/constants/theme';
+import { Typography, Spacing, BorderRadius, FontFamily, ThemeColors, ThemeMode, PREMIUM_THEMES, THEME_REGISTRY, DarkColors, LightColors } from '@/src/constants/theme';
 import { ms, sw, sh } from '@/src/constants/responsive';
 
 const MIN_GOAL = 1;
@@ -469,7 +469,8 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.smd,
+      paddingVertical: Spacing.md,
+      minHeight: ms(48),
     },
     rowLeft: {
       flexDirection: 'row',
@@ -515,11 +516,11 @@ const createStyles = (colors: ThemeColors) =>
     },
     goalValueContainer: {
       alignItems: 'center',
-      minWidth: 80,
+      minWidth: sw(80),
     },
     goalValue: {
       fontSize: ms(40, 0.3),
-      fontWeight: '800',
+      fontFamily: FontFamily.extraBold,
       color: colors.primaryText,
     },
     goalUnit: {

@@ -16,7 +16,7 @@ import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
-import { ms, sh } from '@/src/constants/responsive';
+import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 function toUserMessage(error: unknown): string {
@@ -81,7 +81,7 @@ export default function EditProfileScreen() {
 
       <KeyboardAwareScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.xxl + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"
@@ -163,7 +163,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     scrollContent: {
       paddingHorizontal: Spacing.md,
-      paddingBottom: sh(120),
     },
 
     // Section labels
@@ -210,7 +209,7 @@ const createStyles = (colors: ThemeColors) =>
     // Save button
     saveButton: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.full,
       paddingVertical: Spacing.md,
       alignItems: 'center',
       marginTop: Spacing.xl,

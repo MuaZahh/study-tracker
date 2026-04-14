@@ -5,14 +5,12 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Animated,
-  Easing,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { CaretLeft, CheckCircle } from 'phosphor-react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Checkbox } from '@/src/components/common/Checkbox';
 import { ScreenBackground } from '@/src/components/common/ScreenBackground';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
@@ -39,74 +37,22 @@ import {
 import { sw, sh, ms } from '@/src/constants/responsive';
 import type { PlanTask, StudySession } from '@/src/types/database';
 
-// ── Check icon (SVG) ──────────────────────────────────────────────────
+// ── Task checkbox ─────────────────────────────────────────────────────
 
-function CheckIcon({ color }: { color: string }) {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 14 14" fill="none">
-      <Path
-        d="M2 7L5.5 10.5L12 3.5"
-        stroke={color}
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-// ── Animated checkbox ──────────────────────────────────────────────────
-
-const AnimatedCheckbox = React.memo(function AnimatedCheckbox({
+const TaskCheckbox = React.memo(function TaskCheckbox({
   completed,
   onPress,
-  colors,
 }: {
   completed: boolean;
   onPress: () => void;
-  colors: ThemeColors;
 }) {
-  const fillAnim = useRef(new Animated.Value(completed ? 1 : 0)).current;
-
-  useEffect(() => {
-    Animated.timing(fillAnim, {
-      toValue: completed ? 1 : 0,
-      duration: 200,
-      easing: Easing.bezier(0.23, 1, 0.32, 1),
-      useNativeDriver: false,
-    }).start();
-  }, [completed, fillAnim]);
-
-  const bgColor = fillAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['transparent', colors.green],
-  });
-
-  const borderColor = fillAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [colors.grayDark, colors.green],
-  });
-
   return (
     <TouchableOpacity
       onPress={onPress}
       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
       activeOpacity={0.7}
     >
-      <Animated.View
-        style={{
-          width: ms(24, 0.3),
-          height: ms(24, 0.3),
-          borderRadius: ms(12, 0.3),
-          borderWidth: 1.5,
-          borderColor,
-          backgroundColor: bgColor,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {completed && <CheckIcon color={colors.primaryText} />}
-      </Animated.View>
+      <Checkbox checked={completed} />
     </TouchableOpacity>
   );
 });
@@ -149,10 +95,9 @@ const TaskRow = React.memo(function TaskRow({
         onPress={handleRowPress}
       >
         {/* Left: checkbox */}
-        <AnimatedCheckbox
+        <TaskCheckbox
           completed={task.completed}
           onPress={handleCheckbox}
-          colors={colors}
         />
 
         {/* Center column */}
@@ -202,6 +147,7 @@ const TaskRow = React.memo(function TaskRow({
 
 export default function TodaysPlanScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { subjects } = useSubjects();
   const { bootData } = useBoot();
@@ -356,7 +302,7 @@ export default function TodaysPlanScreen() {
 
   return (
     <ScreenBackground>
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={[styles.container, { paddingTop: insets.top }]}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity
@@ -396,6 +342,7 @@ export default function TodaysPlanScreen() {
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
             bounces={false}
+            overScrollMode="never"
           >
             {/* Daily message (AI enhanced) */}
             {aiEnhanced && dailyMessage ? (
@@ -422,7 +369,7 @@ export default function TodaysPlanScreen() {
 
         {/* Bottom section */}
         {!loading && planTasks.length > 0 && !allDone && (
-          <View style={styles.bottomSection}>
+          <View style={[styles.bottomSection, { paddingBottom: Math.max(sh(16), insets.bottom) }]}>
             {!aiEnhanced && isPro ? (
               <TouchableOpacity
                 style={[styles.enhanceBtn, enhancing && styles.enhanceBtnDisabled]}
@@ -447,7 +394,7 @@ export default function TodaysPlanScreen() {
             </Text>
           </View>
         )}
-      </SafeAreaView>
+      </View>
     </ScreenBackground>
   );
 }
@@ -524,7 +471,7 @@ const createStyles = (colors: ThemeColors) =>
     scrollContent: {
       paddingHorizontal: sw(16),
       paddingTop: sh(8),
-      paddingBottom: sh(24),
+      paddingBottom: sh(120),
     },
 
     // Daily message card

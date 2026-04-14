@@ -10,10 +10,11 @@ import {
   StyleSheet,
   Animated,
   Dimensions,
+  ScrollView,
 } from 'react-native';
 import { useTheme } from './ThemeContext';
 import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
-import { sw, ms, sh } from '@/src/constants/responsive';
+import { sw, ms, sh, SCREEN_HEIGHT } from '@/src/constants/responsive';
 import type { IconProps } from 'phosphor-react-native';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -164,83 +165,87 @@ export function AlertProvider({ children }: { children: ReactNode }) {
                 { transform: [{ scale: scaleAnim }], opacity: opacityAnim },
               ]}
             >
-              {/* No handle bar — this is a floating centered modal, not a real bottom sheet */}
+              <ScrollView
+                bounces={false}
+                overScrollMode="never"
+                showsVerticalScrollIndicator={false}
+                style={styles.cardScroll}
+              >
+                {/* Title */}
+                {state.title ? (
+                  <Text style={[
+                    isActionSheet ? styles.actionSheetTitle : styles.dialogTitle,
+                    !state.message && !isActionSheet && { marginBottom: Spacing.sm },
+                  ]}>
+                    {state.title}
+                  </Text>
+                ) : null}
 
-              {/* Title */}
-              {state.title ? (
-                <Text style={[
-                  isActionSheet ? styles.actionSheetTitle : styles.dialogTitle,
-                  !state.message && !isActionSheet && { marginBottom: Spacing.sm },
-                ]}>
-                  {state.title}
-                </Text>
-              ) : null}
+                {/* Message */}
+                {state.message ? (
+                  <Text style={styles.dialogMessage}>{state.message}</Text>
+                ) : null}
 
-              {/* Message */}
-              {state.message ? (
-                <Text style={styles.dialogMessage}>{state.message}</Text>
-              ) : null}
+                {isActionSheet ? (
+                  /* ── Action sheet: icon + text rows ─────────────── */
+                  <View style={styles.actionArea}>
+                    {visibleButtons.map((button, index) => {
+                      const isDestructive = button.style === 'destructive';
+                      const IconComponent = button.icon;
+                      const iconColor = isDestructive ? colors.red : (button.color ?? colors.secondaryText);
+                      const textColor = isDestructive ? colors.red : (button.color ?? colors.primaryText);
 
-              {isActionSheet ? (
-                /* ── Action sheet: icon + text rows ─────────────── */
-                <View style={styles.actionArea}>
-                  {visibleButtons.map((button, index) => {
-                    const isDestructive = button.style === 'destructive';
-                    const IconComponent = button.icon;
-                    const iconColor = isDestructive ? colors.red : (button.color ?? colors.secondaryText);
-                    const textColor = isDestructive ? colors.red : (button.color ?? colors.primaryText);
-
-                    return (
-                      <TouchableOpacity
-                        key={index}
-                        style={[
-                          styles.actionRow,
-                          isDestructive && styles.actionRowDestructive,
-                        ]}
-                        onPress={() => handleButtonPress(button)}
-                        activeOpacity={0.5}
-                      >
-                        {IconComponent && (
-                          <IconComponent size={ms(20, 0.2)} color={iconColor} weight="regular" />
-                        )}
-                        <Text style={[styles.actionRowText, { color: textColor }]}>
-                          {button.text}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                  <View style={styles.bottomPad} />
-                </View>
-              ) : (
-                /* ── Dialog: centered text buttons ─────────────── */
-                <View style={styles.dialogButtonArea}>
-                  {visibleButtons.map((button, index) => {
-                    const isDestructive = button.style === 'destructive';
-                    return (
-                      <React.Fragment key={index}>
-                        {/* No dividers between dialog buttons */}
+                      return (
                         <TouchableOpacity
+                          key={index}
                           style={[
-                            styles.dialogButton,
-                            isDestructive && styles.dialogButtonDestructive,
+                            styles.actionRow,
+                            isDestructive && styles.actionRowDestructive,
                           ]}
                           onPress={() => handleButtonPress(button)}
                           activeOpacity={0.5}
                         >
-                          <Text style={[
-                            styles.dialogButtonText,
-                            isDestructive
-                              ? styles.dialogButtonTextDestructive
-                              : { color: colors.accent },
-                          ]}>
+                          {IconComponent && (
+                            <IconComponent size={ms(20, 0.2)} color={iconColor} weight="regular" />
+                          )}
+                          <Text style={[styles.actionRowText, { color: textColor }]}>
                             {button.text}
                           </Text>
                         </TouchableOpacity>
-                      </React.Fragment>
-                    );
-                  })}
-                </View>
-              )}
+                      );
+                    })}
+                    <View style={styles.bottomPad} />
+                  </View>
+                ) : (
+                  /* ── Dialog: centered text buttons ─────────────── */
+                  <View style={styles.dialogButtonArea}>
+                    {visibleButtons.map((button, index) => {
+                      const isDestructive = button.style === 'destructive';
+                      return (
+                        <React.Fragment key={index}>
+                          <TouchableOpacity
+                            style={[
+                              styles.dialogButton,
+                              isDestructive && styles.dialogButtonDestructive,
+                            ]}
+                            onPress={() => handleButtonPress(button)}
+                            activeOpacity={0.5}
+                          >
+                            <Text style={[
+                              styles.dialogButtonText,
+                              isDestructive
+                                ? styles.dialogButtonTextDestructive
+                                : { color: colors.accent },
+                            ]}>
+                              {button.text}
+                            </Text>
+                          </TouchableOpacity>
+                        </React.Fragment>
+                      );
+                    })}
+                  </View>
+                )}
+              </ScrollView>
             </Animated.View>
           </View>
         </Modal>
@@ -268,11 +273,15 @@ const createStyles = (colors: ThemeColors) =>
       overflow: 'hidden',
       width: SCREEN_WIDTH * 0.82,
       maxWidth: sw(310),
+      maxHeight: SCREEN_HEIGHT * 0.55,
       shadowColor: colors.shadow,
       shadowOffset: { width: 0, height: 12 },
       shadowOpacity: 0.4,
       shadowRadius: 24,
       elevation: 20,
+    },
+    cardScroll: {
+      flexGrow: 0,
     },
     handle: {
       width: 40,

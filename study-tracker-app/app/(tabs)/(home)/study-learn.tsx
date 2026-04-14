@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter, useSegments } from 'expo-router';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CaretLeft, Brain, Cards, GearSix } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
@@ -39,7 +39,7 @@ export default function StudyLearnScreen() {
   const { alert } = useAlert();
   const insets = useSafeAreaInsets();
   const upsell = useUpsellTriggers();
-  const styles = useMemo(() => createStyles(colors, insets.bottom), [colors, insets.bottom]);
+  const styles = useMemo(() => createStyles(colors, insets.top, insets.bottom), [colors, insets.top, insets.bottom]);
 
   // ── Navigation ──────────────────────────────────────────────────────────
 
@@ -129,18 +129,15 @@ export default function StudyLearnScreen() {
     if (!q) return;
     const card = q.card;
 
-    // Update running counters
     if (correct) {
       setKnowCount((p) => p + 1);
     } else {
       setLearningCount((p) => p + 1);
     }
 
-    // Track attempts for re-queue cap
     const attempts = attemptCountsRef.current.get(card.id) || 0;
     attemptCountsRef.current.set(card.id, attempts + 1);
 
-    // Accumulate grade (last attempt wins)
     const existing = gradesRef.current.find((g) => g.id === card.id);
     const grade: Grade = {
       id: card.id,
@@ -152,17 +149,14 @@ export default function StudyLearnScreen() {
     };
     gradesRef.current = [...gradesRef.current.filter((g) => g.id !== card.id), grade];
 
-    // Track wrong cards for re-queue
     if (!correct && (attempts + 1) < MAX_ATTEMPTS) {
       if (!wrongCardsRef.current.find((c) => c.id === card.id)) {
         wrongCardsRef.current = [...wrongCardsRef.current, card];
       }
     }
 
-    // Advance
     const next = currentIndex + 1;
     if (next < questions.length) {
-      // Animate progress bar
       progressAnim.value = withTiming(
         (next + 1) / questions.length,
         { duration: 200, easing: Easing.bezier(0.23, 1, 0.32, 1) },
@@ -171,7 +165,6 @@ export default function StudyLearnScreen() {
       return;
     }
 
-    // End of current pass — check if re-queue needed
     if (phase === 'initial' && wrongCardsRef.current.length > 0) {
       const requeueQs = buildRequeue(wrongCardsRef.current);
       wrongCardsRef.current = [];
@@ -182,7 +175,6 @@ export default function StudyLearnScreen() {
       return;
     }
 
-    // Done
     setFinished(true);
   }, [currentIndex, questions, phase, progressAnim]);
 
@@ -207,7 +199,6 @@ export default function StudyLearnScreen() {
     setShuffled(prev => {
       const next = !prev;
       if (next) {
-        // Re-shuffle the questions
         const shuffledQs = fisherYatesShuffle(questions);
         setQuestions(shuffledQs);
         setCurrentIndex(0);
@@ -221,7 +212,6 @@ export default function StudyLearnScreen() {
     const weakIds = new Set(gradesRef.current.filter((g) => g.confidence === 1).map((g) => g.id));
     const weakCards = allCardsRef.current.filter((c) => weakIds.has(c.id));
     if (weakCards.length < 4) {
-      // Not enough for multiple choice — just restart
       handleRestart();
       return;
     }
@@ -232,7 +222,6 @@ export default function StudyLearnScreen() {
     setFinished(false);
     setKnowCount(0);
     setLearningCount(0);
-    // Keep existing grades — new grades will update/overwrite
     wrongCardsRef.current = [];
     attemptCountsRef.current = new Map();
     progressAnim.value = qs.length > 0 ? 1 / qs.length : 0;
@@ -245,7 +234,6 @@ export default function StudyLearnScreen() {
     try {
       const result = await db.updateFlashcardsBulk(gradesRef.current);
       savedRef.current = true;
-      // Invalidate flashcard caches so the list re-fetches fresh study data
       const chapterIds = new Set(allCardsRef.current.map((c) => c.chapter_id));
       for (const cid of chapterIds) {
         cacheInvalidate(`flashcards:${cid}`);
@@ -258,7 +246,6 @@ export default function StudyLearnScreen() {
       alert('Save Failed', 'Your study progress could not be saved. Please try again.');
       return;
     }
-    // Auto-save timer session (fire-and-forget)
     const studyDuration = Math.round((Date.now() - studyStartTimeRef.current) / 1000);
     if (studyDuration > 10) {
       db.createTimerSession(
@@ -289,17 +276,17 @@ export default function StudyLearnScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={{ flex: 1, paddingHorizontal: sw(22), paddingTop: sh(16) }}>
-          <SkeletonBox width={ms(24)} height={ms(24)} borderRadius={6} style={{ marginBottom: sh(40) }} />
+      <View style={styles.container}>
+        <View style={{ flex: 1, paddingHorizontal: Spacing.lg, paddingTop: Spacing.md }}>
+          <SkeletonBox width={ms(24)} height={ms(24)} borderRadius={BorderRadius.sm} style={{ marginBottom: sh(40) }} />
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: sh(80) }}>
-            <SkeletonBox width={ms(56)} height={ms(56)} borderRadius={ms(28)} style={{ marginBottom: sh(16) }} />
-            <SkeletonBox width="40%" height={ms(24)} borderRadius={8} style={{ marginBottom: sh(10) }} />
-            <SkeletonBox width="65%" height={ms(14)} borderRadius={6} style={{ marginBottom: sh(24) }} />
-            <SkeletonBox width="55%" height={ms(48)} borderRadius={ms(24)} />
+            <SkeletonBox width={ms(56)} height={ms(56)} borderRadius={BorderRadius.full} style={{ marginBottom: Spacing.md }} />
+            <SkeletonBox width="40%" height={ms(24)} borderRadius={BorderRadius.sm} style={{ marginBottom: Spacing.sm }} />
+            <SkeletonBox width="65%" height={ms(14)} borderRadius={BorderRadius.sm} style={{ marginBottom: Spacing.lg }} />
+            <SkeletonBox width="55%" height={ms(48)} borderRadius={BorderRadius.xxl} />
           </View>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -307,7 +294,7 @@ export default function StudyLearnScreen() {
 
   if (loadError) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyTitle}>Could not load questions</Text>
           <Text style={styles.emptySubtitle}>You need at least 4 flashcards for Learn mode</Text>
@@ -315,7 +302,7 @@ export default function StudyLearnScreen() {
             <Text style={styles.backBtnText}>Go Back</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -323,7 +310,7 @@ export default function StudyLearnScreen() {
 
   if (questions.length === 0) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <View style={styles.emptyContainer}>
           <Cards size={ms(48)} color={colors.gray} weight="duotone" />
           <Text style={styles.emptyText}>No flashcards available. Add some from the Chapters tab.</Text>
@@ -332,7 +319,7 @@ export default function StudyLearnScreen() {
             <Text style={styles.backButtonText}>Go back</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -340,10 +327,10 @@ export default function StudyLearnScreen() {
 
   if (!started) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity onPress={goBack} hitSlop={12} style={styles.headerBackBtn}>
-            <CaretLeft size={24} color={colors.primaryText} weight="bold" />
+            <CaretLeft size={ms(24)} color={colors.primaryText} weight="bold" />
           </TouchableOpacity>
           <View style={{ flex: 1 }} />
         </View>
@@ -362,18 +349,18 @@ export default function StudyLearnScreen() {
             <Text style={styles.pregameBtnText}>Start quiz</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   // ── Render: Main study / summary ──────────────────────────────────────
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={goBack} hitSlop={12} style={styles.headerBackBtn}>
-          <CaretLeft size={24} color={colors.primaryText} />
+          <CaretLeft size={ms(24)} color={colors.primaryText} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           {!finished && (
@@ -383,7 +370,7 @@ export default function StudyLearnScreen() {
           )}
         </View>
         <TouchableOpacity onPress={() => setOptionsVisible(true)} hitSlop={12} style={styles.headerBackBtn}>
-          <GearSix size={24} color={colors.primaryText} />
+          <GearSix size={ms(24)} color={colors.primaryText} />
         </TouchableOpacity>
       </View>
 
@@ -430,17 +417,19 @@ export default function StudyLearnScreen() {
         onRestart={handleRestart}
         restartLabel="Restart Quiz"
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
 // ── Styles ──────────────────────────────────────────────────────────────────
 
-const createStyles = (colors: ThemeColors, bottomInset: number) =>
+const createStyles = (colors: ThemeColors, topInset: number, bottomInset: number) =>
   StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: colors.offWhite,
+      paddingTop: topInset,
+      paddingBottom: bottomInset,
     },
 
     // ── Header ──
@@ -451,7 +440,10 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
       paddingTop: Spacing.sm,
     },
     headerBackBtn: {
-      padding: Spacing.xs,
+      minWidth: ms(44),
+      minHeight: ms(44),
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     headerCenter: {
       flex: 1,
@@ -520,7 +512,7 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
     pregameBtn: {
       backgroundColor: colors.accent,
       paddingHorizontal: Spacing.xl,
-      paddingVertical: Spacing.smd,
+      paddingVertical: Spacing.md,
       borderRadius: BorderRadius.full,
       marginTop: Spacing.lg,
     },
@@ -550,16 +542,20 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
     emptyText: {
       ...Typography.h3,
       color: colors.secondaryText,
+      textAlign: 'center',
     },
     backBtn: {
       backgroundColor: colors.accent,
       paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.sm,
-      borderRadius: BorderRadius.lg,
+      paddingVertical: Spacing.md,
+      borderRadius: BorderRadius.full,
       marginTop: Spacing.sm,
+      minHeight: ms(44),
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     backBtnText: {
-      ...Typography.bodyLead,
+      ...Typography.button,
       color: colors.accentText,
     },
     backButton: {
@@ -567,13 +563,15 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
       alignItems: 'center',
       backgroundColor: colors.accent,
       paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.sm,
-      borderRadius: BorderRadius.lg,
+      paddingVertical: Spacing.md,
+      borderRadius: BorderRadius.full,
       gap: Spacing.xs,
       marginTop: Spacing.sm,
+      minHeight: ms(44),
+      justifyContent: 'center',
     },
     backButtonText: {
-      ...Typography.bodyLead,
+      ...Typography.button,
       color: colors.accentText,
     },
   });

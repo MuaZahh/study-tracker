@@ -3,12 +3,12 @@ import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { OnboardingScreenWrapper } from '@/src/components/onboarding/OnboardingScreenWrapper';
-import { OnboardingChip } from '@/src/components/onboarding/OnboardingChip';
+import { SelectionRow } from '@/src/components/common/SelectionRow';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { setReturnAuthState } from '@/app/(auth)/auth';
 import { Spacing, ThemeColors } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 11;
+const TOTAL_STEPS = 12;
 const CURRENT_STEP = 1;
 const NEXT_ROUTE = '/(auth)/onboarding/step2-struggles' as const;
 
@@ -66,15 +66,15 @@ export default function Step1FeelingScreen() {
       showSkip
       onSkip={handleSkip}
     >
-      <View style={styles.chipsContainer}>
+      <View style={styles.rowsContainer}>
         {FEELING_OPTIONS.map((option) => (
-          <OnboardingChip
+          <SelectionRow
             key={option.value}
             emoji={option.emoji}
             label={option.label}
             selected={selected === option.value}
             onPress={() => handleSelect(option.value)}
-            testID={`step1.chip.${option.value}`}
+            testID={`step1.row.${option.value}`}
           />
         ))}
       </View>
@@ -84,9 +84,7 @@ export default function Step1FeelingScreen() {
 
 const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
-    chipsContainer: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
+    rowsContainer: {
       gap: Spacing.smd,
     },
   });

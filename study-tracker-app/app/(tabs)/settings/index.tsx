@@ -14,7 +14,7 @@ import { perf } from '@/src/lib/perf';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useBoot } from '@/src/lib/BootContext';
 import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
-import { sh } from '@/src/constants/responsive';
+import { ms } from '@/src/constants/responsive';
 import { exportAllData, pickAndReadFile, importData } from '@/src/services/dataTransferService';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import Constants from 'expo-constants';
@@ -133,7 +133,7 @@ function SettingsScreenInner() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.xxl + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         scrollEnabled={true}
         bounces={false}
@@ -322,7 +322,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     scrollContent: {
       paddingHorizontal: Spacing.md,
-      paddingBottom: sh(120),
+      paddingBottom: Spacing.xxl,
     },
     pageTitle: {
       ...Typography.h1,
@@ -351,7 +351,8 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.smd,
+      paddingVertical: Spacing.md,
+      minHeight: ms(48),
     },
     rowLeft: {
       flexDirection: 'row',

@@ -537,7 +537,7 @@ export default function HomeScreen() {
           <ScrollView
             ref={scrollRef}
             style={styles.scroll}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom }]}
             showsVerticalScrollIndicator={false}
             bounces={false}
             overScrollMode="never"
@@ -657,6 +657,7 @@ export default function HomeScreen() {
           <ScrollView
             showsVerticalScrollIndicator={false}
             bounces={false}
+            overScrollMode="never"
             style={styles.revisionsSheetScroll}
           >
             <RevisionCard

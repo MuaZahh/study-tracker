@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useCallback, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { Checkbox } from '@/src/components/common/Checkbox';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { CaretRight, CalendarBlank, CheckCircle, Cards, PencilSimple, Trash } from 'phosphor-react-native';
@@ -123,13 +123,7 @@ export const ChapterItem = React.memo(function ChapterItem({
             accessibilityLabel={chapter.topicals_completed ? 'Mark chapter incomplete' : 'Mark chapter complete'}
             accessibilityRole="checkbox"
           >
-            <View style={[styles.checkbox, chapter.topicals_completed && styles.checkboxChecked]}>
-              {chapter.topicals_completed && (
-                <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
-                  <Path d="M2 6L5 9L10 3" stroke={colors.offWhite} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-                </Svg>
-              )}
-            </View>
+            <Checkbox checked={chapter.topicals_completed} />
           </TouchableOpacity>
           <Text style={styles.name} numberOfLines={1}>{chapter.name}</Text>
           {badge && (
@@ -195,13 +189,7 @@ export const ChapterItem = React.memo(function ChapterItem({
             accessibilityLabel={chapter.topicals_completed ? 'Mark chapter incomplete' : 'Mark chapter complete'}
             accessibilityRole="checkbox"
           >
-            <View style={[styles.checkbox, chapter.topicals_completed && styles.checkboxChecked]}>
-              {chapter.topicals_completed && (
-                <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
-                  <Path d="M2 6L5 9L10 3" stroke={colors.offWhite} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-                </Svg>
-              )}
-            </View>
+            <Checkbox checked={chapter.topicals_completed} />
           </TouchableOpacity>
           <Text style={styles.sheetTitle}>{chapter.name}</Text>
         </View>
@@ -210,7 +198,7 @@ export const ChapterItem = React.memo(function ChapterItem({
         <View style={styles.metadataSection}>
           {/* Added date */}
           <View style={styles.metaRow}>
-            <CalendarBlank size={18} color={colors.secondaryText} />
+            <CalendarBlank size={ms(18)} color={colors.secondaryText} />
             <Text style={styles.metaText}>Added {formatDate(chapter.created_at)}</Text>
           </View>
 
@@ -218,7 +206,7 @@ export const ChapterItem = React.memo(function ChapterItem({
             <>
               <View style={styles.divider} />
               <View style={styles.metaRow}>
-                <CheckCircle size={18} color={colors.secondaryText} />
+                <CheckCircle size={ms(18)} color={colors.secondaryText} />
                 <Text style={styles.metaText}>Logged {formatDate(lastLoggedDate)}</Text>
               </View>
             </>
@@ -228,7 +216,7 @@ export const ChapterItem = React.memo(function ChapterItem({
 
           {/* Flashcard count */}
           <View style={styles.metaRow}>
-            <Cards size={18} color={flashcardCount > 0 ? colors.primaryText : colors.secondaryText} />
+            <Cards size={ms(18)} color={flashcardCount > 0 ? colors.primaryText : colors.secondaryText} />
             <Text style={[styles.metaText, flashcardCount === 0 && { color: colors.secondaryText }]}>
               {flashcardLabel}
             </Text>
@@ -331,19 +319,6 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Spacing.sm,
-    },
-    checkbox: {
-      width: ms(22, 0.3),
-      height: ms(22, 0.3),
-      borderRadius: ms(6, 0.3),
-      borderWidth: 2,
-      borderColor: colors.track,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    checkboxChecked: {
-      backgroundColor: colors.green,
-      borderColor: colors.green,
     },
     name: {
       ...Typography.body,
@@ -483,10 +458,12 @@ const createStyles = (colors: ThemeColors) =>
       gap: sh(10),
     },
     primaryBtn: {
-      paddingVertical: sh(14),
+      paddingVertical: Spacing.md,
       borderRadius: BorderRadius.md,
       backgroundColor: colors.accent,
       alignItems: 'center',
+      minHeight: ms(44),
+      justifyContent: 'center',
     },
     primaryBtnDisabled: {
       opacity: 0.4,
@@ -497,10 +474,12 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.accentText,
     },
     secondaryBtn: {
-      paddingVertical: sh(14),
+      paddingVertical: Spacing.md,
       borderRadius: BorderRadius.md,
       backgroundColor: colors.card,
       alignItems: 'center',
+      minHeight: ms(44),
+      justifyContent: 'center',
     },
     secondaryBtnText: {
       ...Typography.bodySmall,

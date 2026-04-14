@@ -18,6 +18,8 @@ interface ExportFlashcard {
   last_studied_at: string | null;
   source?: 'manual' | 'ai' | 'import';
   distractors?: string[] | null;
+  front_image_url?: string | null;
+  back_image_url?: string | null;
   /** Index into the parent subject's chapters array — links to the owning chapter */
   chapterIndex: number;
 }
@@ -169,6 +171,8 @@ export async function exportAllData(): Promise<{ success: boolean; error?: strin
       last_studied_at: fc.last_studied_at,
       source: fc.source,
       distractors: fc.distractors,
+      front_image_url: fc.front_image_url ?? null,
+      back_image_url: fc.back_image_url ?? null,
       chapterIndex: chapters.findIndex((ch) => ch.id === fc.chapter_id),
     }));
 
@@ -224,6 +228,8 @@ export async function exportAllData(): Promise<{ success: boolean; error?: strin
     UTI: 'public.json',
   });
 
+  await FileSystem.deleteAsync(filePath, { idempotent: true });
+
   return { success: true };
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
@@ -241,6 +247,13 @@ const MAX_PAPERS_PER_SUBJECT = 500;
 const MAX_SESSIONS_PER_SUBJECT = 5000;
 const MAX_FLASHCARDS_PER_SUBJECT = 10000;
 const MAX_TIMER_SESSIONS = 10000;
+
+const SUPABASE_STORAGE_PREFIX = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/flashcard-images/`;
+
+/** Validate an image URL is from our Supabase storage bucket. */
+function isValidImageUrl(value: unknown): value is string {
+  return typeof value === 'string' && value.startsWith(SUPABASE_STORAGE_PREFIX) && value.length < 500;
+}
 
 /** Trim and truncate a string field to a safe length. */
 function sanitizeString(value: unknown, maxLength = MAX_NAME_LENGTH): string {
@@ -298,6 +311,12 @@ export async function pickAndReadFile(): Promise<string | null> {
   }
 
   const fileUri = result.assets[0].uri;
+
+  const fileInfo = await FileSystem.getInfoAsync(fileUri);
+  if (fileInfo.exists && fileInfo.size && fileInfo.size > 10 * 1024 * 1024) {
+    throw new Error('Import file is too large (max 10MB).');
+  }
+
   const content = await FileSystem.readAsStringAsync(fileUri, {
     encoding: FileSystem.EncodingType.UTF8,
   });
@@ -544,6 +563,8 @@ export async function importData(jsonString: string): Promise<{ success: boolean
             last_studied_at: typeof fc.last_studied_at === 'string' ? fc.last_studied_at : null,
             source: fc.source === 'ai' || fc.source === 'manual' ? fc.source : 'import',
             distractors: Array.isArray(fc.distractors) ? fc.distractors : null,
+            front_image_url: isValidImageUrl(fc.front_image_url) ? fc.front_image_url : null,
+            back_image_url: isValidImageUrl(fc.back_image_url) ? fc.back_image_url : null,
           };
         });
 

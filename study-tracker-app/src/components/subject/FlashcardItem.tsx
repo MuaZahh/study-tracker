@@ -115,7 +115,9 @@ export const FlashcardItem = React.memo(function FlashcardItem({
   prev.flashcard.confidence === next.flashcard.confidence &&
   prev.flashcard.times_studied === next.flashcard.times_studied &&
   prev.flashcard.correct_count === next.flashcard.correct_count &&
-  prev.flashcard.wrong_count === next.flashcard.wrong_count
+  prev.flashcard.wrong_count === next.flashcard.wrong_count &&
+  prev.flashcard.front_image_url === next.flashcard.front_image_url &&
+  prev.flashcard.back_image_url === next.flashcard.back_image_url
 );
 
 const createStyles = (colors: ThemeColors) =>
@@ -127,6 +129,7 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: BorderRadius.lg,
       padding: Spacing.md,
       marginBottom: sh(10),
+      minHeight: ms(44),
     },
     ringContainer: {
       width: RING_SIZE,
@@ -158,6 +161,6 @@ const createStyles = (colors: ThemeColors) =>
     backText: {
       ...Typography.bodySmall,
       color: colors.secondaryText,
-      marginTop: 3,
+      marginTop: Spacing.xs,
     },
   });

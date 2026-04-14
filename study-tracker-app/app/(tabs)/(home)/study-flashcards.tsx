@@ -7,19 +7,18 @@ import {
 } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter, useSegments } from 'expo-router';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CaretLeft, Cards, GearSix } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { SkeletonBox } from '@/src/components/common/Skeleton';
 import { SortingCounters } from '@/src/components/study/SortingCounters';
 import { SwipeableCard } from '@/src/components/study/SwipeableCard';
-import { StudySummary } from '@/src/components/study/StudySummary';
 import { StudyOptionsSheet } from '@/src/components/study/StudyOptionsSheet';
 import { Flashcard } from '@/src/types/database';
 import { Grade } from '@/src/types/study';
 import { fisherYatesShuffle } from '@/src/lib/shuffle';
-import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
+import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 import { useUpsellTriggers } from '@/src/lib/useUpsellTriggers';
 import * as db from '@/src/services/supabaseService';
@@ -42,7 +41,7 @@ export default function StudyFlashcardsScreen() {
   const { alert } = useAlert();
   const insets = useSafeAreaInsets();
   const upsell = useUpsellTriggers();
-  const styles = useMemo(() => createStyles(colors, insets.bottom), [colors, insets.bottom]);
+  const styles = useMemo(() => createStyles(colors, insets.top, insets.bottom), [colors, insets.top, insets.bottom]);
 
   // ── State ──────────────────────────────────────────────────────────────
 
@@ -76,7 +75,7 @@ export default function StudyFlashcardsScreen() {
   const gradesRef = useRef<Grade[]>([]);
   const savedRef = useRef(false);
   const studiedCountRef = useRef(0);
-  const progressAnim = useSharedValue(0); // animated progress bar width (0 to 1)
+  const progressAnim = useSharedValue(0);
 
   // Animated progress bar
   const progressBarStyle = useAnimatedStyle(() => ({
@@ -97,7 +96,7 @@ export default function StudyFlashcardsScreen() {
         const shuffledDeck = buildDeck(cards);
         deckRef.current = shuffledDeck;
         setDeck(shuffledDeck);
-        progressAnim.value = 1 / shuffledDeck.length; // card 1 of N
+        progressAnim.value = 1 / shuffledDeck.length;
       } catch (err) {
         if (__DEV__) console.warn('[study-flashcards] fetch failed:', err);
         if (!cancelled) setLoadError(true);
@@ -141,22 +140,18 @@ export default function StudyFlashcardsScreen() {
   }, []);
 
   const handleReviewWeak = useCallback(() => {
-    // Build a new deck from only the weak-graded cards
     const weakIds = new Set(gradesRef.current.filter(g => g.confidence === 1).map(g => g.id));
-    const weakCards = deckRef.current.filter(c => weakIds.has(c.id));
-    const uniqueWeak = weakCards.filter((c, i, arr) => arr.findIndex(x => x.id === c.id) === i);
-    // Use fisherYatesShuffle (not buildDeck) — all cards are already weak, no need to duplicate them
-    const newDeck = fisherYatesShuffle(uniqueWeak);
+    const weakCards = allCards.filter(c => weakIds.has(c.id));
+    const newDeck = fisherYatesShuffle(weakCards);
     deckRef.current = newDeck;
     setDeck(newDeck);
     setCurrentIndex(0);
     setFinished(false);
     setKnowCount(0);
     setLearningCount(0);
-    // Keep existing grades — new grades will update/overwrite
     studiedCountRef.current = 0;
     progressAnim.value = newDeck.length > 0 ? 1 / newDeck.length : 0;
-  }, [progressAnim]);
+  }, [progressAnim, allCards]);
 
   // ── Grading ────────────────────────────────────────────────────────────
 
@@ -167,7 +162,6 @@ export default function StudyFlashcardsScreen() {
 
       studiedCountRef.current++;
 
-      // Update running counters
       if (correct) {
         setKnowCount((prev) => prev + 1);
       } else {
@@ -187,17 +181,16 @@ export default function StudyFlashcardsScreen() {
         last_studied_at: new Date().toISOString(),
       };
 
-      // Replace existing or add new
       gradesRef.current = [...gradesRef.current.filter(g => g.id !== card.id), grade];
 
       const nextIndex = currentIndex + 1;
 
       if (nextIndex >= deckRef.current.length) {
+        setCurrentIndex(nextIndex);
         setFinished(true);
         return;
       }
 
-      // Animate progress bar to next position
       progressAnim.value = withTiming((nextIndex + 1) / deckRef.current.length, { duration: 200, easing: Easing.bezier(0.23, 1, 0.32, 1) });
 
       setCurrentIndex(nextIndex);
@@ -212,7 +205,6 @@ export default function StudyFlashcardsScreen() {
     try {
       const result = await db.updateFlashcardsBulk(gradesRef.current);
       savedRef.current = true;
-      // Invalidate flashcard caches so the list re-fetches fresh study data
       const chapterIds = new Set(deckRef.current.map((c) => c.chapter_id));
       for (const cid of chapterIds) {
         cacheInvalidate(`flashcards:${cid}`);
@@ -225,7 +217,6 @@ export default function StudyFlashcardsScreen() {
       alert('Save Failed', 'Your study progress could not be saved. Please try again.');
       return;
     }
-    // Auto-save timer session (fire-and-forget)
     const studyDuration = Math.round((Date.now() - studyStartTimeRef.current) / 1000);
     if (studyDuration > 10) {
       db.createTimerSession(
@@ -256,25 +247,23 @@ export default function StudyFlashcardsScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={{ flex: 1, paddingHorizontal: sw(22), paddingTop: sh(16) }}>
-          {/* Back button skeleton */}
-          <SkeletonBox width={ms(24)} height={ms(24)} borderRadius={6} style={{ marginBottom: sh(40) }} />
-          {/* Pregame skeleton — icon, title, subtitle, button */}
+      <View style={styles.container}>
+        <View style={{ flex: 1, paddingHorizontal: Spacing.lg, paddingTop: Spacing.md }}>
+          <SkeletonBox width={ms(24)} height={ms(24)} borderRadius={BorderRadius.sm} style={{ marginBottom: sh(40) }} />
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: sh(80) }}>
-            <SkeletonBox width={ms(56)} height={ms(56)} borderRadius={ms(28)} style={{ marginBottom: sh(16) }} />
-            <SkeletonBox width="50%" height={ms(24)} borderRadius={8} style={{ marginBottom: sh(10) }} />
-            <SkeletonBox width="70%" height={ms(14)} borderRadius={6} style={{ marginBottom: sh(24) }} />
-            <SkeletonBox width="60%" height={ms(48)} borderRadius={ms(24)} />
+            <SkeletonBox width={ms(56)} height={ms(56)} borderRadius={BorderRadius.full} style={{ marginBottom: Spacing.md }} />
+            <SkeletonBox width="50%" height={ms(24)} borderRadius={BorderRadius.sm} style={{ marginBottom: Spacing.sm }} />
+            <SkeletonBox width="70%" height={ms(14)} borderRadius={BorderRadius.sm} style={{ marginBottom: Spacing.lg }} />
+            <SkeletonBox width="60%" height={ms(48)} borderRadius={BorderRadius.xxl} />
           </View>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (loadError) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyTitle}>Could not load flashcards</Text>
           <Text style={styles.emptySubtitle}>Check your connection and try again</Text>
@@ -282,13 +271,13 @@ export default function StudyFlashcardsScreen() {
             <Text style={styles.backBtnText}>Go Back</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (deck.length === 0) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <View style={styles.emptyContainer}>
           <Cards size={ms(48)} color={colors.gray} weight="duotone" />
           <Text style={styles.emptyText}>No flashcards to study yet. Add some from the Chapters tab.</Text>
@@ -297,7 +286,7 @@ export default function StudyFlashcardsScreen() {
             <Text style={styles.backButtonText}>Go back</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -305,10 +294,10 @@ export default function StudyFlashcardsScreen() {
 
   if (!started) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity onPress={goBack} hitSlop={12} style={styles.headerBackBtn}>
-            <CaretLeft size={24} color={colors.primaryText} weight="bold" />
+            <CaretLeft size={ms(24)} color={colors.primaryText} weight="bold" />
           </TouchableOpacity>
           <View style={{ flex: 1 }} />
         </View>
@@ -327,18 +316,18 @@ export default function StudyFlashcardsScreen() {
             <Text style={styles.pregameBtnText}>Start flashcards</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   // ── Main study view (summary is now a swipeable card at the end) ──
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={goBack} hitSlop={12} style={styles.headerBackBtn}>
-          <CaretLeft size={24} color={colors.primaryText} />
+          <CaretLeft size={ms(24)} color={colors.primaryText} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           {!finished && (
@@ -348,7 +337,7 @@ export default function StudyFlashcardsScreen() {
           )}
         </View>
         <TouchableOpacity onPress={() => setOptionsVisible(true)} hitSlop={12} style={styles.headerBackBtn}>
-          <GearSix size={24} color={colors.primaryText} />
+          <GearSix size={ms(24)} color={colors.primaryText} />
         </TouchableOpacity>
       </View>
 
@@ -383,17 +372,19 @@ export default function StudyFlashcardsScreen() {
         onChangeOrientation={setCardOrientation}
         onRestart={handleRestart}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
 // ── Styles ──────────────────────────────────────────────────────────────────
 
-const createStyles = (colors: ThemeColors, bottomInset: number) =>
+const createStyles = (colors: ThemeColors, topInset: number, bottomInset: number) =>
   StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: colors.offWhite,
+      paddingTop: topInset,
+      paddingBottom: bottomInset,
     },
 
     // ── Header ──
@@ -404,7 +395,10 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
       paddingTop: Spacing.sm,
     },
     headerBackBtn: {
-      padding: Spacing.xs,
+      minWidth: ms(44),
+      minHeight: ms(44),
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     headerCenter: {
       flex: 1,
@@ -456,7 +450,7 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
     pregameBtn: {
       backgroundColor: colors.accent,
       paddingHorizontal: Spacing.xl,
-      paddingVertical: Spacing.smd,
+      paddingVertical: Spacing.md,
       borderRadius: BorderRadius.full,
       marginTop: Spacing.md,
     },
@@ -486,16 +480,20 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
     emptyText: {
       ...Typography.h3,
       color: colors.secondaryText,
+      textAlign: 'center',
     },
     backBtn: {
       backgroundColor: colors.accent,
       paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.sm,
-      borderRadius: BorderRadius.lg,
+      paddingVertical: Spacing.md,
+      borderRadius: BorderRadius.full,
       marginTop: Spacing.sm,
+      minHeight: ms(44),
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     backBtnText: {
-      ...Typography.bodyLead,
+      ...Typography.button,
       color: colors.accentText,
     },
     backButton: {
@@ -503,13 +501,15 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
       alignItems: 'center',
       backgroundColor: colors.accent,
       paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.sm,
-      borderRadius: BorderRadius.lg,
+      paddingVertical: Spacing.md,
+      borderRadius: BorderRadius.full,
       gap: Spacing.xs,
       marginTop: Spacing.sm,
+      minHeight: ms(44),
+      justifyContent: 'center',
     },
     backButtonText: {
-      ...Typography.bodyLead,
+      ...Typography.button,
       color: colors.accentText,
     },
   });

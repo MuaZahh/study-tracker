@@ -8,7 +8,7 @@ import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
-import { ms, sh } from '@/src/constants/responsive';
+import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 export default function AccountScreen() {
@@ -89,7 +89,7 @@ export default function AccountScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.xxl + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"
@@ -214,7 +214,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     scrollContent: {
       paddingHorizontal: Spacing.md,
-      paddingBottom: sh(120),
     },
 
     // Profile hero — centered avatar + name + email
@@ -268,7 +267,8 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.smd,
+      paddingVertical: Spacing.md,
+      minHeight: ms(48),
     },
     rowLeft: {
       flexDirection: 'row',

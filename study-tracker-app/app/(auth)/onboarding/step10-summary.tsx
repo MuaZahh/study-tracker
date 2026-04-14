@@ -13,8 +13,8 @@ import {
 import { getSubject } from '@/src/data/onboarding/curriculums';
 
 const TOTAL_STEPS = 12;
-const CURRENT_STEP = 10;
-const NEXT_ROUTE = '/(auth)/onboarding/step11-paywall' as const;
+const CURRENT_STEP = 11;
+const NEXT_ROUTE = '/(auth)/onboarding/step10-paywall' as const;
 const BACK_ROUTE = '/(auth)/onboarding/step9-goals' as const;
 
 interface SummaryStats {

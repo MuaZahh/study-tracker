@@ -704,7 +704,7 @@ export default function TimerScreen() {
   return (
     <ScreenBackground>
       <View style={[styles.container, { paddingTop: insets.top }]}>
-        <ScrollView style={styles.scrollFlex} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} bounces={false}>
+        <ScrollView style={styles.scrollFlex} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
           <Text style={styles.screenTitle}>Timer</Text>
 
           {/* Subject selector */}
@@ -928,7 +928,7 @@ const PomoSettingRow = React.memo(function PomoSettingRow({
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
-    scrollContent: { flex: 1, paddingHorizontal: sw(22), paddingTop: sh(16) },
+    scrollContent: { flexGrow: 1, paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
 
     screenTitle: {
       ...Typography.h1,
@@ -993,9 +993,9 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: sh(16),
     },
     pomoSettingsDivider: {
-      height: 1,
+      height: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,
-      marginHorizontal: sw(4),
+      marginHorizontal: Spacing.xs,
     },
     pomoRow: {
       flexDirection: 'row' as const,
@@ -1025,13 +1025,14 @@ const createStyles = (colors: ThemeColors) =>
 
     startBtn: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.md,
-      paddingVertical: sh(16),
+      borderRadius: BorderRadius.full,
+      paddingVertical: Spacing.md,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: sw(10),
-      marginBottom: sh(8),
+      gap: Spacing.sm,
+      marginBottom: Spacing.sm,
+      minHeight: ms(44),
     },
     startBtnDisabled: {
       opacity: 0.4,
@@ -1044,7 +1045,7 @@ const createStyles = (colors: ThemeColors) =>
 
     focusScreen: {
       flex: 1,
-      paddingHorizontal: sw(22),
+      paddingHorizontal: Spacing.lg,
       justifyContent: 'space-between',
     },
     focusHeader: {
@@ -1062,7 +1063,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     focusPillText: {
       ...Typography.bodySmallBold,
-      maxWidth: 180,
+      maxWidth: sw(180),
     },
     focusTitle: {
       ...Typography.body, color: colors.secondaryText,
@@ -1289,11 +1290,12 @@ const createStyles = (colors: ThemeColors) =>
     saveDiscardBtn: {
       flex: 1,
       borderRadius: BorderRadius.full,
-      paddingVertical: sh(14),
+      paddingVertical: Spacing.md,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: sw(8),
+      gap: Spacing.sm,
+      minHeight: ms(44),
     },
     saveDiscardText: {
       ...Typography.button, color: colors.red,
@@ -1302,11 +1304,12 @@ const createStyles = (colors: ThemeColors) =>
       flex: 2,
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.full,
-      paddingVertical: sh(14),
+      paddingVertical: Spacing.md,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: sw(8),
+      gap: Spacing.sm,
+      minHeight: ms(44),
     },
     saveSaveText: {
       ...Typography.button, color: colors.accentText,

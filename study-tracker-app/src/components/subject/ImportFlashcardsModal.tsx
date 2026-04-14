@@ -119,6 +119,7 @@ export function ImportFlashcardsModal({
         subject_id: subjectId,
         front: c.front,
         back: c.back,
+        source: 'import' as const,
       }));
       await createFlashcardsBulk(rows);
       onImportComplete();
@@ -308,9 +309,11 @@ const createStyles = (colors: ThemeColors) =>
     submitButton: {
       backgroundColor: colors.accent,
       borderRadius: BorderRadius.full,
-      paddingVertical: sh(14),
+      paddingVertical: Spacing.md,
       alignItems: 'center',
       marginTop: Spacing.sm,
+      minHeight: ms(44),
+      justifyContent: 'center',
     },
     submitButtonDisabled: {
       opacity: 0.4,

@@ -16,7 +16,7 @@ import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { supabase } from '@/src/lib/supabase';
 import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
-import { ms, sh } from '@/src/constants/responsive';
+import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 export default function ChangePasswordScreen() {
@@ -100,7 +100,7 @@ export default function ChangePasswordScreen() {
 
       <KeyboardAwareScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.xxl + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"
@@ -211,7 +211,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     scrollContent: {
       paddingHorizontal: Spacing.md,
-      paddingBottom: sh(120),
     },
 
     // Section labels
@@ -247,7 +246,7 @@ const createStyles = (colors: ThemeColors) =>
     // Update button
     updateButton: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.full,
       paddingVertical: Spacing.md,
       alignItems: 'center',
       marginTop: Spacing.xl,

@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { CaretLeft, CheckCircle, MagnifyingGlass } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { Checkbox } from '@/src/components/common/Checkbox';
 import { OnboardingProgressBar } from '@/src/components/onboarding/OnboardingProgressBar';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
@@ -24,11 +25,13 @@ import {
 import { ms } from '@/src/constants/responsive';
 import { TIMEZONES, getDeviceTimezone, getGMTOffset } from '@/src/constants/timezones';
 
-const TOTAL_STEPS = 11;
-const CURRENT_STEP = 8;
+const TOTAL_STEPS = 12;
+const CURRENT_STEP = 9;
 const NEXT_ROUTE = '/(auth)/onboarding/step9-goals' as const;
 const BACK_ROUTE_SUBJECTS = '/(auth)/onboarding/step7-subjects' as const;
 const BACK_ROUTE_BOARDS = '/(auth)/onboarding/step6-boards' as const;
+const BACK_ICON_SIZE = 20;
+const BACK_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 
 function formatCityName(tz: string): string {
   return tz.split('/').pop()?.replace(/_/g, ' ') ?? tz;
@@ -78,37 +81,47 @@ export default function Step8TimezoneScreen() {
   }, []);
 
   const renderTimezoneItem = useCallback(
-    ({ item }: { item: string }) => (
-      <TouchableOpacity
-        style={[
-          styles.tzItem,
-          item === selectedTimezone && styles.tzItemSelected,
-        ]}
-        onPress={() => handleSelectTimezone(item)}
-        activeOpacity={0.7}
-        accessibilityRole="button"
-        accessibilityLabel={`${item.replace(/_/g, ' ')}, ${getGMTOffset(item)}${item === selectedTimezone ? ', selected' : ''}`}
-        testID={`step8.tz.${item}`}
-      >
-        <Text
+    ({ item }: { item: string }) => {
+      const isSelected = item === selectedTimezone;
+      return (
+        <TouchableOpacity
           style={[
-            styles.tzItemText,
-            item === selectedTimezone && styles.tzItemTextSelected,
+            styles.tzItem,
+            isSelected ? styles.tzItemSelected : styles.tzItemUnselected,
           ]}
-          numberOfLines={1}
+          onPress={() => handleSelectTimezone(item)}
+          activeOpacity={0.7}
+          accessibilityRole="checkbox"
+          accessibilityState={{ selected: isSelected }}
+          accessibilityLabel={`${item.replace(/_/g, ' ')}, ${getGMTOffset(item)}${isSelected ? ', selected' : ''}`}
+          testID={`step8.tz.${item}`}
         >
-          {item.replace(/_/g, ' ')}
-        </Text>
-        <Text
-          style={[
-            styles.tzItemOffset,
-            item === selectedTimezone && styles.tzItemTextSelected,
-          ]}
-        >
-          {getGMTOffset(item)}
-        </Text>
-      </TouchableOpacity>
-    ),
+          <Text
+            style={[
+              styles.tzItemText,
+              isSelected && styles.tzItemTextSelected,
+            ]}
+            numberOfLines={1}
+          >
+            {item.replace(/_/g, ' ')}
+          </Text>
+          <Text
+            style={[
+              styles.tzItemOffset,
+              isSelected && styles.tzItemOffsetSelected,
+            ]}
+          >
+            {getGMTOffset(item)}
+          </Text>
+          <Checkbox
+            checked={isSelected}
+            variant="circle"
+            color="accent"
+            size={22}
+          />
+        </TouchableOpacity>
+      );
+    },
     [selectedTimezone, styles, handleSelectTimezone],
   );
 
@@ -161,12 +174,12 @@ export default function Step8TimezoneScreen() {
       <View style={styles.topRow}>
         <Pressable
           onPress={handleBack}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={BACK_HIT_SLOP}
           accessibilityRole="button"
           accessibilityLabel="Go back"
           testID="onboarding.button.back"
         >
-          <CaretLeft size={20} color={colors.secondaryText} weight="bold" />
+          <CaretLeft size={BACK_ICON_SIZE} color={colors.secondaryText} weight="bold" />
         </Pressable>
         <View style={styles.progressBarArea}>
           <OnboardingProgressBar progress={CURRENT_STEP / TOTAL_STEPS} />
@@ -291,27 +304,35 @@ const createStyles = (colors: ThemeColors) =>
     tzItem: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: Spacing.smd,
-      paddingHorizontal: Spacing.md,
-      borderRadius: BorderRadius.md,
-      marginBottom: Spacing.xs,
+      paddingVertical: Spacing.md,
+      paddingHorizontal: Spacing.mld,
+      borderRadius: BorderRadius.xl,
+      borderWidth: 1,
+      marginBottom: Spacing.sm,
+    },
+    tzItemUnselected: {
+      borderColor: colors.border,
+      backgroundColor: 'transparent',
     },
     tzItemSelected: {
-      backgroundColor: colors.accentDim,
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
     },
     tzItemText: {
-      ...Typography.body,
-      color: colors.primaryText,
+      ...Typography.bodyLead,
+      color: colors.secondaryText,
       flex: 1,
     },
     tzItemTextSelected: {
-      color: colors.accent,
+      color: colors.accentText,
     },
     tzItemOffset: {
-      ...Typography.captionSmall,
+      ...Typography.caption,
       color: colors.secondaryText,
-      marginLeft: Spacing.sm,
+      marginRight: Spacing.sm,
+    },
+    tzItemOffsetSelected: {
+      color: colors.accentText,
     },
 
     // Bottom

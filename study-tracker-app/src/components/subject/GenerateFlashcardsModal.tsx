@@ -138,7 +138,8 @@ export function GenerateFlashcardsModal({
     msg.includes("generation limit") ||
     msg.includes("Please provide more content") ||
     msg.includes("couldn't generate flashcards") ||
-    msg.includes("internet connection");
+    msg.includes("internet connection") ||
+    msg.includes("Please wait");
 
   // ── Handlers ─────────────────────────────────────────────────────────────
 
@@ -251,7 +252,7 @@ export function GenerateFlashcardsModal({
     } finally {
       setSaving(false);
     }
-  }, [cards, chapterId, subjectId, onComplete]));
+  }, [cards, chapterId, subjectId, onComplete, onClose]));
 
   const handleClose = useCallback(() => {
     if (modalState === 'generating' || modalState === 'review') return;

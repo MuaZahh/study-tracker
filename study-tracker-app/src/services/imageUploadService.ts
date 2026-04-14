@@ -101,12 +101,24 @@ function buildStoragePath(
 
 /**
  * Launch the device camera or photo library and return the selected image URI.
- * Returns `null` if the user cancels.
+ * Returns `null` if the user cancels or denies permission.
  */
 export async function pickImage(
   source: ImageSource,
 ): Promise<PickedImage | null> {
   const picker = await getImagePicker();
+
+  // Request permission before launching — returns null if denied rather than throwing
+  const permissionRequest =
+    source === 'camera'
+      ? picker.requestCameraPermissionsAsync
+      : picker.requestMediaLibraryPermissionsAsync;
+
+  const { status } = await permissionRequest();
+  if (status !== 'granted') {
+    return null;
+  }
+
   const launcher =
     source === 'camera'
       ? picker.launchCameraAsync

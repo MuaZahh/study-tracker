@@ -12,7 +12,7 @@ import { Cards, Brain, Lightning, CaretRight, Trophy, Clock } from 'phosphor-rea
 import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
-import { ms, sh } from '@/src/constants/responsive';
+import { ms, sh, SCREEN_HEIGHT } from '@/src/constants/responsive';
 import { Flashcard, Chapter } from '@/src/types/database';
 import { getLearnEligibleCards } from '@/src/lib/learnEngine';
 import { getPersonalBest } from '@/src/lib/matchEngine';
@@ -114,7 +114,7 @@ export function StudyTab({
       pathname: `/(tabs)/${tabGroup}/study-match`,
       params: { subjectId },
     } as any);
-  }, [router, subjectId, tabGroup, matchPB]);
+  }, [router, subjectId, tabGroup]);
 
   // ── Chapters with flashcards (must be before any early return — Rules of Hooks) ──
 
@@ -456,7 +456,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     modeTextWrap: {
       flex: 1,
-      gap: 2,
+      gap: Spacing.xs / 2,
     },
     modeTitle: {
       ...Typography.bodyLead,
@@ -530,6 +530,6 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.md,
     },
     sheetScroll: {
-      maxHeight: 400,
+      maxHeight: SCREEN_HEIGHT * 0.5,
     },
   });

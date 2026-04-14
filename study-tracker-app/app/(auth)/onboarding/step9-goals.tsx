@@ -12,15 +12,15 @@ import {
 } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 
-const TOTAL_STEPS = 11;
-const CURRENT_STEP = 9;
+const TOTAL_STEPS = 12;
+const CURRENT_STEP = 10;
 const NEXT_ROUTE = '/(auth)/onboarding/step10-paywall' as const;
 const BACK_ROUTE = '/(auth)/onboarding/step8-timezone' as const;
 
 const MIN_GOAL_HOURS = 1;
 const MAX_GOAL_HOURS = 40;
 const DEFAULT_GOAL_HOURS = 10;
-const STEPPER_BUTTON_SIZE = 48;
+const STEPPER_BUTTON_SIZE = ms(48);
 
 export default function Step9GoalsScreen() {
   const router = useRouter();
@@ -136,7 +136,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     goalValueContainer: {
       alignItems: 'center',
-      minWidth: 100,
+      minWidth: ms(100),
     },
     goalValue: {
       ...Typography.display,

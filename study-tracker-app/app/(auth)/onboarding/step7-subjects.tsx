@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { MagnifyingGlass } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { OnboardingScreenWrapper } from '@/src/components/onboarding/OnboardingScreenWrapper';
-import { OnboardingChip } from '@/src/components/onboarding/OnboardingChip';
+import { SelectionRow } from '@/src/components/common/SelectionRow';
 import {
   useOnboarding,
   SelectedSubject,
@@ -18,14 +18,18 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 11;
-const CURRENT_STEP = 7;
+const TOTAL_STEPS = 12;
+const CURRENT_STEP = 8;
 const NEXT_ROUTE = '/(auth)/onboarding/step8-timezone' as const;
 const BACK_ROUTE = '/(auth)/onboarding/step6-boards' as const;
 
-/** Strip subject codes like "(0620)" from display names. */
-function parseSubjectName(name: string): string {
-  return name.replace(/\s*\(\w+\)\s*$/, '');
+/** Strip subject codes like "(0620)" from display names and extract code. */
+function parseSubjectName(name: string): { displayName: string; code: string | null } {
+  const m = name.match(/\((\w+)\)\s*$/);
+  return {
+    displayName: m ? name.replace(/\s*\(\w+\)\s*$/, '') : name,
+    code: m ? m[1] : null,
+  };
 }
 
 /**
@@ -111,7 +115,7 @@ export default function Step7SubjectsScreen() {
     const q = search.trim().toLowerCase();
     if (q) {
       subjects = subjects.filter((s) =>
-        parseSubjectName(s.name).toLowerCase().includes(q),
+        parseSubjectName(s.name).displayName.toLowerCase().includes(q),
       );
     }
 
@@ -234,17 +238,21 @@ export default function Step7SubjectsScreen() {
         )}
       </View>
 
-      {/* Wrap chips */}
-      <View style={styles.chipsContainer}>
-        {filteredSubjects.map((subject) => (
-          <OnboardingChip
-            key={`${subject.tierId}_${subject.id}`}
-            label={parseSubjectName(subject.name)}
-            selected={isSelected(subject.id, subject.tierId)}
-            onPress={() => handleToggle(subject)}
-            testID={`step7.chip.${subject.id}`}
-          />
-        ))}
+      {/* Subject rows */}
+      <View style={styles.rowsContainer}>
+        {filteredSubjects.map((subject) => {
+          const { displayName, code } = parseSubjectName(subject.name);
+          return (
+            <SelectionRow
+              key={`${subject.tierId}_${subject.id}`}
+              label={displayName}
+              secondaryLabel={code ?? undefined}
+              selected={isSelected(subject.id, subject.tierId)}
+              onPress={() => handleToggle(subject)}
+              testID={`step7.row.${subject.id}`}
+            />
+          );
+        })}
       </View>
     </OnboardingScreenWrapper>
   );
@@ -309,9 +317,7 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.captionSmall,
       color: colors.secondaryText,
     },
-    chipsContainer: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
+    rowsContainer: {
       gap: Spacing.smd,
     },
   });

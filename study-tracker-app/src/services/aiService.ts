@@ -98,6 +98,12 @@ export async function generateFlashcards(req: GenerateRequest): Promise<Generate
       );
     }
 
+    if (status === 429) {
+      // Expected: rate limit — warn, not error
+      if (__DEV__) console.warn('[aiService] Rate limited (429):', serverMsg);
+      throw new Error(serverMsg || 'Please wait a few seconds before generating again.');
+    }
+
     if (status === 503) {
       // Expected: AI service busy — warn, not error
       if (__DEV__) console.warn('[aiService] AI service unavailable (503)');
@@ -115,6 +121,25 @@ export async function generateFlashcards(req: GenerateRequest): Promise<Generate
   if (!Array.isArray(data.cards)) {
     throw new Error('Something went wrong while generating your flashcards. Please try again.');
   }
-  if (__DEV__) console.log('[aiService] Generated', data.cards.length, 'cards');
-  return data.cards;
+
+  // Validate each card at the client boundary — defense-in-depth against
+  // malformed responses (edge function validates too, but network is untrusted).
+  const validCards: GeneratedCard[] = data.cards.filter(
+    (c: unknown): c is GeneratedCard =>
+      typeof c === 'object' &&
+      c !== null &&
+      typeof (c as GeneratedCard).front === 'string' &&
+      (c as GeneratedCard).front.trim().length > 0 &&
+      typeof (c as GeneratedCard).back === 'string' &&
+      (c as GeneratedCard).back.trim().length > 0,
+  );
+
+  if (validCards.length === 0) {
+    throw new Error(
+      "We couldn't generate flashcards from this content. Try providing more detailed study material.",
+    );
+  }
+
+  if (__DEV__) console.log('[aiService] Generated', validCards.length, 'valid cards (of', data.cards.length, 'returned)');
+  return validCards;
 }

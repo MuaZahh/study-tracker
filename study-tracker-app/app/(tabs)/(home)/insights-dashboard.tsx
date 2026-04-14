@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { CaretLeft, CaretRight, Clock, CheckCircle, Fire, WarningCircle } from 'phosphor-react-native';
@@ -127,6 +127,7 @@ function formatStudyTime(seconds: number): string {
 
 export default function InsightsDashboardScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { bootData } = useBoot();
   const { subjects } = useSubjects();
@@ -202,7 +203,7 @@ export default function InsightsDashboardScreen() {
 
   return (
     <ScreenBackground>
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={[styles.container, { paddingTop: insets.top }]}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity
@@ -356,10 +357,9 @@ export default function InsightsDashboardScreen() {
             allStudySessions={allStudySessions}
           />
 
-          {/* Bottom spacer */}
-          <View style={{ height: sh(120) }} />
+          <View style={styles.tabSpacer} />
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </ScreenBackground>
   );
 }
@@ -390,8 +390,11 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
     },
     scrollContent: {
-      paddingHorizontal: sw(22),
+      paddingHorizontal: Spacing.mld,
       paddingTop: sh(8),
+    },
+    tabSpacer: {
+      height: sh(120),
     },
     sectionSpacer: {
       height: sh(20),

@@ -235,7 +235,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       paddingVertical: Spacing.smd,
       borderRadius: BorderRadius.lg,
-      gap: 4,
+      gap: Spacing.xs,
     },
     statCardLabel: {
       ...Typography.overline,

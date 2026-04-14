@@ -27,10 +27,12 @@ interface AddFlashcardModalProps {
   visible: boolean;
   editingFlashcard: Flashcard | null;
   onSubmit: (front: string, back: string) => Promise<Flashcard>;
+  /** Called after text + image saves are all complete, with the final flashcard (including image URLs). */
+  onSaved?: (flashcard: Flashcard) => void;
   onClose: () => void;
 }
 
-export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onClose }: AddFlashcardModalProps) {
+export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onSaved, onClose }: AddFlashcardModalProps) {
   const [front, setFront] = useState('');
   const [back, setBack] = useState('');
   const [frontImageUri, setFrontImageUri] = useState<string | null>(null);
@@ -106,25 +108,45 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onClose
     }
   }, []);
 
+  const handleClose = useCallback(() => {
+    setFront('');
+    setBack('');
+    setFrontImageUri(null);
+    setBackImageUri(null);
+    setFrontImageChanged(false);
+    setBackImageChanged(false);
+    onClose();
+  }, [onClose]);
+
   const handleSubmit = useDebouncePress(useCallback(async () => {
     const trimmedFront = front.trim();
     const trimmedBack = back.trim();
     if (!trimmedFront || !trimmedBack) return;
 
+    const userId = user?.id;
+    if (!userId) {
+      alert('Error', 'You must be signed in to save flashcards');
+      return;
+    }
+
     setSaving(true);
     try {
-      const flashcard = await onSubmit(trimmedFront, trimmedBack);
-      const userId = user?.id;
-      if (!userId) return;
+      let flashcard = await onSubmit(trimmedFront, trimmedBack);
+
+      // Track image URL updates to build the final flashcard state
+      let updatedFrontImageUrl = flashcard.front_image_url;
+      let updatedBackImageUrl = flashcard.back_image_url;
 
       // Handle front image upload/delete
       if (frontImageChanged) {
         if (frontImageUri) {
           const url = await uploadFlashcardImage(userId, flashcard.id, 'front', frontImageUri);
           await db.updateFlashcard(flashcard.id, { front_image_url: url });
+          updatedFrontImageUrl = url;
         } else {
           await deleteFlashcardImage(userId, flashcard.id, 'front');
           await db.updateFlashcard(flashcard.id, { front_image_url: null });
+          updatedFrontImageUrl = null;
         }
       }
 
@@ -133,27 +155,35 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onClose
         if (backImageUri) {
           const url = await uploadFlashcardImage(userId, flashcard.id, 'back', backImageUri);
           await db.updateFlashcard(flashcard.id, { back_image_url: url });
+          updatedBackImageUrl = url;
         } else {
           await deleteFlashcardImage(userId, flashcard.id, 'back');
           await db.updateFlashcard(flashcard.id, { back_image_url: null });
+          updatedBackImageUrl = null;
         }
       }
-    } catch (err: any) {
-      alert('Error', err?.message ?? 'Failed to save flashcard');
+
+      // Build final flashcard with image URLs for the parent's local state
+      const finalFlashcard: Flashcard = {
+        ...flashcard,
+        front_image_url: updatedFrontImageUrl,
+        back_image_url: updatedBackImageUrl,
+      };
+
+      // Notify parent with the complete flashcard (including image URLs)
+      onSaved?.(finalFlashcard);
+
+      // Now safe to close — all work is done
+      setSaving(false);
+      handleClose();
+      return;
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to save flashcard';
+      alert('Error', message);
     } finally {
       setSaving(false);
     }
-  }, [front, back, frontImageUri, backImageUri, frontImageChanged, backImageChanged, onSubmit, user, alert]));
-
-  const handleClose = () => {
-    setFront('');
-    setBack('');
-    setFrontImageUri(null);
-    setBackImageUri(null);
-    setFrontImageChanged(false);
-    setBackImageChanged(false);
-    onClose();
-  };
+  }, [front, back, frontImageUri, backImageUri, frontImageChanged, backImageChanged, onSubmit, onSaved, user, alert, handleClose]));
 
   const renderImageSection = (side: 'front' | 'back') => {
     const uri = side === 'front' ? frontImageUri : backImageUri;

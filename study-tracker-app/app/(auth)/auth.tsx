@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import * as Sentry from '@sentry/react-native';
 import {
-  Dimensions,
   View,
   Text,
   TextInput,
@@ -9,8 +8,6 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
-
-const SCREEN_HEIGHT = Dimensions.get('window').height;
 import Animated, {
   useAnimatedStyle,
   withTiming,
@@ -47,6 +44,8 @@ import { useRouter } from 'expo-router';
 import { Envelope, Check, X, Lock, Eye, EyeSlash, User } from 'phosphor-react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import GoogleLogo from '@/src/components/common/GoogleLogo';
+import { Checkbox } from '@/src/components/common/Checkbox';
+import { RecallLogo } from '@/src/components/common/RecallLogo';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
@@ -437,11 +436,20 @@ export default function AuthScreen() {
 
   const isInteractionDisabled = checking;
 
+  const heading = useMemo(() => {
+    switch (authState) {
+      case 'initial': return 'Get Started';
+      case 'signIn': return 'Welcome Back';
+      case 'signUp': return 'Create Account';
+      case 'googleNewUser': return 'Almost There';
+    }
+  }, [authState]);
+
   const subtitle = useMemo(() => {
     switch (authState) {
       case 'initial': return 'Sign in or create an account';
-      case 'signIn': return 'Welcome back';
-      case 'signUp': return 'Create your account';
+      case 'signIn': return 'Enter your password to continue';
+      case 'signUp': return 'Set up your profile';
       case 'googleNewUser': return 'Confirm your details';
     }
   }, [authState]);
@@ -478,11 +486,7 @@ export default function AuthScreen() {
     <KeyboardAwareScrollView
       contentContainerStyle={[
         styles.scrollContent,
-        // States ① and ④: fixed top padding so "Recall" doesn't shift between them.
-        // States ② and ③: centered vertically (more fields, needs centering).
-        (authState === 'initial' || authState === 'googleNewUser')
-          ? { paddingTop: insets.top + SCREEN_HEIGHT * 0.25 }
-          : { paddingTop: insets.top + Spacing.lg, justifyContent: 'center' as const },
+        { paddingTop: insets.top + Spacing.lg, paddingBottom: insets.bottom + Spacing.xl, justifyContent: 'center' as const },
       ]}
       bottomOffset={20}
       showsVerticalScrollIndicator={false}
@@ -490,12 +494,15 @@ export default function AuthScreen() {
       overScrollMode="never"
     >
       <Animated.View layout={layoutTransition} style={styles.container}>
-        {/* Brand — always visible */}
-        <Text style={styles.brand}>Recall</Text>
+        {/* Brand logo */}
+        <View style={styles.brandRow}>
+          <RecallLogo size={30} />
+        </View>
 
-        {/* Subtitle — text changes per state */}
+        {/* Heading + subtitle */}
         <View style={styles.titleArea}>
-          <Text style={styles.heading}>{subtitle}</Text>
+          <Text style={styles.heading}>{heading}</Text>
+          <Text style={styles.subtitle}>{subtitle}</Text>
         </View>
 
         {/* Google profile card — only state ④ */}
@@ -623,9 +630,7 @@ export default function AuthScreen() {
               accessibilityState={{ checked: tosAccepted }}
               accessibilityLabel="Agree to terms and privacy policy"
             >
-              <View style={[styles.checkbox, tosAccepted ? styles.checkboxChecked : styles.checkboxUnchecked]}>
-                {tosAccepted && <Check size={12} color="#FFFFFF" weight="bold" />}
-              </View>
+              <Checkbox checked={tosAccepted} />
               <Text style={styles.tosText}>
                 I agree to{' '}
                 <Text style={styles.tosLink} onPress={() => router.push('/(auth)/terms' as any)}>Terms</Text>
@@ -727,19 +732,20 @@ const createStyles = (colors: ThemeColors) =>
     container: {
       alignItems: 'stretch',
     },
-    brand: {
-      ...Typography.h1,
-      color: colors.primaryText,
-      textAlign: 'center',
-      marginBottom: Spacing.xs,
+    brandRow: {
+      marginBottom: Spacing.lg,
     },
     titleArea: {
       marginBottom: Spacing.lg,
     },
     heading: {
+      ...Typography.h1,
+      color: colors.primaryText,
+    },
+    subtitle: {
       ...Typography.body,
       color: colors.secondaryText,
-      textAlign: 'center',
+      marginTop: Spacing.xs,
     },
     inputGroup: {
       marginBottom: Spacing.md,
@@ -854,22 +860,6 @@ const createStyles = (colors: ThemeColors) =>
     tosCheckboxTouchable: {
       padding: Spacing.xs,
     },
-    checkbox: {
-      width: 22,
-      height: 22,
-      borderRadius: 6,
-      borderWidth: 1.5,
-      borderColor: colors.border,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    checkboxChecked: {
-      backgroundColor: colors.green,
-      borderColor: colors.green,
-    },
-    checkboxUnchecked: {
-      backgroundColor: 'transparent',
-    },
     tosText: {
       ...Typography.captionSmall,
       color: colors.secondaryText,
@@ -897,8 +887,8 @@ const createStyles = (colors: ThemeColors) =>
       gap: Spacing.smd,
     },
     profileAvatar: {
-      width: 36,
-      height: 36,
+      width: ms(36),
+      height: ms(36),
       borderRadius: BorderRadius.full,
       backgroundColor: colors.card2,
       alignItems: 'center',

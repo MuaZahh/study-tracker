@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/react-native';
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -29,8 +30,8 @@ import {
 } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 
-const TOTAL_STEPS = 11;
-const CURRENT_STEP = 10;
+const TOTAL_STEPS = 12;
+const CURRENT_STEP = 11;
 const NEXT_ROUTE = '/(auth)/onboarding/step11-complete' as const;
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
@@ -170,73 +171,78 @@ export default function Step10PaywallScreen() {
         </View>
       </View>
 
-      {/* Hero section */}
-      <Animated.View entering={fadeIn(0)} style={styles.heroArea}>
-        <View style={styles.recallPlusBadge}>
-          <Sparkle size={ms(16)} color="#FFFFFF" weight="fill" />
-          <Text style={styles.recallPlusBadgeText}>Recall+</Text>
-        </View>
-        <Text style={styles.headline}>Study smarter,{'\n'}not harder.</Text>
-        <Text style={styles.personalizedSubtitle}>{personalizedSubtitle}</Text>
-      </Animated.View>
-
-      {/* Comparison table */}
-      <Animated.View entering={fadeIn(STAGGER_MS * 2)} style={styles.comparisonCard}>
-        {/* Header row */}
-        <View style={styles.compHeaderRow}>
-          <View style={styles.compLabelCol} />
-          <Text style={styles.compHeaderFree}>Free</Text>
-          <Text style={styles.compHeaderPlus}>Recall+</Text>
-        </View>
-
-        {/* Data rows */}
-        {COMPARISON.map((row, i) => (
-          <View
-            key={row.label}
-            style={[styles.compRow, i < COMPARISON.length - 1 && styles.compRowBorder]}
-          >
-            <Text style={styles.compLabel} numberOfLines={1}>{row.label}</Text>
-            <View style={styles.compValueCol}>
-              {typeof row.free === 'boolean' ? (
-                row.free ? (
-                  <Check size={16} color={colors.green} weight="bold" />
-                ) : (
-                  <XIcon size={16} color={colors.border} weight="bold" />
-                )
-              ) : (
-                <Text style={styles.compValueFree}>{row.free}</Text>
-              )}
-            </View>
-            <View style={styles.compValueCol}>
-              {typeof row.plus === 'boolean' ? (
-                row.plus ? (
-                  <Check size={16} color={colors.green} weight="bold" />
-                ) : (
-                  <XIcon size={16} color={colors.border} weight="bold" />
-                )
-              ) : (
-                <Text style={styles.compValuePlus}>{row.plus}</Text>
-              )}
-            </View>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        bounces={false}
+        overScrollMode="never"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Hero section */}
+        <Animated.View entering={fadeIn(0)} style={styles.heroArea}>
+          <View style={styles.recallPlusBadge}>
+            <Sparkle size={ms(16)} color="#FFFFFF" weight="fill" />
+            <Text style={styles.recallPlusBadgeText}>Recall+</Text>
           </View>
-        ))}
-      </Animated.View>
+          <Text style={styles.headline}>Study smarter,{'\n'}not harder.</Text>
+          <Text style={styles.personalizedSubtitle}>{personalizedSubtitle}</Text>
+        </Animated.View>
 
-      {/* Spacer */}
-      <View style={styles.spacer} />
-
-      {/* Price + trust signal */}
-      <Animated.View entering={fadeIn(STAGGER_MS * 4)} style={styles.priceArea}>
-        {priceString && (
-          <View style={styles.pricePill}>
-            <Text style={styles.priceText}>{priceString}</Text>
-            <Text style={styles.pricePeriod}>/month</Text>
+        {/* Comparison table */}
+        <Animated.View entering={fadeIn(STAGGER_MS * 2)} style={styles.comparisonCard}>
+          {/* Header row */}
+          <View style={styles.compHeaderRow}>
+            <View style={styles.compLabelCol} />
+            <Text style={styles.compHeaderFree}>Free</Text>
+            <Text style={styles.compHeaderPlus}>Recall+</Text>
           </View>
-        )}
-        <Text style={styles.trustSignal}>Cancel anytime. No commitments.</Text>
-      </Animated.View>
 
-      {/* Bottom buttons */}
+          {/* Data rows */}
+          {COMPARISON.map((row, i) => (
+            <View
+              key={row.label}
+              style={[styles.compRow, i < COMPARISON.length - 1 && styles.compRowBorder]}
+            >
+              <Text style={styles.compLabel} numberOfLines={1}>{row.label}</Text>
+              <View style={styles.compValueCol}>
+                {typeof row.free === 'boolean' ? (
+                  row.free ? (
+                    <Check size={16} color={colors.green} weight="bold" />
+                  ) : (
+                    <XIcon size={16} color={colors.border} weight="bold" />
+                  )
+                ) : (
+                  <Text style={styles.compValueFree}>{row.free}</Text>
+                )}
+              </View>
+              <View style={styles.compValueCol}>
+                {typeof row.plus === 'boolean' ? (
+                  row.plus ? (
+                    <Check size={16} color={colors.green} weight="bold" />
+                  ) : (
+                    <XIcon size={16} color={colors.border} weight="bold" />
+                  )
+                ) : (
+                  <Text style={styles.compValuePlus}>{row.plus}</Text>
+                )}
+              </View>
+            </View>
+          ))}
+        </Animated.View>
+
+        {/* Price + trust signal */}
+        <Animated.View entering={fadeIn(STAGGER_MS * 4)} style={styles.priceArea}>
+          {priceString && (
+            <View style={styles.pricePill}>
+              <Text style={styles.priceText}>{priceString}</Text>
+              <Text style={styles.pricePeriod}>/month</Text>
+            </View>
+          )}
+          <Text style={styles.trustSignal}>Cancel anytime. No commitments.</Text>
+        </Animated.View>
+      </ScrollView>
+
+      {/* Bottom buttons — pinned outside ScrollView so always visible */}
       <Animated.View entering={fadeIn(STAGGER_MS * 5)} style={styles.bottomArea}>
         <TouchableOpacity
           style={[
@@ -390,14 +396,19 @@ const createStyles = (colors: ThemeColors) =>
       textAlign: 'center',
     },
 
-    spacer: {
+    scrollView: {
       flex: 1,
+    },
+    scrollContent: {
+      flexGrow: 1,
+      justifyContent: 'space-between',
     },
 
     // Price
     priceArea: {
       alignItems: 'center',
-      marginBottom: Spacing.md,
+      marginTop: Spacing.xl,
+      paddingBottom: Spacing.sm,
     },
     pricePill: {
       flexDirection: 'row',
@@ -424,9 +435,10 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.secondaryText,
     },
 
-    // Bottom buttons
+    // Bottom buttons — pinned below scroll
     bottomArea: {
       gap: Spacing.smd,
+      paddingTop: Spacing.md,
     },
     primaryButton: {
       backgroundColor: colors.purple,

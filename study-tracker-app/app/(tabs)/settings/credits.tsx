@@ -11,7 +11,7 @@ import {
   RefreshControl,
 } from 'react-native';
 // SVG removed — credits use card layout now
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   CaretLeft,
@@ -63,6 +63,7 @@ export default function CreditsScreen() {
     refreshOfferings,
   } = useSubscription();
 
+  const insets = useSafeAreaInsets();
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -139,7 +140,7 @@ export default function CreditsScreen() {
   const freeCredits = Math.min(aiCredits, MONTHLY_FREE_CREDITS);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
@@ -157,7 +158,7 @@ export default function CreditsScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.xxl + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"
@@ -348,7 +349,7 @@ export default function CreditsScreen() {
 
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -362,7 +363,7 @@ const createStyles = (colors: ThemeColors) =>
     backButton: { width: ms(44), height: ms(44), alignItems: 'center', justifyContent: 'center' },
     headerTitle: { ...Typography.h3, color: colors.primaryText, textAlign: 'center', flex: 1 },
     scroll: { flex: 1 },
-    scrollContent: { paddingHorizontal: Spacing.md, paddingBottom: sh(100) },
+    scrollContent: { paddingHorizontal: Spacing.md },
 
     // ── Banner ──
     bannerCard: {

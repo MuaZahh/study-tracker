@@ -201,8 +201,8 @@ const staticStyles = StyleSheet.create({
     alignItems: 'center',
   },
   handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
+    width: sw(40),
+    height: sh(4),
+    borderRadius: sh(2),
   },
 });

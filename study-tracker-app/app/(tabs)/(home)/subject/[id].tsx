@@ -490,20 +490,28 @@ export default function SubjectDetailScreen() {
     let result: Flashcard;
     if (editingFlashcard) {
       result = await db.updateFlashcard(editingFlashcard.id, { front, back });
-      const updatedCards = flashcards.map(f => f.id === result.id ? result : f);
+    } else {
+      result = await db.createFlashcard(selectedChapterForFlashcards.id, id, front, back);
+    }
+    // Do NOT close the modal or update local state here — the modal handles
+    // image uploads after onSubmit returns, then calls onSaved + onClose when done.
+    return result;
+  }, [selectedChapterForFlashcards, id, editingFlashcard]);
+
+  /** Called by AddFlashcardModal after text + image saves are all complete. */
+  const handleFlashcardSaved = useCallback((savedFlashcard: Flashcard) => {
+    if (!selectedChapterForFlashcards) return;
+    if (editingFlashcard) {
+      const updatedCards = flashcards.map(f => f.id === savedFlashcard.id ? savedFlashcard : f);
       setFlashcards(updatedCards);
       cacheSet(`flashcards:${selectedChapterForFlashcards.id}`, updatedCards);
     } else {
-      result = await db.createFlashcard(selectedChapterForFlashcards.id, id, front, back);
-      const updatedCards = [...flashcards, result];
+      const updatedCards = [...flashcards, savedFlashcard];
       setFlashcards(updatedCards);
       cacheSet(`flashcards:${selectedChapterForFlashcards.id}`, updatedCards);
     }
-    setShowAddFlashcard(false);
-    setEditingFlashcard(null);
     refreshFlashcardCount();
-    return result;
-  }, [selectedChapterForFlashcards, id, editingFlashcard, flashcards, refreshFlashcardCount]);
+  }, [selectedChapterForFlashcards, editingFlashcard, flashcards, refreshFlashcardCount]);
 
   const handleDeleteFlashcard = useCallback(async (flashcardId: string) => {
     if (!selectedChapterForFlashcards) return;
@@ -825,7 +833,7 @@ export default function SubjectDetailScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={handleGoBack} style={styles.backButton}>
-          <CaretLeft size={24} color={colors.primaryText} weight="bold" />
+          <CaretLeft size={ms(24)} color={colors.primaryText} weight="bold" />
         </TouchableOpacity>
         <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.7}>{subject.name}</Text>
         {activeTab !== 'study' && !selectedChapterForFlashcards ? (
@@ -834,7 +842,7 @@ export default function SubjectDetailScreen() {
             style={styles.addButton}
             activeOpacity={0.8}
           >
-            <Plus size={20} color={colors.primaryText} />
+            <Plus size={ms(20)} color={colors.primaryText} />
           </TouchableOpacity>
         ) : (
           <View style={styles.backButton} />
@@ -854,7 +862,7 @@ export default function SubjectDetailScreen() {
                 onPress={() => handleTabPress(tab.key)}
               >
                 <IconComponent
-                  size={20}
+                  size={ms(20)}
                   color={isActive ? colors.primaryText : colors.secondaryText}
                   weight={isActive ? 'fill' : 'regular'}
                   style={styles.tabIcon}
@@ -1009,6 +1017,7 @@ export default function SubjectDetailScreen() {
           visible={showAddFlashcard}
           editingFlashcard={editingFlashcard}
           onSubmit={handleAddFlashcard}
+          onSaved={handleFlashcardSaved}
           onClose={() => { setShowAddFlashcard(false); setEditingFlashcard(null); }}
         />
       )}
@@ -1058,9 +1067,9 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     addButton: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+      width: ms(40),
+      height: ms(40),
+      borderRadius: ms(20),
       backgroundColor: colors.card2,
       alignItems: 'center',
       justifyContent: 'center',

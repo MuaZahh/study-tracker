@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -10,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { CaretDown, CaretLeft, CaretRight } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { SelectionRow } from '@/src/components/common/SelectionRow';
 import { OnboardingProgressBar } from '@/src/components/onboarding/OnboardingProgressBar';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
@@ -21,12 +23,17 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 11;
-const CURRENT_STEP = 6;
+const TOTAL_STEPS = 12;
+const CURRENT_STEP = 7;
 const NEXT_ROUTE = '/(auth)/onboarding/step7-subjects';
 const BACK_ICON_SIZE = 20;
 const BACK_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 const CHEVRON_SIZE = 18;
+
+interface SelectedTier {
+  readonly boardId: string;
+  readonly tierId: string;
+}
 
 export default function Step6BoardsScreen() {
   const router = useRouter();
@@ -40,16 +47,13 @@ export default function Step6BoardsScreen() {
     CURRICULUMS.length > 0 ? CURRICULUMS[0].id : null,
   );
 
-  // Track selected tier locally
-  const [selectedBoardId, setSelectedBoardId] = useState<string | null>(
-    data.selectedTiers[0]?.boardId ?? null,
-  );
-  const [selectedTierId, setSelectedTierId] = useState<string | null>(
-    data.selectedTiers[0]?.tierId ?? null,
+  // Multi-select tiers
+  const [selectedTiers, setSelectedTiers] = useState<readonly SelectedTier[]>(
+    data.selectedTiers.length > 0 ? data.selectedTiers : [],
   );
 
   const handleBack = useDebouncePress(() => {
-    router.push('/(auth)/onboarding/step5-revision');
+    router.push('/(auth)/onboarding/personalized-solution');
   });
 
   const toggleBoard = useCallback(
@@ -60,21 +64,37 @@ export default function Step6BoardsScreen() {
     [],
   );
 
-  const handleTierSelect = (boardId: string, tierId: string) => {
-    setSelectedBoardId(boardId);
-    setSelectedTierId(tierId);
-  };
+  const toggleTier = useCallback((boardId: string, tierId: string) => {
+    setSelectedTiers((prev) => {
+      const exists = prev.some(
+        (t) => t.boardId === boardId && t.tierId === tierId,
+      );
+      if (exists) {
+        return prev.filter(
+          (t) => !(t.boardId === boardId && t.tierId === tierId),
+        );
+      }
+      return [...prev, { boardId, tierId }];
+    });
+  }, []);
+
+  const isTierSelected = useCallback(
+    (boardId: string, tierId: string) =>
+      selectedTiers.some(
+        (t) => t.boardId === boardId && t.tierId === tierId,
+      ),
+    [selectedTiers],
+  );
 
   const handleContinue = useDebouncePress(() => {
-    if (selectedBoardId && selectedTierId) {
-      updateData({ selectedTiers: [{ boardId: selectedBoardId, tierId: selectedTierId }] });
+    if (selectedTiers.length > 0) {
+      updateData({ selectedTiers: [...selectedTiers] });
       router.push(NEXT_ROUTE);
     }
   });
 
   const handleSkip = useDebouncePress(() => {
     updateData({ selectedTiers: [], selectedSubjects: [] });
-    // Skip both boards AND subjects — go straight to setup
     router.push('/(auth)/onboarding/step8-timezone');
   });
 
@@ -111,8 +131,14 @@ export default function Step6BoardsScreen() {
         <Text style={styles.subtitle}>Pick your exam board and level.</Text>
       </View>
 
-      {/* Accordion list — centered vertically */}
-      <View style={styles.accordionArea}>
+      {/* Accordion list */}
+      <ScrollView
+        style={styles.accordionScroll}
+        contentContainerStyle={styles.accordionContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        overScrollMode="never"
+      >
         {CURRICULUMS.map((board, index) => {
           const isActive = index === 0;
           const isExpanded = expandedBoardId === board.id && isActive;
@@ -137,10 +163,7 @@ export default function Step6BoardsScreen() {
                 testID={`step6.board.${board.id}`}
               >
                 <View style={styles.boardHeaderContent}>
-                  <Text
-                    style={styles.boardName}
-                    numberOfLines={1}
-                  >
+                  <Text style={styles.boardName} numberOfLines={1}>
                     {board.shortName ?? board.name}
                   </Text>
                   {!isActive ? (
@@ -161,52 +184,48 @@ export default function Step6BoardsScreen() {
                 </View>
               </TouchableOpacity>
 
-              {/* Tier pills (expanded) */}
+              {/* Tier rows (expanded) */}
               {isExpanded && (
                 <View style={styles.tiersContainer}>
-                  {board.tiers.map((tier) => {
-                    const isSelected = selectedBoardId === board.id && selectedTierId === tier.id;
-                    return (
-                      <TouchableOpacity
-                        key={tier.id}
-                        style={[
-                          styles.tierPill,
-                          isSelected && { backgroundColor: colors.accent, borderColor: colors.accent },
-                        ]}
-                        onPress={() => handleTierSelect(board.id, tier.id)}
-                        activeOpacity={0.7}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${tier.name}${isSelected ? ', selected' : ''}`}
-                        testID={`step6.tier.${board.id}.${tier.id}`}
-                      >
-                        <Text style={[
-                          styles.tierPillText,
-                          isSelected && { color: colors.accentText },
-                        ]}>{tier.name}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
+                  {board.tiers.map((tier) => (
+                    <SelectionRow
+                      key={tier.id}
+                      label={tier.name}
+                      selected={isTierSelected(board.id, tier.id)}
+                      onPress={() => toggleTier(board.id, tier.id)}
+                      testID={`step6.tier.${board.id}.${tier.id}`}
+                    />
+                  ))}
                 </View>
               )}
             </View>
           );
         })}
-      </View>
+      </ScrollView>
 
       {/* Bottom: Continue + Skip */}
       <View style={styles.bottomArea}>
         <TouchableOpacity
-          style={[styles.continueButton, (!selectedTierId) && styles.continueButtonDisabled]}
+          style={[
+            styles.continueButton,
+            selectedTiers.length === 0 && styles.continueButtonDisabled,
+          ]}
           onPress={handleContinue}
           activeOpacity={0.7}
-          disabled={!selectedTierId}
+          disabled={selectedTiers.length === 0}
           accessibilityRole="button"
           accessibilityLabel="Continue"
           testID="step6.button.continue"
         >
           <Text style={styles.continueButtonText}>Continue</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={handleSkip} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Skip" testID="step6.button.skip">
+        <TouchableOpacity
+          onPress={handleSkip}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Skip"
+          testID="step6.button.skip"
+        >
           <Text style={styles.skipText}>Skip</Text>
         </TouchableOpacity>
       </View>
@@ -232,6 +251,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     headlineArea: {
       marginTop: Spacing.lg,
+      marginBottom: Spacing.lg,
     },
     headline: {
       ...Typography.h1,
@@ -242,12 +262,15 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.secondaryText,
       marginTop: Spacing.xs,
     },
-    accordionArea: {
+    accordionScroll: {
       flex: 1,
+    },
+    accordionContent: {
       gap: Spacing.smd,
+      paddingBottom: Spacing.md,
     },
     boardSection: {
-      gap: Spacing.smd,
+      gap: Spacing.sm,
     },
     boardHeader: {
       backgroundColor: colors.card,
@@ -274,22 +297,8 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.secondaryText,
     },
     tiersContainer: {
-      flexDirection: 'column',
-      gap: Spacing.sm,
       paddingHorizontal: Spacing.xs,
-    },
-    tierPill: {
-      backgroundColor: colors.card,
-      borderRadius: BorderRadius.full,
-      paddingVertical: Spacing.smd,
-      paddingHorizontal: Spacing.mld,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    tierPillText: {
-      ...Typography.bodyLead,
-      color: colors.primaryText,
-      textAlign: 'center',
+      gap: Spacing.sm,
     },
     bottomArea: {
       paddingTop: Spacing.md,

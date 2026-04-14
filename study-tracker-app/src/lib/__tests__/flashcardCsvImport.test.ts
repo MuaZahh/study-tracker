@@ -171,32 +171,30 @@ describe('rows with fewer than 2 columns', () => {
 
 // ── Field truncation ──────────────────────────────────────────────────────────
 
-describe('field truncation at 1000 characters', () => {
-  it('truncates a front field that exceeds 1000 characters', () => {
-    const longFront = 'Q'.repeat(1200);
+describe('field truncation (front=500, back=1000)', () => {
+  it('truncates a front field that exceeds 500 characters', () => {
+    const longFront = 'Q'.repeat(600);
     const content = `${longFront},Answer`;
     const result = parseFlashcardCsv(content);
-    expect(result.cards[0].front).toHaveLength(1000);
-    expect(result.errors.some((e) => e.includes('truncated'))).toBe(true);
+    expect(result.cards[0].front).toHaveLength(500);
+    expect(result.errors.some((e) => e.includes('front text truncated'))).toBe(true);
   });
 
   it('truncates a back field that exceeds 1000 characters', () => {
-    // NOTE: 'question' matches the header-keyword list so we use a neutral front.
     const longBack = 'A'.repeat(1500);
     const content = `Capital of France,${longBack}`;
     const result = parseFlashcardCsv(content);
     expect(result.cards[0].back).toHaveLength(1000);
-    expect(result.errors.some((e) => e.includes('truncated'))).toBe(true);
+    expect(result.errors.some((e) => e.includes('back text truncated'))).toBe(true);
   });
 
-  it('does not truncate fields at exactly 1000 characters', () => {
-    const front = 'Q'.repeat(1000);
+  it('does not truncate fields at exactly the limit', () => {
+    const front = 'Q'.repeat(500);
     const back = 'A'.repeat(1000);
     const content = `${front},${back}`;
     const result = parseFlashcardCsv(content);
-    expect(result.cards[0].front).toHaveLength(1000);
+    expect(result.cards[0].front).toHaveLength(500);
     expect(result.cards[0].back).toHaveLength(1000);
-    // No truncation error expected
     expect(result.errors.filter((e) => e.includes('truncated'))).toHaveLength(0);
   });
 });
@@ -208,6 +206,29 @@ describe('CRLF line endings', () => {
     const content = 'front,back\r\nQ1,A1\r\nQ2,A2';
     const result = parseFlashcardCsv(content);
     expect(result.cards).toHaveLength(2);
+  });
+});
+
+// ── UTF-8 BOM handling ───────────────────────────────────────────────────────
+
+describe('UTF-8 BOM handling', () => {
+  it('strips BOM and parses correctly', () => {
+    const content = '\uFEFFfront,back\nQ1,A1';
+    const result = parseFlashcardCsv(content);
+    expect(result.cards).toHaveLength(1);
+    expect(result.cards[0]).toEqual({ front: 'Q1', back: 'A1' });
+  });
+
+  it('strips BOM and detects header row', () => {
+    const content = '\uFEFFfront,back\nQ1,A1\nQ2,A2';
+    const result = parseFlashcardCsv(content);
+    expect(result.cards).toHaveLength(2);
+  });
+
+  it('strips BOM from non-header first row', () => {
+    const content = '\uFEFFCapital of France,Paris';
+    const result = parseFlashcardCsv(content);
+    expect(result.cards[0].front).toBe('Capital of France');
   });
 });
 

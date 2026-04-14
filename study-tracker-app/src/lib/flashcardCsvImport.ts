@@ -4,7 +4,8 @@ export interface ParseResult {
   errors: string[];
 }
 
-const MAX_FIELD_LENGTH = 1000;
+const MAX_FRONT_LENGTH = 500;
+const MAX_BACK_LENGTH = 1000;
 const DELIMITERS = ['\t', ',', ';'] as const;
 const HEADER_KEYWORDS = ['front', 'question', 'term'];
 
@@ -96,7 +97,9 @@ export function parseFlashcardCsv(content: string): ParseResult {
   const errors: string[] = [];
   let skipped = 0;
 
-  const rawLines = content.split(/\r?\n/);
+  // Strip UTF-8 BOM that Excel and other tools may prepend
+  const cleaned = content.charCodeAt(0) === 0xfeff ? content.slice(1) : content;
+  const rawLines = cleaned.split(/\r?\n/);
   const nonEmptyLines = rawLines.filter((l) => l.trim().length > 0);
 
   if (nonEmptyLines.length === 0) {
@@ -133,13 +136,13 @@ export function parseFlashcardCsv(content: string): ParseResult {
     let front = fields[0];
     let back = fields[1];
 
-    if (front.length > MAX_FIELD_LENGTH) {
-      front = front.slice(0, MAX_FIELD_LENGTH);
-      errors.push(`Row ${rowNumber}: text truncated to 1000 characters`);
+    if (front.length > MAX_FRONT_LENGTH) {
+      front = front.slice(0, MAX_FRONT_LENGTH);
+      errors.push(`Row ${rowNumber}: front text truncated to ${MAX_FRONT_LENGTH} characters`);
     }
-    if (back.length > MAX_FIELD_LENGTH) {
-      back = back.slice(0, MAX_FIELD_LENGTH);
-      errors.push(`Row ${rowNumber}: text truncated to 1000 characters`);
+    if (back.length > MAX_BACK_LENGTH) {
+      back = back.slice(0, MAX_BACK_LENGTH);
+      errors.push(`Row ${rowNumber}: back text truncated to ${MAX_BACK_LENGTH} characters`);
     }
 
     if (!front || !back) {

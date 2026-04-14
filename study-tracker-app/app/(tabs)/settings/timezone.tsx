@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { CaretLeft, MagnifyingGlass, Check } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { RadioCircle } from '@/src/components/common/RadioCircle';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { supabase } from '@/src/lib/supabase';
 import { TIMEZONES, getDeviceTimezone, getGMTOffset } from '@/src/constants/timezones';
@@ -74,9 +75,7 @@ export default function TimezoneScreen() {
         onPress={() => handleSelect(item)}
         activeOpacity={0.6}
       >
-        <View style={[styles.radio, isSelected && styles.radioSelected]}>
-          {isSelected && <View style={styles.radioDot} />}
-        </View>
+        <RadioCircle selected={isSelected} />
         <Text style={[styles.tzName, isSelected && { color: colors.accent }]} numberOfLines={1}>
           {item.replace(/_/g, ' ')}
         </Text>
@@ -117,9 +116,7 @@ export default function TimezoneScreen() {
         onPress={() => handleSelect(DETECT_LABEL)}
         activeOpacity={0.6}
       >
-        <View style={[styles.radio, selected === getDeviceTimezone() && styles.radioSelected]}>
-          {selected === getDeviceTimezone() && <View style={styles.radioDot} />}
-        </View>
+        <RadioCircle selected={selected === getDeviceTimezone()} />
         <Text style={styles.detectText}>Detect automatically</Text>
         <Text style={styles.detectHint}>{getDeviceTimezone()}</Text>
       </TouchableOpacity>
@@ -211,22 +208,4 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.secondaryText,
     },
 
-    radio: {
-      width: ms(20),
-      height: ms(20),
-      borderRadius: ms(10),
-      borderWidth: 2,
-      borderColor: colors.border,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    radioSelected: {
-      borderColor: colors.accent,
-    },
-    radioDot: {
-      width: ms(10),
-      height: ms(10),
-      borderRadius: ms(5),
-      backgroundColor: colors.accent,
-    },
   });

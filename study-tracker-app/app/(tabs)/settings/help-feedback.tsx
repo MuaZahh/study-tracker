@@ -245,7 +245,8 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.smd,
+      paddingVertical: Spacing.md,
+      minHeight: ms(48),
     },
     rowLeft: {
       flexDirection: 'row',
