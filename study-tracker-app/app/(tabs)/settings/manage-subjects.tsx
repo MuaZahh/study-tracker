@@ -812,7 +812,6 @@ const createStyles = (colors: ThemeColors) =>
             marginRight: Spacing.sm,
         },
         tiersContainer: {
-            paddingLeft: Spacing.lg,
             gap: Spacing.sm,
         },
 
