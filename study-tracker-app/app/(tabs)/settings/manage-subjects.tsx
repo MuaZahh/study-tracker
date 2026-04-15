@@ -465,6 +465,7 @@ function BoardsStep({
                                             <SelectionRow
                                                 key={tier.id}
                                                 label={`${tier.name}${selCount > 0 ? ` (${selCount})` : ''}`}
+                                                compact
                                                 selected={active}
                                                 onPress={() => toggleTier(board.id, tier.id)}
                                                 testID={`manage-subjects.tier.${board.id}.${tier.id}`}
@@ -795,10 +796,12 @@ const createStyles = (colors: ThemeColors) =>
             gap: Spacing.sm,
         },
         boardHeader: {
-            backgroundColor: colors.card,
-            borderRadius: BorderRadius.lg,
-            paddingHorizontal: Spacing.md,
-            paddingVertical: Spacing.smd,
+            backgroundColor: 'transparent',
+            borderRadius: BorderRadius.xl,
+            borderWidth: 1,
+            borderColor: colors.border,
+            paddingHorizontal: Spacing.mld,
+            paddingVertical: Spacing.md,
         },
         boardHeaderContent: {
             flexDirection: 'row',
@@ -812,7 +815,8 @@ const createStyles = (colors: ThemeColors) =>
             marginRight: Spacing.sm,
         },
         tiersContainer: {
-            gap: Spacing.sm,
+            paddingLeft: Spacing.mld,
+            gap: Spacing.xs,
         },
 
         // ── Step 2: Subjects (Wrap Chips) ───────────────────────────────────

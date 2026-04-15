@@ -176,6 +176,7 @@ export default function Step6BoardsScreen() {
                     <SelectionRow
                       key={tier.id}
                       label={tier.name}
+                      compact
                       selected={isTierSelected(board.id, tier.id)}
                       onPress={() => toggleTier(board.id, tier.id)}
                       testID={`step6.tier.${board.id}.${tier.id}`}
@@ -258,8 +259,10 @@ const createStyles = (colors: ThemeColors) =>
       gap: Spacing.sm,
     },
     boardHeader: {
-      backgroundColor: colors.card,
+      backgroundColor: 'transparent',
       borderRadius: BorderRadius.xl,
+      borderWidth: 1,
+      borderColor: colors.border,
       paddingHorizontal: Spacing.mld,
       paddingVertical: Spacing.md,
     },
@@ -275,8 +278,8 @@ const createStyles = (colors: ThemeColors) =>
       marginRight: Spacing.sm,
     },
     tiersContainer: {
-      paddingHorizontal: Spacing.xs,
-      gap: Spacing.sm,
+      paddingLeft: Spacing.mld,
+      gap: Spacing.xs,
     },
     bottomArea: {
       paddingTop: Spacing.md,
