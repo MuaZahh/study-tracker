@@ -43,6 +43,7 @@ export interface PickedImage {
 const BUCKET = 'flashcard-images';
 const IMAGE_QUALITY = 0.7;
 const MAX_IMAGE_DIMENSION = 1024;
+const SIGNED_URL_EXPIRY_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -185,12 +186,41 @@ export async function uploadFlashcardImage(
     );
   }
 
-  // Get the public URL
-  const {
-    data: { publicUrl },
-  } = supabase.storage.from(BUCKET).getPublicUrl(storagePath);
+  // Generate a signed URL (bucket is private)
+  const { data: signedData, error: signError } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrl(storagePath, SIGNED_URL_EXPIRY_SECONDS);
 
-  return publicUrl;
+  if (signError || !signedData?.signedUrl) {
+    throw new Error(
+      `uploadFlashcardImage: failed to generate signed URL — ${signError?.message ?? 'unknown error'}`,
+    );
+  }
+
+  return signedData.signedUrl;
+}
+
+/**
+ * Generate a fresh signed URL for an existing flashcard image.
+ * Extracts the storage path from a signed or public URL and creates
+ * a new 7-day signed URL. Returns null if path extraction or signing fails.
+ */
+export async function refreshSignedUrl(
+  oldUrl: string,
+): Promise<string | null> {
+  // Match the storage path after the bucket name in both public and signed URL formats:
+  //   /object/public/flashcard-images/<path>
+  //   /object/sign/flashcard-images/<path>?token=...
+  const pathMatch = oldUrl.match(/flashcard-images\/(.+?)(?:\?|$)/);
+  if (!pathMatch) return null;
+
+  const storagePath = decodeURIComponent(pathMatch[1]);
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrl(storagePath, SIGNED_URL_EXPIRY_SECONDS);
+
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
 }
 
 /**

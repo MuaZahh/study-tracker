@@ -248,11 +248,14 @@ const MAX_SESSIONS_PER_SUBJECT = 5000;
 const MAX_FLASHCARDS_PER_SUBJECT = 10000;
 const MAX_TIMER_SESSIONS = 10000;
 
-const SUPABASE_STORAGE_PREFIX = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/flashcard-images/`;
+const SUPABASE_STORAGE_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/`;
 
-/** Validate an image URL is from our Supabase storage bucket. */
+/** Validate an image URL is from our Supabase storage bucket (public or signed). */
 function isValidImageUrl(value: unknown): value is string {
-  return typeof value === 'string' && value.startsWith(SUPABASE_STORAGE_PREFIX) && value.length < 500;
+  if (typeof value !== 'string' || value.length > 1000) return false;
+  // Accept both public and signed URL formats
+  return value.startsWith(`${SUPABASE_STORAGE_BASE}public/flashcard-images/`)
+    || value.startsWith(`${SUPABASE_STORAGE_BASE}sign/flashcard-images/`);
 }
 
 /** Trim and truncate a string field to a safe length. */

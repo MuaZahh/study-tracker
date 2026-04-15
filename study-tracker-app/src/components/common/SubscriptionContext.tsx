@@ -26,8 +26,6 @@ const IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? '';
 const ANDROID_KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY ?? '';
 
 const ENTITLEMENT_ID = 'Recall+';
-const MONTHLY_FREE_CREDITS = 5;
-
 type CreditPack = '50' | '100';
 type SubscriptionPlan = 'monthly';
 
@@ -144,32 +142,25 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
         setProfileName(data.full_name ?? '');
 
-        // Client-side monthly credit reset check: if credits_reset_at is in a
-        // previous month, the Edge Function will reset to 5 on next use. Show
-        // the correct value now so users don't see stale 0.
+        // Server-side monthly credit reset — atomic and tamper-proof.
+        // The RPC checks if a reset is needed and performs it in one transaction.
         const dbAiCredits = data.ai_credits ?? 0;
-        const resetAt = data.credits_reset_at ? new Date(data.credits_reset_at) : new Date(0);
-        const now = new Date();
-        const resetMonth = resetAt.getUTCFullYear() * 12 + resetAt.getUTCMonth();
-        const currentMonth = now.getUTCFullYear() * 12 + now.getUTCMonth();
-        const needsReset = resetMonth < currentMonth;
-        const effectiveAiCredits = needsReset ? MONTHLY_FREE_CREDITS : dbAiCredits;
-        setAiCredits(effectiveAiCredits);
-
-        // Proactively reset credits in the DB so Edge Functions see the fresh value.
-        // Fire-and-forget — the UI already shows the correct number.
-        if (needsReset) {
-          supabase
-            .from('profiles')
-            .update({ ai_credits: MONTHLY_FREE_CREDITS, credits_reset_at: new Date().toISOString() })
-            .eq('id', user.id)
-            .then(({ error: resetErr }) => {
-              if (resetErr) {
-                Sentry.captureException(new Error(`Monthly credit reset failed: ${resetErr.message}`));
-                if (__DEV__) console.warn('[Subscription] Monthly credit reset failed:', resetErr.message);
-              }
-            });
+        try {
+          const { data: resetResult, error: resetErr } = await supabase.rpc('reset_monthly_credits_if_needed');
+          if (resetErr) {
+            Sentry.captureException(new Error(`Monthly credit reset RPC failed: ${resetErr.message}`));
+            if (__DEV__) console.warn('[Subscription] Monthly credit reset RPC failed:', resetErr.message);
+            setAiCredits(dbAiCredits);
+          } else {
+            const effectiveAiCredits = resetResult?.[0]?.ai_credits ?? dbAiCredits;
+            setAiCredits(effectiveAiCredits);
+          }
+        } catch (resetRpcErr) {
+          Sentry.captureException(resetRpcErr);
+          if (__DEV__) console.warn('[Subscription] Monthly credit reset RPC threw:', resetRpcErr);
+          setAiCredits(dbAiCredits);
         }
+
         // Never overwrite with a lower value — protects optimistic updates
         // until the webhook catches up in the DB
         setPurchasedCredits((prev) => Math.max(prev, data.purchased_credits ?? 0));

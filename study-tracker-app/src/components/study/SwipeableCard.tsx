@@ -1,5 +1,6 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { refreshSignedUrl } from '@/src/services/imageUploadService';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import Animated, {
   useSharedValue,
@@ -38,6 +39,37 @@ function dynamicFontSize(length: number) {
   if (length <= 100) return { fontSize: ms(18, 0.3), lineHeight: ms(26, 0.3) };
   if (length <= 200) return { fontSize: ms(16, 0.3), lineHeight: ms(24, 0.3) };
   return { fontSize: ms(15, 0.3), lineHeight: ms(22, 0.3) };
+}
+
+// ── SignedImage — auto-refreshes expired signed URLs on load failure ──
+
+interface SignedImageProps {
+  readonly url: string;
+  readonly style: object;
+  readonly resizeMode: 'contain' | 'cover' | 'stretch' | 'center';
+}
+
+function SignedImage({ url, style, resizeMode }: SignedImageProps) {
+  const [imageUrl, setImageUrl] = useState(url);
+  const [retried, setRetried] = useState(false);
+
+  const handleError = useCallback(async () => {
+    if (retried) return;
+    setRetried(true);
+    const fresh = await refreshSignedUrl(url);
+    if (fresh) {
+      setImageUrl(fresh);
+    }
+  }, [url, retried]);
+
+  return (
+    <Image
+      source={{ uri: imageUrl }}
+      style={style}
+      resizeMode={resizeMode}
+      onError={handleError}
+    />
+  );
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -267,7 +299,7 @@ function SingleCard({
             <View style={styles.face}>
               <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
                 {frontImageUrl && (
-                  <Image source={{ uri: frontImageUrl }} style={styles.cardImage} resizeMode="contain" />
+                  <SignedImage url={frontImageUrl} style={styles.cardImage} resizeMode="contain" />
                 )}
                 <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
               </ScrollView>
@@ -278,7 +310,7 @@ function SingleCard({
             <Animated.View style={[styles.face, styles.backOverlay, backOverlayStyle]}>
               <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
                 {backImageUrl && (
-                  <Image source={{ uri: backImageUrl }} style={styles.cardImage} resizeMode="contain" />
+                  <SignedImage url={backImageUrl} style={styles.cardImage} resizeMode="contain" />
                 )}
                 {!backContent.trim()
                   ? <Text style={styles.noAnswer}>No answer added</Text>

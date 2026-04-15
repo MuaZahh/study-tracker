@@ -1,4 +1,4 @@
-import { supabase, extractTokensFromUrl } from '@/src/lib/supabase';
+import { supabase } from '@/src/lib/supabase';
 import { Subject, Chapter, Flashcard, PastPaper, PastPaperNote, Profile, StudySession, Revision, TimerSession } from '@/src/types/database';
 import { formatLocalDate } from '@/src/lib/dates';
 import * as WebBrowser from 'expo-web-browser';
@@ -113,15 +113,13 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult | null> {
     throw new Error('Invalid OAuth callback URL');
   }
 
-  // Extract tokens from the callback URL (fragment or query params)
-  const tokens = extractTokensFromUrl(result.url);
-  if (!tokens) throw new Error('Google sign-in couldn\'t complete. Please try again.');
-  const { access_token, refresh_token } = tokens;
+  // Extract PKCE code from the callback URL
+  const callbackUrl = new URL(result.url);
+  const code = callbackUrl.searchParams.get('code') || callbackUrl.hash?.match(/code=([^&]*)/)?.[1];
+  if (!code) throw new Error('Google sign-in couldn\'t complete. Please try again.');
 
-  // Establish the session first, then use the authenticated Supabase client
-  // for a reliable existing-user check. This avoids the flaky pre-session
-  // REST approach and eliminates client-side JWT decoding (H3 security issue).
-  const { error: se } = await supabase.auth.setSession({ access_token, refresh_token });
+  // Exchange the authorization code for a session (PKCE flow)
+  const { error: se } = await supabase.auth.exchangeCodeForSession(code);
   if (se) throw se;
 
   // Read user info from the now-authenticated session
@@ -848,10 +846,11 @@ export async function deleteFlashcard(id: string): Promise<void> {
     const paths = [card.front_image_url, card.back_image_url]
       .filter((url): url is string => typeof url === 'string' && url.length > 0)
       .map((url) => {
-        // Extract storage path from full URL: .../object/public/flashcard-images/<path>
-        const marker = '/object/public/flashcard-images/';
-        const idx = url.indexOf(marker);
-        return idx !== -1 ? url.slice(idx + marker.length) : null;
+        // Extract storage path from full URL (supports both public and signed URLs):
+        //   .../object/public/flashcard-images/<path>
+        //   .../object/sign/flashcard-images/<path>?token=...
+        const match = url.match(/flashcard-images\/(.+?)(?:\?|$)/);
+        return match ? decodeURIComponent(match[1]) : null;
       })
       .filter((p): p is string => p !== null);
 

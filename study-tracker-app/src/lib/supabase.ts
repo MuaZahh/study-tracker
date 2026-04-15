@@ -91,7 +91,7 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
-    flowType: 'implicit',
+    flowType: 'pkce',
   },
 });
 
@@ -127,20 +127,21 @@ export function extractTokensFromUrl(url: string): { access_token: string; refre
   return null;
 }
 
-// Process a deep link URL — handles token extraction for auth callbacks
+// Process a deep link URL — handles PKCE code exchange for auth callbacks
 async function handleDeepLink(url: string) {
   if (__DEV__) {
-    const sanitizedUrl = url.replace(/(access_token|refresh_token)=[^&#]*/g, '$1=[REDACTED]');
+    const sanitizedUrl = url.replace(/(code|access_token|refresh_token)=[^&#]*/g, '$1=[REDACTED]');
     console.log('[DeepLink] Received:', sanitizedUrl); // __DEV__ guarded
   }
 
   // Skip Google OAuth callbacks — handled by signInWithGoogle via WebBrowser
   if (url.includes('google-auth')) return;
 
-  const tokens = extractTokensFromUrl(url);
-  if (tokens) {
-    if (__DEV__) console.log('[DeepLink] Setting session from tokens');
-    await supabase.auth.setSession(tokens);
+  const parsed = new URL(url);
+  const code = parsed.searchParams.get('code') || parsed.hash?.match(/code=([^&]*)/)?.[1];
+  if (code) {
+    if (__DEV__) console.log('[DeepLink] Exchanging code for session');
+    await supabase.auth.exchangeCodeForSession(code);
   }
 }
 
