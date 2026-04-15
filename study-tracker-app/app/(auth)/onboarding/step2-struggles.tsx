@@ -3,7 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { OnboardingScreenWrapper } from '@/src/components/onboarding/OnboardingScreenWrapper';
-import { OnboardingChip } from '@/src/components/onboarding/OnboardingChip';
+import { SelectionRow } from '@/src/components/common/SelectionRow';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import {
   Typography,
@@ -109,9 +109,9 @@ export default function Step2StrugglesScreen() {
       showSkip
       onSkip={handleSkip}
     >
-      <View style={styles.chipsContainer}>
+      <View style={styles.rowsContainer}>
         {STRUGGLE_OPTIONS.map((option) => (
-          <OnboardingChip
+          <SelectionRow
             key={option.value}
             label={option.label}
             selected={
@@ -120,7 +120,7 @@ export default function Step2StrugglesScreen() {
                 : selected.includes(option.value)
             }
             onPress={() => handleToggle(option.value)}
-            testID={`step2.chip.${option.value}`}
+            testID={`step2.row.${option.value}`}
           />
         ))}
       </View>
@@ -145,9 +145,7 @@ export default function Step2StrugglesScreen() {
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    chipsContainer: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
+    rowsContainer: {
       gap: Spacing.smd,
     },
     otherInput: {

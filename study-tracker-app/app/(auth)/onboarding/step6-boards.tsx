@@ -42,10 +42,7 @@ export default function Step6BoardsScreen() {
   const { data, updateData } = useOnboarding();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  // First board expanded by default
-  const [expandedBoardId, setExpandedBoardId] = useState<string | null>(
-    CURRICULUMS.length > 0 ? CURRICULUMS[0].id : null,
-  );
+  const [expandedBoardId, setExpandedBoardId] = useState<string | null>(null);
 
   // Multi-select tiers
   const [selectedTiers, setSelectedTiers] = useState<readonly SelectedTier[]>(
@@ -57,8 +54,7 @@ export default function Step6BoardsScreen() {
   });
 
   const toggleBoard = useCallback(
-    (board: BoardDef, index: number) => {
-      if (index > 0) return;
+    (board: BoardDef) => {
       setExpandedBoardId((prev) => (prev === board.id ? null : board.id));
     },
     [],
@@ -139,36 +135,25 @@ export default function Step6BoardsScreen() {
         bounces={false}
         overScrollMode="never"
       >
-        {CURRICULUMS.map((board, index) => {
-          const isActive = index === 0;
-          const isExpanded = expandedBoardId === board.id && isActive;
+        {CURRICULUMS.map((board) => {
+          const isExpanded = expandedBoardId === board.id;
 
           return (
             <View key={board.id} style={styles.boardSection}>
               {/* Board header */}
               <TouchableOpacity
-                onPress={() => toggleBoard(board, index)}
-                style={[
-                  styles.boardHeader,
-                  !isActive && styles.boardHeaderDisabled,
-                ]}
-                activeOpacity={isActive ? 0.7 : 1}
-                disabled={!isActive}
+                onPress={() => toggleBoard(board)}
+                style={styles.boardHeader}
+                activeOpacity={0.7}
                 accessibilityRole="button"
-                accessibilityLabel={
-                  isActive
-                    ? `${board.shortName ?? board.name}, ${isExpanded ? 'collapse' : 'expand'}`
-                    : `${board.shortName ?? board.name}, coming soon`
-                }
+                accessibilityLabel={`${board.shortName ?? board.name}, ${isExpanded ? 'collapse' : 'expand'}`}
                 testID={`step6.board.${board.id}`}
               >
                 <View style={styles.boardHeaderContent}>
                   <Text style={styles.boardName} numberOfLines={1}>
                     {board.shortName ?? board.name}
                   </Text>
-                  {!isActive ? (
-                    <Text style={styles.comingSoonLabel}>Coming soon</Text>
-                  ) : isExpanded ? (
+                  {isExpanded ? (
                     <CaretDown
                       size={CHEVRON_SIZE}
                       color={colors.secondaryText}
@@ -278,9 +263,6 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: Spacing.mld,
       paddingVertical: Spacing.md,
     },
-    boardHeaderDisabled: {
-      opacity: 0.4,
-    },
     boardHeaderContent: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -291,10 +273,6 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.primaryText,
       flex: 1,
       marginRight: Spacing.sm,
-    },
-    comingSoonLabel: {
-      ...Typography.caption,
-      color: colors.secondaryText,
     },
     tiersContainer: {
       paddingHorizontal: Spacing.xs,

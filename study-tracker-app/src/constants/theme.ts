@@ -16,16 +16,16 @@ export const DarkColors = {
   offWhite: "#0B0E14", // Base background
   white: "#151A23", // Card background
   primaryText: "#FFFFFF",
-  secondaryText: "#94A3B8",
+  secondaryText: "#A8B5C7",
   successGreen: "#10B981",
   destructiveRed: "#EF4444",
   reminderAmber: "#F59E0B",
   overlay: "rgba(11, 14, 20, 0.8)",
-  border: "#2A3441",
+  border: "#334155",
   tabBarBackground: "#151A23",
   card: "#151A23",
   card2: "#1D2430",
-  gray: "#94A3B8",
+  gray: "#A8B5C7",
   grayLight: "#CBD5E1",
   grayDark: "#475569",
   track: "#1D2430", // Used for empty progress bars and input backgrounds
@@ -70,8 +70,8 @@ export const LightColors: typeof DarkColors = {
 
   // === TEXT ===
   primaryText: "#1A1D24",
-  secondaryText: "#64748B",
-  gray: "#64748B",
+  secondaryText: "#556478",
+  gray: "#556478",
   grayLight: "#94A3B8",
   grayDark: "#334155",
 
