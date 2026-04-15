@@ -16,8 +16,18 @@ import * as Sentry from '@sentry/react-native';
 
 import { useState, useCallback } from 'react';
 import * as ImagePicker from 'expo-image-picker';
-import TextRecognition from '@react-native-ml-kit/text-recognition';
 import type { PastPaper } from '@/src/types/database';
+
+// Lazy import — this native module isn't available in Expo Go.
+// Requiring at call-time prevents the bundler from crashing when the
+// package isn't installed.
+function getTextRecognition() {
+  try {
+    return require('@react-native-ml-kit/text-recognition').default;
+  } catch {
+    return null;
+  }
+}
 
 export interface ScanResult {
   session: PastPaper['session'] | null;
@@ -253,6 +263,12 @@ export function usePaperScanner(): PaperScannerState {
       });
 
       if (result.canceled || !result.assets?.[0]?.uri) return null;
+
+      const TextRecognition = getTextRecognition();
+      if (!TextRecognition) {
+        if (__DEV__) console.warn('[usePaperScanner] @react-native-ml-kit/text-recognition not available — requires a native build');
+        return null;
+      }
 
       const recognitionResult = await TextRecognition.recognize(result.assets[0].uri);
       const fullText = recognitionResult.text;
