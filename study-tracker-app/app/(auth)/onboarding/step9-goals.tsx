@@ -12,8 +12,8 @@ import {
 } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 
-const TOTAL_STEPS = 12;
-const CURRENT_STEP = 10;
+const TOTAL_STEPS = 13;
+const CURRENT_STEP = 11;
 const NEXT_ROUTE = '/(auth)/onboarding/step10-paywall' as const;
 const BACK_ROUTE = '/(auth)/onboarding/step8-timezone' as const;
 

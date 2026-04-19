@@ -1,5 +1,6 @@
 import React, { useMemo, useCallback } from 'react';
 import { View, Text, FlatList, StyleSheet, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {ListChecks} from 'phosphor-react-native';
 import { ChapterItem } from './ChapterItem';
 import { Chapter, StudySession } from '@/src/types/database';
@@ -27,7 +28,8 @@ interface ChapterListProps {
 
 export function ChapterList({ chapters, studySessions, todayLoggedChapterIds, flashcardCountMap, flashcardMasteryMap, confidenceMap, subjectAccentColor, onToggle, onQuickLog, onLog, onFlashcards, onEdit, onDelete, onScroll, headerComponent }: ChapterListProps) {
   const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
+  const styles = useMemo(() => createStyles(colors, insets.bottom), [colors, insets.bottom]);
 
   const loggedChapterIds = useMemo(() => {
     const ids = new Set<string>();
@@ -103,12 +105,12 @@ export function ChapterList({ chapters, studySessions, todayLoggedChapterIds, fl
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (colors: ThemeColors, insetsBottom: number) =>
   StyleSheet.create({
     list: {
       paddingHorizontal: Spacing.md,
       paddingTop: Spacing.md,
-      paddingBottom: sh(90),
+      paddingBottom: Math.max(sh(140), insetsBottom + sh(80)),
     },
     emptyContainer: {
       flex: 1,

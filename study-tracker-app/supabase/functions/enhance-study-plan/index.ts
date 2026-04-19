@@ -234,50 +234,30 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   const freeGenerationsUsed = count ?? 0;
-  let creditDeducted = false;
+  let creditDeducted: "monthly" | "purchased" | null = null;
 
   if (freeGenerationsUsed >= FREE_MONTHLY_LIMIT) {
-    // Free tier exhausted -- attempt to use a credit
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("ai_credits")
-      .eq("id", user.id)
-      .single();
+    // Free tier exhausted -- attempt to deduct a credit via atomic RPC.
+    // Try monthly credits first, fall back to purchased credits.
+    const { data: monthlyOk } = await supabase.rpc("deduct_ai_credit", { target_user_id: user.id });
 
-    if (profileError) {
-      return jsonResponse({ error: "Failed to check credit balance." }, 500);
+    if (monthlyOk) {
+      creditDeducted = "monthly";
+    } else {
+      const { data: purchasedOk } = await supabase.rpc("deduct_purchased_credit", { target_user_id: user.id });
+
+      if (purchasedOk) {
+        creditDeducted = "purchased";
+      } else {
+        return jsonResponse(
+          {
+            error:
+              "No credits remaining. Purchase more credits or subscribe to Recall+ to continue.",
+          },
+          402,
+        );
+      }
     }
-
-    if ((profile?.ai_credits ?? 0) <= 0) {
-      return jsonResponse(
-        {
-          error:
-            "No free generations or credits remaining. Purchase more credits to continue.",
-        },
-        402,
-      );
-    }
-
-    // Deduct 1 credit atomically (WHERE guard prevents going negative)
-    const { data: updated, error: deductError } = await supabase
-      .from("profiles")
-      .update({ ai_credits: profile.ai_credits - 1 })
-      .eq("id", user.id)
-      .gt("ai_credits", 0)
-      .select("ai_credits")
-      .single();
-
-    if (deductError || !updated) {
-      return jsonResponse(
-        {
-          error:
-            "No free generations or credits remaining. Purchase more credits to continue.",
-        },
-        402,
-      );
-    }
-
-    creditDeducted = true;
   }
 
   // -- Credit Refund Helper ---------------------------------------------------
@@ -285,19 +265,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
   async function refundCreditIfDeducted(): Promise<void> {
     if (!creditDeducted) return;
     try {
-      const { data: curr } = await supabase
-        .from("profiles")
-        .select("ai_credits")
-        .eq("id", user!.id)
-        .single();
-      if (curr) {
-        await supabase
-          .from("profiles")
-          .update({ ai_credits: curr.ai_credits + 1 })
-          .eq("id", user!.id);
-      }
+      const rpcName = creditDeducted === "monthly"
+        ? "refund_ai_credit"
+        : "refund_purchased_credit";
+      const { error } = await supabase.rpc(rpcName, { target_user_id: user!.id });
+      if (error) throw error;
     } catch {
-      // Best-effort refund -- log but don't block the error response
       console.error("Failed to refund credit for user:", user!.id);
     }
   }
@@ -319,6 +292,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // -- Call Claude API (with one retry on malformed JSON) ---------------------
 
   let enhanceResult: EnhanceResponse | null = null;
+  const controller = new AbortController();
+  const abortTimeout = setTimeout(() => controller.abort(), 55000);
 
   for (let attempt = 0; attempt < 2; attempt++) {
     let claudeResponse: Response;
@@ -331,6 +306,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           "content-type": "application/json",
         },
         body: JSON.stringify(claudeRequestBody),
+        signal: controller.signal,
       });
     } catch {
       await refundCreditIfDeducted();
@@ -396,6 +372,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     };
     break;
   }
+
+  clearTimeout(abortTimeout);
 
   if (!enhanceResult) {
     await refundCreditIfDeducted();

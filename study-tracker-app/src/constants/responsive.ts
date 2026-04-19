@@ -1,4 +1,4 @@
-import { Dimensions } from 'react-native';
+import { Dimensions, useWindowDimensions } from 'react-native';
 
 // Base design dimensions (iPhone 14 / 393x852)
 const BASE_WIDTH = 393;
@@ -46,3 +46,24 @@ export function rs(size: number): number {
 
 // Export raw dimensions for direct use
 export { SCREEN_WIDTH, SCREEN_HEIGHT };
+
+// Prefer this hook in components that must react to foldable fold/unfold, rotation, or multi-window.
+// Falls back to the same scaling math as sw/sh/ms/rs but against live `useWindowDimensions()` values.
+export function useResponsiveDimensions() {
+  const { width, height } = useWindowDimensions();
+  const widthScaleLive = width / BASE_WIDTH;
+  const heightScaleLive = height / BASE_HEIGHT;
+
+  return {
+    width,
+    height,
+    widthScale: widthScaleLive,
+    heightScale: heightScaleLive,
+    sw: (size: number): number => Math.round(size * widthScaleLive),
+    sh: (size: number): number => Math.round(size * heightScaleLive),
+    ms: (size: number, factor: number = 0.5): number =>
+      Math.round(size + (widthScaleLive - 1) * size * factor),
+    rs: (size: number): number =>
+      Math.round(size + (widthScaleLive - 1) * size * 0.3),
+  };
+}

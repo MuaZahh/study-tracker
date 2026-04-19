@@ -73,31 +73,36 @@ function SignedImage({ url, style, resizeMode }: SignedImageProps) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════
-// SingleCard — each card in the stack has its own shared values & gesture
+// SingleCard — one card in the visible stack
 // ══════════════════════════════════════════════════════════════════════════
 
 interface SingleCardProps {
-  card: Flashcard;
-  index: number;
-  activeIndex: SharedValue<number>;
-  swipeProgress: SharedValue<number>;
-  onSwipeComplete: (direction: number) => void;
-  cardOrientation: 'front' | 'back';
-  colors: ThemeColors;
-  styles: ReturnType<typeof createStyles>;
-  customContent?: React.ReactNode; // for summary card
+  readonly card: Flashcard;
+  readonly stackPosition: number;       // 0 = active (top), 1 = next, 2+ = behind
+  readonly swipeProgress: SharedValue<number>;
+  readonly onSwipeComplete: (direction: number) => void;
+  readonly cardOrientation: 'front' | 'back';
+  readonly colors: ThemeColors;
+  readonly styles: ReturnType<typeof createStyles>;
+  readonly customContent?: React.ReactNode;
 }
 
 function SingleCard({
-  card, index, activeIndex, swipeProgress, onSwipeComplete, cardOrientation, colors, styles, customContent,
+  card, stackPosition, swipeProgress, onSwipeComplete, cardOrientation, colors, styles, customContent,
 }: SingleCardProps) {
-  // Each card owns its own gesture state
   const translateX = useSharedValue(0);
   const spin = useSharedValue(0);
-  const isSummaryCard = !!customContent;
-  const hasFlipped = useSharedValue(isSummaryCard); // summary card is immediately swipeable
   const isAnimatingOut = useSharedValue(false);
-  const gestureActiveIndex = useSharedValue(0);
+
+  // Sync stack position to a shared value so useAnimatedStyle re-evaluates
+  // when React props change (closure values alone won't trigger worklet re-runs).
+  const stackPos = useSharedValue(stackPosition);
+  React.useEffect(() => {
+    stackPos.value = stackPosition;
+  }, [stackPosition]);
+
+  const isActive = stackPosition === 0;
+  const isSummary = !!customContent;
 
   React.useEffect(() => {
     return () => {
@@ -106,36 +111,31 @@ function SingleCard({
     };
   }, []);
 
-  // Flip is purely shared value — 0 = front, 1 = back
-  // NO React state. Both sides always rendered. Back overlays front with opacity.
+  // Flip — purely shared value driven, both sides always rendered
   const flipCard = useCallback(() => {
     'worklet';
     if (isAnimatingOut.value) return;
-    if (Math.floor(activeIndex.value) !== index) return;
-    hasFlipped.value = true;
     spin.value = withTiming(spin.value < 0.5 ? 1 : 0, { duration: 200, easing: EASE_OUT });
-  }, [index]);
+  }, []);
 
   const inputRange = useMemo(() => [-SCREEN_WIDTH / 3, 0, SCREEN_WIDTH / 3], []);
 
-  const rotate = useDerivedValue(() => {
-    return interpolate(translateX.value, inputRange, [-MAX_ROTATION_RAD, 0, MAX_ROTATION_RAD], Extrapolation.CLAMP);
-  });
+  const rotate = useDerivedValue(() =>
+    interpolate(translateX.value, inputRange, [-MAX_ROTATION_RAD, 0, MAX_ROTATION_RAD], Extrapolation.CLAMP),
+  );
+
+  // ── Gestures — only the active (top) card is interactive ──
 
   const panGesture = Gesture.Pan()
+    .enabled(isActive)
     .activeOffsetX([-10, 10])
     .failOffsetY([-20, 20])
-    .onBegin(() => {
-      gestureActiveIndex.value = Math.floor(activeIndex.value);
-    })
     .onUpdate((e) => {
-      if (gestureActiveIndex.value !== index) return;
       if (isAnimatingOut.value) return;
       translateX.value = e.translationX;
       swipeProgress.value = Math.min(1, Math.abs(e.translationX) / SWIPE_THRESHOLD);
     })
     .onFinalize((e) => {
-      if (gestureActiveIndex.value !== index) return;
       if (isAnimatingOut.value) return;
 
       const dist = Math.abs(e.translationX);
@@ -157,94 +157,72 @@ function SingleCard({
       translateX.value = withTiming(
         dir * CARD_OUT_X,
         { duration: exitMs, easing: EASE_OUT },
-        () => {
-          // Reset swipe progress and increment activeIndex on UI thread
+        (finished) => {
+          'worklet';
+          if (!finished) return;
           swipeProgress.value = 0;
-          activeIndex.value = activeIndex.value + 1;
-          // Notify JS thread for grading
           runOnJS(onSwipeComplete)(dir);
-        }
+        },
       );
     });
 
-  const tapGesture = Gesture.Tap().onEnd(() => { flipCard(); });
+  // Tap flips flashcards; disabled on summary so TouchableOpacity inside works
+  const tapGesture = Gesture.Tap()
+    .enabled(isActive && !isSummary)
+    .onEnd(() => { flipCard(); });
+
   const composedGesture = Gesture.Exclusive(panGesture, tapGesture);
 
   // ── Card position in stack ──
-  // Back card animates LIVE during drag via swipeProgress
+  // stackPos shared value drives reactivity; swipeProgress drives the
+  // next-card promotion animation during an active swipe.
+  // Transform array structure is ALWAYS [translateY, scale, rotate, translateX]
+  // — changing the length/order between evaluations breaks Reanimated.
   const cardStyle = useAnimatedStyle(() => {
-    const intActive = Math.floor(activeIndex.value);
-    const diff = index - intActive;
-    const visible = diff >= 0 && diff < VISIBLE_CARDS;
-    const isNextCard = diff === 1;
+    const pos = stackPos.value;
 
-    // Swiped cards or far-away cards: hidden
-    if (!visible) {
-      return {
-        opacity: 0,
-        zIndex: -index,
-        transform: [{ scale: 0.8 }, { translateX: translateX.value }],
-      };
-    }
-
-    // Active card (diff === 0): full size, no stack offset
-    if (diff === 0) {
+    // Active card — full size, gesture-driven translation + rotation
+    if (pos <= 0) {
       return {
         opacity: 1,
-        zIndex: -index,
         transform: [
+          { translateY: 0 },
+          { scale: 1 },
           { rotate: `${rotate.value}rad` },
           { translateX: translateX.value },
         ],
       };
     }
 
-    // ── Back cards: scale + translateY + opacity driven by swipeProgress ──
-    const p = isNextCard ? swipeProgress.value : 0;
+    // Back cards — scale down, offset, reduce opacity
+    const isNext = pos <= 1;
+    const p = isNext ? swipeProgress.value : 0;
 
-    // Rest position for this stack depth
-    const restScale = 1 - STACK_SCALE_STEP * diff;
-    const restY = diff * STACK_Y_STEP;
-    const restOpacity = Math.max(0.3, 1 - STACK_OPACITY_STEP * diff);
+    const restScale = 1 - STACK_SCALE_STEP * pos;
+    const restY = pos * STACK_Y_STEP;
+    const restOpacity = Math.max(0.3, 1 - STACK_OPACITY_STEP * pos);
 
-    // Target position (active = full size)
-    const activeScale = 1 - STACK_SCALE_STEP * (diff - 1);
-    const activeY = (diff - 1) * STACK_Y_STEP;
-    const activeOpacity = Math.max(0.3, 1 - STACK_OPACITY_STEP * (diff - 1));
-
-    // Interpolate between rest and active based on swipe progress
-    const scale = isNextCard
-      ? interpolate(p, [0, 1], [restScale, activeScale], Extrapolation.CLAMP)
-      : withTiming(restScale, { duration: 250, easing: EASE_OUT });
-
-    const transY = isNextCard
-      ? interpolate(p, [0, 1], [restY, activeY], Extrapolation.CLAMP)
-      : withTiming(restY, { duration: 250, easing: EASE_OUT });
-
-    const cardOpacity = isNextCard
-      ? interpolate(p, [0, 1], [restOpacity, activeOpacity], Extrapolation.CLAMP)
-      : withTiming(restOpacity, { duration: 250, easing: EASE_OUT });
+    const targetScale = 1 - STACK_SCALE_STEP * Math.max(0, pos - 1);
+    const targetY = Math.max(0, pos - 1) * STACK_Y_STEP;
+    const targetOpacity = Math.max(0.3, 1 - STACK_OPACITY_STEP * Math.max(0, pos - 1));
 
     return {
-      opacity: cardOpacity,
-      zIndex: -index,
+      opacity: isNext
+        ? interpolate(p, [0, 1], [restOpacity, targetOpacity], Extrapolation.CLAMP)
+        : restOpacity,
       transform: [
-        { translateY: transY },
-        { scale },
-        { rotate: `${rotate.value}rad` },
-        { translateX: translateX.value },
+        { translateY: isNext ? interpolate(p, [0, 1], [restY, targetY], Extrapolation.CLAMP) : restY },
+        { scale: isNext ? interpolate(p, [0, 1], [restScale, targetScale], Extrapolation.CLAMP) : restScale },
+        { rotate: '0rad' },
+        { translateX: 0 },
       ],
     };
   });
 
-  // Flip styles
-  // Back content overlays front — fades in when flipped, out when unflipped
-  // Both always rendered. Back has solid bg so no see-through.
-  const backOverlayStyle = useAnimatedStyle(() => ({
-    opacity: spin.value,
-  }));
+  // Flip overlay
+  const backOverlayStyle = useAnimatedStyle(() => ({ opacity: spin.value }));
 
-  // Border
+  // Swipe-direction borders
   const greenBorder = useAnimatedStyle(() => ({
     opacity: Math.max(0, interpolate(translateX.value, [0, SWIPE_THRESHOLD * 0.3, SWIPE_THRESHOLD], [0, 0.4, 1], Extrapolation.CLAMP)),
   }));
@@ -252,7 +230,7 @@ function SingleCard({
     opacity: Math.max(0, interpolate(translateX.value, [-SWIPE_THRESHOLD, -SWIPE_THRESHOLD * 0.3, 0], [1, 0.4, 0], Extrapolation.CLAMP)),
   }));
 
-  // Labels
+  // Swipe-direction labels
   const knowLabel = useAnimatedStyle(() => ({
     opacity: interpolate(translateX.value, [0, SWIPE_THRESHOLD * 0.4, SWIPE_THRESHOLD * 0.7], [0, 0, 1], Extrapolation.CLAMP),
   }));
@@ -265,19 +243,16 @@ function SingleCard({
   const backContent = cardOrientation === 'front' ? (card.back || '') : card.front;
   const frontImageUrl = cardOrientation === 'front' ? card.front_image_url : card.back_image_url;
   const backImageUrl = cardOrientation === 'front' ? card.back_image_url : card.front_image_url;
-  const isSummary = !!customContent;
-
-  // No labels on summary card — bottom hints handle it
   const showLabels = !isSummary;
 
   return (
     <GestureDetector gesture={composedGesture}>
-      <Animated.View style={[styles.cardAbsolute, cardStyle]}>
-        {/* Border */}
+      <Animated.View style={[styles.cardAbsolute, cardStyle]} pointerEvents={isActive ? 'auto' : 'none'}>
+        {/* Swipe-direction borders */}
         <Animated.View style={[styles.borderWrap, { borderColor: colors.green }, greenBorder]} />
         <Animated.View style={[styles.borderWrap, { borderColor: isSummary ? colors.red : colors.orange }, orangeBorder]} />
 
-        {/* Labels — only on flashcards, not summary */}
+        {/* Swipe-direction labels — flashcards only */}
         {showLabels && (
           <>
             <Animated.View style={[styles.sideLabel, styles.labelRight, knowLabel]}>
@@ -295,26 +270,25 @@ function SingleCard({
           </View>
         ) : (
           <>
-            {/* Front — always visible underneath */}
+            {/* Front face — always visible underneath */}
             <View style={styles.face}>
               <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
                 {frontImageUrl && (
                   <SignedImage url={frontImageUrl} style={styles.cardImage} resizeMode="contain" />
                 )}
-                <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]}>{frontContent}</Text>
+                <Text style={[styles.cardText, dynamicFontSize(frontContent.length)]} maxFontSizeMultiplier={1.4}>{frontContent}</Text>
               </ScrollView>
             </View>
 
-            {/* Back — overlays front, opacity driven by spin shared value */}
-            {/* Has its own solid background so it fully covers the front when visible */}
+            {/* Back face — overlays front, opacity driven by spin */}
             <Animated.View style={[styles.face, styles.backOverlay, backOverlayStyle]}>
               <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
                 {backImageUrl && (
                   <SignedImage url={backImageUrl} style={styles.cardImage} resizeMode="contain" />
                 )}
                 {!backContent.trim()
-                  ? <Text style={styles.noAnswer}>No answer added</Text>
-                  : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]}>{backContent}</Text>}
+                  ? <Text style={styles.noAnswer} maxFontSizeMultiplier={1.4}>No answer added</Text>
+                  : <Text style={[styles.cardText, dynamicFontSize(backContent.length)]} maxFontSizeMultiplier={1.4}>{backContent}</Text>}
               </ScrollView>
             </Animated.View>
           </>
@@ -423,84 +397,79 @@ export function SwipeableCard({
 }: SwipeableCardProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-
-  const activeIndex = useSharedValue(currentIndex);
   const swipeProgress = useSharedValue(0);
-
-  React.useEffect(() => {
-    activeIndex.value = currentIndex;
-  }, [currentIndex]);
 
   const handleSwipeComplete = useCallback((direction: number) => {
     onSwipe(direction > 0);
   }, [onSwipe]);
 
-  // Summary card swipe: right = save, left = restart
   const handleSummarySwipe = useCallback((direction: number) => {
-    if (direction > 0) {
-      onSave();
-    } else {
-      onRestart();
-    }
+    if (direction > 0) onSave();
+    else onRestart();
   }, [onSave, onRestart]);
 
   const isOnSummary = finished;
 
-  // Visible cards + summary card at the end
-  const visibleSlice = deck.slice(currentIndex, currentIndex + VISIBLE_CARDS + 1);
-  // How many deck cards are in the slice
-  const deckCardsInSlice = visibleSlice.length;
-  // Should the summary card be visible in the stack?
-  const showSummaryInStack = currentIndex + VISIBLE_CARDS >= deck.length;
+  // Only render the visible window of cards (active + a few behind).
+  // Swiped cards are simply unmounted — no ghost views to steal touches.
+  const visibleIndices: number[] = [];
+  for (let i = 0; i < VISIBLE_CARDS && currentIndex + i < deck.length; i++) {
+    visibleIndices.push(currentIndex + i);
+  }
+
+  const summaryCard = useMemo(() => ({
+    id: '__summary__', front: '', back: '', chapter_id: '', subject_id: '',
+    user_id: '', confidence: 0, times_studied: 0, correct_count: 0,
+    wrong_count: 0, last_studied_at: null, created_at: '', source: 'manual',
+  } as Flashcard), []);
 
   return (
     <View style={styles.outer}>
       <View style={styles.cardArea}>
-        {/* Summary card — sits at position deck.length in the stack */}
-        {showSummaryInStack && (
+        {isOnSummary ? (
+          /* Summary card — sole occupant when finished */
           <SingleCard
             key="summary"
-            card={{ id: '__summary__', front: '', back: '', chapter_id: '', subject_id: '', user_id: '', confidence: 0, times_studied: 0, correct_count: 0, wrong_count: 0, last_studied_at: null, created_at: '', source: 'manual' } as Flashcard}
-            index={deck.length}
-            activeIndex={activeIndex}
+            card={summaryCard}
+            stackPosition={0}
             swipeProgress={swipeProgress}
             onSwipeComplete={handleSummarySwipe}
             cardOrientation={cardOrientation}
             colors={colors}
             styles={styles}
-            customContent={finished ? <SummaryCardContent stats={summaryStats} colors={colors} styles={styles} onReviewWeak={onReviewWeak} /> : undefined}
+            customContent={
+              <SummaryCardContent stats={summaryStats} colors={colors} styles={styles} onReviewWeak={onReviewWeak} />
+            }
           />
-        )}
-
-        {/* Regular flashcards */}
-        {visibleSlice.map((card, i) => {
-          const absIndex = currentIndex + i;
-          return (
+        ) : (
+          /* Render back-to-front: deepest card first, active card last.
+             Native render order puts later views on top, so the active card
+             naturally sits above the stack without any zIndex. */
+          [...visibleIndices].reverse().map((deckIdx) => (
             <SingleCard
-              key={`${absIndex}-${card.id}`}
-              card={card}
-              index={absIndex}
-              activeIndex={activeIndex}
+              key={deck[deckIdx].id}
+              card={deck[deckIdx]}
+              stackPosition={deckIdx - currentIndex}
               swipeProgress={swipeProgress}
               onSwipeComplete={handleSwipeComplete}
               cardOrientation={cardOrientation}
               colors={colors}
               styles={styles}
             />
-          );
-        }).reverse()}
+          ))
+        )}
       </View>
 
       {/* Bottom hints */}
       <View style={styles.bottom}>
         {isOnSummary ? (
           <View style={styles.hintSpread}>
-            <Text style={[styles.dirText, { color: colors.red }]}>← Restart</Text>
-            <Text style={[styles.dirText, { color: colors.green }]}>Save →</Text>
+            <Text style={[styles.dirText, { color: colors.red }]} maxFontSizeMultiplier={1.2}>← Restart</Text>
+            <Text style={[styles.dirText, { color: colors.green }]} maxFontSizeMultiplier={1.2}>Save →</Text>
           </View>
         ) : (
           <View style={styles.hintCenter}>
-            <Text style={styles.hintText}>Tap to flip</Text>
+            <Text style={styles.hintText} maxFontSizeMultiplier={1.2}>Tap to flip</Text>
           </View>
         )}
       </View>
@@ -563,7 +532,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     cardImage: {
       width: '100%',
-      height: sh(180),
+      minHeight: sh(160),
+      maxHeight: sh(220),
       borderRadius: BorderRadius.lg,
       marginBottom: Spacing.smd,
     },

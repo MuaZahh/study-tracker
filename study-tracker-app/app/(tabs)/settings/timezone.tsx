@@ -10,6 +10,7 @@ import { supabase } from '@/src/lib/supabase';
 import { TIMEZONES, getDeviceTimezone, getGMTOffset } from '@/src/constants/timezones';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms, sh, sw } from '@/src/constants/responsive';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 
 const DETECT_LABEL = 'Detect automatically';
 
@@ -19,6 +20,7 @@ export default function TimezoneScreen() {
   const { colors } = useTheme();
   const { session } = useAuth();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const handleScroll = useHideTabBarOnScroll();
 
   const [selected, setSelected] = useState(() => getDeviceTimezone());
   const [search, setSearch] = useState('');
@@ -132,6 +134,8 @@ export default function TimezoneScreen() {
         removeClippedSubviews
         style={styles.list}
         contentContainerStyle={styles.listContent}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
       />
     </View>
   );

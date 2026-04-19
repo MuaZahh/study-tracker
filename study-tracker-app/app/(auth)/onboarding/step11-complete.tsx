@@ -17,8 +17,8 @@ import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { getGMTOffset } from '@/src/constants/timezones';
 
-const TOTAL_STEPS = 12;
-const CURRENT_STEP = 12;
+const TOTAL_STEPS = 13;
+const CURRENT_STEP = 13;
 
 function toUserMessage(error: unknown): string {
   const msg = error instanceof Error ? error.message : String(error);

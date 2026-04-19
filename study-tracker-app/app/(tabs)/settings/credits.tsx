@@ -32,6 +32,7 @@ import {
 } from '@/src/constants/theme';
 import { sw, ms, sh } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 
 const MONTHLY_FREE_CREDITS = 5;
 
@@ -68,6 +69,7 @@ export default function CreditsScreen() {
   const [restoring, setRestoring] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const handleScroll = useHideTabBarOnScroll();
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -162,6 +164,8 @@ export default function CreditsScreen() {
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

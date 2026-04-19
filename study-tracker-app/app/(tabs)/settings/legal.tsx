@@ -6,6 +6,7 @@ import { CaretLeft } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { ms, sh, sw } from '@/src/constants/responsive';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 
 type Tab = 'terms' | 'privacy';
 
@@ -15,6 +16,7 @@ export default function LegalScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [activeTab, setActiveTab] = useState<Tab>('terms');
+  const handleScroll = useHideTabBarOnScroll();
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -55,6 +57,8 @@ export default function LegalScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         bounces={false}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
       >
         {activeTab === 'terms' ? <TermsContent styles={styles} /> : <PrivacyContent styles={styles} />}
       </ScrollView>

@@ -12,6 +12,7 @@ import {
   Dimensions,
   ScrollView,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from './ThemeContext';
 import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { sw, ms, sh, SCREEN_HEIGHT } from '@/src/constants/responsive';
@@ -47,6 +48,7 @@ export const useAlert = () => useContext(AlertContext);
 
 export function AlertProvider({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -151,7 +153,7 @@ export function AlertProvider({ children }: { children: ReactNode }) {
           navigationBarTranslucent
           onRequestClose={handleOverlayPress}
         >
-          <View style={styles.centeredContainer}>
+          <View style={[styles.centeredContainer, { paddingBottom: insets.bottom }]}>
             <Animated.View
               style={[styles.overlay, { opacity: opacityAnim }]}
               pointerEvents="box-none"
@@ -208,7 +210,10 @@ export function AlertProvider({ children }: { children: ReactNode }) {
                           {IconComponent && (
                             <IconComponent size={ms(20, 0.2)} color={iconColor} weight="regular" />
                           )}
-                          <Text style={[styles.actionRowText, { color: textColor }]}>
+                          <Text
+                            style={[styles.actionRowText, { color: textColor }]}
+                            maxFontSizeMultiplier={1.2}
+                          >
                             {button.text}
                           </Text>
                         </TouchableOpacity>
@@ -231,12 +236,15 @@ export function AlertProvider({ children }: { children: ReactNode }) {
                             onPress={() => handleButtonPress(button)}
                             activeOpacity={0.5}
                           >
-                            <Text style={[
-                              styles.dialogButtonText,
-                              isDestructive
-                                ? styles.dialogButtonTextDestructive
-                                : { color: colors.accent },
-                            ]}>
+                            <Text
+                              style={[
+                                styles.dialogButtonText,
+                                isDestructive
+                                  ? styles.dialogButtonTextDestructive
+                                  : { color: colors.accent },
+                              ]}
+                              maxFontSizeMultiplier={1.2}
+                            >
                               {button.text}
                             </Text>
                           </TouchableOpacity>
@@ -271,8 +279,8 @@ const createStyles = (colors: ThemeColors) =>
       borderWidth: 1,
       borderColor: colors.border,
       overflow: 'hidden',
-      width: SCREEN_WIDTH * 0.82,
-      maxWidth: sw(310),
+      width: '88%',
+      maxWidth: sw(320),
       maxHeight: SCREEN_HEIGHT * 0.55,
       shadowColor: colors.shadow,
       shadowOffset: { width: 0, height: 12 },

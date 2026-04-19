@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -46,6 +46,7 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onSaved
   const { alert } = useAlert();
   const { user } = useAuth();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const frontInputRef = useRef<TextInput>(null);
 
   useEffect(() => {
     if (visible) {
@@ -57,6 +58,13 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onSaved
       setBackImageChanged(false);
     }
   }, [visible, editingFlashcard]);
+
+  // Defer autofocus until the BottomSheet finishes animating in (350ms open duration).
+  useEffect(() => {
+    if (!visible) return;
+    const timer = setTimeout(() => frontInputRef.current?.focus(), 400);
+    return () => clearTimeout(timer);
+  }, [visible]);
 
   const canSubmit = front.trim().length > 0 && back.trim().length > 0;
 
@@ -219,8 +227,25 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onSaved
     );
   };
 
+  const footerNode = (
+    <TouchableOpacity
+      style={[styles.submitButton, (!canSubmit || saving) && styles.submitButtonDisabled]}
+      onPress={handleSubmit}
+      activeOpacity={0.8}
+      disabled={!canSubmit || saving}
+    >
+      {saving ? (
+        <ActivityIndicator color={colors.accentText} size="small" />
+      ) : (
+        <Text style={styles.submitButtonText}>
+          {isEditing ? 'Save Changes' : 'Save Flashcard'}
+        </Text>
+      )}
+    </TouchableOpacity>
+  );
+
   return (
-    <BottomSheet visible={visible} onClose={handleClose}>
+    <BottomSheet visible={visible} onClose={handleClose} footer={footerNode}>
       <KeyboardAwareScrollView
           bounces={false}
           overScrollMode="never"
@@ -236,15 +261,16 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onSaved
           {/* Front input area */}
           <Text style={styles.overlineLabel}>FRONT</Text>
           <TextInput
-            style={styles.input}
+            ref={frontInputRef}
+            style={[styles.input, styles.inputMultiline]}
             placeholder="Type the question or term..."
             placeholderTextColor={colors.secondaryText}
             value={front}
             onChangeText={setFront}
             maxLength={MAX_CHARS}
             multiline
+            numberOfLines={4}
             textAlignVertical="top"
-            autoFocus
           />
           <Text style={styles.charCount}>{front.length} / {MAX_CHARS}</Text>
           {renderImageSection('front')}
@@ -255,33 +281,19 @@ export function AddFlashcardModal({ visible, editingFlashcard, onSubmit, onSaved
           {/* Back input area */}
           <Text style={styles.overlineLabel}>BACK</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, styles.inputMultiline]}
             placeholder="Type the answer or definition..."
             placeholderTextColor={colors.secondaryText}
             value={back}
             onChangeText={setBack}
             maxLength={MAX_CHARS}
             multiline
+            numberOfLines={4}
             textAlignVertical="top"
           />
           <Text style={styles.charCount}>{back.length} / {MAX_CHARS}</Text>
           {renderImageSection('back')}
 
-          {/* Save button */}
-          <TouchableOpacity
-            style={[styles.submitButton, (!canSubmit || saving) && styles.submitButtonDisabled]}
-            onPress={handleSubmit}
-            activeOpacity={0.8}
-            disabled={!canSubmit || saving}
-          >
-            {saving ? (
-              <ActivityIndicator color={colors.accentText} size="small" />
-            ) : (
-              <Text style={styles.submitButtonText}>
-                {isEditing ? 'Save Changes' : 'Save Flashcard'}
-              </Text>
-            )}
-          </TouchableOpacity>
         </KeyboardAwareScrollView>
     </BottomSheet>
   );
@@ -307,7 +319,10 @@ const createStyles = (colors: ThemeColors) =>
       padding: Spacing.md,
       ...Typography.body,
       color: colors.primaryText,
-      minHeight: 80,
+      minHeight: ms(80, 0.2),
+    },
+    inputMultiline: {
+      maxHeight: ms(120, 0.3),
     },
     charCount: {
       ...Typography.captionSmall,
@@ -354,8 +369,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     submitButton: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.md,
-      paddingVertical: sh(14),
+      borderRadius: BorderRadius.full,
+      paddingVertical: Spacing.md,
       alignItems: 'center',
       marginTop: Spacing.sm,
     },

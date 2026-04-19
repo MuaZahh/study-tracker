@@ -10,6 +10,7 @@ import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
@@ -20,6 +21,7 @@ export default function AccountScreen() {
   const { alert } = useAlert();
   const { profileName } = useSubscription();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const handleScroll = useHideTabBarOnScroll();
 
   const email = user?.email ?? '';
   const fullName = profileName || user?.user_metadata?.full_name || 'User';
@@ -93,6 +95,8 @@ export default function AccountScreen() {
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
       >
         {/* ── Profile hero ── */}
         <View style={styles.profileHero}>
@@ -103,8 +107,7 @@ export default function AccountScreen() {
           <Text style={styles.email}>{email}</Text>
         </View>
 
-        {/* ── Profile section ── */}
-        <Text style={styles.sectionLabel}>PROFILE</Text>
+        {/* ── Profile card (edit + password) ── */}
         <View style={styles.card}>
           <TouchableOpacity
             style={styles.row}
@@ -139,8 +142,8 @@ export default function AccountScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* ── Sign out ── */}
-        <View style={[styles.card, { marginTop: Spacing.xl }]}>
+        {/* ── Sign out + delete card ── */}
+        <View style={[styles.card, { marginTop: Spacing.md }]}>
           <TouchableOpacity
             style={styles.row}
             onPress={handleSignOut}
@@ -155,10 +158,9 @@ export default function AccountScreen() {
             </View>
             <CaretRight size={16} color={colors.secondaryText} weight="bold" />
           </TouchableOpacity>
-        </View>
 
-        {/* ── Delete account ── */}
-        <View style={[styles.card, { marginTop: Spacing.smd }]}>
+          <View style={styles.divider} />
+
           <TouchableOpacity
             style={[styles.row, deleting && { opacity: 0.4 }]}
             onPress={handleDeleteAccount}

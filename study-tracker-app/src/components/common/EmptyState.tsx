@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { IconProps } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
-import { ms } from '@/src/constants/responsive';
+import { ms, SCREEN_WIDTH } from '@/src/constants/responsive';
 
 interface EmptyStateProps {
   icon: React.ComponentType<IconProps>;
@@ -60,7 +60,7 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.bodySmall,
       color: colors.secondaryText,
       textAlign: 'center',
-      maxWidth: 280,
+      maxWidth: Math.min(280, SCREEN_WIDTH * 0.75),
     },
     ctaButton: {
       backgroundColor: colors.accent,

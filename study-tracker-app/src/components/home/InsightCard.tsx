@@ -107,8 +107,8 @@ export const InsightCard = React.memo(function InsightCard({ insight, onPress }:
           <PriorityIcon priority={insight.priority} color={iconColor} />
         </View>
         <View style={styles.textSection}>
-          <Text style={styles.title} numberOfLines={1}>{insight.title}</Text>
-          <Text style={styles.subtitle} numberOfLines={1}>{insight.subtitle}</Text>
+          <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={1.3}>{insight.title}</Text>
+          <Text style={styles.subtitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>{insight.subtitle}</Text>
         </View>
         {hasAction && <CaretRight size={16} color={colors.grayDark} weight="bold" />}
       </TouchableOpacity>
@@ -143,6 +143,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     textSection: {
       flex: 1,
+      minWidth: 0,
     },
     title: {
       ...Typography.bodySmall,

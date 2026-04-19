@@ -4,7 +4,7 @@ import { Sparkle, CheckCircle } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { Typography, ThemeColors, Spacing, BorderRadius } from '@/src/constants/theme';
-import { sw, sh, ms } from '@/src/constants/responsive';
+import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 // ── Props ────────────────────────────────────────────────────────────────────
@@ -31,8 +31,30 @@ export function RecallPlusModal({ visible, onClose, onSubscribe }: RecallPlusMod
   const styles = useMemo(() => createStyles(colors), [colors]);
   const debouncedSubscribe = useDebouncePress(() => onSubscribe('monthly'));
 
+  const footerNode = (
+    <>
+      {/* Monthly button */}
+      <TouchableOpacity
+        style={styles.monthlyButton}
+        activeOpacity={0.7}
+        onPress={debouncedSubscribe}
+      >
+        <Text style={styles.monthlyButtonText}>Subscribe Monthly</Text>
+      </TouchableOpacity>
+
+      {/* Maybe Later link */}
+      <TouchableOpacity
+        style={styles.maybeLaterButton}
+        activeOpacity={0.7}
+        onPress={onClose}
+      >
+        <Text style={styles.maybeLaterText}>Maybe Later</Text>
+      </TouchableOpacity>
+    </>
+  );
+
   return (
-    <BottomSheet visible={visible} onClose={onClose}>
+    <BottomSheet visible={visible} onClose={onClose} footer={footerNode}>
       <View style={styles.content}>
         {/* Hero icon */}
         <View style={styles.iconContainer}>
@@ -57,24 +79,6 @@ export function RecallPlusModal({ visible, onClose, onSubscribe }: RecallPlusMod
 
         {/* Pricing caption */}
         <Text style={styles.pricingCaption}>$1.99/month</Text>
-
-        {/* Monthly button */}
-        <TouchableOpacity
-          style={styles.monthlyButton}
-          activeOpacity={0.7}
-          onPress={debouncedSubscribe}
-        >
-          <Text style={styles.monthlyButtonText}>Subscribe Monthly</Text>
-        </TouchableOpacity>
-
-        {/* Maybe Later link */}
-        <TouchableOpacity
-          style={styles.maybeLaterButton}
-          activeOpacity={0.7}
-          onPress={onClose}
-        >
-          <Text style={styles.maybeLaterText}>Maybe Later</Text>
-        </TouchableOpacity>
       </View>
     </BottomSheet>
   );
@@ -86,33 +90,33 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     content: {
       alignItems: 'center',
-      paddingBottom: sh(Spacing.sm),
+      paddingBottom: Spacing.sm,
     },
     iconContainer: {
       alignItems: 'center',
-      marginBottom: sh(Spacing.smd),
+      marginBottom: Spacing.smd,
     },
     title: {
       ...Typography.h2,
       color: colors.primaryText,
       textAlign: 'center',
-      marginBottom: sh(Spacing.xs),
+      marginBottom: Spacing.xs,
     },
     subtitle: {
       ...Typography.bodySmall,
       color: colors.secondaryText,
       textAlign: 'center',
-      marginBottom: sh(Spacing.lg),
+      marginBottom: Spacing.lg,
     },
     benefitsList: {
       alignSelf: 'stretch',
-      gap: sh(Spacing.smd),
-      marginBottom: sh(Spacing.lg),
+      gap: Spacing.smd,
+      marginBottom: Spacing.lg,
     },
     benefitRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: sw(Spacing.smd),
+      gap: Spacing.smd,
     },
     benefitText: {
       ...Typography.body,
@@ -123,23 +127,23 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.caption,
       color: colors.secondaryText,
       textAlign: 'center',
-      marginBottom: sh(Spacing.md),
+      marginBottom: Spacing.md,
     },
     monthlyButton: {
       alignSelf: 'stretch',
       backgroundColor: colors.purple,
       borderRadius: BorderRadius.full,
-      paddingVertical: sh(Spacing.smd),
+      paddingVertical: Spacing.smd,
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: sh(Spacing.sm),
+      marginBottom: Spacing.sm,
     },
     monthlyButtonText: {
       ...Typography.button,
       color: '#FFFFFF',
     },
     maybeLaterButton: {
-      paddingVertical: sh(Spacing.sm),
+      paddingVertical: Spacing.sm,
       alignItems: 'center',
     },
     maybeLaterText: {

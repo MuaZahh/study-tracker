@@ -229,8 +229,19 @@ export function EditSubjectModal({ visible, subject, onSave, onClose }: EditSubj
 
   if (!subject) return null;
 
+  const footerNode = (
+    <TouchableOpacity
+      style={[styles.submitButton, !name.trim() && styles.submitButtonDisabled]}
+      onPress={handleSubmit}
+      activeOpacity={0.8}
+      disabled={!name.trim()}
+    >
+      <Text style={styles.submitButtonText}>Save Changes</Text>
+    </TouchableOpacity>
+  );
+
   return (
-    <BottomSheet visible={visible} onClose={handleClose}>
+    <BottomSheet visible={visible} onClose={handleClose} footer={footerNode}>
       <KeyboardAwareScrollView
           bounces={false}
           overScrollMode="never"
@@ -365,15 +376,6 @@ export function EditSubjectModal({ visible, subject, onSave, onClose }: EditSubj
             />
           </View>
 
-          {/* Submit */}
-          <TouchableOpacity
-            style={[styles.submitButton, !name.trim() && styles.submitButtonDisabled]}
-            onPress={handleSubmit}
-            activeOpacity={0.8}
-            disabled={!name.trim()}
-          >
-            <Text style={styles.submitButtonText}>Save Changes</Text>
-          </TouchableOpacity>
         </KeyboardAwareScrollView>
     </BottomSheet>
   );
@@ -505,7 +507,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     submitButton: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.full,
       paddingVertical: Spacing.md,
       alignItems: 'center',
     },

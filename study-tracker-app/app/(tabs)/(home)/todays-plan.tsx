@@ -17,6 +17,7 @@ import { useTheme } from '@/src/components/common/ThemeContext';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { useBoot } from '@/src/lib/BootContext';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 import {
   fetchTodaysPlan,
   updateTaskCompletion,
@@ -154,6 +155,7 @@ export default function TodaysPlanScreen() {
   const { isPro, canGenerate, refreshCredits } = useSubscription();
   const { alert } = useAlert();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const handleScroll = useHideTabBarOnScroll();
 
   const today = todayLocal();
   const [planTasks, setPlanTasks] = useState<PlanTask[]>([]);
@@ -343,6 +345,8 @@ export default function TodaysPlanScreen() {
             showsVerticalScrollIndicator={false}
             bounces={false}
             overScrollMode="never"
+            onScroll={handleScroll}
+            scrollEventThrottle={16}
           >
             {/* Daily message (AI enhanced) */}
             {aiEnhanced && dailyMessage ? (

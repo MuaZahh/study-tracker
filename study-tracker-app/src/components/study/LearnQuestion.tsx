@@ -74,7 +74,8 @@ export const LearnQuestion = React.memo(function LearnQuestion({ question, isRet
               style={[
                 styles.optionCard,
                 isCorrectOption && styles.optionCardCorrect,
-                { opacity: isDimmed && !isCorrectOption ? 0.3 : 1 },
+                isWrongSelected && styles.optionCardWrong,
+                { opacity: isDimmed && !isCorrectOption && !isWrongSelected ? 0.3 : 1 },
               ]}
               activeOpacity={answered ? 1 : 0.7}
               onPress={() => handleOptionPress(option)}
@@ -84,6 +85,7 @@ export const LearnQuestion = React.memo(function LearnQuestion({ question, isRet
                 style={[
                   styles.optionText,
                   isCorrectOption && { color: colors.green },
+                  isWrongSelected && { color: colors.red },
                 ]}
               >
                 {option}
@@ -104,16 +106,6 @@ export const LearnQuestion = React.memo(function LearnQuestion({ question, isRet
       {/* Incorrect feedback banner */}
       {isIncorrectAnswered && (
         <View style={styles.incorrectBanner}>
-          <View style={styles.incorrectHeader}>
-            <Text style={styles.incorrectEmoji}>😕</Text>
-            <Text style={styles.incorrectLabel}>STUDY THIS ONE!</Text>
-          </View>
-          <View style={styles.incorrectDetail}>
-            <Text style={styles.correctAnswerOverline}>CORRECT ANSWER:</Text>
-            <Text style={styles.correctAnswerText}>{question.correctAnswer}</Text>
-            <Text style={styles.wrongAnswerOverline}>YOU ANSWERED:</Text>
-            <Text style={styles.wrongAnswerText}>{selectedOption}</Text>
-          </View>
           <Text style={styles.tapToContinue}>Tap anywhere to continue</Text>
         </View>
       )}
@@ -165,6 +157,10 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.greenDim,
       borderColor: colors.green,
     },
+    optionCardWrong: {
+      backgroundColor: colors.redDim,
+      borderColor: colors.red,
+    },
     optionText: {
       ...Typography.body,
       color: colors.primaryText,
@@ -190,46 +186,9 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: 'bold',
     },
     incorrectBanner: {
-      backgroundColor: colors.orangeDim,
-      borderWidth: 1,
-      borderColor: colors.orange,
-      borderRadius: BorderRadius.lg,
+      alignItems: 'center',
       padding: Spacing.md,
       marginTop: Spacing.md,
-      gap: Spacing.sm,
-    },
-    incorrectHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Spacing.sm,
-    },
-    incorrectEmoji: {
-      fontSize: 20,
-    },
-    incorrectLabel: {
-      ...Typography.overline,
-      color: colors.orange,
-      fontWeight: 'bold',
-    },
-    incorrectDetail: {
-      gap: Spacing.xs,
-    },
-    correctAnswerOverline: {
-      ...Typography.overline,
-      color: colors.green,
-    },
-    correctAnswerText: {
-      ...Typography.body,
-      color: colors.primaryText,
-    },
-    wrongAnswerOverline: {
-      ...Typography.overline,
-      color: colors.red,
-      marginTop: Spacing.xs,
-    },
-    wrongAnswerText: {
-      ...Typography.body,
-      color: colors.primaryText,
     },
     tapToContinue: {
       ...Typography.captionSmall,

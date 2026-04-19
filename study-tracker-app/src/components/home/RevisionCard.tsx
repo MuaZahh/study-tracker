@@ -170,8 +170,6 @@ function RevisionCardComponent({ items, onToggle, inSheet = false }: RevisionCar
     <View style={styles.cardList}>
       {items.map((item) => {
         const history = item.revisionHistory ?? [];
-        const timesRevised = item.totalTimesRevised ?? 0;
-        const lastRevised = formatLastRevised(item.lastRevisedDate);
 
         return (
           <View
@@ -184,8 +182,8 @@ function RevisionCardComponent({ items, onToggle, inSheet = false }: RevisionCar
                 <BookOpen size={ms(18)} color={item.iconColor} weight="fill" />
               </View>
               <View style={styles.textSection}>
-                <Text style={styles.itemTitle} numberOfLines={1}>{item.title}</Text>
-                <Text style={styles.itemSubtitle} numberOfLines={1}>
+                <Text style={styles.itemTitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>{item.title}</Text>
+                <Text style={styles.itemSubtitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>
                   {item.subject.toUpperCase()}
                 </Text>
               </View>

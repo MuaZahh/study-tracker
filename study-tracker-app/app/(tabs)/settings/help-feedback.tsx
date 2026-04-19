@@ -8,6 +8,7 @@ import { useAlert } from '@/src/components/common/AlertContext';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms, sh } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 
 const FAQ_ITEMS = [
   {
@@ -34,6 +35,7 @@ export default function HelpFeedbackScreen() {
   const { colors } = useTheme();
   const { alert } = useAlert();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const handleScroll = useHideTabBarOnScroll();
 
   const handleSendFeedback = useDebouncePress(async () => {
     try {
@@ -89,6 +91,8 @@ export default function HelpFeedbackScreen() {
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
       >
         {/* Getting Started guide */}
         <Text style={styles.sectionLabel}>HOW TO USE</Text>

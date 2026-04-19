@@ -3,8 +3,9 @@ import { View, TouchableOpacity, StyleSheet, Text, LayoutChangeEvent } from 'rea
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
 import { House, Books, Timer, Gear } from 'phosphor-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeyboardHandler } from 'react-native-keyboard-controller';
 import { useTheme } from './ThemeContext';
-import { FontFamily, ThemeColors, ThemeShadows } from '@/src/constants/theme';
+import { FontFamily, Spacing, ThemeColors, ThemeShadows } from '@/src/constants/theme';
 import { tabBarTranslateY } from './FABContext';
 import { getFocusedRouteNameFromRoute, CommonActions } from '@react-navigation/native';
 import { sw, ms } from '@/src/constants/responsive';
@@ -35,8 +36,24 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
     opacity: withTiming(tabBarTranslateY.value > 0 ? 0 : 1, { duration: 300, easing: Easing.bezier(0.23, 1, 0.32, 1) }),
   }));
 
-  const bottomOffset = Math.max(insets.bottom - 8, 12);
+  const bottomOffset = Math.max(insets.bottom, Spacing.smd);
   const styles = useMemo(() => createStyles(colors, bottomOffset, shadows), [colors, bottomOffset, shadows]);
+
+  // Slide tab bar off-screen when keyboard opens (composes with FABContext.setTabBarHidden).
+  // Writes directly to the shared `tabBarTranslateY` — same mechanism FABContext uses.
+  useKeyboardHandler(
+    {
+      onMove: (e) => {
+        'worklet';
+        tabBarTranslateY.value = e.height > 0 ? 200 : 0;
+      },
+      onEnd: (e) => {
+        'worklet';
+        tabBarTranslateY.value = e.height > 0 ? 200 : 0;
+      },
+    },
+    [],
+  );
 
   // Get focused screen names for each tab
   const focusedScreens = useMemo(() => {
@@ -52,6 +69,10 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   const isStudyMode =
     (state.index === 0 && STUDY_SCREENS.has(focusedScreens[0])) ||
     (state.index === 1 && STUDY_SCREENS.has(focusedScreens[1]));
+
+  // Hide when in settings sub-screens that explicitly hide the tab bar
+  const SETTINGS_HIDDEN_SCREENS = new Set(['manage-subjects']);
+  const isHiddenSettingsScreen = state.index === 3 && SETTINGS_HIDDEN_SCREENS.has(focusedScreens[3]);
 
   // Sliding highlight
   const tabLayouts = useRef<{ x: number; y: number; width: number; height: number }[]>([]);
@@ -149,7 +170,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
     switchTab(tab.tabIndex);
   }, [switchTab]);
 
-  if (isStudyMode) return null;
+  if (isStudyMode || isHiddenSettingsScreen) return null;
 
   return (
     <Animated.View style={[styles.wrapper, tabBarAnimStyle]} pointerEvents="box-none">
@@ -170,7 +191,10 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
               accessibilityRole="tab"
             >
               <Icon size={ICON_SIZE} color={isActive ? colors.accent : colors.gray} weight={isActive ? 'fill' : 'regular'} />
-              <Text style={[styles.label, isActive ? styles.labelActive : styles.labelInactive]}>
+              <Text
+                style={[styles.label, isActive ? styles.labelActive : styles.labelInactive]}
+                maxFontSizeMultiplier={1.2}
+              >
                 {tab.label}
               </Text>
             </TouchableOpacity>

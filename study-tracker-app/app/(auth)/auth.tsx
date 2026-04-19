@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
+  Keyboard,
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -465,6 +466,13 @@ export default function AuthScreen() {
     : authState === 'signUp' ? handleCreateAccount
     : handleGoogleConfirm;
 
+  // Dismiss the keyboard before firing the primary action. Required for Android
+  // where the keyboard persists after `onSubmitEditing` unless explicitly dismissed.
+  const submitFromKeyboard = () => {
+    Keyboard.dismiss();
+    primaryAction();
+  };
+
   const isPrimaryDisabled = authState === 'initial' ? checking
     : authState === 'signIn' ? (signingIn || lockoutSeconds > 0)
     : authState === 'signUp' ? (creatingAccount || !tosAccepted || !fullName.trim() || !passwordValid)
@@ -546,7 +554,7 @@ export default function AuthScreen() {
                 autoComplete="email"
                 maxLength={320}
                 returnKeyType="go"
-                onSubmitEditing={primaryAction}
+                onSubmitEditing={submitFromKeyboard}
                 editable={authState === 'initial' && !checking}
                 style={styles.input}
                 testID="auth.input.email"
@@ -604,7 +612,7 @@ export default function AuthScreen() {
                 autoComplete={authState === 'signUp' ? 'new-password' : 'password'}
                 maxLength={128}
                 returnKeyType="go"
-                onSubmitEditing={primaryAction}
+                onSubmitEditing={submitFromKeyboard}
                 style={styles.input}
                 testID="auth.input.password"
                 accessibilityLabel="Password"

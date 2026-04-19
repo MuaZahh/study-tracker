@@ -44,8 +44,21 @@ export function AddChapterModal({ visible, editingChapter, onSubmit, onClose }: 
     onClose();
   };
 
+  const footerNode = (
+    <TouchableOpacity
+      style={[styles.submitButton, !name.trim() && styles.submitButtonDisabled]}
+      onPress={handleSubmit}
+      activeOpacity={0.8}
+      disabled={!name.trim()}
+    >
+      <Text style={styles.submitButtonText}>
+        {isEditing ? 'Save' : 'Add Chapter'}
+      </Text>
+    </TouchableOpacity>
+  );
+
   return (
-    <BottomSheet visible={visible} onClose={handleClose}>
+    <BottomSheet visible={visible} onClose={handleClose} footer={footerNode}>
       <KeyboardAwareScrollView
         bounces={false}
         overScrollMode="never"
@@ -69,17 +82,6 @@ export function AddChapterModal({ visible, editingChapter, onSubmit, onClose }: 
           returnKeyType="done"
           onSubmitEditing={handleSubmit}
         />
-
-        <TouchableOpacity
-          style={[styles.submitButton, !name.trim() && styles.submitButtonDisabled]}
-          onPress={handleSubmit}
-          activeOpacity={0.8}
-          disabled={!name.trim()}
-        >
-          <Text style={styles.submitButtonText}>
-            {isEditing ? 'Save' : 'Add Chapter'}
-          </Text>
-        </TouchableOpacity>
       </KeyboardAwareScrollView>
     </BottomSheet>
   );
@@ -107,8 +109,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     submitButton: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.md,
-      paddingVertical: sh(14),
+      borderRadius: BorderRadius.full,
+      paddingVertical: Spacing.md,
       alignItems: 'center',
       marginBottom: Spacing.sm,
     },

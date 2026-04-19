@@ -1,12 +1,13 @@
 import React, { useMemo, useCallback } from 'react';
 import { View, Text, TouchableOpacity, FlatList, StyleSheet, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Cards, Plus, Upload, Sparkle } from 'phosphor-react-native';
 import { FlashcardItem } from './FlashcardItem';
 import { Flashcard } from '@/src/types/database';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
-import { sw, sh, ms } from '@/src/constants/responsive';
+import { sw, sh, ms, SCREEN_HEIGHT } from '@/src/constants/responsive';
 
 interface FlashcardListProps {
   flashcards: Flashcard[];
@@ -23,7 +24,8 @@ interface FlashcardListProps {
 export function FlashcardList({ flashcards, chapterName, onAdd, onImport, onGenerate, onEdit, onDelete, onScroll }: FlashcardListProps) {
   const { colors } = useTheme();
   const { alert } = useAlert();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
+  const styles = useMemo(() => createStyles(colors, insets.bottom), [colors, insets.bottom]);
 
   const showAddOptions = useCallback(() => {
     const buttons: Parameters<typeof alert>[2] = [
@@ -59,8 +61,10 @@ export function FlashcardList({ flashcards, chapterName, onAdd, onImport, onGene
         {/* Header — outside emptyContainer so it doesn't affect centering */}
         <View style={styles.headerSectionEmpty}>
           <View style={styles.headerRow}>
-            <Text style={styles.headerTitle} numberOfLines={1}>{chapterName}</Text>
-            <TouchableOpacity onPress={showAddOptions} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={styles.plusButton}>
+            <View style={styles.headerTitleWrap}>
+              <Text style={styles.headerTitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>{chapterName}</Text>
+            </View>
+            <TouchableOpacity onPress={showAddOptions} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} style={styles.plusButton}>
               <Plus size={20} color={colors.primaryText} />
             </TouchableOpacity>
           </View>
@@ -98,8 +102,10 @@ export function FlashcardList({ flashcards, chapterName, onAdd, onImport, onGene
           <View style={styles.headerSection}>
             {/* Chapter name (centered) + plus button (absolute right) */}
             <View style={styles.headerRow}>
-              <Text style={styles.headerTitle} numberOfLines={1}>{chapterName}</Text>
-              <TouchableOpacity onPress={showAddOptions} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={styles.plusButton}>
+              <View style={styles.headerTitleWrap}>
+                <Text style={styles.headerTitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>{chapterName}</Text>
+              </View>
+              <TouchableOpacity onPress={showAddOptions} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} style={styles.plusButton}>
                 <Plus size={20} color={colors.primaryText} />
               </TouchableOpacity>
             </View>
@@ -113,14 +119,14 @@ export function FlashcardList({ flashcards, chapterName, onAdd, onImport, onGene
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (colors: ThemeColors, insetsBottom: number) =>
   StyleSheet.create({
     wrapper: {
       flex: 1,
     },
     list: {
       paddingHorizontal: Spacing.md,
-      paddingBottom: sh(140),
+      paddingBottom: Math.max(sh(140), insetsBottom + sh(80)),
     },
     headerSection: {
       paddingTop: Spacing.md,
@@ -132,16 +138,22 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: Spacing.md,
     },
     headerRow: {
+      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: Spacing.sm,
       minHeight: sw(32),
+      paddingHorizontal: Spacing.md,
+    },
+    headerTitleWrap: {
+      flex: 1,
+      minWidth: 0,
+      paddingHorizontal: sw(32) + Spacing.sm,
     },
     headerTitle: {
       ...Typography.h3,
       color: colors.primaryText,
       textAlign: 'center',
-      paddingHorizontal: sw(48),
     },
     plusButton: {
       position: 'absolute',
@@ -165,7 +177,7 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingBottom: sh(140),
+      paddingBottom: Math.max(sh(100), SCREEN_HEIGHT * 0.15),
     },
     emptyIconCircle: {
       width: ms(64),

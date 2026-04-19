@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Sparkle, Fire, Clock, BookOpen, LockSimple } from 'phosphor-react-native';
 import { BlurView } from 'expo-blur';
 import { useTheme } from '@/src/components/common/ThemeContext';
@@ -68,7 +68,11 @@ export function InsightsDashboardCard({
       {/* Locked overlay */}
       {!hasInsights && (
         <View style={styles.lockedOverlay}>
-          <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
+          {Platform.OS === 'android' ? (
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlayDim }]} />
+          ) : (
+            <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
+          )}
           <View style={styles.lockContent}>
             <LockSimple size={ms(20)} color={colors.purple} weight="fill" />
             <Text style={styles.lockText}>Unlock for $1.99</Text>

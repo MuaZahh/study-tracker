@@ -184,7 +184,7 @@ export default function Step10PaywallScreen() {
             <Sparkle size={ms(16)} color="#FFFFFF" weight="fill" />
             <Text style={styles.recallPlusBadgeText}>Recall+</Text>
           </View>
-          <Text style={styles.headline}>Study smarter,{'\n'}not harder.</Text>
+          <Text style={styles.headline} maxFontSizeMultiplier={1.3}>Study smarter,{'\n'}not harder.</Text>
           <Text style={styles.personalizedSubtitle}>{personalizedSubtitle}</Text>
         </Animated.View>
 
@@ -259,7 +259,7 @@ export default function Step10PaywallScreen() {
           {purchasing ? (
             <ActivityIndicator color={colors.accentText} />
           ) : (
-            <Text style={styles.primaryButtonText}>
+            <Text style={styles.primaryButtonText} maxFontSizeMultiplier={1.3}>
               {priceString ? `Start Recall+ — ${priceString}/mo` : 'Start Recall+'}
             </Text>
           )}
@@ -274,7 +274,7 @@ export default function Step10PaywallScreen() {
           accessibilityLabel="Continue for free"
           testID="step10.button.free"
         >
-          <Text style={styles.secondaryButtonText}>Continue for free</Text>
+          <Text style={styles.secondaryButtonText} maxFontSizeMultiplier={1.3}>Continue for free</Text>
         </TouchableOpacity>
       </Animated.View>
     </View>

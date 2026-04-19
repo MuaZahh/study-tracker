@@ -7,6 +7,7 @@ import {
   Typography,
   FontFamily,
   BorderRadius,
+  Spacing,
   ThemeColors,
 } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
@@ -110,14 +111,14 @@ export const TodaysPlanCard = React.memo(function TodaysPlanCard({
       {/* Center: title + subtitle */}
       <View style={styles.center}>
         <View style={styles.titleRow}>
-          <Text style={styles.title}>Today's Plan</Text>
+          <Text style={styles.title} maxFontSizeMultiplier={1.3}>Today's Plan</Text>
           {aiEnhanced && (
             <View style={styles.aiBadge}>
               <Text style={styles.aiBadgeText}>AI</Text>
             </View>
           )}
         </View>
-        <Text style={styles.subtitle}>
+        <Text style={styles.subtitle} maxFontSizeMultiplier={1.3}>
           {allDone ? 'All done!' : `${completedCount} of ${totalCount} tasks done`}
         </Text>
       </View>
@@ -137,7 +138,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       backgroundColor: colors.card,
       borderRadius: BorderRadius.lg,
-      padding: sw(14),
+      padding: Math.max(Spacing.md, sw(12)),
       marginBottom: sh(16),
       gap: sw(12),
     },

@@ -64,8 +64,19 @@ export function AddStudySessionModal({
     onSubmit(chapter.id, chapter.name, toDateString(studyDate));
   }, [chapter, onSubmit, studyDate]));
 
+  const footerNode = (
+    <TouchableOpacity
+      style={[styles.submitButton, !chapter && styles.submitButtonDisabled]}
+      onPress={handleSubmit}
+      activeOpacity={0.8}
+      disabled={!chapter}
+    >
+      <Text style={styles.submitButtonText}>Log Session</Text>
+    </TouchableOpacity>
+  );
+
   return (
-    <BottomSheet visible={visible} onClose={onClose}>
+    <BottomSheet visible={visible} onClose={onClose} footer={footerNode}>
       <Text style={styles.title}>Log Study Session</Text>
 
       <Text style={styles.label}>WHEN DID YOU STUDY THIS CHAPTER?</Text>
@@ -94,15 +105,6 @@ export function AddStudySessionModal({
           themeVariant={isDark ? 'dark' : 'light'}
         />
       )}
-
-      <TouchableOpacity
-        style={[styles.submitButton, !chapter && styles.submitButtonDisabled]}
-        onPress={handleSubmit}
-        activeOpacity={0.8}
-        disabled={!chapter}
-      >
-        <Text style={styles.submitButtonText}>Log Session</Text>
-      </TouchableOpacity>
     </BottomSheet>
   );
 }
@@ -138,8 +140,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     submitButton: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.md,
-      paddingVertical: sh(14),
+      borderRadius: BorderRadius.full,
+      paddingVertical: Spacing.md,
       alignItems: 'center',
       marginBottom: Spacing.sm,
     },

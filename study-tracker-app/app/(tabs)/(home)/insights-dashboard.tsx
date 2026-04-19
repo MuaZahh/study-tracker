@@ -7,6 +7,7 @@ import { CaretLeft, CaretRight, Clock, CheckCircle, Fire, WarningCircle } from '
 import { ScreenBackground } from '@/src/components/common/ScreenBackground';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useBoot } from '@/src/lib/BootContext';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { StudyHeatmap } from '@/src/components/insights/StudyHeatmap';
 import { Typography, FontFamily, ThemeColors, Spacing, BorderRadius, Shadows } from '@/src/constants/theme';
@@ -132,6 +133,7 @@ export default function InsightsDashboardScreen() {
   const { bootData } = useBoot();
   const { subjects } = useSubjects();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const handleScroll = useHideTabBarOnScroll();
 
   // Gather all sessions data from cache
   const { allStudySessions, allTimerSessions, allPastPapers } = useMemo(() => {
@@ -223,6 +225,8 @@ export default function InsightsDashboardScreen() {
           showsVerticalScrollIndicator={false}
           bounces={false}
           overScrollMode="never"
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
         >
           {/* Section 1: Overall Readiness Ring */}
           <View style={styles.readinessCard}>

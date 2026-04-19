@@ -131,7 +131,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         .eq('id', user.id)
         .single();
       if (error) {
-        console.warn('[Subscription] fetchProfile error:', error.message);
+        if (__DEV__) console.warn('[Subscription] fetchProfile error:', error.message);
         Sentry.captureException(new Error(`fetchProfile failed: ${error.message}`));
         return;
       }
@@ -262,7 +262,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
               id: p.identifier,
               productId: p.product.identifier,
               type: p.packageType,
-              price: p.product.priceString,
+              // priceString omitted from Sentry to avoid PII/region fingerprinting
             }));
             if (__DEV__) console.log('[Subscription] Offerings loaded:', JSON.stringify(pkgSummary));
             Sentry.addBreadcrumb({

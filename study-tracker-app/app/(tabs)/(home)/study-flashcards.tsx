@@ -75,7 +75,11 @@ export default function StudyFlashcardsScreen() {
   const gradesRef = useRef<Grade[]>([]);
   const savedRef = useRef(false);
   const studiedCountRef = useRef(0);
+  const currentIndexRef = useRef(0);
   const progressAnim = useSharedValue(0);
+
+  // Keep ref in sync with state
+  useEffect(() => { currentIndexRef.current = currentIndex; }, [currentIndex]);
 
   // Animated progress bar
   const progressBarStyle = useAnimatedStyle(() => ({
@@ -157,7 +161,8 @@ export default function StudyFlashcardsScreen() {
 
   const gradeCard = useCallback(
     (correct: boolean) => {
-      const card = deckRef.current[currentIndex];
+      const idx = currentIndexRef.current;
+      const card = deckRef.current[idx];
       if (!card) return;
 
       studiedCountRef.current++;
@@ -183,7 +188,7 @@ export default function StudyFlashcardsScreen() {
 
       gradesRef.current = [...gradesRef.current.filter(g => g.id !== card.id), grade];
 
-      const nextIndex = currentIndex + 1;
+      const nextIndex = idx + 1;
 
       if (nextIndex >= deckRef.current.length) {
         setCurrentIndex(nextIndex);
@@ -195,7 +200,7 @@ export default function StudyFlashcardsScreen() {
 
       setCurrentIndex(nextIndex);
     },
-    [currentIndex, progressAnim],
+    [progressAnim],
   );
 
   // ── Save & finish ─────────────────────────────────────────────────────

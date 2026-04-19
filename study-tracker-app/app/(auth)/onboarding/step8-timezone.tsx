@@ -25,8 +25,8 @@ import {
 import { ms } from '@/src/constants/responsive';
 import { TIMEZONES, getDeviceTimezone, getGMTOffset } from '@/src/constants/timezones';
 
-const TOTAL_STEPS = 12;
-const CURRENT_STEP = 9;
+const TOTAL_STEPS = 13;
+const CURRENT_STEP = 10;
 const NEXT_ROUTE = '/(auth)/onboarding/step9-goals' as const;
 const BACK_ROUTE_SUBJECTS = '/(auth)/onboarding/step7-subjects' as const;
 const BACK_ROUTE_BOARDS = '/(auth)/onboarding/step6-boards' as const;
@@ -195,6 +195,7 @@ export default function Step8TimezoneScreen() {
         ListHeaderComponent={ListHeader}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"

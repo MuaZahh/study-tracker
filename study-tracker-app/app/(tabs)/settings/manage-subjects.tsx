@@ -479,7 +479,7 @@ function BoardsStep({
                 })}
             </ScrollView>
 
-            <View style={[styles.footer, { paddingBottom: insets.bottom + 80 }]}>
+            <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.md }]}>
                 <TouchableOpacity
                     style={[styles.button, selectedTiers.length === 0 && styles.buttonDisabled]}
                     onPress={onNext}
@@ -585,6 +585,8 @@ function SubjectsStep({
                 showsVerticalScrollIndicator={false}
                 bounces={false}
                 overScrollMode="never"
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
             >
                 {filteredSections.length === 0 ? (
                     <Text style={styles.emptyText}>No subjects matching your search</Text>
@@ -613,7 +615,7 @@ function SubjectsStep({
                 )}
             </ScrollView>
 
-            <View style={[styles.footer, { paddingBottom: insets.bottom + 80 }]}>
+            <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.md }]}>
                 <TouchableOpacity
                     style={[styles.button, !hasChanges && { opacity: 0.4 }]}
                     onPress={onNext}
@@ -729,7 +731,7 @@ function ReviewStep({
                 )}
             </ScrollView>
 
-            <View style={[styles.footer, { paddingBottom: insets.bottom + 80 }]}>
+            <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.md }]}>
                 <TouchableOpacity
                     style={[styles.button, !hasChanges && styles.buttonDisabled]}
                     onPress={onSave}
@@ -815,7 +817,7 @@ const createStyles = (colors: ThemeColors) =>
             marginRight: Spacing.sm,
         },
         tiersContainer: {
-            paddingLeft: Spacing.mld,
+            paddingHorizontal: Spacing.md,
             gap: Spacing.xs,
         },
 
@@ -974,10 +976,8 @@ const createStyles = (colors: ThemeColors) =>
         // ── Shared ──────────────────────────────────────────────────────────
         footer: {
             paddingHorizontal: Spacing.lg,
-            paddingVertical: Spacing.md,
+            paddingTop: Spacing.md,
             backgroundColor: colors.offWhite,
-            borderTopWidth: 1,
-            borderTopColor: colors.border,
         },
         button: {
             backgroundColor: colors.accent,

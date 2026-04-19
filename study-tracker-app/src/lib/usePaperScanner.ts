@@ -55,7 +55,7 @@ function toFullYear(yearStr: string): number | null {
 
 function sessionFromMonth(month: string): PastPaper['session'] | null {
   const m = month.toLowerCase().slice(0, 3);
-  if (m === 'jan') return 'JAN';
+  if (m === 'jan') return 'JN';
   if (m === 'feb' || m === 'mar') return 'FM';
   if (m === 'may' || m === 'jun') return 'MJ';
   if (m === 'oct' || m === 'nov') return 'ON';

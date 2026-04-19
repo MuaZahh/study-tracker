@@ -8,6 +8,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Cards, Brain, Lightning, CaretRight, Trophy, Clock } from 'phosphor-react-native';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { useTheme } from '@/src/components/common/ThemeContext';
@@ -63,7 +64,9 @@ export function StudyTab({
   const { colors } = useTheme();
   const router = useRouter();
   const segments = useSegments();
+  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const emptyPaddingBottom = Math.max(sh(100), insets.bottom + sh(80));
 
   // ── Derived counts ──────────────────────────────────────────────────────
 
@@ -136,7 +139,7 @@ export function StudyTab({
 
   if (totalCards === 0) {
     return (
-      <View style={styles.emptyContainer}>
+      <View style={[styles.emptyContainer, { paddingBottom: emptyPaddingBottom }]}>
         <View style={styles.emptyIconCircle}>
           <Cards size={ms(32)} color={colors.accent} weight="duotone" />
         </View>
@@ -153,7 +156,10 @@ export function StudyTab({
   return (
     <ScrollView
       style={styles.scroll}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        { paddingBottom: ms(72, 0.3) + Math.max(insets.bottom, Spacing.smd) + Spacing.md },
+      ]}
       onScroll={onScroll}
       scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}
@@ -374,7 +380,6 @@ const createStyles = (colors: ThemeColors) =>
     content: {
       paddingHorizontal: Spacing.md,
       paddingTop: Spacing.md,
-      paddingBottom: Spacing.xxl,
     },
 
     // ── Empty ──

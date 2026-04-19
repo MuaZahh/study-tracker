@@ -115,6 +115,7 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
   const [hueBarWidth, setHueBarWidth] = useState(HUE_BAR_WIDTH);
   const [submitting, setSubmitting] = useState(false);
   const [selectedIconName, setSelectedIconName] = useState('');
+  const nameInputRef = useRef<TextInput>(null);
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -126,6 +127,11 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
       setHuePosition((hexToHue(SUBJECT_COLORS[DEFAULT_COLOR_INDEX].accent) / 360) * 100);
       setSelectedIconName('');
       setSubmitting(false);
+      // Delay focus until after the sheet finishes its open animation (~350ms)
+      const timer = setTimeout(() => {
+        nameInputRef.current?.focus();
+      }, 400);
+      return () => clearTimeout(timer);
     }
   }, [visible]);
 
@@ -197,8 +203,21 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
 
   const iconKeyExtractor = useCallback((item: string) => item, []);
 
+  const submitDisabled = !name.trim() || !selectedIconName || submitting;
+
+  const footerNode = (
+    <TouchableOpacity
+      style={[styles.submitButton, submitDisabled && styles.submitButtonDisabled]}
+      onPress={handleSubmit}
+      activeOpacity={0.8}
+      disabled={submitDisabled}
+    >
+      <Text style={styles.submitButtonText}>Add Subject</Text>
+    </TouchableOpacity>
+  );
+
   return (
-    <BottomSheet visible={visible} onClose={handleClose}>
+    <BottomSheet visible={visible} onClose={handleClose} footer={footerNode}>
       <KeyboardAwareScrollView
           bounces={false}
           overScrollMode="never"
@@ -222,13 +241,13 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
           {/* Name input */}
           <Text style={styles.fieldLabel}>SUBJECT NAME</Text>
           <TextInput
+            ref={nameInputRef}
             style={styles.input}
             placeholder="e.g. Mathematics"
             placeholderTextColor={colors.secondaryText}
             value={name}
             onChangeText={setName}
             maxLength={50}
-            autoFocus
             returnKeyType="next"
           />
 
@@ -335,15 +354,6 @@ export function AddSubjectModal({ visible, onSubmit, onClose }: AddSubjectModalP
             />
           </View>
 
-          {/* Submit */}
-          <TouchableOpacity
-            style={[styles.submitButton, (!name.trim() || !selectedIconName || submitting) && styles.submitButtonDisabled]}
-            onPress={handleSubmit}
-            activeOpacity={0.8}
-            disabled={!name.trim() || !selectedIconName || submitting}
-          >
-            <Text style={styles.submitButtonText}>Add Subject</Text>
-          </TouchableOpacity>
         </KeyboardAwareScrollView>
       </BottomSheet>
   );
@@ -488,7 +498,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     submitButton: {
       backgroundColor: colors.accent,
-      borderRadius: BorderRadius.md,
+      borderRadius: BorderRadius.full,
       paddingVertical: Spacing.md,
       alignItems: 'center',
     },

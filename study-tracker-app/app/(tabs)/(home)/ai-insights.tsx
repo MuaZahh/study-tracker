@@ -17,6 +17,7 @@ import {
 } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAIInsights } from '@/src/lib/useAIInsights';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useAuth } from '@/src/components/common/AuthContext';
@@ -579,12 +580,12 @@ function InsightRow({
         <IconComponent size={ms(18)} color={catColor} weight="fill" />
       </View>
       <View style={styles.insightMid}>
-        <Text style={[styles.insightTitle, { color: colors.primaryText }]} numberOfLines={1}>
+        <Text style={[styles.insightTitle, { color: colors.primaryText }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
           {insight.title}
         </Text>
       </View>
       {insight.highlight && (
-        <Text style={[styles.insightNumber, { color: catColor }]}>
+        <Text style={[styles.insightNumber, { color: catColor }]} maxFontSizeMultiplier={1.3}>
           {insight.highlight.value}
         </Text>
       )}
@@ -739,7 +740,7 @@ function InsightDetailContent({
           activeOpacity={0.7}
           onPress={() => onAction(insight.action)}
         >
-          <Text style={[modalStyles.ctaText, { color: colors.primaryText }]}>
+          <Text style={[modalStyles.ctaText, { color: colors.primaryText }]} maxFontSizeMultiplier={1.3}>
             {actionConfig.label}
           </Text>
         </TouchableOpacity>
@@ -890,6 +891,7 @@ export default function AIInsightsScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const handleScroll = useHideTabBarOnScroll();
   const { insights: rawInsights, generatedAt, loading, generating, error, generate } = useAIInsights();
   const { isPro, canGenerate: hasCredits, totalCredits, refreshCredits } = useSubscription();
   const { subjects } = useSubjects();
@@ -1102,7 +1104,7 @@ export default function AIInsightsScreen() {
             disabled={!canGenerate || generating}
           >
             <ArrowsClockwise size={ms(18)} color={colors.purple} />
-            <Text style={styles.refreshBtnText}>
+            <Text style={styles.refreshBtnText} maxFontSizeMultiplier={1.3}>
               {isPro ? 'Generate Insights' : 'Generate Insights (2 credits)'}
             </Text>
           </TouchableOpacity>
@@ -1114,6 +1116,8 @@ export default function AIInsightsScreen() {
           showsVerticalScrollIndicator={false}
           bounces={false}
           overScrollMode="never"
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
         >
           {/* ── Error banner (when regeneration fails but cached insights exist) ── */}
           {error ? (
@@ -1221,7 +1225,7 @@ export default function AIInsightsScreen() {
               disabled={!canGenerate || generating}
             >
               <ArrowsClockwise size={ms(18)} color="#FFFFFF" />
-              <Text style={styles.refreshBtnText}>
+              <Text style={styles.refreshBtnText} maxFontSizeMultiplier={1.3}>
                 {isPro
                   ? 'Refresh Insights'
                   : canGenerate
@@ -1231,7 +1235,7 @@ export default function AIInsightsScreen() {
             </TouchableOpacity>
             {!isPro && !canGenerate && (
               <TouchableOpacity onPress={() => router.push('/(tabs)/settings/credits')} activeOpacity={0.7}>
-                <Text style={[styles.refreshNote, { color: colors.purple }]}>
+                <Text style={[styles.refreshNote, { color: colors.purple }]} maxFontSizeMultiplier={1.3}>
                   Get Recall+
                 </Text>
               </TouchableOpacity>

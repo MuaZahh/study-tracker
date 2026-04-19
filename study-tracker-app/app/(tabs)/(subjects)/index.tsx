@@ -19,12 +19,12 @@ import type { Subject, Chapter } from '@/src/types/database';
 import { cacheGet, cacheHas, onCacheUpdate } from '@/src/lib/dataCache';
 import * as db from '@/src/services/supabaseService';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
-import { useFAB } from '@/src/components/common/FABContext';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 import type { HomeData } from '@/src/lib/bootPreloader';
 
 const TAB_BAR_HEIGHT = ms(60);
 
-const ItemSeparator = () => <View style={{ height: sh(10) }} />;
+const ItemSeparator = () => <View style={{ height: Spacing.smd }} />;
 
 export default function SubjectsScreen() {
   const { subjects, addSubject, deleteSubject, refreshSubjects } = useSubjects();
@@ -56,11 +56,7 @@ export default function SubjectsScreen() {
     return map;
   });
   const listRef = useRef<FlatList>(null);
-  const { setTabBarHidden } = useFAB();
-
-  const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    setTabBarHidden(e.nativeEvent.contentOffset.y > 10);
-  }, [setTabBarHidden]);
+  const handleScroll = useHideTabBarOnScroll();
 
   useEffect(() => {
     if (!bootData) return;
@@ -113,7 +109,6 @@ export default function SubjectsScreen() {
       }
       return () => {
         setIsFocused(false);
-        setTabBarHidden(false);
       };
     }, [reboot])
   );
@@ -186,7 +181,6 @@ export default function SubjectsScreen() {
         hoursLogged={hoursData.get(item.id) ?? 0}
         onPress={() => handleSelectSubject(item)}
         onLongPress={() => handleManageSubject(item)}
-        isVisible={isFocused}
       />
     );
   }, [chapterData, hoursData, handleSelectSubject, handleManageSubject, isFocused]);
@@ -253,7 +247,7 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
       flex: 1,
     },
     listContent: {
-      paddingHorizontal: sw(22),
+      paddingHorizontal: Spacing.lg,
     },
     listContentEmpty: {
       flexGrow: 1,
@@ -262,9 +256,9 @@ const createStyles = (colors: ThemeColors, bottomInset: number) =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      paddingHorizontal: sw(22),
-      paddingTop: sh(16),
-      paddingBottom: sh(12),
+      paddingHorizontal: Spacing.lg,
+      paddingTop: Spacing.md,
+      paddingBottom: Spacing.smd,
     },
     title: {
       ...Typography.h1,

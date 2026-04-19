@@ -3,7 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { OnboardingScreenWrapper } from '@/src/components/onboarding/OnboardingScreenWrapper';
-import { OnboardingChip } from '@/src/components/onboarding/OnboardingChip';
+import { SelectionRow } from '@/src/components/common/SelectionRow';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import {
   Typography,
@@ -12,9 +12,9 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 12;
+const TOTAL_STEPS = 13;
 const CURRENT_STEP = 5;
-const NEXT_ROUTE = '/(auth)/onboarding/personalized-solution';
+const NEXT_ROUTE = '/(auth)/onboarding/bombshell';
 const BACK_ROUTE = '/(auth)/onboarding/step4-success' as const;
 const OTHER_VALUE = 'other';
 const OTHER_MAX_LENGTH = 200;
@@ -57,7 +57,7 @@ export default function Step5RevisionScreen() {
 
   useEffect(() => {
     if (otherSelected) {
-      const timeout = setTimeout(() => otherInputRef.current?.focus(), 100);
+      const timeout = setTimeout(() => otherInputRef.current?.focus(), 300);
       return () => clearTimeout(timeout);
     }
   }, [otherSelected]);
@@ -108,9 +108,9 @@ export default function Step5RevisionScreen() {
       showSkip
       onSkip={handleSkip}
     >
-      <View style={styles.chipsContainer}>
+      <View style={styles.rowsContainer}>
         {REVISION_OPTIONS.map((option) => (
-          <OnboardingChip
+          <SelectionRow
             key={option.value}
             label={option.label}
             selected={
@@ -119,7 +119,7 @@ export default function Step5RevisionScreen() {
                 : selected.includes(option.value)
             }
             onPress={() => handleToggle(option.value)}
-            testID={`step5.chip.${option.value}`}
+            testID={`step5.row.${option.value}`}
           />
         ))}
       </View>
@@ -144,9 +144,7 @@ export default function Step5RevisionScreen() {
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    chipsContainer: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
+    rowsContainer: {
       gap: Spacing.smd,
     },
     otherInput: {

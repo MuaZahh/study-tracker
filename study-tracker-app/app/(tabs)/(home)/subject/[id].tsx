@@ -152,9 +152,37 @@ export default function SubjectDetailScreen() {
   }, [studySessions]);
 
   // ── Flashcard state ───────────────────────────────────────────────────
-  // Always reset flashcard drill-in when subject changes
   const [selectedChapterForFlashcards, setSelectedChapterForFlashcards] = useState<Chapter | null>(null);
-  useEffect(() => { setSelectedChapterForFlashcards(null); }, [id]);
+
+  // Defense against stack singleton reuse: if `id` ever changes on the same
+  // screen instance, re-seed all subject-scoped state from cache for the new id.
+  const prevIdRef = useRef(id);
+  useEffect(() => {
+    if (prevIdRef.current === id) return;
+    prevIdRef.current = id;
+
+    const cachedChapters = cacheGet<Chapter[]>(`chapters:${id}`);
+    setChapters(cachedChapters?.data ?? []);
+    setLoadingChapters(!cachedChapters);
+
+    const cachedPapers = cacheGet<PastPaper[]>(`pastPapers:${id}`);
+    setPastPapers(cachedPapers?.data ?? []);
+    setLoadingPapers(!cachedPapers);
+
+    const cachedSessions = cacheGet<StudySession[]>(`sessions:${id}`);
+    setStudySessions(cachedSessions?.data ?? []);
+
+    const cachedCount = cacheGet<number>(`flashcardCount:${id}`);
+    setFlashcardCount(cachedCount?.data ?? 0);
+
+    setAllFlashcards([]);
+    setAllFlashcardsReady(false);
+    setSelectedChapterForFlashcards(null);
+    setFlashcards([]);
+    setActiveTab('chapters');
+
+    hasMounted.current = false;
+  }, [id]);
 
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
   const [loadingFlashcards, setLoadingFlashcards] = useState(false);
@@ -867,7 +895,7 @@ export default function SubjectDetailScreen() {
                   weight={isActive ? 'fill' : 'regular'}
                   style={styles.tabIcon}
                 />
-                <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
+                <Text style={[styles.tabText, isActive && styles.tabTextActive]} maxFontSizeMultiplier={1.3}>
                   {tab.label}
                 </Text>
               </TouchableOpacity>

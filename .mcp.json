@@ -3,6 +3,10 @@
     "agentation": {
       "command": "npx",
       "args": ["-y", "agentation-mcp", "server"]
+    },
+    "remotion-documentation": {
+      "command": "npx",
+      "args": ["@remotion/mcp@latest"]
     }
   }
 }

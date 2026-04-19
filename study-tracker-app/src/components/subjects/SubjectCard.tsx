@@ -23,7 +23,6 @@ interface SubjectCardProps {
   hoursLogged: number;
   onPress: () => void;
   onLongPress?: () => void;
-  isVisible?: boolean;
 }
 
 function formatHours(hours: number): string {
@@ -65,7 +64,7 @@ export const SubjectCard = React.memo(function SubjectCard({
 
       {/* Name + time */}
       <View style={styles.textArea}>
-        <Text style={styles.name} numberOfLines={1}>{subject.name}</Text>
+        <Text style={styles.name} numberOfLines={1} maxFontSizeMultiplier={1.3}>{subject.name}</Text>
         <View style={styles.timeRow}>
           <Clock size={ms(12)} color={colors.secondaryText} />
           <Text style={styles.timeText}>{formatHours(hoursLogged)}</Text>
@@ -115,7 +114,7 @@ const createStyles = (colors: ThemeColors) =>
     card: {
       backgroundColor: colors.card,
       borderRadius: BorderRadius.xl,
-      paddingVertical: sh(14),
+      paddingVertical: sh(16),
       paddingHorizontal: sw(16),
       flexDirection: 'row',
       alignItems: 'center',
@@ -126,7 +125,7 @@ const createStyles = (colors: ThemeColors) =>
     iconCircle: {
       width: ms(44, 0.3),
       height: ms(44, 0.3),
-      borderRadius: ms(22, 0.3),
+      borderRadius: BorderRadius.full,
       alignItems: 'center',
       justifyContent: 'center',
     },

@@ -8,7 +8,7 @@ import { ScreenBackground } from '@/src/components/common/ScreenBackground';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
 import { CalendarStrip } from '@/src/components/home/CalendarStrip';
 import { RevisionCard, RevisionCardHeader, type RevisionItem } from '@/src/components/home/RevisionCard';
-import { WeeklyAnalyticsCard } from '@/src/components/home/WeeklyAnalyticsCard';
+import { TodaysFocusCard } from '@/src/components/home/TodaysFocusCard';
 import { AIInsightsCard } from '@/src/components/home/AIInsightsCard';
 import { useAIInsights } from '@/src/lib/useAIInsights';
 import { useUpsellTriggers } from '@/src/lib/useUpsellTriggers';
@@ -19,6 +19,7 @@ import { AddSubjectModal } from '@/src/components/home/AddSubjectModal';
 import { EditSubjectModal } from '@/src/components/home/ManageSubjectModal';
 import type { EditSubjectUpdates } from '@/src/components/home/ManageSubjectModal';
 import { useFAB } from '@/src/components/common/FABContext';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useBoot } from '@/src/lib/BootContext';
@@ -82,6 +83,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { setFABAction } = useFAB();
+  const handleScroll = useHideTabBarOnScroll();
   const { subjects, loading: subjectsLoading, addSubject, refreshSubjects } = useSubjects();
   const { colors } = useTheme();
   const { bootReady, bootData, reboot } = useBoot();
@@ -541,6 +543,8 @@ export default function HomeScreen() {
             showsVerticalScrollIndicator={false}
             bounces={false}
             overScrollMode="never"
+            onScroll={handleScroll}
+            scrollEventThrottle={16}
           >
             {/* Header */}
             <View style={styles.header}>
@@ -554,17 +558,14 @@ export default function HomeScreen() {
             {/* Calendar */}
             <CalendarStrip selectedDate={selectedDate} onSelectDate={setSelectedDate} />
 
-            {/* Weekly Analytics */}
+            {/* Today's Focus */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Weekly Analytics</Text>
-              <WeeklyAnalyticsCard
-                revisionsCompleted={weeklyStats.revisionsCompleted}
-                revisionsTotal={weeklyStats.revisionsTotal}
-                daysActive={weeklyStats.daysActive}
+              <TodaysFocusCard
+                revisionsCompleted={todayRevisions.filter((r) => r.completed).length}
+                revisionsTotal={todayRevisions.length}
                 studyTimeSeconds={weeklyStats.studyTimeSeconds}
-                lastWeekStudyTimeSeconds={weeklyStats.lastWeekStudyTimeSeconds}
                 weeklyGoalHours={weeklyGoalHours}
-                isVisible={true}
+                streak={streak}
               />
             </View>
 
@@ -626,8 +627,8 @@ export default function HomeScreen() {
               />
             </View>
 
-            {/* Bottom spacer for tab bar */}
-            <View style={styles.tabSpacer} />
+            {/* Bottom spacer — tab bar footprint + breathing room */}
+            <View style={{ height: ms(72, 0.3) + Math.max(insets.bottom, Spacing.smd) + Spacing.md }} />
           </ScrollView>
         )}
 
@@ -769,8 +770,5 @@ const createStyles = (colors: ThemeColors) =>
     },
     revisionsSheetScroll: {
       maxHeight: SCREEN_HEIGHT * 0.6,
-    },
-    tabSpacer: {
-      height: sh(120),
     },
   });

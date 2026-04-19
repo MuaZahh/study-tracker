@@ -99,15 +99,8 @@ export function OnboardingScreenWrapper({
         )}
       </View>
 
-      {/* Headline + subtitle */}
-      <View style={styles.headlineArea}>
-        <Text style={styles.headline}>{headline}</Text>
-        {subtitle ? (
-          <Text style={styles.subtitle}>{subtitle}</Text>
-        ) : null}
-      </View>
-
-      {/* Children area */}
+      {/* Scrollable area: headline + subtitle + children all scroll together
+          so dense content on small phones isn't squeezed into a tiny region. */}
       <KeyboardAwareScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -116,6 +109,12 @@ export function OnboardingScreenWrapper({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        <View style={styles.headlineArea}>
+          <Text style={styles.headline}>{headline}</Text>
+          {subtitle ? (
+            <Text style={styles.subtitle}>{subtitle}</Text>
+          ) : null}
+        </View>
         {children}
       </KeyboardAwareScrollView>
 
@@ -173,7 +172,7 @@ const createStyles = (colors: ThemeColors) =>
       marginLeft: Spacing.smd,
     },
     headlineArea: {
-      marginTop: Spacing.lg,
+      marginBottom: Spacing.lg,
     },
     headline: {
       ...Typography.h1,

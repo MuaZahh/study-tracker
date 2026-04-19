@@ -35,7 +35,7 @@ import {
   BorderRadius,
   ThemeColors,
 } from '@/src/constants/theme';
-import { sw, sh, ms } from '@/src/constants/responsive';
+import { sw, sh, ms, SCREEN_HEIGHT } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -323,28 +323,6 @@ export function GenerateFlashcardsModal({
           </Text>
         </TouchableOpacity>
       )}
-
-      {/* Generate / Get Credits button */}
-      {(isPro || hasCredits) ? (
-        <TouchableOpacity
-          style={[styles.generateButton, !canGenerate && styles.buttonDisabled]}
-          onPress={handleGenerate}
-          disabled={!canGenerate}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.generateButtonText}>
-            {isPro ? 'Generate with AI' : 'Generate with AI (1 credit)'}
-          </Text>
-        </TouchableOpacity>
-      ) : (
-        <TouchableOpacity
-          style={[styles.generateButton, { marginTop: Spacing.sm }]}
-          onPress={handleBuyCredits}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.generateButtonText}>Get More Credits</Text>
-        </TouchableOpacity>
-      )}
     </>
   );
 
@@ -383,8 +361,34 @@ export function GenerateFlashcardsModal({
           />
         ))}
       </ScrollView>
+    </>
+  );
 
-      {/* Save button */}
+  // Dynamic footer CTA based on modal state
+  let footerNode: React.ReactNode = null;
+  if (modalState === 'idle') {
+    footerNode = (isPro || hasCredits) ? (
+      <TouchableOpacity
+        style={[styles.generateButton, !canGenerate && styles.buttonDisabled]}
+        onPress={handleGenerate}
+        disabled={!canGenerate}
+        activeOpacity={0.8}
+      >
+        <Text style={styles.generateButtonText}>
+          {isPro ? 'Generate with AI' : 'Generate with AI (1 credit)'}
+        </Text>
+      </TouchableOpacity>
+    ) : (
+      <TouchableOpacity
+        style={[styles.generateButton, { marginTop: Spacing.sm }]}
+        onPress={handleBuyCredits}
+        activeOpacity={0.8}
+      >
+        <Text style={styles.generateButtonText}>Get More Credits</Text>
+      </TouchableOpacity>
+    );
+  } else if (modalState === 'review') {
+    footerNode = (
       <TouchableOpacity
         style={[styles.generateButton, selectedCount === 0 && styles.buttonDisabled]}
         onPress={handleSave}
@@ -395,11 +399,16 @@ export function GenerateFlashcardsModal({
           {saving ? 'Saving...' : `Add Selected (${selectedCount})`}
         </Text>
       </TouchableOpacity>
-    </>
-  );
+    );
+  }
 
   return (
-    <BottomSheet visible={visible} onClose={handleClose} dismissable={modalState === 'idle'}>
+    <BottomSheet
+      visible={visible}
+      onClose={handleClose}
+      dismissable={modalState === 'idle'}
+      footer={footerNode}
+    >
       <KeyboardAwareScrollView
           style={styles.kavContainer}
           bounces={false}
@@ -608,10 +617,12 @@ function formatFileSize(bytes: number): string {
 
 // ── Styles ───────────────────────────────────────────────────────────────────
 
+const MODAL_MAX_HEIGHT = Math.min(sh(600), SCREEN_HEIGHT * 0.8);
+
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     kavContainer: {
-      maxHeight: sh(600),
+      maxHeight: MODAL_MAX_HEIGHT,
     },
     title: {
       ...Typography.h3,
@@ -655,7 +666,7 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.track,
       padding: Spacing.md,
       minHeight: sh(140),
-      maxHeight: sh(200),
+      maxHeight: Math.min(sh(200), SCREEN_HEIGHT * 0.8),
     },
     charCount: {
       ...Typography.captionSmall,
@@ -740,7 +751,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.purple,
     },
     reviewScroll: {
-      maxHeight: sh(360),
+      maxHeight: Math.min(sh(360), SCREEN_HEIGHT * 0.8),
     },
     reviewCard: {
       backgroundColor: colors.card2,

@@ -12,7 +12,7 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 12;
+const TOTAL_STEPS = 13;
 const CURRENT_STEP = 3;
 const NEXT_ROUTE = '/(auth)/onboarding/step4-success' as const;
 const BACK_ROUTE = '/(auth)/onboarding/step2-struggles' as const;
@@ -50,7 +50,7 @@ export default function Step3MotivationScreen() {
 
   useEffect(() => {
     if (otherSelected) {
-      const timeout = setTimeout(() => otherInputRef.current?.focus(), 100);
+      const timeout = setTimeout(() => otherInputRef.current?.focus(), 300);
       return () => clearTimeout(timeout);
     }
   }, [otherSelected]);

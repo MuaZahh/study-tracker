@@ -80,8 +80,46 @@ export function PastPaperNoteModal({
     onClose();
   };
 
+  const readOnlyFooter = readOnly ? (
+    <View style={styles.actionRow}>
+      {note && onEdit && (
+        <TouchableOpacity
+          onPress={() => onEdit(note)}
+          style={styles.actionButton}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.actionText}>Edit</Text>
+        </TouchableOpacity>
+      )}
+      {note && (
+        <TouchableOpacity
+          onPress={handleDelete}
+          style={styles.actionButton}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.deleteText}>Delete</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  ) : null;
+
+  const editFooter = !readOnly ? (
+    <TouchableOpacity
+      style={[styles.saveButton, !canSubmit && styles.saveButtonDisabled]}
+      onPress={handleSubmit}
+      activeOpacity={0.8}
+      disabled={!canSubmit}
+    >
+      <Text style={styles.saveButtonText}>Save</Text>
+    </TouchableOpacity>
+  ) : null;
+
   return (
-    <BottomSheet visible={visible} onClose={handleClose}>
+    <BottomSheet
+      visible={visible}
+      onClose={handleClose}
+      footer={readOnly ? readOnlyFooter : editFooter}
+    >
         {readOnly ? (
           <>
             {/* View mode header: just "Done" right-aligned */}
@@ -102,28 +140,6 @@ export function PastPaperNoteModal({
               {!!title && <Text style={styles.viewTitle}>{title}</Text>}
               <Text style={styles.viewBody}>{body}</Text>
             </ScrollView>
-
-            {/* Action row */}
-            <View style={styles.actionRow}>
-              {note && onEdit && (
-                <TouchableOpacity
-                  onPress={() => onEdit(note)}
-                  style={styles.actionButton}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.actionText}>Edit</Text>
-                </TouchableOpacity>
-              )}
-              {note && (
-                <TouchableOpacity
-                  onPress={handleDelete}
-                  style={styles.actionButton}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.deleteText}>Delete</Text>
-                </TouchableOpacity>
-              )}
-            </View>
           </>
         ) : (
           <KeyboardAwareScrollView
@@ -173,16 +189,6 @@ export function PastPaperNoteModal({
                 <Text style={styles.deleteText}>Delete Note</Text>
               </TouchableOpacity>
             )}
-
-            {/* Full-width save button */}
-            <TouchableOpacity
-              style={[styles.saveButton, !canSubmit && styles.saveButtonDisabled]}
-              onPress={handleSubmit}
-              activeOpacity={0.8}
-              disabled={!canSubmit}
-            >
-              <Text style={styles.saveButtonText}>Save</Text>
-            </TouchableOpacity>
           </KeyboardAwareScrollView>
         )}
     </BottomSheet>

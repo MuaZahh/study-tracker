@@ -119,16 +119,18 @@ export const ChapterItem = React.memo(function ChapterItem({
         <View style={styles.topRow}>
           <TouchableOpacity
             onPress={handleCheckboxToggle}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             accessibilityLabel={chapter.topicals_completed ? 'Mark chapter incomplete' : 'Mark chapter complete'}
             accessibilityRole="checkbox"
           >
             <Checkbox checked={chapter.topicals_completed} />
           </TouchableOpacity>
-          <Text style={styles.name} numberOfLines={1}>{chapter.name}</Text>
+          <View style={styles.nameWrap}>
+            <Text style={styles.name} numberOfLines={1}>{chapter.name}</Text>
+          </View>
           {badge && (
-            <View style={[styles.badge, { borderColor: badge.color + '60' }]}>
-              <Text style={[styles.badgeText, { color: badge.color }]} numberOfLines={1}>{badge.label}</Text>
+            <View style={styles.badge}>
+              <Text style={styles.badgeText} numberOfLines={1} maxFontSizeMultiplier={1.2}>{badge.label}</Text>
             </View>
           )}
         </View>
@@ -320,15 +322,19 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       gap: Spacing.sm,
     },
+    nameWrap: {
+      flex: 1,
+      minWidth: 0,
+    },
     name: {
       ...Typography.body,
       fontFamily: FontFamily.bold,
       color: colors.primaryText,
-      flex: 1,
     },
     badge: {
       flexShrink: 0,
       borderWidth: 1,
+      borderColor: colors.border,
       borderRadius: BorderRadius.full,
       paddingVertical: sh(3),
       paddingHorizontal: ms(10),
@@ -338,6 +344,7 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: FontFamily.bold,
       textTransform: 'uppercase',
       letterSpacing: 0.5,
+      color: colors.secondaryText,
     },
     progressSection: {
       flexDirection: 'row',

@@ -19,7 +19,7 @@ import { sh, ms } from '@/src/constants/responsive';
 import { PastPaper, Chapter, SESSION_LABELS } from '@/src/types/database';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 
-const SESSIONS: PastPaper['session'][] = ['JAN', 'FM', 'MJ', 'ON'];
+const SESSIONS: PastPaper['session'][] = ['JN', 'FM', 'MJ', 'ON'];
 
 interface AddPastPaperModalProps {
   visible: boolean;
@@ -69,7 +69,7 @@ export function AddPastPaperModal({
       setScoreTotal('100');
       setSelectedChapterIds(new Set(editingPaper.difficultChapters.map((ch) => ch.id)));
     } else if (visible) {
-      setSession('JAN');
+      setSession('JN');
       setYear('');
       setPaperNumber('');
       setScoreNumerator('');
@@ -106,7 +106,7 @@ export function AddPastPaperModal({
   }, [canSubmit, scoreNumerator, scoreTotal, session, year, paperNumber, selectedChapterIds, onSubmit]));
 
   const resetForm = () => {
-    setSession('JAN');
+    setSession('JN');
     setYear('');
     setPaperNumber('');
     setScoreNumerator('');
@@ -119,8 +119,24 @@ export function AddPastPaperModal({
     onClose();
   };
 
+  const footerNode = (
+    <TouchableOpacity
+      style={[styles.submitButton, !canSubmit && styles.submitButtonDisabled]}
+      onPress={handleSubmit}
+      activeOpacity={0.7}
+      disabled={!canSubmit}
+      accessibilityRole="button"
+      accessibilityLabel={isEditing ? 'Save paper' : 'Add paper'}
+      testID="add-paper.button.submit"
+    >
+      <Text style={styles.submitButtonText}>
+        {isEditing ? 'Save' : 'Add Paper'}
+      </Text>
+    </TouchableOpacity>
+  );
+
   return (
-    <BottomSheet visible={visible} onClose={handleClose}>
+    <BottomSheet visible={visible} onClose={handleClose} footer={footerNode}>
       <KeyboardAwareScrollView
           bounces={false}
           overScrollMode="never"
@@ -281,20 +297,6 @@ export function AddPastPaperModal({
             </>
           )}
 
-          {/* Submit */}
-          <TouchableOpacity
-            style={[styles.submitButton, !canSubmit && styles.submitButtonDisabled]}
-            onPress={handleSubmit}
-            activeOpacity={0.7}
-            disabled={!canSubmit}
-            accessibilityRole="button"
-            accessibilityLabel={isEditing ? 'Save paper' : 'Add paper'}
-            testID="add-paper.button.submit"
-          >
-            <Text style={styles.submitButtonText}>
-              {isEditing ? 'Save' : 'Add Paper'}
-            </Text>
-          </TouchableOpacity>
         </KeyboardAwareScrollView>
     </BottomSheet>
   );
@@ -388,8 +390,6 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: Spacing.smd,
       paddingHorizontal: Spacing.md,
       gap: Spacing.smd,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
     },
     checkbox: {
       width: ms(22, 0.3),

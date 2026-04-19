@@ -11,6 +11,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 // -- Types ------------------------------------------------------------------
 
 interface RevenueCatEvent {
+  id?: string;
   type: string;
   app_user_id: string;
   product_id: string;
@@ -138,6 +139,26 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey);
+
+  // 4b. Deduplicate — skip if we've already processed this event
+  const eventId = event.id ?? `${eventType}_${userId}_${event.purchased_at_ms ?? Date.now()}`;
+  const { data: existing } = await supabase
+    .from("webhook_events")
+    .select("event_id")
+    .eq("event_id", eventId)
+    .maybeSingle();
+
+  if (existing) {
+    console.log(`[revenuecat-webhook] Duplicate event ${eventId} — skipping`);
+    return jsonResponse({ ok: true, duplicate: true });
+  }
+
+  // Record this event before processing
+  await supabase.from("webhook_events").insert({
+    event_id: eventId,
+    user_id: userId,
+    event_type: eventType,
+  });
 
   // 5. Handle the event
   try {

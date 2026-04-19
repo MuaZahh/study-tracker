@@ -2,6 +2,7 @@ import React, { useEffect, useCallback } from 'react';
 import { View, Modal, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useKeyboardHandler } from 'react-native-keyboard-controller';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -14,7 +15,7 @@ import Animated, {
   cancelAnimation,
 } from 'react-native-reanimated';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { BorderRadius, Spacing, DarkColors } from '@/src/constants/theme';
+import { BorderRadius, Spacing } from '@/src/constants/theme';
 import { sw, sh, SCREEN_HEIGHT } from '@/src/constants/responsive';
 
 // ── Thresholds ──────────────────────────────────────────────────────────────
@@ -30,8 +31,6 @@ const EASE_DRAWER = Easing.bezier(0.32, 0.72, 0, 1);      // iOS drawer entrance
 // ── Asymmetric timing: dismiss is always faster than open ────────────────
 const SPRING_SNAP_BACK = { duration: 400, dampingRatio: 0.9 };
 
-const OVERLAY_COLOR = DarkColors.overlayDim;
-
 interface BottomSheetProps {
   visible: boolean;
   onClose: () => void;
@@ -39,18 +38,40 @@ interface BottomSheetProps {
   paddingBottom?: number;
   /** When false, overlay tap and swipe-to-dismiss are disabled */
   dismissable?: boolean;
+  /**
+   * Sticky footer pinned to the bottom of the sheet (e.g. a primary CTA).
+   * When present, `children` should contain the scrollable content — the footer
+   * stays visible while the content scrolls.
+   */
+  footer?: React.ReactNode;
 }
 
-export function BottomSheet({ visible, onClose, children, paddingBottom, dismissable = true }: BottomSheetProps) {
+export function BottomSheet({ visible, onClose, children, paddingBottom, dismissable = true, footer }: BottomSheetProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
   const translateY = useSharedValue(SCREEN_HEIGHT);
   const overlayOpacity = useSharedValue(0);
   const context = useSharedValue(0);
+  const keyboardHeight = useSharedValue(0);
 
   const resolvedPaddingBottom =
     paddingBottom ?? Math.max(Spacing.sm, insets.bottom + Spacing.xs);
+
+  // Track Android keyboard height so the sheet lifts above the soft keyboard
+  useKeyboardHandler(
+    {
+      onMove: (e) => {
+        'worklet';
+        keyboardHeight.value = e.height;
+      },
+      onEnd: (e) => {
+        'worklet';
+        keyboardHeight.value = e.height;
+      },
+    },
+    [],
+  );
 
   const handleClose = useCallback(() => {
     onClose();
@@ -136,7 +157,11 @@ export function BottomSheet({ visible, onClose, children, paddingBottom, dismiss
     });
 
   const sheetAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value }],
+    transform: [{ translateY: translateY.value - keyboardHeight.value }],
+    maxHeight:
+      keyboardHeight.value > 0
+        ? SCREEN_HEIGHT * 0.6
+        : SCREEN_HEIGHT * 0.92,
   }));
 
   const overlayAnimatedStyle = useAnimatedStyle(() => ({
@@ -155,14 +180,14 @@ export function BottomSheet({ visible, onClose, children, paddingBottom, dismiss
       <GestureHandlerRootView style={staticStyles.root}>
         {/* Overlay */}
         <GestureDetector gesture={tapGesture}>
-          <Animated.View style={[staticStyles.overlay, overlayAnimatedStyle]} />
+          <Animated.View style={[staticStyles.overlay, { backgroundColor: colors.overlayDim }, overlayAnimatedStyle]} />
         </GestureDetector>
 
         {/* Sheet */}
         <Animated.View
           style={[
             staticStyles.sheet,
-            { backgroundColor: colors.card, paddingBottom: resolvedPaddingBottom },
+            { backgroundColor: colors.card, paddingBottom: footer ? 0 : resolvedPaddingBottom },
             sheetAnimatedStyle,
           ]}
         >
@@ -172,7 +197,16 @@ export function BottomSheet({ visible, onClose, children, paddingBottom, dismiss
               <View style={[staticStyles.handle, { backgroundColor: colors.border }]} />
             </Animated.View>
           </GestureDetector>
-          {children}
+          {footer ? (
+            <>
+              <View style={staticStyles.bodyFlex}>{children}</View>
+              <View style={[staticStyles.footer, { paddingBottom: resolvedPaddingBottom, backgroundColor: colors.card }]}>
+                {footer}
+              </View>
+            </>
+          ) : (
+            children
+          )}
         </Animated.View>
       </GestureHandlerRootView>
     </Modal>
@@ -186,7 +220,6 @@ const staticStyles = StyleSheet.create({
   },
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: OVERLAY_COLOR,
   },
   sheet: {
     borderTopLeftRadius: BorderRadius.xxl,
@@ -204,5 +237,12 @@ const staticStyles = StyleSheet.create({
     width: sw(40),
     height: sh(4),
     borderRadius: sh(2),
+  },
+  bodyFlex: {
+    flexShrink: 1,
+    minHeight: 0,
+  },
+  footer: {
+    paddingTop: Spacing.smd,
   },
 });

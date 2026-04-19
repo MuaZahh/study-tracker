@@ -11,6 +11,7 @@ import { supabase } from '@/src/lib/supabase';
 import { cacheSet } from '@/src/lib/dataCache';
 import { Typography, Spacing, BorderRadius, FontFamily, ThemeColors, ThemeMode, PREMIUM_THEMES, THEME_REGISTRY, DarkColors, LightColors } from '@/src/constants/theme';
 import { ms, sw, sh } from '@/src/constants/responsive';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 
 const MIN_GOAL = 1;
 const MAX_GOAL = 40;
@@ -135,6 +136,7 @@ export default function CustomizationScreen() {
   const { session } = useAuth();
   const { isPro } = useSubscription();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const handleScroll = useHideTabBarOnScroll();
 
   // ── Timezone state ────────────────────────────────────────────────────
   const [timezone, setTimezone] = useState<string>('');
@@ -222,6 +224,8 @@ export default function CustomizationScreen() {
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
       >
         {/* ── Appearance — horizontal theme picker ── */}
         <Text style={styles.sectionLabel}>APPEARANCE</Text>

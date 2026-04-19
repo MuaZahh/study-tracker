@@ -18,6 +18,7 @@ import { supabase } from '@/src/lib/supabase';
 import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 
 export default function ChangePasswordScreen() {
   const insets = useSafeAreaInsets();
@@ -30,6 +31,7 @@ export default function ChangePasswordScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const handleScroll = useHideTabBarOnScroll();
 
   const allFieldsFilled = currentPassword.length > 0 && newPassword.length > 0 && confirmPassword.length > 0;
 
@@ -106,6 +108,8 @@ export default function ChangePasswordScreen() {
         overScrollMode="never"
         keyboardShouldPersistTaps="handled"
         bottomOffset={20}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
       >
         {/* Current password */}
         <Text style={styles.sectionLabel}>CURRENT PASSWORD</Text>

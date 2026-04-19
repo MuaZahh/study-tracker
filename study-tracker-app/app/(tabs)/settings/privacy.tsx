@@ -6,12 +6,14 @@ import { CaretLeft } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { ms, sh } from '@/src/constants/responsive';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 
 export default function PrivacyScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const handleScroll = useHideTabBarOnScroll();
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -29,6 +31,8 @@ export default function PrivacyScreen() {
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
       >
         <Text style={styles.lastUpdated}>Last updated: March 26, 2026</Text>
 

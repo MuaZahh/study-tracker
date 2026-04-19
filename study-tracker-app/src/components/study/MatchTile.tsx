@@ -44,7 +44,7 @@ export const MatchTile = React.memo(function MatchTile({ tile, state, onPress }:
       activeOpacity={0.7}
       disabled={isMatched}
     >
-      <Text style={[styles.text, font]} numberOfLines={7}>
+      <Text style={[styles.text, font]} numberOfLines={4} maxFontSizeMultiplier={1.2}>
         {tile.text}
       </Text>
     </TouchableOpacity>
@@ -59,8 +59,8 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: BorderRadius.md,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: ms(8),
-      paddingVertical: ms(6),
+      paddingHorizontal: ms(10),
+      paddingVertical: ms(10),
       borderWidth: 2,
       borderColor: 'transparent',
     },

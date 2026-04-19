@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useCallback } from 'react';
 import { View, Text, ScrollView, StyleSheet, NativeSyntheticEvent, NativeScrollEvent, TouchableOpacity, Modal, LayoutChangeEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { TrendUp, TrendDown, Minus, CheckCircle, Sparkle, Warning, CaretRight } from 'phosphor-react-native';
 import { useRouter } from 'expo-router';
@@ -73,6 +74,9 @@ export function InsightsTab({
   const { colors } = useTheme();
   const { isPro } = useSubscription();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const dialogContentPaddingBottom = Math.max(16, insets.bottom + 8);
+  const dialogCardMarginBottom = insets.bottom;
   const styles = useMemo(() => createStyles(colors), [colors]);
   const today = useMemo(() => toDateStr(new Date()), []);
 
@@ -706,9 +710,9 @@ export function InsightsTab({
       <Modal visible={weakChaptersSheet} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setWeakChaptersSheet(false)}>
         <View style={styles.overlay}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setWeakChaptersSheet(false)} />
-          <View style={[styles.dialogCard, { backgroundColor: colors.card }]}>
+          <View style={[styles.dialogCard, { backgroundColor: colors.card, marginBottom: dialogCardMarginBottom }]}>
             <Text style={styles.sheetTitle}>Weak Chapters</Text>
-            <ScrollView style={styles.dialogScroll} contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false} nestedScrollEnabled bounces={false} overScrollMode="never">
+            <ScrollView style={styles.dialogScroll} contentContainerStyle={{ paddingBottom: dialogContentPaddingBottom }} showsVerticalScrollIndicator={false} nestedScrollEnabled bounces={false} overScrollMode="never">
               {weakChapters.map((ch) => (
                 <View key={ch.name} style={styles.dialogRow}>
                   <Text style={styles.dialogRowTitle}>{ch.name}</Text>
@@ -726,10 +730,10 @@ export function InsightsTab({
       <Modal visible={leechSheet} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setLeechSheet(false)}>
         <View style={styles.overlay}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setLeechSheet(false)} />
-          <View style={[styles.dialogCard, { backgroundColor: colors.card }]}>
+          <View style={[styles.dialogCard, { backgroundColor: colors.card, marginBottom: dialogCardMarginBottom }]}>
             <Text style={styles.sheetTitle}>Problem Cards</Text>
             <Text style={styles.sheetSubtitle}>Cards you keep getting wrong — consider rewriting them</Text>
-            <ScrollView style={styles.dialogScroll} contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false} nestedScrollEnabled bounces={false} overScrollMode="never">
+            <ScrollView style={styles.dialogScroll} contentContainerStyle={{ paddingBottom: dialogContentPaddingBottom }} showsVerticalScrollIndicator={false} nestedScrollEnabled bounces={false} overScrollMode="never">
               {leechCards.map((card) => (
                 <View key={card.id} style={styles.dialogRow}>
                   <Text style={styles.dialogRowTitle} numberOfLines={2}>{card.front}</Text>
@@ -747,12 +751,12 @@ export function InsightsTab({
       <Modal visible={masterySheet} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setMasterySheet(false)}>
         <View style={styles.overlay}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setMasterySheet(false)} />
-          <View style={[styles.dialogCard, { backgroundColor: colors.card }]}>
+          <View style={[styles.dialogCard, { backgroundColor: colors.card, marginBottom: dialogCardMarginBottom }]}>
             <Text style={styles.sheetTitle}>Mastered Chapters</Text>
             {chapterMasteryDetails.length === 0 ? (
               <Text style={styles.sheetSubtitle}>No chapters mastered yet. Complete topicals and revisions to master chapters.</Text>
             ) : (
-              <ScrollView style={styles.dialogScroll} contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false} nestedScrollEnabled bounces={false} overScrollMode="never">
+              <ScrollView style={styles.dialogScroll} contentContainerStyle={{ paddingBottom: dialogContentPaddingBottom }} showsVerticalScrollIndicator={false} nestedScrollEnabled bounces={false} overScrollMode="never">
                 {chapterMasteryDetails.map((ch) => (
                   <View key={ch.name} style={styles.dialogRow}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -957,7 +961,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Spacing.lg,
     },
     dialogScroll: {
-      maxHeight: SCREEN_HEIGHT * 0.55,
+      maxHeight: SCREEN_HEIGHT * 0.7,
     },
     sheetTitle: {
       ...Typography.h3,

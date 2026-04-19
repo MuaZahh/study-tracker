@@ -37,7 +37,7 @@ export interface PastPaperNote {
 export interface PastPaper {
   id: string;
   subject_id: string;
-  session: 'MJ' | 'ON' | 'JN';
+  session: 'MJ' | 'ON' | 'JN' | 'FM';
   year: number;
   paperNumber: string;
   score: number;
@@ -137,7 +137,8 @@ export interface StudyPlan {
 }
 
 export const SESSION_LABELS: Record<PastPaper['session'], string> = {
+  JN: 'January',
+  FM: 'Feb/March',
   MJ: 'May/June',
   ON: 'Oct/Nov',
-  JN: 'January',
 };

@@ -18,8 +18,8 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 12;
-const CURRENT_STEP = 8;
+const TOTAL_STEPS = 13;
+const CURRENT_STEP = 9;
 const NEXT_ROUTE = '/(auth)/onboarding/step8-timezone' as const;
 const BACK_ROUTE = '/(auth)/onboarding/step6-boards' as const;
 
@@ -265,6 +265,8 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       backgroundColor: colors.card2,
       borderRadius: BorderRadius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
       paddingVertical: Spacing.smd,
       paddingHorizontal: Spacing.md,
       gap: Spacing.sm,

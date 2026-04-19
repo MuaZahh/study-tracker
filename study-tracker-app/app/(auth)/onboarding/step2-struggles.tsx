@@ -12,7 +12,7 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 12;
+const TOTAL_STEPS = 13;
 const CURRENT_STEP = 2;
 const NEXT_ROUTE = '/(auth)/onboarding/step3-motivation' as const;
 const BACK_ROUTE = '/(auth)/onboarding/step1-feeling' as const;
@@ -56,8 +56,9 @@ export default function Step2StrugglesScreen() {
 
   useEffect(() => {
     if (otherSelected) {
-      // Small delay to allow layout before focusing
-      const timeout = setTimeout(() => otherInputRef.current?.focus(), 100);
+      // Small delay to allow layout before focusing. 300ms is conservative enough
+      // for slow Android devices where 100ms can race with the TextInput mount.
+      const timeout = setTimeout(() => otherInputRef.current?.focus(), 300);
       return () => clearTimeout(timeout);
     }
   }, [otherSelected]);

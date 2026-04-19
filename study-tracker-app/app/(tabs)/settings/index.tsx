@@ -8,6 +8,7 @@ import {
   BookOpen, Sparkle, Palette, FileText, ShieldCheck,
 } from 'phosphor-react-native';
 import { useFAB } from '@/src/components/common/FABContext';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { perf } from '@/src/lib/perf';
@@ -67,6 +68,7 @@ function SettingsScreenInner() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { setFABAction } = useFAB();
+  const handleScroll = useHideTabBarOnScroll();
   const { refreshSubjects } = useSubjects();
   const { reboot } = useBoot();
   const { alert } = useAlert();
@@ -133,11 +135,13 @@ function SettingsScreenInner() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.xxl + insets.bottom }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: ms(72, 0.3) + Math.max(insets.bottom, Spacing.smd) + Spacing.md }]}
         showsVerticalScrollIndicator={false}
         scrollEnabled={true}
         bounces={false}
         overScrollMode="never"
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
       >
         <Text style={styles.pageTitle}>Settings</Text>
 
@@ -334,7 +338,7 @@ const createStyles = (colors: ThemeColors) =>
     // Section labels
     sectionLabel: {
       ...Typography.overline,
-      color: colors.gray,
+      color: colors.secondaryText,
       marginTop: Spacing.lg,
       marginBottom: Spacing.xs,
     },

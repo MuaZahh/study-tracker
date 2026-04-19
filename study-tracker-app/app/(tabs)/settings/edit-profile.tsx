@@ -18,6 +18,7 @@ import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 
 function toUserMessage(error: unknown): string {
   const msg = error instanceof Error ? error.message : String(error);
@@ -37,6 +38,7 @@ export default function EditProfileScreen() {
   const { alert } = useAlert();
   const { profileName: contextName, setProfileName } = useSubscription();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const handleScroll = useHideTabBarOnScroll();
 
   const initialName = contextName || user?.user_metadata?.full_name || '';
   const [name, setName] = useState(initialName);
@@ -87,6 +89,8 @@ export default function EditProfileScreen() {
         overScrollMode="never"
         keyboardShouldPersistTaps="handled"
         bottomOffset={20}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
       >
         {/* Name field */}
         <Text style={styles.sectionLabel}>NAME</Text>
@@ -179,6 +183,8 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       backgroundColor: colors.card2,
       borderRadius: BorderRadius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
       paddingHorizontal: Spacing.md,
       gap: Spacing.smd,
       paddingVertical: Spacing.smd,

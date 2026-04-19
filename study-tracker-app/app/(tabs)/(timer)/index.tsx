@@ -13,6 +13,7 @@ import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useFAB } from '@/src/components/common/FABContext';
+import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 import { FontFamily, ThemeColors, BorderRadius, Typography, Spacing } from '@/src/constants/theme';
 import { sw, sh, ms, SCREEN_HEIGHT } from '@/src/constants/responsive';
 import { resolveSubjectAccent } from '@/src/constants/subjectColors';
@@ -104,6 +105,7 @@ export default function TimerScreen() {
   const { colors } = useTheme();
   const { user } = useAuth();
   const { setTabBarHidden } = useFAB();
+  const handleScroll = useHideTabBarOnScroll();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -170,7 +172,7 @@ export default function TimerScreen() {
           subjectName: subj.name,
           iconName: subj.icon_name,
           iconColor: colorEntry.accent,
-          iconBg: colorEntry.accent + '1A',
+          iconBg: colorEntry.accent + '30',
         };
       });
   }, [rawRecentSessions, subjectMap]);
@@ -459,7 +461,7 @@ export default function TimerScreen() {
         onPress={() => setSelectedSubject(item)}
         activeOpacity={0.7}
       >
-        <View style={[styles.sheetItemIcon, { backgroundColor: colorEntry.accent + '1A' }]}>
+        <View style={[styles.sheetItemIcon, { backgroundColor: colorEntry.accent + '30' }]}>
           {Icon && <Icon size={18} color={colorEntry.accent} weight="fill" />}
         </View>
         <Text style={styles.sheetItemName}>{item.name}</Text>
@@ -481,20 +483,20 @@ export default function TimerScreen() {
           )}
         </View>
         <View style={styles.recentInfo}>
-          <Text style={styles.recentName} numberOfLines={1}>
+          <Text style={styles.recentName} numberOfLines={1} maxFontSizeMultiplier={1.2}>
             {session.subjectName}
           </Text>
           {session.name && session.name !== session.subjectName ? (
-            <Text style={styles.recentSub} numberOfLines={1}>
+            <Text style={styles.recentSub} numberOfLines={1} maxFontSizeMultiplier={1.2}>
               {session.name} {'\u00B7'} {formatRelativeDate(session.started_at)}
             </Text>
           ) : (
-            <Text style={styles.recentSub} numberOfLines={1}>
+            <Text style={styles.recentSub} numberOfLines={1} maxFontSizeMultiplier={1.2}>
               {formatRelativeDate(session.started_at)}
             </Text>
           )}
         </View>
-        <Text style={styles.recentDuration}>
+        <Text style={styles.recentDuration} maxFontSizeMultiplier={1.2}>
           {formatDuration(session.duration_seconds)}
         </Text>
       </View>
@@ -576,10 +578,10 @@ export default function TimerScreen() {
                   )}
                 </Svg>
                 <View style={styles.timerDisplay}>
-                  <Text style={[styles.timerTime, { color: ringColor }]}>
+                  <Text style={[styles.timerTime, { color: ringColor }]} maxFontSizeMultiplier={1.2}>
                     {mm}<Text style={{ color: ringColor, opacity: 0.4 }}>:{ss}</Text>
                   </Text>
-                  <Text style={[styles.timerLabel, phase === 'break' && { color: colors.breakBlue }]}>
+                  <Text style={[styles.timerLabel, phase === 'break' && { color: colors.breakBlue }]} maxFontSizeMultiplier={1.2}>
                     {phase === 'break' ? 'BREAK' : mode === 'stopwatch' ? 'STOPWATCH' : 'FOCUS'}
                   </Text>
                 </View>
@@ -704,7 +706,7 @@ export default function TimerScreen() {
   return (
     <ScreenBackground>
       <View style={[styles.container, { paddingTop: insets.top }]}>
-        <ScrollView style={styles.scrollFlex} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+        <ScrollView style={styles.scrollFlex} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never" onScroll={handleScroll} scrollEventThrottle={16}>
           <Text style={styles.screenTitle}>Timer</Text>
 
           {/* Subject selector */}
@@ -715,7 +717,7 @@ export default function TimerScreen() {
           >
             <View style={[
               styles.selectorIcon,
-              { backgroundColor: subjectAccent ? subjectAccent.accent + '1A' : colors.card2 },
+              { backgroundColor: subjectAccent ? subjectAccent.accent + '30' : colors.card2 },
             ]}>
               {SubjectIcon ? (
                 <SubjectIcon size={18} color={subjectAccent!.accent} weight="fill" />
@@ -742,7 +744,7 @@ export default function TimerScreen() {
               activeOpacity={0.7}
             >
               <Clock size={15} color={mode === 'pomodoro' ? colors.primaryText : colors.gray} />
-              <Text style={[styles.modeText, mode === 'pomodoro' && styles.modeTextActive]}>Pomodoro</Text>
+              <Text style={[styles.modeText, mode === 'pomodoro' && styles.modeTextActive]} maxFontSizeMultiplier={1.2}>Pomodoro</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.modeOption, mode === 'stopwatch' && styles.modeOptionActive]}
@@ -750,7 +752,7 @@ export default function TimerScreen() {
               activeOpacity={0.7}
             >
               <Clock size={15} color={mode === 'stopwatch' ? colors.primaryText : colors.gray} />
-              <Text style={[styles.modeText, mode === 'stopwatch' && styles.modeTextActive]}>Stopwatch</Text>
+              <Text style={[styles.modeText, mode === 'stopwatch' && styles.modeTextActive]} maxFontSizeMultiplier={1.2}>Stopwatch</Text>
             </TouchableOpacity>
           </View>
 
@@ -818,24 +820,24 @@ export default function TimerScreen() {
                 const hasDistinctName = session.name && session.name !== session.subjectName;
                 return (
                   <View key={session.id} style={styles.previewCard}>
-                    <View style={[styles.previewIcon, { backgroundColor: session.iconColor + '1A' }]}>
+                    <View style={[styles.previewIcon, { backgroundColor: session.iconColor + '30' }]}>
                       {Icon && <Icon size={ms(16)} color={session.iconColor} weight="fill" />}
                     </View>
                     <View style={styles.previewText}>
-                      <Text style={styles.previewName} numberOfLines={1}>{session.subjectName}</Text>
-                      <Text style={styles.previewMeta} numberOfLines={1}>
+                      <Text style={styles.previewName} numberOfLines={1} maxFontSizeMultiplier={1.2}>{session.subjectName}</Text>
+                      <Text style={styles.previewMeta} numberOfLines={1} maxFontSizeMultiplier={1.2}>
                         {hasDistinctName ? `${session.name} · ${timeAgo}` : timeAgo}
                       </Text>
                     </View>
-                    <Text style={styles.previewDuration}>{duration}</Text>
+                    <Text style={styles.previewDuration} maxFontSizeMultiplier={1.2}>{duration}</Text>
                   </View>
                 );
               })}
             </View>
           )}
 
-          {/* Bottom spacer for tab bar */}
-          <View style={{ height: sh(120) }} />
+          {/* Bottom spacer — tab bar footprint + breathing room */}
+          <View style={{ height: ms(72, 0.3) + Math.max(insets.bottom, Spacing.smd) + Spacing.md }} />
         </ScrollView>
 
         {/* Subject Picker Modal */}
@@ -906,8 +908,8 @@ const PomoSettingRow = React.memo(function PomoSettingRow({
   return (
     <View style={styles.pomoRow}>
       <View style={styles.pomoLabelWrap}>
-        <Text style={styles.pomoLabel}>{label}</Text>
-        <Text style={styles.pomoDescription}>{description}</Text>
+        <Text style={styles.pomoLabel} maxFontSizeMultiplier={1.2}>{label}</Text>
+        <Text style={styles.pomoDescription} maxFontSizeMultiplier={1.2}>{description}</Text>
       </View>
       <View style={styles.pomoControls}>
         <TouchableOpacity onPress={onDec} activeOpacity={0.6} style={styles.pomoBtn}>
@@ -963,7 +965,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.card2,
       borderRadius: BorderRadius.lg,
       paddingHorizontal: Spacing.md,
-      marginBottom: sh(16),
+      marginBottom: Spacing.md,
     },
     inputField: {
       ...Typography.body,
@@ -976,7 +978,7 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: BorderRadius.lg,
       padding: sw(0),
       flexDirection: 'row',
-      marginBottom: sh(16),
+      marginBottom: Spacing.md,
     },
     modeOption: {
       flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
@@ -990,7 +992,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.card,
       borderRadius: BorderRadius.lg,
       paddingHorizontal: Spacing.md,
-      marginBottom: sh(16),
+      marginBottom: Spacing.md,
     },
     pomoSettingsDivider: {
       height: StyleSheet.hairlineWidth,
@@ -1009,7 +1011,7 @@ const createStyles = (colors: ThemeColors) =>
     pomoControls: {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
-      gap: sw(12),
+      gap: Spacing.smd,
     },
     pomoBtn: {
       width: ms(36, 0.3), height: ms(36, 0.3), borderRadius: ms(18, 0.3),
@@ -1051,7 +1053,7 @@ const createStyles = (colors: ThemeColors) =>
     focusHeader: {
       alignItems: 'center',
       gap: sw(6),
-      paddingTop: sh(16),
+      paddingTop: Spacing.md,
     },
     focusPill: {
       flexDirection: 'row',
@@ -1091,14 +1093,14 @@ const createStyles = (colors: ThemeColors) =>
 
     focusDotsArea: {
       alignItems: 'center',
-      marginTop: sh(16),
+      marginTop: Spacing.md,
     },
     pomoDots: { flexDirection: 'row', gap: sw(8) },
     pomoDot: { width: ms(8, 0.3), height: ms(8, 0.3), borderRadius: ms(4, 0.2), backgroundColor: colors.track },
     pomoDotCompleted: { backgroundColor: colors.green },
     pomoDotCurrent: { backgroundColor: colors.primaryText },
     pomoStatus: {
-      ...Typography.caption, color: colors.grayDark, marginTop: sh(8),
+      ...Typography.caption, color: colors.grayDark, marginTop: Spacing.sm,
     },
 
     focusControls: {
@@ -1123,7 +1125,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: sh(12),
+      marginBottom: Spacing.smd,
     },
     recentTitle: {
       ...Typography.h2,
@@ -1131,7 +1133,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     recentViewAll: {
       ...Typography.overline,
-      color: colors.purple,
+      color: colors.secondaryText,
       fontSize: ms(11, 0.3),
     },
     previewCard: {
@@ -1141,8 +1143,8 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: sh(14),
       flexDirection: 'row',
       alignItems: 'center',
-      gap: sw(12),
-      marginBottom: sh(8),
+      gap: Spacing.smd,
+      marginBottom: Spacing.sm,
     },
     previewIcon: {
       width: ms(36, 0.3),
@@ -1194,8 +1196,8 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: sh(14),
       flexDirection: 'row',
       alignItems: 'center',
-      gap: sw(12),
-      marginBottom: sh(8),
+      gap: Spacing.smd,
+      marginBottom: Spacing.sm,
     },
     recentIcon: {
       width: ms(36, 0.3), height: ms(36, 0.3), borderRadius: ms(18, 0.3),
@@ -1219,11 +1221,11 @@ const createStyles = (colors: ThemeColors) =>
 
     sheetTitle: {
       ...Typography.h3, color: colors.primaryText,
-      marginBottom: sh(12),
+      marginBottom: Spacing.smd,
     },
     sheetItem: {
-      flexDirection: 'row', alignItems: 'center', gap: sw(12),
-      paddingVertical: sh(12),
+      flexDirection: 'row', alignItems: 'center', gap: Spacing.smd,
+      paddingVertical: Spacing.smd,
       paddingHorizontal: sw(12),
       borderRadius: BorderRadius.md,
     },
@@ -1251,7 +1253,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     saveDialogTitle: {
       ...Typography.h3, color: colors.primaryText,
-      marginBottom: sh(16),
+      marginBottom: Spacing.md,
     },
     saveSummary: {
       backgroundColor: colors.card2,
@@ -1264,7 +1266,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      paddingVertical: sh(8),
+      paddingVertical: Spacing.sm,
     },
     saveSummaryLabel: {
       ...Typography.bodySmall, color: colors.secondaryText,

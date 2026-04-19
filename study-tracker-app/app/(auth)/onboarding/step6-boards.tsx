@@ -23,8 +23,8 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 12;
-const CURRENT_STEP = 7;
+const TOTAL_STEPS = 13;
+const CURRENT_STEP = 8;
 const NEXT_ROUTE = '/(auth)/onboarding/step7-subjects';
 const BACK_ICON_SIZE = 20;
 const BACK_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
@@ -278,7 +278,7 @@ const createStyles = (colors: ThemeColors) =>
       marginRight: Spacing.sm,
     },
     tiersContainer: {
-      paddingLeft: Spacing.mld,
+      paddingHorizontal: Spacing.md,
       gap: Spacing.xs,
     },
     bottomArea: {
