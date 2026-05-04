@@ -67,7 +67,7 @@ git commit -m "docs(nekta-batch): add golden UGC QC criteria"
 
 ```markdown
 
-**Product spec:** [UGC golden video design](../../../docs/superpowers/specs/2026-05-04-ugc-golden-video-design.md) — scroll-stop, hybrid hooks, beat map.
+**Product spec:** [UGC golden video design](../../../../docs/superpowers/specs/2026-05-04-ugc-golden-video-design.md) — scroll-stop, hybrid hooks, beat map.
 
 ### Hybrid hook graduation (stock → AI)
 
@@ -96,7 +96,7 @@ git commit -m "docs(ai-broll): link golden spec and hybrid graduation"
 ```markdown
 # Nekta-batch UGC (Recall)
 
-Batch composes **hook + 2 screen clips + end card** into 9:16 MP4s. **Design spec:** [Golden UGC video](../../../../docs/superpowers/specs/2026-05-04-ugc-golden-video-design.md).
+Batch composes **hook + 2 screen clips + end card** into 9:16 MP4s. **Design spec:** [Golden UGC video](../../../docs/superpowers/specs/2026-05-04-ugc-golden-video-design.md).
 
 ## Prerequisites
 
