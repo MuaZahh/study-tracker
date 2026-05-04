@@ -6,7 +6,7 @@ Run through this for any **new** AI hook or B-roll clip (manual or generated).
 2. **Legal / policy** — Royalty-free or licensed audio if embedded; provider ToS respected; no minors in compromising frames; no real-person impersonation.
 3. **Hands & text** — No garbled UI text, extra fingers, or unreadable captions in frame (regenerate or trim).
 4. **Brand** — Tone matches `musicMood` / story; last main clip still names **Recall** where scripted.
-5. **Path** — `hook.hookBackgroundFile` matches a file under `ai-broll/hooks/` (or absolute path exists).
+5. **Path** — When using a **custom** hook (not stock fallback): `hook.hookBackgroundFile` resolves to a file under `ai-broll/hooks/` (or an absolute path that exists).
 6. **Smoke** — One `--no-tts` render for the video ID to verify layout before burning TTS credits.
 
 ## Golden video (scroll-to-app)

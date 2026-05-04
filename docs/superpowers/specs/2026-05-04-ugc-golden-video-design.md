@@ -99,4 +99,6 @@ Other `videos.json` rows swap **demo files + copy** but must keep **one pain per
 
 ## Approval
 
-User confirmed **hybrid** strategy and scroll-to-app goals on 2026-05-04. **Next step:** implementation plan (`writing-plans` workflow) after written spec review.
+User confirmed **hybrid** strategy and scroll-to-app goals on 2026-05-04.
+
+**Follow-up:** Implementation plan and doc tasks completed — [`docs/superpowers/plans/2026-05-04-ugc-golden-video.md`](../plans/2026-05-04-ugc-golden-video.md). Operator entrypoints: [`recall-marketing/scripts/nekta-batch/README.md`](../../../recall-marketing/scripts/nekta-batch/README.md), [`recall-marketing/scripts/nekta-batch/ai-broll/README.md`](../../../recall-marketing/scripts/nekta-batch/ai-broll/README.md).

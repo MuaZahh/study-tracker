@@ -1,6 +1,6 @@
 # Nekta-batch UGC (Recall)
 
-Batch composes **hook + 2 screen clips + end card** into 9:16 MP4s. **Design spec:** [Golden UGC video](../../../docs/superpowers/specs/2026-05-04-ugc-golden-video-design.md).
+Batch composes **hook + 2 screen clips + end card** into 9:16 MP4s. **Design spec:** [Golden UGC video](../../../docs/superpowers/specs/2026-05-04-ugc-golden-video-design.md). **Implementation plan:** [UGC golden video plan](../../../docs/superpowers/plans/2026-05-04-ugc-golden-video.md).
 
 ## Prerequisites
 

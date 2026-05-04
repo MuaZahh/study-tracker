@@ -186,10 +186,11 @@ git commit -m "fix(ugc): align expand-stories with golden one-pain rule"
 
 ## Execution handoff
 
-Plan complete and saved to `docs/superpowers/plans/2026-05-04-ugc-golden-video.md`. Two execution options:
+**Status (2026-05-04):** Plan executed **subagent-driven** — Tasks 1–3 committed (QC, ai-broll README, nekta-batch README); Task 4 audit passed with no `expand-stories` changes.
 
-**1. Subagent-Driven (recommended)** — Dispatch a fresh subagent per task, review between tasks, fast iteration.
+---
 
-**2. Inline Execution** — Run Tasks 1–5 in this session with checkpoints after each commit.
+_Original options (completed):_
 
-Which approach do you want?
+1. ~~Subagent-Driven~~ — Used  
+2. ~~Inline Execution~~ — Not used

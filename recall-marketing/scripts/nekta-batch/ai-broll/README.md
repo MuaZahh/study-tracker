@@ -11,7 +11,7 @@ You can use **local MP4s**, a **remote URL**, or **Together AI** to supply the h
 3. Render variants; pick winner using ad early-retention / CPI (channel dashboards).
 4. On the winning row only: set **`hook.hookBackgroundFile`** and run `npm run ugc:generate-ai-broll -- --id <id>` **or** drop an MP4 in `hooks/` — see Together section below.
 
-## Layout
+**Note:** `expand-stories.mjs` presets **`hook.hookBackgroundFile`** for videos **1–3** (placeholder filenames). For strict **stock-first** tests on those IDs, remove `hookBackgroundFile` from the row temporarily, or add the real MP4s under `hooks/`.
 
 - **`hooks/`** — drop finished hook clips here (or set `AI_BROLL_HOOKS_DIR` to another folder).
 - In each video spec:
