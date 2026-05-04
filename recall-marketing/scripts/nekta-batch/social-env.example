@@ -1,0 +1,22 @@
+# Copy values into scripts/nekta-batch/.env or recall-marketing/.env.
+# Do not commit real keys.
+
+# Buffer
+BUFFER_API_KEY=replace_me
+BUFFER_INSTAGRAM_CHANNEL_ID=replace_me
+BUFFER_TIKTOK_CHANNEL_ID=replace_me
+BUFFER_YOUTUBE_CHANNEL_ID=replace_me
+
+# Recall CTA
+# Until the App Store URL is ready, leave this blank and captions will use "Link in bio."
+RECALL_DOWNLOAD_URL=
+RECALL_BIO_URL=https://recall.app
+
+# Supabase Storage upload target.
+# Preferred: use the deployed Edge Function upload secret; no service-role key needed locally.
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_MARKETING_UPLOAD_SECRET=replace_me
+SUPABASE_MARKETING_BUCKET=recall-marketing-videos
+
+# Fallback only: direct Storage REST upload with a service-role key.
+SUPABASE_SERVICE_ROLE_KEY=

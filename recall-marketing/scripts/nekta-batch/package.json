@@ -1,0 +1,15 @@
+{
+  "name": "recall-nekta-ugc-batch",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Batch-render Recall UGC Avatar videos using Nekta's bundled Remotion composition",
+  "scripts": {
+    "render": "node render-batch.mjs",
+    "render:all": "node render-batch.mjs --start 1 --end 30",
+    "render:test": "node render-batch.mjs --start 1 --end 1"
+  },
+  "dependencies": {
+    "@remotion/renderer": "4.0.448"
+  }
+}

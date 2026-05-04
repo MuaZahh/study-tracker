@@ -5,7 +5,14 @@
   "scripts": {
     "dev": "remotion studio",
     "render": "remotion render RecallAd out/recall-ad.mp4",
+    "nekta-recall-ugc": "node scripts/nekta-batch/render-batch.mjs",
+    "ugc:expand-stories": "node scripts/nekta-batch/expand-stories.mjs",
+    "ugc:generate-ai-broll": "node scripts/nekta-batch/generate-ai-broll.mjs",
+    "buffer:channels": "node scripts/nekta-batch/buffer-channels.mjs",
+    "buffer:queue": "node scripts/nekta-batch/queue-to-buffer.mjs",
+    "buffer:queue-hero-yt-tt": "node scripts/nekta-batch/queue-to-buffer.mjs --dir out/nekta-recall-ugc --platforms youtube,tiktok --caption-set active-recall",
     "build": "remotion bundle",
+    "bundle:ugc": "remotion bundle src/index.ts --out-dir out/ugc-bundle",
     "upgrade": "remotion upgrade",
     "lint": "eslint src && tsc"
   },
