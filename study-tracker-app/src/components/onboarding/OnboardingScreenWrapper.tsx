@@ -7,12 +7,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { CaretLeft } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { OnboardingProgressBar } from '@/src/components/onboarding/OnboardingProgressBar';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import {
   Typography,
@@ -56,7 +56,7 @@ export function OnboardingScreenWrapper({
   onSkip,
 }: OnboardingScreenWrapperProps) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const router = useRouter();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -72,7 +72,7 @@ export function OnboardingScreenWrapper({
   const handleSkip = useDebouncePress(() => onSkip?.());
 
   return (
-    <View style={[styles.container, { paddingBottom: insets.bottom + Spacing.md }]}>
+    <View style={[styles.container, { paddingBottom: bottomInset + Spacing.md }]}>
       {/* Top row: back chevron + progress bar */}
       <View style={styles.topRow}>
         {showBack ? (

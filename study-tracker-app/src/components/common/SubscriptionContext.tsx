@@ -3,6 +3,7 @@ import React, {
   useContext,
   useState,
   useEffect,
+  useRef,
   useCallback,
   useMemo,
   ReactNode,
@@ -25,7 +26,7 @@ import { supabase } from '@/src/lib/supabase';
 const IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? '';
 const ANDROID_KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY ?? '';
 
-const ENTITLEMENT_ID = 'Recall+';
+const ENTITLEMENT_ID = 'recall_plus';
 type CreditPack = '50' | '100';
 type SubscriptionPlan = 'monthly';
 
@@ -45,6 +46,7 @@ interface SubscriptionContextType {
   isPro: boolean;
   proExpiresAt: string | null;
   willRenew: boolean;
+  hasInsights: boolean;
 
   // Derived
   canGenerate: boolean;
@@ -74,6 +76,7 @@ const SubscriptionContext = createContext<SubscriptionContextType>({
   isPro: false,
   proExpiresAt: null,
   willRenew: false,
+  hasInsights: false,
   canGenerate: false,
   loading: true,
   offering: null,
@@ -111,11 +114,18 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const [isPro, setIsPro] = useState(false);
   const [proExpiresAt, setProExpiresAt] = useState<string | null>(null);
   const [willRenew, setWillRenew] = useState(false);
+  const [hasInsights, setHasInsights] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // RevenueCat state
   const [offering, setOffering] = useState<PurchasesOffering | null>(null);
   const [isRevenueCatReady, setIsRevenueCatReady] = useState(false);
+
+  // Tracks whether RevenueCat has been configured in this process.
+  // `Purchases.configure` must be called exactly once per app lifecycle;
+  // identity changes after that go through `logIn` / `logOut`.
+  const rcConfiguredRef = useRef<boolean>(false);
+  const rcCurrentUserIdRef = useRef<string | null>(null);
 
   const totalCredits = aiCredits + purchasedCredits;
   const canGenerate = isPro || totalCredits > 0;
@@ -127,7 +137,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('full_name, ai_credits, purchased_credits, is_pro, pro_expires_at, credits_reset_at')
+        .select('full_name, ai_credits, purchased_credits, is_pro, pro_expires_at, credits_reset_at, has_insights')
         .eq('id', user.id)
         .single();
       if (error) {
@@ -166,6 +176,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         setPurchasedCredits((prev) => Math.max(prev, data.purchased_credits ?? 0));
         setIsPro(proActive);
         setProExpiresAt(data.pro_expires_at ?? null);
+        setHasInsights(data.has_insights ?? false);
       }
     } catch (err) {
       if (__DEV__) console.warn('[Subscription] fetchProfile failed:', err);
@@ -178,8 +189,27 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   // ── Configure RevenueCat + fetch offerings ───────────────────────────
 
   useEffect(() => {
+    // User signed out: anonymize RevenueCat identity, clear local pro state.
     if (!user) {
       setLoading(false);
+      setHasInsights(false);
+
+      if (rcConfiguredRef.current && !isExpoGo()) {
+        (async () => {
+          try {
+            await Purchases.logOut();
+            Sentry.addBreadcrumb({
+              category: 'revenuecat',
+              message: 'Purchases.logOut on sign-out',
+              level: 'info',
+            });
+          } catch (err) {
+            if (__DEV__) console.warn('[Subscription] Purchases.logOut() failed:', err);
+            Sentry.captureException(err);
+          }
+        })();
+      }
+      rcCurrentUserIdRef.current = null;
       return;
     }
 
@@ -211,15 +241,52 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // Configure RevenueCat — failure here should not crash the app
+      // RevenueCat identity management:
+      //   - First time this process: call Purchases.configure exactly once.
+      //   - Subsequent user change (sign-out → sign-in, or account switch):
+      //     logOut the previous identity, then logIn the new one.
+      // `Purchases.configure` must NOT be called more than once.
       let configureOk = false;
       try {
-        // Reduce RevenueCat log noise in dev — change to VERBOSE for purchase debugging
-        if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.WARN);
-        Purchases.configure({ apiKey, appUserID: user.id });
-        configureOk = true;
+        if (!rcConfiguredRef.current) {
+          // Reduce RevenueCat log noise in dev — change to VERBOSE for purchase debugging
+          if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.WARN);
+          Purchases.configure({ apiKey, appUserID: user.id });
+          rcConfiguredRef.current = true;
+          rcCurrentUserIdRef.current = user.id;
+          Sentry.addBreadcrumb({
+            category: 'revenuecat',
+            message: 'Purchases.configure on first mount',
+            level: 'info',
+          });
+          configureOk = true;
+        } else if (rcCurrentUserIdRef.current !== user.id) {
+          // Identity change — swap RC user via logOut + logIn.
+          try {
+            await Purchases.logOut();
+          } catch (logoutErr) {
+            // logOut throws if already anonymous — safe to ignore but breadcrumb it.
+            if (__DEV__) console.warn('[Subscription] Purchases.logOut() failed (continuing):', logoutErr);
+            Sentry.addBreadcrumb({
+              category: 'revenuecat',
+              message: 'Purchases.logOut before logIn failed',
+              level: 'warning',
+            });
+          }
+          await Purchases.logIn(user.id);
+          rcCurrentUserIdRef.current = user.id;
+          Sentry.addBreadcrumb({
+            category: 'revenuecat',
+            message: 'Purchases.logIn on identity change',
+            level: 'info',
+          });
+          configureOk = true;
+        } else {
+          // Same user, re-run of the effect (e.g. hot reload) — nothing to do.
+          configureOk = true;
+        }
       } catch (err) {
-        if (__DEV__) console.warn('[Subscription] Purchases.configure() failed:', err);
+        if (__DEV__) console.warn('[Subscription] RevenueCat identity setup failed:', err);
         Sentry.captureException(err);
       }
 
@@ -367,7 +434,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       // Find the credit pack in the current offering
       if (!offering) throw new Error('No offerings available');
 
-      const productId = pack === '50' ? 'recall_credits_50' : 'recall_credits_100';
+      const productId = pack === '50' ? 'recall_50_credits' : 'recall_100_credits';
       const packageLookupKey = pack === '50' ? '$rc_custom_credits_50' : '$rc_custom_credits_100';
 
       if (__DEV__) {
@@ -560,6 +627,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       isPro,
       proExpiresAt,
       willRenew,
+      hasInsights,
       canGenerate,
       loading,
       offering,
@@ -574,7 +642,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     }),
     [
       aiCredits, purchasedCredits, totalCredits, profileName, isPro, proExpiresAt, willRenew,
-      canGenerate, loading, offering, isRevenueCatReady,
+      hasInsights, canGenerate, loading, offering, isRevenueCatReady,
       purchasePackageAction, purchaseCreditsAction, subscribeAction,
       restorePurchasesAction, refreshCredits, refreshOfferings, presentPaywallAction,
     ],

@@ -15,6 +15,7 @@ import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
@@ -32,6 +33,7 @@ function toUserMessage(error: unknown): string {
 
 export default function EditProfileScreen() {
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const router = useRouter();
   const { user, updateProfile } = useAuth();
   const { colors } = useTheme();
@@ -83,7 +85,7 @@ export default function EditProfileScreen() {
 
       <KeyboardAwareScrollView
         style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.xxl + insets.bottom }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.xxl + bottomInset }]}
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"

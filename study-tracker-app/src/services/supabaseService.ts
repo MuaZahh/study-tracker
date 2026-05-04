@@ -1,8 +1,15 @@
+import { Platform } from 'react-native';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { supabase } from '@/src/lib/supabase';
 import { Subject, Chapter, Flashcard, PastPaper, PastPaperNote, Profile, StudySession, Revision, TimerSession } from '@/src/types/database';
 import { formatLocalDate } from '@/src/lib/dates';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
+
+// Native Google Sign-In is lazy-required inside the Android-only code path
+// below. A top-level import crashes Expo Go on iOS (the native `RNGoogleSignin`
+// turbo-module isn't linked). Typeonly types could be imported at the top via
+// `import type`, but we don't need them elsewhere in this file.
 
 // ── Input Validation ─────────────────────────────────────────────────────────
 
@@ -53,7 +60,7 @@ function validateDurationSeconds(duration: number): number {
 
 // ── Auth ────────────────────────────────────────────────────────────────────
 
-export async function signUp(email: string, password: string, fullName: string) {
+export async function signUp(email: string, password: string, fullName: string = '') {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
@@ -85,7 +92,135 @@ export interface GoogleSignInResult {
   isExistingUser: boolean;
 }
 
+// ── Native Google Sign-In (Android) ───────────────────────────────────
+// The native SDK shows the OS-level account picker sheet (no browser),
+// validates the idToken against the Web OAuth client, then hands that
+// token to Supabase via signInWithIdToken.
+//
+// Required env: EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID — the Web OAuth client ID
+// from Google Cloud Console (the same one Supabase was configured with).
+// The Android OAuth client(s) in Google Cloud are verified via the APK's
+// signing cert + package name — not referenced here.
+
+// Lazily-loaded native SDK. The require() is guarded by Platform.OS === 'android'
+// and wrapped in try/catch so Expo Go (no native binary linked) just no-ops.
+type NativeGoogleModule = {
+  GoogleSignin: {
+    configure: (opts: { webClientId: string; offlineAccess?: boolean }) => void;
+    hasPlayServices: () => Promise<boolean>;
+    signIn: () => Promise<{ type: string; data: { idToken?: string } | null }>;
+  };
+  statusCodes: {
+    SIGN_IN_CANCELLED: string;
+    IN_PROGRESS: string;
+  };
+};
+
+let googleNativeConfigured = false;
+let googleNativeModule: NativeGoogleModule | null = null;
+
+function loadGoogleNativeModule(): NativeGoogleModule | null {
+  if (googleNativeModule) return googleNativeModule;
+  // Short-circuit in Expo Go. The package's entry calls
+  // TurboModuleRegistry.getEnforcing('RNGoogleSignin') which triggers RN's
+  // error reporter (red box in dev) BEFORE our try/catch swallows the throw
+  // — the only way to suppress it is to never reach the require.
+  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) {
+    return null;
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    googleNativeModule = require('@react-native-google-signin/google-signin') as NativeGoogleModule;
+    return googleNativeModule;
+  } catch {
+    // Build has no native module linked (rare — normally covered above).
+    return null;
+  }
+}
+
+function ensureGoogleNativeConfigured(): NativeGoogleModule | null {
+  if (Platform.OS !== 'android') return null;
+  const mod = loadGoogleNativeModule();
+  if (!mod) return null;
+  if (googleNativeConfigured) return mod;
+  const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+  if (!webClientId) {
+    throw new Error(
+      'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID not configured. Add it to EAS env ' +
+      'with the Web OAuth client ID (the one Supabase uses).',
+    );
+  }
+  mod.GoogleSignin.configure({
+    webClientId,
+    offlineAccess: false,
+  });
+  googleNativeConfigured = true;
+  return mod;
+}
+
+async function signInWithGoogleNative(): Promise<GoogleSignInResult | null> {
+  const mod = ensureGoogleNativeConfigured();
+  if (!mod) {
+    // Native SDK not linked (e.g. Expo Go). Fall back to the browser flow.
+    return signInWithGoogleBrowser();
+  }
+  const { GoogleSignin, statusCodes } = mod;
+  try {
+    await GoogleSignin.hasPlayServices();
+    const response = await GoogleSignin.signIn();
+    // v16+ response shape: { type: 'success' | 'cancelled' | ..., data: User | null }
+    if (response.type !== 'success' || !response.data?.idToken) {
+      return null; // user cancelled or no token issued
+    }
+    const { error } = await supabase.auth.signInWithIdToken({
+      provider: 'google',
+      token: response.data.idToken,
+    });
+    if (error) throw error;
+
+    // Post-auth: resolve identity + onboarded flag (same contract as browser flow)
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error('Session established but no user found');
+
+    const email = user.email ?? '';
+    const userMeta = user.user_metadata as Record<string, string> | undefined;
+    const name = userMeta?.full_name ?? userMeta?.name ?? '';
+
+    let isExistingUser = false;
+    try {
+      const { data: profile, error: profileErr } = await supabase
+        .from('profiles')
+        .select('onboarded')
+        .eq('id', user.id)
+        .single();
+      if (profileErr && profileErr.code !== 'PGRST116') {
+        if (__DEV__) console.warn('[signInWithGoogleNative] profile check error:', profileErr.message);
+      }
+      isExistingUser = profile?.onboarded === true;
+    } catch (err: any) {
+      if (err?.code !== 'PGRST116') {
+        throw new Error('Unable to verify your account. Please check your connection and try again.');
+      }
+    }
+
+    return { name, email, isExistingUser };
+  } catch (err: any) {
+    if (err?.code === statusCodes.SIGN_IN_CANCELLED) return null;
+    if (err?.code === statusCodes.IN_PROGRESS) return null;
+    throw err;
+  }
+}
+
+// Public dispatcher — Android uses native SDK, iOS/web fall back to the
+// existing browser OAuth flow. auth.tsx calls this transparently.
 export async function signInWithGoogle(): Promise<GoogleSignInResult | null> {
+  if (Platform.OS === 'android') {
+    return signInWithGoogleNative();
+  }
+  return signInWithGoogleBrowser();
+}
+
+async function signInWithGoogleBrowser(): Promise<GoogleSignInResult | null> {
   // Use the app scheme for redirect — must match Supabase dashboard redirect URLs
   const redirectTo = 'studytrackerapp://google-auth';
 
@@ -180,6 +315,19 @@ export async function getSession() {
   return data.session;
 }
 
+/** Fetch the student's first name (set during onboarding/name.tsx). Null if unset. */
+export async function fetchFirstName(): Promise<string | null> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('first_name')
+    .eq('id', user.id)
+    .single();
+  if (error || !data) return null;
+  return (data.first_name as string | null) ?? null;
+}
+
 export async function updateProfile(fullName: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
@@ -219,11 +367,13 @@ export interface OnboardingSubjectPayload {
 }
 
 export interface OnboardingPersonalData {
+  firstName: string | null;
   examFeeling: string | null;
   studyStruggles: string[];
   studyMotivation: string | null;
   successGoal: string | null;
   revisionMethods: string[];
+  commitmentLevel: 'extreme' | 'very' | 'committed' | 'trying' | null;
 }
 
 /**
@@ -314,6 +464,7 @@ export async function completeOnboarding(
     const ALLOWED_MOTIVATIONS = new Set(['family_proud', 'dream_uni', 'prove_myself', 'just_pass']);
     const ALLOWED_GOALS = new Set(['top_grades', 'pass_everything', 'improve_grades', 'feel_prepared']);
     const ALLOWED_REVISIONS = new Set(['reread_notes', 'practice_questions', 'flashcards', 'watch_videos', 'no_method']);
+    const ALLOWED_COMMITMENTS = new Set(['extreme', 'very', 'committed', 'trying']);
     const OTHER_MAX = 200;
 
     const sanitizeField = (val: string | null, allowed: Set<string>): string | null => {
@@ -322,14 +473,26 @@ export async function completeOnboarding(
       if (val.startsWith('other: ')) return 'other: ' + val.slice(7).trim().slice(0, OTHER_MAX);
       return null;
     };
+    // Cap client-submitted arrays before sanitising. UI offers at most 5-6
+    // options + 1 "other" per field; a compromised client could otherwise send
+    // thousands of `other: <200 chars>` items and blow up the profile row.
+    const MAX_ARRAY_ITEMS = 10;
     const sanitizeArray = (arr: string[], allowed: Set<string>): string[] =>
-      arr.map(v => sanitizeField(v, allowed)).filter((v): v is string => v !== null);
+      arr.slice(0, MAX_ARRAY_ITEMS)
+        .map(v => sanitizeField(v, allowed))
+        .filter((v): v is string => v !== null);
 
     profileUpdate.exam_feeling = sanitizeField(personalData.examFeeling, ALLOWED_FEELINGS);
     profileUpdate.study_struggles = sanitizeArray(personalData.studyStruggles, ALLOWED_STRUGGLES);
     profileUpdate.study_motivation = sanitizeField(personalData.studyMotivation, ALLOWED_MOTIVATIONS);
     profileUpdate.success_goal = sanitizeField(personalData.successGoal, ALLOWED_GOALS);
     profileUpdate.revision_methods = sanitizeArray(personalData.revisionMethods, ALLOWED_REVISIONS);
+    profileUpdate.commitment_level = personalData.commitmentLevel && ALLOWED_COMMITMENTS.has(personalData.commitmentLevel)
+      ? personalData.commitmentLevel
+      : null;
+    // First name: trim + 2-30 chars. Anything shorter/empty writes null.
+    const trimmedFirstName = personalData.firstName?.trim().slice(0, 30) ?? '';
+    profileUpdate.first_name = trimmedFirstName.length >= 2 ? trimmedFirstName : null;
   }
   const { error: profileErr } = await supabase
     .from('profiles')

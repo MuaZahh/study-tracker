@@ -18,6 +18,7 @@ import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { useBoot } from '@/src/lib/BootContext';
 import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import {
   fetchTodaysPlan,
   updateTaskCompletion,
@@ -149,6 +150,7 @@ const TaskRow = React.memo(function TaskRow({
 export default function TodaysPlanScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const { colors } = useTheme();
   const { subjects } = useSubjects();
   const { bootData } = useBoot();
@@ -373,7 +375,7 @@ export default function TodaysPlanScreen() {
 
         {/* Bottom section */}
         {!loading && planTasks.length > 0 && !allDone && (
-          <View style={[styles.bottomSection, { paddingBottom: Math.max(sh(16), insets.bottom) }]}>
+          <View style={[styles.bottomSection, { paddingBottom: Math.max(sh(16), bottomInset) }]}>
             {!aiEnhanced && isPro ? (
               <TouchableOpacity
                 style={[styles.enhanceBtn, enhancing && styles.enhanceBtnDisabled]}

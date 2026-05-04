@@ -12,7 +12,7 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 13;
+const TOTAL_STEPS = 15;
 const CURRENT_STEP = 4;
 const NEXT_ROUTE = '/(auth)/onboarding/step5-revision' as const;
 const BACK_ROUTE = '/(auth)/onboarding/step3-motivation' as const;
@@ -77,11 +77,6 @@ export default function Step4SuccessScreen() {
     router.push(NEXT_ROUTE);
   }, [buildResult, updateData, router]);
 
-  const handleSkip = useCallback(() => {
-    updateData({ successGoal: null });
-    router.push(NEXT_ROUTE);
-  }, [updateData, router]);
-
   const handleBack = useCallback(() => {
     router.push(BACK_ROUTE);
   }, [router]);
@@ -95,8 +90,6 @@ export default function Step4SuccessScreen() {
       onBack={handleBack}
       continueDisabled={!hasSelection}
       onContinue={handleContinue}
-      showSkip
-      onSkip={handleSkip}
     >
       <View style={styles.rowsContainer}>
         {SUCCESS_OPTIONS.map((option) => (

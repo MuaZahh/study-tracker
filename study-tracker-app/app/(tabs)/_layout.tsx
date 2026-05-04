@@ -4,7 +4,7 @@ import { Tabs } from 'expo-router';
 import { TabBar } from '@/src/components/common/TabBar';
 import { FABProvider } from '@/src/components/common/FABContext';
 import { SubjectsProvider } from '@/src/components/common/SubjectsContext';
-import { SubscriptionProvider, useSubscription } from '@/src/components/common/SubscriptionContext';
+import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { BootProvider } from '@/src/lib/BootContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { PREMIUM_THEMES } from '@/src/constants/theme';
@@ -45,7 +45,6 @@ export default function TabLayout() {
   return (
     <SubjectsProvider>
       <BootProvider>
-        <SubscriptionProvider>
         <ThemeGuard />
         <FABProvider>
           <View style={{ flex: 1, backgroundColor: colors.offWhite }}>
@@ -66,7 +65,6 @@ export default function TabLayout() {
             </Tabs>
           </View>
         </FABProvider>
-        </SubscriptionProvider>
       </BootProvider>
     </SubjectsProvider>
   );

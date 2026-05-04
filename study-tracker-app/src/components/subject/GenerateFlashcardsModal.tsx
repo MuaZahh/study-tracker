@@ -43,6 +43,11 @@ import { useDebouncePress } from '@/src/lib/useDebouncePress';
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const STAGGER_DELAY = 50;
 const SKELETON_ROW_COUNT = 6;
+// Matches MAX_TEXT_LENGTH in supabase/functions/generate-flashcards/index.ts
+// Keep these in sync — mismatch = confusing "too long" / "too short" swaps.
+const MAX_TEXT_LENGTH = 50_000;
+// Start warning the user as they approach the cap so it's not a surprise.
+const TEXT_WARN_THRESHOLD = Math.floor(MAX_TEXT_LENGTH * 0.9);
 
 // Sequential messages reflecting actual AI pipeline steps
 const LOADING_MESSAGES = [
@@ -100,7 +105,7 @@ export function GenerateFlashcardsModal({
 }: GenerateFlashcardsModalProps) {
   const { colors } = useTheme();
   const router = useRouter();
-  const { isPro, totalCredits, canGenerate: hasCredits, refreshCredits } = useSubscription();
+  const { isPro, canGenerate: hasCredits, refreshCredits } = useSubscription();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // ── State ────────────────────────────────────────────────────────────────
@@ -126,7 +131,13 @@ export function GenerateFlashcardsModal({
   }, [visible]);
 
   // ── Derived ──────────────────────────────────────────────────────────────
-  const hasContent = inputTab === 'text' ? textContent.trim().length > 0 : pdfFile !== null;
+  const textLength = textContent.length;
+  const textOverLimit = textLength > MAX_TEXT_LENGTH;
+  const textNearLimit = textLength >= TEXT_WARN_THRESHOLD && !textOverLimit;
+  const hasContent =
+    inputTab === 'text'
+      ? textContent.trim().length > 0 && !textOverLimit
+      : pdfFile !== null;
   const canGenerate = hasContent && (isPro || hasCredits);
   const selectedCount = cards.filter((c) => c.selected).length;
   const allSelected = cards.length > 0 && cards.every((c) => c.selected);
@@ -139,7 +150,20 @@ export function GenerateFlashcardsModal({
     msg.includes("Please provide more content") ||
     msg.includes("couldn't generate flashcards") ||
     msg.includes("internet connection") ||
-    msg.includes("Please wait");
+    msg.includes("Please wait") ||
+    // PDF-specific informational errors (user can fix these themselves)
+    msg.includes("scanned images") ||
+    msg.includes("password-protected") ||
+    msg.includes("looks empty") ||
+    msg.includes("doesn't look like a PDF") ||
+    msg.includes("still downloading") ||
+    msg.includes("Text is too long") ||
+    msg.includes("Maximum is") ||
+    // Service-layer informational errors (timeout, session expiry)
+    msg.includes("took too long") ||
+    msg.includes("session expired") ||
+    msg.includes("Session expired") ||
+    msg.includes("close this screen and sign in again");
 
   // ── Handlers ─────────────────────────────────────────────────────────────
 
@@ -157,6 +181,15 @@ export function GenerateFlashcardsModal({
   }, []);
 
   const handleGenerate = useDebouncePress(useCallback(async () => {
+    // Client-side guard: match the Edge Function's text cap so the user sees
+    // an accurate message instead of a generic 400 falling through to
+    // "Something went wrong" in aiService.ts.
+    if (inputTab === 'text' && textContent.length > MAX_TEXT_LENGTH) {
+      setErrorMessage(
+        `Text is too long — max ${MAX_TEXT_LENGTH.toLocaleString()} characters. Try trimming or splitting into smaller chunks.`,
+      );
+      return;
+    }
     if (__DEV__) console.log('[AI Generate] Starting generation...', { type: inputTab, subjectName, chapterName, textLength: textContent.length, hasPdf: !!pdfFile });
     setErrorMessage(null);
     setModalState('generating');
@@ -301,16 +334,30 @@ export function GenerateFlashcardsModal({
       {inputTab === 'text' && (
         <View style={styles.textInputWrapper}>
           <TextInput
-            style={styles.textInput}
+            style={[
+              styles.textInput,
+              textOverLimit && styles.textInputOverLimit,
+            ]}
             placeholder="Paste your notes, lecture text, or textbook content..."
-            placeholderTextColor={colors.grayDark}
+            placeholderTextColor={colors.secondaryText}
             value={textContent}
             onChangeText={setTextContent}
             multiline
             textAlignVertical="top"
-            maxLength={5000}
+            // Hard stop at the Edge Function cap so typing past it is blocked.
+            maxLength={MAX_TEXT_LENGTH}
+            testID="flashcards.input.text"
           />
-          <Text style={styles.charCount}>{textContent.length}</Text>
+          <Text
+            style={[
+              styles.charCount,
+              textNearLimit && styles.charCountWarn,
+              textOverLimit && styles.charCountError,
+            ]}
+            testID="flashcards.text.charCounter"
+          >
+            {textLength.toLocaleString()} / {MAX_TEXT_LENGTH.toLocaleString()}
+          </Text>
         </View>
       )}
 
@@ -673,6 +720,17 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.secondaryText,
       textAlign: 'right',
       marginTop: Spacing.xs,
+    },
+    // Approaching the cap: warn before they hit the wall.
+    charCountWarn: {
+      color: colors.orange,
+    },
+    // Past the cap: hard stop, matches the Edge Function rejection.
+    charCountError: {
+      color: colors.red,
+    },
+    textInputOverLimit: {
+      borderColor: colors.red,
     },
 
     // ── PDF picker ─────────────────────────────────────────────────────────

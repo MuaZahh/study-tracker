@@ -24,6 +24,7 @@ import {
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useAlert } from '@/src/components/common/AlertContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { CURRICULUMS, getBoard, getTier, getSubject } from '@/src/data/onboarding/curriculums';
 import { OnboardingSubjectPayload, applySubjectChanges, backfillCurriculumMetadata } from '@/src/services/supabaseService';
 import { supabase } from '@/src/lib/supabase';
@@ -83,6 +84,7 @@ function tierKey(t: SelectedTier): string {
 
 export default function ManageSubjectsScreen() {
     const insets = useSafeAreaInsets();
+    const bottomInset = useBottomObstructionInset();
     const router = useRouter();
     const { colors } = useTheme();
     const { subjects: contextSubjects, refreshSubjects } = useSubjects();
@@ -354,7 +356,7 @@ export default function ManageSubjectsScreen() {
                     expandedBoardId={expandedBoardId}
                     setExpandedBoardId={setExpandedBoardId}
                     onNext={() => setStep('subjects')}
-                    insets={insets}
+                    bottomInset={bottomInset}
                 />
             )}
 
@@ -370,7 +372,7 @@ export default function ManageSubjectsScreen() {
                     initialSubjectKeys={initialSubjectKeys}
                     selectedSubjects={selectedSubjects}
                     onNext={() => setStep('review')}
-                    insets={insets}
+                    bottomInset={bottomInset}
                     showTierTabs={showTierTabs}
                     tierNames={tierNames}
                     activeTierFilter={activeTierFilter}
@@ -389,7 +391,7 @@ export default function ManageSubjectsScreen() {
                     hasChanges={hasChanges}
                     saving={saving}
                     onSave={doSave}
-                    insets={insets}
+                    bottomInset={bottomInset}
                 />
             )}
         </View>
@@ -400,7 +402,7 @@ export default function ManageSubjectsScreen() {
 
 function BoardsStep({
     colors, styles, selectedTiers, isTierSelected, toggleTier, selectedCountForTier,
-    expandedBoardId, setExpandedBoardId, onNext, insets,
+    expandedBoardId, setExpandedBoardId, onNext, bottomInset,
 }: {
     colors: ThemeColors;
     styles: ReturnType<typeof createStyles>;
@@ -411,7 +413,7 @@ function BoardsStep({
     expandedBoardId: string | null;
     setExpandedBoardId: (id: string | null) => void;
     onNext: () => void;
-    insets: { bottom: number };
+    bottomInset: number;
 }) {
     const toggleBoard = useCallback((boardId: string) => {
         setExpandedBoardId(expandedBoardId === boardId ? null : boardId);
@@ -479,7 +481,7 @@ function BoardsStep({
                 })}
             </ScrollView>
 
-            <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.md }]}>
+            <View style={[styles.footer, { paddingBottom: bottomInset + Spacing.md }]}>
                 <TouchableOpacity
                     style={[styles.button, selectedTiers.length === 0 && styles.buttonDisabled]}
                     onPress={onNext}
@@ -499,7 +501,7 @@ function BoardsStep({
 function SubjectsStep({
     colors, styles, filteredSections, searchQuery, setSearchQuery,
     isSubjectSelected, toggleSubject,
-    initialSubjectKeys, selectedSubjects, onNext, insets,
+    initialSubjectKeys, selectedSubjects, onNext, bottomInset,
     showTierTabs, tierNames, activeTierFilter, setActiveTierFilter, hasChanges,
 }: {
     colors: ThemeColors;
@@ -512,7 +514,7 @@ function SubjectsStep({
     initialSubjectKeys: Set<string>;
     selectedSubjects: SelectedSubject[];
     onNext: () => void;
-    insets: { bottom: number };
+    bottomInset: number;
     showTierTabs: boolean;
     tierNames: { id: string; name: string }[];
     activeTierFilter: string | null;
@@ -615,7 +617,7 @@ function SubjectsStep({
                 )}
             </ScrollView>
 
-            <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.md }]}>
+            <View style={[styles.footer, { paddingBottom: bottomInset + Spacing.md }]}>
                 <TouchableOpacity
                     style={[styles.button, !hasChanges && { opacity: 0.4 }]}
                     onPress={onNext}
@@ -635,7 +637,7 @@ function SubjectsStep({
 // ── Step 3: Review ─────────────────────────────────────────────────────────
 
 function ReviewStep({
-    colors, styles, toAdd, toRemove, unchangedCount, hasChanges, saving, onSave, insets,
+    colors, styles, toAdd, toRemove, unchangedCount, hasChanges, saving, onSave, bottomInset,
 }: {
     colors: ThemeColors;
     styles: ReturnType<typeof createStyles>;
@@ -645,7 +647,7 @@ function ReviewStep({
     hasChanges: boolean;
     saving: boolean;
     onSave: () => void;
-    insets: { bottom: number };
+    bottomInset: number;
 }) {
     const getDisplayName = (s: SelectedSubject) => {
         const subject = getSubject(s.boardId, s.tierId, s.subjectId);
@@ -731,7 +733,7 @@ function ReviewStep({
                 )}
             </ScrollView>
 
-            <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.md }]}>
+            <View style={[styles.footer, { paddingBottom: bottomInset + Spacing.md }]}>
                 <TouchableOpacity
                     style={[styles.button, !hasChanges && styles.buttonDisabled]}
                     onPress={onSave}
@@ -818,7 +820,7 @@ const createStyles = (colors: ThemeColors) =>
         },
         tiersContainer: {
             paddingHorizontal: Spacing.md,
-            gap: Spacing.xs,
+            gap: Spacing.sm,
         },
 
         // ── Step 2: Subjects (Wrap Chips) ───────────────────────────────────

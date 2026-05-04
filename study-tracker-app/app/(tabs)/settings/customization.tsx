@@ -7,6 +7,7 @@ import { CaretLeft, CaretRight, Check, Minus, Plus, Globe, Lock } from 'phosphor
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { supabase } from '@/src/lib/supabase';
 import { cacheSet } from '@/src/lib/dataCache';
 import { Typography, Spacing, BorderRadius, FontFamily, ThemeColors, ThemeMode, PREMIUM_THEMES, THEME_REGISTRY, DarkColors, LightColors } from '@/src/constants/theme';
@@ -131,6 +132,7 @@ const previewStyles = StyleSheet.create({
 
 export default function CustomizationScreen() {
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const router = useRouter();
   const { colors, theme, setTheme } = useTheme();
   const { session } = useAuth();
@@ -220,7 +222,7 @@ export default function CustomizationScreen() {
 
       <ScrollView
         style={styles.content}
-        contentContainerStyle={[styles.contentScroll, { paddingBottom: Spacing.xxl + insets.bottom }]}
+        contentContainerStyle={[styles.contentScroll, { paddingBottom: Spacing.xxl + bottomInset }]}
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"

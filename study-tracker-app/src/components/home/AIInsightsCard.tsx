@@ -27,10 +27,11 @@ export function AIInsightsCard({
   onGetRecallPlus,
 }: AIInsightsCardProps) {
   const { colors } = useTheme();
-  const { isPro, canGenerate } = useSubscription();
+  const { isPro, canGenerate, hasInsights: hasInsightsEntitlement } = useSubscription();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const hasInsights = !loading && insights && insights.length > 0;
+  // Cache-hit flag — renamed to avoid collision with the entitlement flag.
+  const hasCachedInsights = !loading && insights && insights.length > 0;
 
   // Debounce navigation to prevent double-tap
   const lastTapRef = useRef(0);
@@ -41,8 +42,8 @@ export function AIInsightsCard({
     onViewAll();
   }, [onViewAll]);
 
-  // ── Has insights: compact row ──
-  if (hasInsights) {
+  // ── Has cached insights: compact row ──
+  if (hasCachedInsights) {
     return (
       <TouchableOpacity
         style={styles.compactCard}
@@ -61,7 +62,27 @@ export function AIInsightsCard({
     );
   }
 
-  // ── Empty / loading: generate prompt ──
+  // ── No entitlement + not Pro: Recall+ upsell only (no generate CTA) ──
+  // Free users without the insights entitlement see the upsell directly —
+  // generating is gated behind Recall+ regardless of credit balance.
+  if (!hasInsightsEntitlement && !isPro) {
+    return (
+      <View style={styles.emptyCard}>
+        <View style={styles.emptyHeader}>
+          <Sparkle size={ms(18)} color={colors.purple} weight="fill" />
+          <Text style={styles.emptyTitle}>AI Insights</Text>
+        </View>
+        <Text style={styles.emptyDescription}>
+          Unlock personalised study recommendations powered by AI with Recall+.
+        </Text>
+        <TouchableOpacity style={styles.generateButton} activeOpacity={0.7} onPress={onGetRecallPlus}>
+          <Text style={styles.generateButtonText}>Get Recall+</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  // ── Entitled (Pro or has insights entitlement): generate prompt ──
   return (
     <View style={styles.emptyCard}>
       <View style={styles.emptyHeader}>
@@ -91,7 +112,7 @@ export function AIInsightsCard({
       ) : (
         <>
           <TouchableOpacity style={[styles.generateButton, { opacity: 0.4 }]} disabled>
-            <Text style={styles.generateButtonText}>No credits remaining</Text>
+            <Text style={styles.generateButtonText}>Not enough credits</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.upsellButton} activeOpacity={0.7} onPress={onGetRecallPlus}>
             <Text style={styles.upsellText}>Get Recall+</Text>

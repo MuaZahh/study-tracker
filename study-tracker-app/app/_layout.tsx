@@ -35,6 +35,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { ActivityIndicator, AppState, AppStateStatus, StatusBar, StyleSheet, Text, TouchableOpacity, View, LogBox } from 'react-native';
 import { AuthProvider, useAuth } from '@/src/components/common/AuthContext';
+import { SubscriptionProvider } from '@/src/components/common/SubscriptionContext';
 import { ThemeProvider, useTheme } from '@/src/components/common/ThemeContext';
 import { AlertProvider } from '@/src/components/common/AlertContext';
 import { NetworkProvider } from '@/src/components/common/NetworkProvider';
@@ -202,11 +203,10 @@ function RootNavigator() {
       // No session → send to auth screen
       router.replace('/(auth)/auth' as any);
     } else if (session && !onboarded && !inAuthGroup && !inOnboarding) {
-      // Session exists but not onboarded, and not already on auth/onboarding.
-      // This happens on app restart with a stale Google session.
-      // Send to auth screen — the user can sign in fresh from there.
-      // Do NOT sign out here — it causes race conditions with active OAuth flows.
-      router.replace('/(auth)/auth' as any);
+      // Session exists but onboarding not finished (e.g. email sign-up persisted,
+      // or Google account still needs questionnaire). Resume onboarding —
+      // do not send users to `/auth`; they already have credentials.
+      router.replace('/(auth)/onboarding/name' as any);
     } else if (session && onboarded && !inTabsGroup && !inOnboarding) {
       // Fully onboarded user → send to tabs
       router.replace('/(tabs)' as any);
@@ -217,8 +217,8 @@ function RootNavigator() {
   // Show plain background (no spinner) — the home skeleton handles loading UI.
   // pendingOAuthFlow blocks ROUTING (line 173) but NOT rendering —
   // the auth screen needs to be visible so the user can see state ④ (Google confirmation)
-  // Also guard when session exists but not onboarded and not yet on auth screen —
-  // prevents tabs skeleton from flashing before the redirect to auth completes
+  // Also guard when session exists but not onboarded and not yet in (auth) —
+  // avoids tabs flashing before redirect to onboarding resume completes
   const showGuard = loading || !themeReady || (!session && !inAuthGroup) || (session && !onboarded && !inAuthGroup);
   if (showGuard) {
     return (
@@ -275,7 +275,9 @@ function RootLayout() {
               <NetworkProvider>
                 <AlertProvider>
                   <AuthProvider>
-                    <RootNavigator />
+                    <SubscriptionProvider>
+                      <RootNavigator />
+                    </SubscriptionProvider>
                   </AuthProvider>
                 </AlertProvider>
               </NetworkProvider>

@@ -49,6 +49,7 @@ export interface PastPaper {
 export interface Profile {
   id: string;
   full_name: string;
+  first_name: string | null;
   onboarded: boolean;
   ai_credits: number;
   purchased_credits: number;

@@ -20,6 +20,7 @@ import { EditSubjectModal } from '@/src/components/home/ManageSubjectModal';
 import type { EditSubjectUpdates } from '@/src/components/home/ManageSubjectModal';
 import { useFAB } from '@/src/components/common/FABContext';
 import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useBoot } from '@/src/lib/BootContext';
@@ -82,6 +83,7 @@ const GREETINGS = {
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const { setFABAction } = useFAB();
   const handleScroll = useHideTabBarOnScroll();
   const { subjects, loading: subjectsLoading, addSubject, refreshSubjects } = useSubjects();
@@ -528,7 +530,7 @@ export default function HomeScreen() {
     greetingRef.current = pool[Math.floor(Math.random() * pool.length)];
   }
 
-  const isLoading = !bootReady || subjectsLoading || (subjects.length > 0 && !bootData);
+  const isLoading = !bootReady || subjectsLoading;
 
   return (
     <ScreenBackground>
@@ -539,16 +541,19 @@ export default function HomeScreen() {
           <ScrollView
             ref={scrollRef}
             style={styles.scroll}
-            contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom }]}
+            contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomInset }]}
             showsVerticalScrollIndicator={false}
             bounces={false}
             overScrollMode="never"
             onScroll={handleScroll}
             scrollEventThrottle={16}
           >
-            {/* Header */}
+            {/* Header — personality greeting + streak pill. No name row
+                (saves vertical space so the home feed fits without scroll). */}
             <View style={styles.header}>
-              <Text style={styles.greeting} numberOfLines={1}>{greetingRef.current ?? 'Good morning'}</Text>
+              <Text style={[styles.greeting, styles.greetingFlex]} numberOfLines={1}>
+                {greetingRef.current ?? 'Good morning'}
+              </Text>
               <View style={styles.streakPill}>
                 <Fire size={14} color={colors.orange} weight="fill" />
                 <Text style={styles.streakText}>{streak}</Text>
@@ -628,7 +633,7 @@ export default function HomeScreen() {
             </View>
 
             {/* Bottom spacer — tab bar footprint + breathing room */}
-            <View style={{ height: ms(72, 0.3) + Math.max(insets.bottom, Spacing.smd) + Spacing.md }} />
+            <View style={{ height: ms(72, 0.3) + Math.max(bottomInset, Spacing.smd) + Spacing.md }} />
           </ScrollView>
         )}
 
@@ -695,6 +700,10 @@ const createStyles = (colors: ThemeColors) =>
     greeting: {
       ...Typography.h2,
       color: colors.primaryText,
+    },
+    greetingFlex: {
+      flex: 1,
+      marginRight: Spacing.sm,
     },
     streakPill: {
       flexDirection: 'row',

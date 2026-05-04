@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from './ThemeContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { Typography, BorderRadius, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { sw, ms, sh, SCREEN_HEIGHT } from '@/src/constants/responsive';
 import type { IconProps } from 'phosphor-react-native';
@@ -49,6 +50,7 @@ export const useAlert = () => useContext(AlertContext);
 export function AlertProvider({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -153,7 +155,7 @@ export function AlertProvider({ children }: { children: ReactNode }) {
           navigationBarTranslucent
           onRequestClose={handleOverlayPress}
         >
-          <View style={[styles.centeredContainer, { paddingBottom: insets.bottom }]}>
+          <View style={[styles.centeredContainer, { paddingBottom: bottomInset }]}>
             <Animated.View
               style={[styles.overlay, { opacity: opacityAnim }]}
               pointerEvents="box-none"

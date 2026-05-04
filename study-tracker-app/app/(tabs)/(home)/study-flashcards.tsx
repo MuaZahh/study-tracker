@@ -15,6 +15,7 @@ import { SkeletonBox } from '@/src/components/common/Skeleton';
 import { SortingCounters } from '@/src/components/study/SortingCounters';
 import { SwipeableCard } from '@/src/components/study/SwipeableCard';
 import { StudyOptionsSheet } from '@/src/components/study/StudyOptionsSheet';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { Flashcard } from '@/src/types/database';
 import { Grade } from '@/src/types/study';
 import { fisherYatesShuffle } from '@/src/lib/shuffle';
@@ -40,8 +41,9 @@ export default function StudyFlashcardsScreen() {
   const { colors } = useTheme();
   const { alert } = useAlert();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const upsell = useUpsellTriggers();
-  const styles = useMemo(() => createStyles(colors, insets.top, insets.bottom), [colors, insets.top, insets.bottom]);
+  const styles = useMemo(() => createStyles(colors, insets.top, bottomInset), [colors, insets.top, bottomInset]);
 
   // ── State ──────────────────────────────────────────────────────────────
 

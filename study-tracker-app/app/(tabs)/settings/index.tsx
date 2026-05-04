@@ -9,6 +9,7 @@ import {
 } from 'phosphor-react-native';
 import { useFAB } from '@/src/components/common/FABContext';
 import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { perf } from '@/src/lib/perf';
@@ -67,6 +68,7 @@ function SettingsScreenInner() {
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const { setFABAction } = useFAB();
   const handleScroll = useHideTabBarOnScroll();
   const { refreshSubjects } = useSubjects();
@@ -135,7 +137,7 @@ function SettingsScreenInner() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: ms(72, 0.3) + Math.max(insets.bottom, Spacing.smd) + Spacing.md }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: ms(72, 0.3) + Math.max(bottomInset, Spacing.smd) + Spacing.md }]}
         showsVerticalScrollIndicator={false}
         scrollEnabled={true}
         bounces={false}

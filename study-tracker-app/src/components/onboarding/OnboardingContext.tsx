@@ -15,11 +15,13 @@ export interface SelectedSubject {
 export interface SignUpCredentials {
     email: string;
     password: string;
-    fullName: string;
 }
+
+export type CommitmentLevel = 'extreme' | 'very' | 'committed' | 'trying';
 
 interface OnboardingData {
     credentials: SignUpCredentials | null;
+    firstName: string | null;
     selectedTiers: SelectedTier[];
     selectedSubjects: SelectedSubject[];
     timezoneOffset: string;
@@ -29,6 +31,7 @@ interface OnboardingData {
     studyMotivation: string | null;
     successGoal: string | null;
     revisionMethods: string[];
+    commitmentLevel: CommitmentLevel | null;
     isGoogleAuth: boolean;
 }
 
@@ -40,6 +43,7 @@ interface OnboardingContextType {
 
 const defaultData: OnboardingData = {
     credentials: null,
+    firstName: null,
     selectedTiers: [],
     selectedSubjects: [],
     timezoneOffset: '',
@@ -49,6 +53,7 @@ const defaultData: OnboardingData = {
     studyMotivation: null,
     successGoal: null,
     revisionMethods: [],
+    commitmentLevel: null,
     isGoogleAuth: false,
 };
 

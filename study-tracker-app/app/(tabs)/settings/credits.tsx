@@ -23,6 +23,7 @@ import {
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import {
   Typography,
   Spacing,
@@ -65,6 +66,7 @@ export default function CreditsScreen() {
   } = useSubscription();
 
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -160,7 +162,7 @@ export default function CreditsScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.xxl + insets.bottom }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.xxl + bottomInset }]}
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"
@@ -322,35 +324,6 @@ export default function CreditsScreen() {
               </>
             )}
           </TouchableOpacity>
-
-          {/* Debug: RevenueCat status (dev only) */}
-          {__DEV__ && (
-            <TouchableOpacity
-              onPress={() => {
-                const packages = offering?.availablePackages.map((p) => ({
-                  id: p.identifier,
-                  product: p.product.identifier,
-                  price: p.product.priceString,
-                  type: p.packageType,
-                })) ?? [];
-
-                alert('RevenueCat Debug', [
-                  `Ready: ${isRevenueCatReady}`,
-                  `Pro: ${isPro}`,
-                  `Expires: ${proExpiresAt ?? 'n/a'}`,
-                  `Credits: ${aiCredits} free + ${purchasedCredits} purchased`,
-                  `Offering: ${offering ? offering.identifier : 'none'}`,
-                  `Packages (${packages.length}):`,
-                  ...packages.map((p) => `  ${p.id} — ${p.product} @ ${p.price}`),
-                ].join('\n'));
-              }}
-              activeOpacity={0.6}
-              style={{ marginTop: sh(16) }}
-            >
-              <Text style={[styles.restoreText, { color: colors.purple }]}>Debug RevenueCat Status</Text>
-            </TouchableOpacity>
-          )}
-
         </View>
       </ScrollView>
     </View>

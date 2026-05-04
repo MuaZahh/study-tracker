@@ -42,7 +42,7 @@ const fadeExitBackward = () =>
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Envelope, Check, X, Lock, Eye, EyeSlash, User } from 'phosphor-react-native';
+import { Envelope, Check, X, Lock, Eye, EyeSlash } from 'phosphor-react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import GoogleLogo from '@/src/components/common/GoogleLogo';
 import { Checkbox } from '@/src/components/common/Checkbox';
@@ -54,6 +54,7 @@ import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { supabase } from '@/src/lib/supabase';
 import * as db from '@/src/services/supabaseService';
 
@@ -102,7 +103,8 @@ const isValidEmail = (e: string) =>
 export default function AuthScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { signIn, setOnboarded, setLoading, setPendingOAuthFlow } = useAuth();
+  const bottomInset = useBottomObstructionInset();
+  const { signIn, signUp, setOnboarded, setLoading, setPendingOAuthFlow } = useAuth();
   const { colors } = useTheme();
   const { alert } = useAlert();
   const onboardingContext = useOnboarding();
@@ -140,9 +142,6 @@ export default function AuthScreen() {
   const lockoutTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Sign Up fields (State ③)
-  const [fullName, setFullName] = useState(() =>
-    onboardingContext.data.credentials?.fullName ?? ''
-  );
   const [tosAccepted, setTosAccepted] = useState(false);
   const [creatingAccount, setCreatingAccount] = useState(false);
 
@@ -151,7 +150,6 @@ export default function AuthScreen() {
 
   const emailInputRef = useRef<TextInput>(null);
   const passwordInputRef = useRef<TextInput>(null);
-  const fullNameInputRef = useRef<TextInput>(null);
 
   // Animation direction: 'forward' when advancing states, 'backward' when starting over
   const [animDir, setAnimDir] = useState<'forward' | 'backward'>('forward');
@@ -186,11 +184,11 @@ export default function AuthScreen() {
     return () => clearTimeout(timer);
   }, []);
 
-  // Auto-focus full name when entering signUp state
+  // Auto-focus password when entering signUp state (name moved to onboarding/name.tsx)
   useEffect(() => {
     if (authState !== 'signUp') return;
     const timer = setTimeout(() => {
-      fullNameInputRef.current?.focus();
+      passwordInputRef.current?.focus();
     }, 400);
     return () => clearTimeout(timer);
   }, [authState]);
@@ -308,7 +306,6 @@ export default function AuthScreen() {
     setFailedAttempts(0);
     setLockoutUntil(null);
     setLockoutSeconds(0);
-    setFullName('');
     setTosAccepted(false);
 
     // For Google state ④: sign out quietly without triggering loading flash.
@@ -327,20 +324,27 @@ export default function AuthScreen() {
   const handleCreateAccount = useDebouncePress(async () => {
     setCreatingAccount(true);
     try {
+      const signupPayload = await signUp(email.trim(), password);
+      if (!signupPayload.session) {
+        alert(
+          'Confirm your email',
+          'We sent a verification link. After you tap it, sign in here to finish setup.',
+          [{ text: 'OK', style: 'cancel' }]
+        );
+        return;
+      }
       onboardingContext.reset();
       onboardingContext.updateData({
-        credentials: {
-          email: email.trim(),
-          password,
-          fullName: fullName.trim(),
-        },
         isGoogleAuth: false,
       });
-      router.replace('/(auth)/onboarding/step1-feeling');
+      router.replace('/(auth)/onboarding/name');
     } catch (error: unknown) {
       Sentry.captureException(error);
       const msg = error instanceof Error ? error.message : String(error);
-      if (msg.toLowerCase().includes('already registered')) {
+      if (
+        msg.toLowerCase().includes('already registered') ||
+        msg.toLowerCase().includes('user already registered')
+      ) {
         alert(
           'Account Already Exists',
           'An account with this email already exists.',
@@ -350,7 +354,6 @@ export default function AuthScreen() {
               text: 'Sign In Instead',
               onPress: () => {
                 setAuthState('signIn');
-                setFullName('');
                 setPassword('');
                 setTosAccepted(false);
               },
@@ -412,10 +415,17 @@ export default function AuthScreen() {
   const handleGoogleConfirm = () => {
     try {
       onboardingContext.reset();
-      onboardingContext.updateData({ isGoogleAuth: true });
+      // Pre-populate firstName from the Google profile's display name.
+      // User still sees the name screen next and can confirm/edit.
+      const googleFirstName =
+        _pendingGoogleUser?.name.trim().split(/\s+/)[0]?.slice(0, 30) ?? null;
+      onboardingContext.updateData({
+        isGoogleAuth: true,
+        firstName: googleFirstName && googleFirstName.length >= 2 ? googleFirstName : null,
+      });
       // Navigate FIRST, then release the lock — prevents the routing effect
       // from interfering before the navigation takes effect
-      router.replace('/(auth)/onboarding/step1-feeling');
+      router.replace('/(auth)/onboarding/name');
       // Small delay to ensure navigation is committed before lock releases.
       // Keep _pendingGoogleUser alive — needed if user taps back on step1
       // to return to state ④. Cleared in step11-complete on onboarding finish.
@@ -468,14 +478,17 @@ export default function AuthScreen() {
 
   // Dismiss the keyboard before firing the primary action. Required for Android
   // where the keyboard persists after `onSubmitEditing` unless explicitly dismissed.
+  // Guard on disabled state — keyboard Enter must respect the visible CTA state
+  // (e.g. don't create account if ToS unchecked).
   const submitFromKeyboard = () => {
+    if (isPrimaryDisabled || isPrimaryLoading) return;
     Keyboard.dismiss();
     primaryAction();
   };
 
   const isPrimaryDisabled = authState === 'initial' ? checking
     : authState === 'signIn' ? (signingIn || lockoutSeconds > 0)
-    : authState === 'signUp' ? (creatingAccount || !tosAccepted || !fullName.trim() || !passwordValid)
+    : authState === 'signUp' ? (creatingAccount || !tosAccepted || !passwordValid)
     : !tosAccepted;
 
   const isPrimaryLoading = authState === 'initial' ? checking
@@ -494,7 +507,7 @@ export default function AuthScreen() {
     <KeyboardAwareScrollView
       contentContainerStyle={[
         styles.scrollContent,
-        { paddingTop: insets.top + Spacing.lg, paddingBottom: insets.bottom + Spacing.xl, justifyContent: 'center' as const },
+        { paddingTop: insets.top + Spacing.lg, paddingBottom: bottomInset + Spacing.xl, justifyContent: 'center' as const },
       ]}
       bottomOffset={20}
       showsVerticalScrollIndicator={false}
@@ -565,29 +578,6 @@ export default function AuthScreen() {
             </View>
             {emailEmpty && <Text style={styles.errorText}>Enter your email.</Text>}
             {emailBadFormat && <Text style={styles.errorText}>Enter a valid email.</Text>}
-          </Animated.View>
-        )}
-
-        {/* Full Name — only state ③ */}
-        {authState === 'signUp' && (
-          <Animated.View entering={fadeEnter()} exiting={fadeExit()} layout={layoutTransition} style={styles.inputGroup}>
-            <View style={styles.inputWrapper}>
-              <User size={18} color={colors.secondaryText} />
-              <TextInput
-                ref={fullNameInputRef}
-                value={fullName}
-                onChangeText={setFullName}
-                placeholder="Your full name"
-                placeholderTextColor={colors.secondaryText}
-                autoCapitalize="words"
-                autoComplete="name"
-                maxLength={100}
-                returnKeyType="next"
-                style={styles.input}
-                testID="auth.input.fullName"
-                accessibilityLabel="Full name"
-              />
-            </View>
           </Animated.View>
         )}
 

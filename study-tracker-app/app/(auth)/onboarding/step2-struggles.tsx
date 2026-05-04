@@ -12,7 +12,7 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 13;
+const TOTAL_STEPS = 15;
 const CURRENT_STEP = 2;
 const NEXT_ROUTE = '/(auth)/onboarding/step3-motivation' as const;
 const BACK_ROUTE = '/(auth)/onboarding/step1-feeling' as const;
@@ -88,11 +88,6 @@ export default function Step2StrugglesScreen() {
     router.push(NEXT_ROUTE);
   }, [buildResult, updateData, router]);
 
-  const handleSkip = useCallback(() => {
-    updateData({ studyStruggles: [] });
-    router.push(NEXT_ROUTE);
-  }, [updateData, router]);
-
   const handleBack = useCallback(() => {
     router.push(BACK_ROUTE);
   }, [router]);
@@ -107,8 +102,6 @@ export default function Step2StrugglesScreen() {
       onBack={handleBack}
       continueDisabled={!hasSelection}
       onContinue={handleContinue}
-      showSkip
-      onSkip={handleSkip}
     >
       <View style={styles.rowsContainer}>
         {STRUGGLE_OPTIONS.map((option) => (

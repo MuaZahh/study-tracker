@@ -1,6 +1,5 @@
 import React, { useEffect, useCallback } from 'react';
 import { View, Modal, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useKeyboardHandler } from 'react-native-keyboard-controller';
 import Animated, {
@@ -15,6 +14,7 @@ import Animated, {
   cancelAnimation,
 } from 'react-native-reanimated';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { BorderRadius, Spacing } from '@/src/constants/theme';
 import { sw, sh, SCREEN_HEIGHT } from '@/src/constants/responsive';
 
@@ -48,7 +48,7 @@ interface BottomSheetProps {
 
 export function BottomSheet({ visible, onClose, children, paddingBottom, dismissable = true, footer }: BottomSheetProps) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
 
   const translateY = useSharedValue(SCREEN_HEIGHT);
   const overlayOpacity = useSharedValue(0);
@@ -56,7 +56,7 @@ export function BottomSheet({ visible, onClose, children, paddingBottom, dismiss
   const keyboardHeight = useSharedValue(0);
 
   const resolvedPaddingBottom =
-    paddingBottom ?? Math.max(Spacing.sm, insets.bottom + Spacing.xs);
+    paddingBottom ?? Math.max(Spacing.sm, bottomInset + Spacing.xs);
 
   // Track Android keyboard height so the sheet lifts above the soft keyboard
   useKeyboardHandler(

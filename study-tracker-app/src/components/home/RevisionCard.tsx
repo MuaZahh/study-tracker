@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { BookOpen } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Checkbox } from '@/src/components/common/Checkbox';
+import { SectionAction } from '@/src/components/common/SectionAction';
 import { FontFamily, ThemeColors, Typography, BorderRadius } from '@/src/constants/theme';
 import { sw, sh, ms } from '@/src/constants/responsive';
 
@@ -143,9 +144,7 @@ export function RevisionCardHeader({
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionTitle}>{dateLabel}</Text>
       {canExpand && onViewAll && (
-        <TouchableOpacity onPress={onViewAll} activeOpacity={0.7}>
-          <Text style={styles.viewAllText}>VIEW ALL</Text>
-        </TouchableOpacity>
+        <SectionAction onPress={onViewAll} />
       )}
     </View>
   );
@@ -235,12 +234,6 @@ const createStyles = (colors: ThemeColors) =>
       ...Typography.h2,
       color: colors.primaryText,
     },
-    viewAllText: {
-      ...Typography.overline,
-      color: colors.purple,
-      fontSize: ms(11, 0.3),
-    },
-
     // Card list
     cardList: {
       gap: sh(10),

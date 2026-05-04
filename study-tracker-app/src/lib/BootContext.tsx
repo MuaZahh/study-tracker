@@ -129,6 +129,9 @@ export function BootProvider({ children }: { children: ReactNode }) {
     hasBooted.current = true;
 
     const version = ++bootVersion.current;
+    if (!bootData) {
+      setBootReady(false);
+    }
     perf.start('boot:network');
     preloadAllSubjectData(subjects, true)
       .then((result) => {
@@ -144,7 +147,7 @@ export function BootProvider({ children }: { children: ReactNode }) {
         if (bootVersion.current !== version) return;
         setBootReady(true); // unblock even on failure
       });
-  }, [subjectsLoading, session, subjects, bootReady]);
+  }, [subjectsLoading, session, subjects, bootReady, bootData]);
 
   const reboot = useMemo(() => {
     return () => {

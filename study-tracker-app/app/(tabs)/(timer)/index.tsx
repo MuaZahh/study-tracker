@@ -9,11 +9,13 @@ import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Circle as SvgCircle, Path } from 'react-native-svg';
 import {Play, Pause, Square, SkipForward, CaretRight, BookOpen, Clock, MagnifyingGlass, FloppyDisk, Trash, Check} from 'phosphor-react-native';
 import { ScreenBackground } from '@/src/components/common/ScreenBackground';
+import { SectionAction } from '@/src/components/common/SectionAction';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useFAB } from '@/src/components/common/FABContext';
 import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { FontFamily, ThemeColors, BorderRadius, Typography, Spacing } from '@/src/constants/theme';
 import { sw, sh, ms, SCREEN_HEIGHT } from '@/src/constants/responsive';
 import { resolveSubjectAccent } from '@/src/constants/subjectColors';
@@ -107,6 +109,7 @@ export default function TimerScreen() {
   const { setTabBarHidden } = useFAB();
   const handleScroll = useHideTabBarOnScroll();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Setup state
@@ -802,15 +805,12 @@ export default function TimerScreen() {
               <View style={styles.recentHeader}>
                 <Text style={styles.recentTitle}>Recent Timers</Text>
                 {recentSessions.length > 2 && (
-                  <TouchableOpacity
+                  <SectionAction
                     onPress={() => {
                       setRecentSearch('');
                       setRecentModalVisible(true);
                     }}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.recentViewAll}>VIEW ALL</Text>
-                  </TouchableOpacity>
+                  />
                 )}
               </View>
               {recentSessions.slice(0, 2).map((session) => {
@@ -837,14 +837,14 @@ export default function TimerScreen() {
           )}
 
           {/* Bottom spacer — tab bar footprint + breathing room */}
-          <View style={{ height: ms(72, 0.3) + Math.max(insets.bottom, Spacing.smd) + Spacing.md }} />
+          <View style={{ height: ms(72, 0.3) + Math.max(bottomInset, Spacing.smd) + Spacing.md }} />
         </ScrollView>
 
         {/* Subject Picker Modal */}
         <BottomSheet
           visible={pickerVisible}
           onClose={() => setPickerVisible(false)}
-          paddingBottom={insets.bottom + Spacing.xs}
+          paddingBottom={bottomInset + Spacing.xs}
         >
           <Text style={styles.sheetTitle}>Select Subject</Text>
           <FlatList
@@ -861,7 +861,7 @@ export default function TimerScreen() {
         <BottomSheet
           visible={recentModalVisible}
           onClose={() => setRecentModalVisible(false)}
-          paddingBottom={insets.bottom + Spacing.xs}
+          paddingBottom={bottomInset + Spacing.xs}
         >
           <Text style={styles.sheetTitle}>Recent Timers</Text>
           <View style={styles.recentSearchWrap}>
@@ -1130,11 +1130,6 @@ const createStyles = (colors: ThemeColors) =>
     recentTitle: {
       ...Typography.h2,
       color: colors.primaryText,
-    },
-    recentViewAll: {
-      ...Typography.overline,
-      color: colors.secondaryText,
-      fontSize: ms(11, 0.3),
     },
     previewCard: {
       backgroundColor: colors.card,

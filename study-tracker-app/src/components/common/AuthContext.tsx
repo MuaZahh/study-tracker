@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react';
-import { Session, User } from '@supabase/supabase-js';
+import { Session, User, AuthResponse } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/react-native';
 import { supabase } from '@/src/lib/supabase';
 import { SecureStorage } from '@/src/lib/secureStorage';
@@ -20,7 +20,8 @@ interface AuthContextType {
   pendingOAuthFlow: boolean;
   setPendingOAuthFlow: (val: boolean) => void;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, fullName: string) => Promise<void>;
+  /** Resolves once Supabase signup completes — check `session` for immediate access (omit if email confirm is enforced). */
+  signUp: (email: string, password: string, fullName?: string) => Promise<AuthResponse['data']>;
   signOut: () => Promise<void>;
   updateProfile: (fullName: string) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
@@ -37,7 +38,7 @@ const AuthContext = createContext<AuthContextType>({
   pendingOAuthFlow: false,
   setPendingOAuthFlow: () => { },
   signIn: async () => { },
-  signUp: async () => { },
+  signUp: async () => ({ user: null, session: null }),
   signOut: async () => { },
   updateProfile: async () => { },
   updatePassword: async () => { },
@@ -188,9 +189,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     perf.end('auth:signIn');
   }, []);
 
-  const handleSignUp = useCallback(async (email: string, password: string, fullName: string) => {
+  const handleSignUp = useCallback(async (email: string, password: string, fullName: string = '') => {
     profileFetchedRef.current = false;
-    await authService.signUp(email, password, fullName);
+    return authService.signUp(email, password, fullName);
   }, []);
 
   const handleSignOut = useCallback(async () => {

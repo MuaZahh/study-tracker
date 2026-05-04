@@ -48,8 +48,8 @@ const MAX_PAYLOAD_BYTES = 50_000;
 const RATE_LIMIT_SECONDS = 10;
 const MONTHLY_FREE_CREDITS = 5;
 const PRO_WEEKLY_INSIGHT_CAP = 4;
-const CLAUDE_MODEL = "claude-haiku-4-5-20251001";
-const CLAUDE_MAX_TOKENS = 2048;
+const OPENAI_MODEL = "gpt-5-nano";
+const OPENAI_MAX_OUTPUT_TOKENS = 2048;
 const CACHE_DURATION_DAYS = 7;
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -258,6 +258,30 @@ function parseInsightsFromResponse(text: string): AIInsight[] | null {
   return null;
 }
 
+function extractTextFromOpenAIResponse(data: Record<string, unknown>): string | null {
+  if (typeof data.output_text === "string" && data.output_text.trim().length > 0) {
+    return data.output_text;
+  }
+
+  const output = data.output;
+  if (!Array.isArray(output)) return null;
+
+  const textParts: string[] = [];
+  for (const item of output) {
+    if (typeof item !== "object" || item === null) continue;
+    const content = (item as Record<string, unknown>).content;
+    if (!Array.isArray(content)) continue;
+
+    for (const block of content) {
+      if (typeof block !== "object" || block === null) continue;
+      const text = (block as Record<string, unknown>).text;
+      if (typeof text === "string") textParts.push(text);
+    }
+  }
+
+  return textParts.length > 0 ? textParts.join("\n") : null;
+}
+
 // ── Main Handler ────────────────────────────────────────────────────────────
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -285,9 +309,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const claudeApiKey = Deno.env.get("CLAUDE_API_KEY");
+  const openaiApiKey = Deno.env.get("OPENAI_API_KEY");
 
-  if (!supabaseUrl || !serviceRoleKey || !claudeApiKey) {
+  if (!supabaseUrl || !serviceRoleKey || !openaiApiKey) {
     return jsonResponse({ error: "Server configuration error" }, 500);
   }
 
@@ -479,7 +503,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
   }
 
-  // ── Build Claude API Request ──────────────────────────────────────────
+  // ── Build OpenAI API Request ──────────────────────────────────────────
 
   // Validate and cap preference strings before interpolating into the prompt
   const examDate = typeof body.preferences?.exam_date === 'string' ? body.preferences.exam_date.slice(0, 20) : null;
@@ -491,30 +515,30 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const userMessage = `Analyze this student's study data and generate personalized insights.${preferencesStr}\n\nStudy data:\n${studyDataStr}`;
 
-  const claudeRequestBody = {
-    model: CLAUDE_MODEL,
-    max_tokens: CLAUDE_MAX_TOKENS,
-    system: SYSTEM_PROMPT,
-    messages: [{ role: "user", content: userMessage }],
+  const openaiRequestBody = {
+    model: OPENAI_MODEL,
+    max_output_tokens: OPENAI_MAX_OUTPUT_TOKENS,
+    reasoning: { effort: "minimal" },
+    instructions: SYSTEM_PROMPT,
+    input: userMessage,
   };
 
-  // ── Call Claude API (with one retry on malformed JSON) ────────────────
+  // ── Call OpenAI API (with one retry on malformed JSON) ────────────────
 
   let insights: AIInsight[] = [];
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    let claudeResponse: Response;
+    let openaiResponse: Response;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 55_000); // 55s, under Edge Function limit
     try {
-      claudeResponse = await fetch("https://api.anthropic.com/v1/messages", {
+      openaiResponse = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",
         headers: {
-          "x-api-key": claudeApiKey,
-          "anthropic-version": "2023-06-01",
+          "Authorization": `Bearer ${openaiApiKey}`,
           "content-type": "application/json",
         },
-        body: JSON.stringify(claudeRequestBody),
+        body: JSON.stringify(openaiRequestBody),
         signal: controller.signal,
       });
     } catch {
@@ -527,16 +551,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
       clearTimeout(timeout);
     }
 
-    if (!claudeResponse.ok) {
-      const claudeError = await claudeResponse.json().catch(() => ({}));
+    if (!openaiResponse.ok) {
+      const openaiError = await openaiResponse.json().catch(() => ({}));
       console.error(
-        "[generate-ai-insights] Claude API error:",
-        claudeResponse.status,
-        JSON.stringify(claudeError),
+        "[generate-ai-insights] OpenAI API error:",
+        openaiResponse.status,
+        JSON.stringify(openaiError),
       );
       await refundCreditsIfDeducted();
-      const status = claudeResponse.status;
-      if (status === 529 || status >= 500) {
+      const status = openaiResponse.status;
+      if (status === 429 || status >= 500) {
         return jsonResponse(
           { error: "AI service is temporarily unavailable. Please try again later." },
           503,
@@ -548,12 +572,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    const claudeData = await claudeResponse.json();
-    const textBlock = claudeData.content?.find(
-      (b: { type: string }) => b.type === "text",
-    );
+    const openaiData = await openaiResponse.json();
+    const responseText = extractTextFromOpenAIResponse(openaiData);
 
-    if (!textBlock?.text) {
+    if (!responseText) {
       if (attempt === 0) continue;
       await refundCreditsIfDeducted();
       return jsonResponse(
@@ -562,7 +584,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    const parsed = parseInsightsFromResponse(textBlock.text);
+    const parsed = parseInsightsFromResponse(responseText);
     if (!parsed) {
       if (attempt === 0) continue;
       await refundCreditsIfDeducted();

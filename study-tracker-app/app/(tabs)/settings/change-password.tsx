@@ -14,6 +14,7 @@ import { CaretLeft, Lock } from 'phosphor-react-native';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { supabase } from '@/src/lib/supabase';
 import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
@@ -22,6 +23,7 @@ import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 
 export default function ChangePasswordScreen() {
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const router = useRouter();
   const { user, updatePassword } = useAuth();
   const { colors } = useTheme();
@@ -102,7 +104,7 @@ export default function ChangePasswordScreen() {
 
       <KeyboardAwareScrollView
         style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.xxl + insets.bottom }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.xxl + bottomInset }]}
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"

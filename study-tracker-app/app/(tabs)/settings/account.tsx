@@ -7,6 +7,7 @@ import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
@@ -14,6 +15,7 @@ import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const router = useRouter();
   const { user, signOut, deleteAccount } = useAuth();
   const [deleting, setDeleting] = useState(false);
@@ -91,7 +93,7 @@ export default function AccountScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.xxl + insets.bottom }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.xxl + bottomInset }]}
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"

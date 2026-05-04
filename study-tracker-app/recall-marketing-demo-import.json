@@ -1,0 +1,423 @@
+{
+  "version": 2,
+  "exportedAt": "2026-05-04T08:30:00.000Z",
+  "subjects": [
+    {
+      "name": "Biology",
+      "icon_name": "Leaf",
+      "color_index": 1,
+      "custom_color": null,
+      "sort_order": 0,
+      "board_id": "cambridge",
+      "tier_id": "a-level",
+      "curriculum_subject_id": "biology-9700",
+      "exam_date": "2026-05-20",
+      "chapters": [
+        { "name": "Cell Structure", "topicals_completed": true, "sort_order": 0, "created_at": "2026-03-02T09:00:00Z", "updated_at": "2026-05-03T09:00:00Z", "confidence": 5 },
+        { "name": "Biological Molecules", "topicals_completed": true, "sort_order": 1, "created_at": "2026-03-04T09:00:00Z", "updated_at": "2026-05-02T09:00:00Z", "confidence": 4 },
+        { "name": "Enzymes", "topicals_completed": true, "sort_order": 2, "created_at": "2026-03-07T09:00:00Z", "updated_at": "2026-05-01T09:00:00Z", "confidence": 3 },
+        { "name": "Transport in Plants", "topicals_completed": false, "sort_order": 3, "created_at": "2026-03-12T09:00:00Z", "updated_at": "2026-04-29T09:00:00Z", "confidence": 2 },
+        { "name": "Immunity", "topicals_completed": false, "sort_order": 4, "created_at": "2026-03-17T09:00:00Z", "updated_at": "2026-04-28T09:00:00Z", "confidence": 2 },
+        { "name": "Genetic Control", "topicals_completed": false, "sort_order": 5, "created_at": "2026-03-20T09:00:00Z", "updated_at": "2026-04-27T09:00:00Z", "confidence": 1 }
+      ],
+      "pastPapers": [
+        {
+          "session": "FM",
+          "year": 2026,
+          "paperNumber": "42",
+          "score": 82,
+          "chapterIndices": [3, 5],
+          "notes": [
+            { "title": "Transport essay", "body": "Use the source-sink wording and mention active loading of sucrose." },
+            { "title": "Genetic control", "body": "Practise explaining lac operon regulation without skipping inducer binding." }
+          ]
+        },
+        {
+          "session": "ON",
+          "year": 2025,
+          "paperNumber": "22",
+          "score": 74,
+          "chapterIndices": [2, 4],
+          "notes": [
+            { "title": "Enzyme graphs", "body": "State the trend, quote data, then explain active site changes." }
+          ]
+        }
+      ],
+      "studySessions": [
+        {
+          "id": "demo-bio-001",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Cell Structure",
+          "study_date": "2026-04-04",
+          "revisions": [
+            { "id": "bio-cell-d30", "date": "2026-05-04", "cycle": "Day 30", "completed": true },
+            { "id": "bio-cell-maint", "date": "2026-06-03", "cycle": "Maintenance", "completed": false }
+          ],
+          "purgedCompletedCount": 4,
+          "created_at": "2026-04-04T10:10:00Z"
+        },
+        {
+          "id": "demo-bio-002",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Transport in Plants",
+          "study_date": "2026-04-21",
+          "revisions": [
+            { "id": "bio-plant-d14", "date": "2026-05-04", "cycle": "Day 14", "completed": false },
+            { "id": "bio-plant-d30", "date": "2026-05-20", "cycle": "Day 30", "completed": false }
+          ],
+          "purgedCompletedCount": 2,
+          "created_at": "2026-04-21T14:15:00Z"
+        },
+        {
+          "id": "demo-bio-003",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Genetic Control",
+          "study_date": "2026-04-27",
+          "revisions": [
+            { "id": "bio-gene-d7", "date": "2026-05-04", "cycle": "Day 7", "completed": false },
+            { "id": "bio-gene-d14", "date": "2026-05-11", "cycle": "Day 14", "completed": false }
+          ],
+          "purgedCompletedCount": 1,
+          "created_at": "2026-04-27T16:40:00Z"
+        }
+      ],
+      "flashcards": [
+        { "front": "What is the function of ribosomes?", "back": "They translate mRNA and build polypeptides during protein synthesis.", "confidence": 2, "times_studied": 7, "correct_count": 6, "wrong_count": 1, "last_studied_at": "2026-05-03T15:20:00Z", "source": "ai", "distractors": ["They package proteins into vesicles", "They produce ATP", "They digest worn-out organelles"], "chapterIndex": 0 },
+        { "front": "Why do phospholipids form a bilayer?", "back": "Hydrophilic heads face water while hydrophobic tails face inward away from water.", "confidence": 2, "times_studied": 6, "correct_count": 5, "wrong_count": 1, "last_studied_at": "2026-05-02T15:20:00Z", "source": "ai", "distractors": ["They are all fully polar", "They contain peptide bonds", "They are held by ionic bonds only"], "chapterIndex": 0 },
+        { "front": "What does induced fit mean?", "back": "The enzyme active site changes shape slightly as the substrate binds.", "confidence": 1, "times_studied": 4, "correct_count": 2, "wrong_count": 2, "last_studied_at": "2026-05-01T12:00:00Z", "source": "ai", "distractors": ["The substrate changes into an enzyme", "The active site is completely rigid", "The product blocks all enzymes"], "chapterIndex": 2 },
+        { "front": "What is transpiration?", "back": "The loss of water vapour from aerial parts of a plant, mainly through stomata.", "confidence": 1, "times_studied": 3, "correct_count": 1, "wrong_count": 2, "last_studied_at": "2026-04-30T12:00:00Z", "source": "ai", "distractors": ["Movement of sucrose in phloem", "Water entering root hairs", "Gas exchange in alveoli"], "chapterIndex": 3 },
+        { "front": "What is an antigen?", "back": "A molecule that is recognised as foreign and triggers an immune response.", "confidence": 0, "times_studied": 1, "correct_count": 0, "wrong_count": 1, "last_studied_at": "2026-04-28T10:00:00Z", "source": "manual", "distractors": ["A protein that digests pathogens", "A type of memory cell", "A hormone secreted by glands"], "chapterIndex": 4 },
+        { "front": "What does the lac repressor do without lactose?", "back": "It binds the operator and prevents transcription of the structural genes.", "confidence": 0, "times_studied": 0, "correct_count": 0, "wrong_count": 0, "last_studied_at": null, "source": "ai", "distractors": ["It binds RNA polymerase and starts transcription", "It breaks down lactose", "It translates the mRNA"], "chapterIndex": 5 }
+      ]
+    },
+    {
+      "name": "Chemistry",
+      "icon_name": "FlaskConical",
+      "color_index": 4,
+      "custom_color": null,
+      "sort_order": 1,
+      "board_id": "cambridge",
+      "tier_id": "a-level",
+      "curriculum_subject_id": "chemistry-9701",
+      "exam_date": "2026-05-24",
+      "chapters": [
+        { "name": "Atomic Structure", "topicals_completed": true, "sort_order": 0, "created_at": "2026-03-01T09:00:00Z", "updated_at": "2026-05-03T09:00:00Z", "confidence": 5 },
+        { "name": "Chemical Bonding", "topicals_completed": true, "sort_order": 1, "created_at": "2026-03-06T09:00:00Z", "updated_at": "2026-05-02T09:00:00Z", "confidence": 4 },
+        { "name": "Energetics", "topicals_completed": true, "sort_order": 2, "created_at": "2026-03-10T09:00:00Z", "updated_at": "2026-05-01T09:00:00Z", "confidence": 3 },
+        { "name": "Equilibria", "topicals_completed": false, "sort_order": 3, "created_at": "2026-03-15T09:00:00Z", "updated_at": "2026-04-30T09:00:00Z", "confidence": 2 },
+        { "name": "Organic Mechanisms", "topicals_completed": false, "sort_order": 4, "created_at": "2026-03-19T09:00:00Z", "updated_at": "2026-04-29T09:00:00Z", "confidence": 2 },
+        { "name": "Transition Elements", "topicals_completed": false, "sort_order": 5, "created_at": "2026-03-24T09:00:00Z", "updated_at": "2026-04-27T09:00:00Z", "confidence": 1 }
+      ],
+      "pastPapers": [
+        {
+          "session": "FM",
+          "year": 2026,
+          "paperNumber": "42",
+          "score": 68,
+          "chapterIndices": [3, 4, 5],
+          "notes": [
+            { "title": "Equilibrium constants", "body": "Show units clearly and include only gases/aqueous species in Kc." },
+            { "title": "Mechanisms", "body": "Curly arrows must start at a bond or lone pair, not from a positive charge." }
+          ]
+        },
+        {
+          "session": "MJ",
+          "year": 2025,
+          "paperNumber": "12",
+          "score": 78,
+          "chapterIndices": [2, 5],
+          "notes": [
+            { "title": "Definitions", "body": "Memorise standard enthalpy definitions word-for-word." }
+          ]
+        }
+      ],
+      "studySessions": [
+        {
+          "id": "demo-chem-001",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Chemical Bonding",
+          "study_date": "2026-04-20",
+          "revisions": [
+            { "id": "chem-bond-d14", "date": "2026-05-04", "cycle": "Day 14", "completed": true },
+            { "id": "chem-bond-d30", "date": "2026-05-20", "cycle": "Day 30", "completed": false }
+          ],
+          "purgedCompletedCount": 3,
+          "created_at": "2026-04-20T11:20:00Z"
+        },
+        {
+          "id": "demo-chem-002",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Equilibria",
+          "study_date": "2026-04-27",
+          "revisions": [
+            { "id": "chem-eq-d7", "date": "2026-05-04", "cycle": "Day 7", "completed": false },
+            { "id": "chem-eq-d14", "date": "2026-05-11", "cycle": "Day 14", "completed": false }
+          ],
+          "purgedCompletedCount": 1,
+          "created_at": "2026-04-27T10:30:00Z"
+        },
+        {
+          "id": "demo-chem-003",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Organic Mechanisms",
+          "study_date": "2026-05-01",
+          "revisions": [
+            { "id": "chem-org-d3", "date": "2026-05-04", "cycle": "Day 3", "completed": false },
+            { "id": "chem-org-d7", "date": "2026-05-08", "cycle": "Day 7", "completed": false }
+          ],
+          "purgedCompletedCount": 0,
+          "created_at": "2026-05-01T13:00:00Z"
+        }
+      ],
+      "flashcards": [
+        { "front": "Define first ionisation energy.", "back": "The energy required to remove one mole of electrons from one mole of gaseous atoms to form one mole of gaseous 1+ ions.", "confidence": 2, "times_studied": 8, "correct_count": 7, "wrong_count": 1, "last_studied_at": "2026-05-03T13:30:00Z", "source": "ai", "distractors": ["Energy released when electrons are gained", "Energy to break one mole of bonds", "Energy needed to atomise a compound"], "chapterIndex": 0 },
+        { "front": "What causes permanent dipole-dipole forces?", "back": "A polar bond with an uneven distribution of electron density creates permanent partial charges.", "confidence": 2, "times_studied": 5, "correct_count": 4, "wrong_count": 1, "last_studied_at": "2026-05-02T13:30:00Z", "source": "ai", "distractors": ["Only temporary random electron movement", "Complete transfer of electrons", "Metallic bonding"], "chapterIndex": 1 },
+        { "front": "What does a catalyst do to activation energy?", "back": "It provides an alternative pathway with lower activation energy.", "confidence": 2, "times_studied": 6, "correct_count": 6, "wrong_count": 0, "last_studied_at": "2026-05-01T14:20:00Z", "source": "ai", "distractors": ["Raises activation energy", "Changes the enthalpy change", "Gets used up permanently"], "chapterIndex": 2 },
+        { "front": "Write the expression for Kc.", "back": "Products over reactants, each concentration raised to its stoichiometric coefficient.", "confidence": 1, "times_studied": 3, "correct_count": 1, "wrong_count": 2, "last_studied_at": "2026-04-30T14:20:00Z", "source": "manual", "distractors": ["Reactants over products", "Only solids over gases", "Temperature divided by pressure"], "chapterIndex": 3 },
+        { "front": "What is a nucleophile?", "back": "An electron-pair donor that is attracted to electron-deficient atoms.", "confidence": 1, "times_studied": 4, "correct_count": 2, "wrong_count": 2, "last_studied_at": "2026-05-01T16:00:00Z", "source": "ai", "distractors": ["An electron-pair acceptor", "A species with no lone pairs", "A free radical only"], "chapterIndex": 4 },
+        { "front": "Why are transition metals coloured?", "back": "Electrons absorb visible light and are promoted between split d orbitals.", "confidence": 0, "times_studied": 1, "correct_count": 0, "wrong_count": 1, "last_studied_at": "2026-04-29T16:00:00Z", "source": "ai", "distractors": ["They all emit UV light", "Their nuclei change colour", "They contain ionic bonds only"], "chapterIndex": 5 }
+      ]
+    },
+    {
+      "name": "Physics",
+      "icon_name": "Atom",
+      "color_index": 3,
+      "custom_color": null,
+      "sort_order": 2,
+      "board_id": "cambridge",
+      "tier_id": "a-level",
+      "curriculum_subject_id": "physics-9702",
+      "exam_date": "2026-05-29",
+      "chapters": [
+        { "name": "Kinematics", "topicals_completed": true, "sort_order": 0, "created_at": "2026-03-01T09:00:00Z", "updated_at": "2026-05-03T09:00:00Z", "confidence": 5 },
+        { "name": "Dynamics", "topicals_completed": true, "sort_order": 1, "created_at": "2026-03-04T09:00:00Z", "updated_at": "2026-05-02T09:00:00Z", "confidence": 4 },
+        { "name": "Electric Fields", "topicals_completed": false, "sort_order": 2, "created_at": "2026-03-08T09:00:00Z", "updated_at": "2026-04-30T09:00:00Z", "confidence": 2 },
+        { "name": "Capacitance", "topicals_completed": false, "sort_order": 3, "created_at": "2026-03-13T09:00:00Z", "updated_at": "2026-04-29T09:00:00Z", "confidence": 2 },
+        { "name": "Waves", "topicals_completed": true, "sort_order": 4, "created_at": "2026-03-18T09:00:00Z", "updated_at": "2026-04-28T09:00:00Z", "confidence": 3 },
+        { "name": "Nuclear Physics", "topicals_completed": false, "sort_order": 5, "created_at": "2026-03-22T09:00:00Z", "updated_at": "2026-04-27T09:00:00Z", "confidence": 1 }
+      ],
+      "pastPapers": [
+        {
+          "session": "FM",
+          "year": 2026,
+          "paperNumber": "42",
+          "score": 71,
+          "chapterIndices": [2, 3, 5],
+          "notes": [
+            { "title": "Electric field sketches", "body": "Draw arrows from positive to negative and make spacing show field strength." },
+            { "title": "Capacitors", "body": "Remember area under V-Q graph equals energy stored." }
+          ]
+        }
+      ],
+      "studySessions": [
+        {
+          "id": "demo-phys-001",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Dynamics",
+          "study_date": "2026-04-20",
+          "revisions": [
+            { "id": "phys-dyn-d14", "date": "2026-05-04", "cycle": "Day 14", "completed": true },
+            { "id": "phys-dyn-d30", "date": "2026-05-20", "cycle": "Day 30", "completed": false }
+          ],
+          "purgedCompletedCount": 3,
+          "created_at": "2026-04-20T12:10:00Z"
+        },
+        {
+          "id": "demo-phys-002",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Electric Fields",
+          "study_date": "2026-05-01",
+          "revisions": [
+            { "id": "phys-field-d3", "date": "2026-05-04", "cycle": "Day 3", "completed": false },
+            { "id": "phys-field-d7", "date": "2026-05-08", "cycle": "Day 7", "completed": false }
+          ],
+          "purgedCompletedCount": 0,
+          "created_at": "2026-05-01T09:50:00Z"
+        },
+        {
+          "id": "demo-phys-003",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Waves",
+          "study_date": "2026-04-27",
+          "revisions": [
+            { "id": "phys-wave-d7", "date": "2026-05-04", "cycle": "Day 7", "completed": true },
+            { "id": "phys-wave-d14", "date": "2026-05-11", "cycle": "Day 14", "completed": false }
+          ],
+          "purgedCompletedCount": 2,
+          "created_at": "2026-04-27T18:25:00Z"
+        }
+      ],
+      "flashcards": [
+        { "front": "What is acceleration?", "back": "Rate of change of velocity.", "confidence": 2, "times_studied": 9, "correct_count": 8, "wrong_count": 1, "last_studied_at": "2026-05-03T09:10:00Z", "source": "ai", "distractors": ["Rate of change of displacement only", "Force divided by distance", "Momentum per unit time"], "chapterIndex": 0 },
+        { "front": "State Newton's Second Law.", "back": "The resultant force equals the rate of change of momentum; for constant mass, F = ma.", "confidence": 2, "times_studied": 7, "correct_count": 6, "wrong_count": 1, "last_studied_at": "2026-05-02T09:10:00Z", "source": "ai", "distractors": ["Energy cannot be created", "Every action has an equal reaction", "Objects always move in circles"], "chapterIndex": 1 },
+        { "front": "What is electric field strength?", "back": "Force per unit positive charge at a point in the field.", "confidence": 1, "times_studied": 3, "correct_count": 1, "wrong_count": 2, "last_studied_at": "2026-05-01T11:00:00Z", "source": "ai", "distractors": ["Energy per unit mass", "Charge per unit time", "Potential difference per resistor"], "chapterIndex": 2 },
+        { "front": "What is the capacitance equation?", "back": "C = Q / V, where Q is charge and V is potential difference.", "confidence": 1, "times_studied": 2, "correct_count": 1, "wrong_count": 1, "last_studied_at": "2026-04-29T11:00:00Z", "source": "manual", "distractors": ["C = V / Q", "C = IV", "C = E / t"], "chapterIndex": 3 },
+        { "front": "What is phase difference?", "back": "The fraction of a cycle by which one oscillation leads or lags another.", "confidence": 2, "times_studied": 4, "correct_count": 4, "wrong_count": 0, "last_studied_at": "2026-04-30T16:30:00Z", "source": "ai", "distractors": ["The distance from crest to crest", "The maximum displacement", "The wave speed divided by frequency"], "chapterIndex": 4 },
+        { "front": "What is half-life?", "back": "The time taken for the activity or number of undecayed nuclei to halve.", "confidence": 0, "times_studied": 1, "correct_count": 0, "wrong_count": 1, "last_studied_at": "2026-04-27T16:30:00Z", "source": "ai", "distractors": ["The time for all nuclei to decay", "The mass lost per second", "The energy released per nucleus"], "chapterIndex": 5 }
+      ]
+    },
+    {
+      "name": "Pure Mathematics",
+      "icon_name": "Calculator",
+      "color_index": 0,
+      "custom_color": null,
+      "sort_order": 3,
+      "board_id": "edexcel",
+      "tier_id": "a-level",
+      "curriculum_subject_id": "pure-maths",
+      "exam_date": "2026-06-04",
+      "chapters": [
+        { "name": "Quadratics", "topicals_completed": true, "sort_order": 0, "created_at": "2026-03-02T09:00:00Z", "updated_at": "2026-05-03T09:00:00Z", "confidence": 5 },
+        { "name": "Differentiation", "topicals_completed": true, "sort_order": 1, "created_at": "2026-03-08T09:00:00Z", "updated_at": "2026-05-02T09:00:00Z", "confidence": 4 },
+        { "name": "Integration", "topicals_completed": false, "sort_order": 2, "created_at": "2026-03-13T09:00:00Z", "updated_at": "2026-05-01T09:00:00Z", "confidence": 2 },
+        { "name": "Trigonometric Identities", "topicals_completed": false, "sort_order": 3, "created_at": "2026-03-18T09:00:00Z", "updated_at": "2026-04-30T09:00:00Z", "confidence": 2 },
+        { "name": "Sequences and Series", "topicals_completed": true, "sort_order": 4, "created_at": "2026-03-22T09:00:00Z", "updated_at": "2026-04-29T09:00:00Z", "confidence": 3 },
+        { "name": "Vectors", "topicals_completed": false, "sort_order": 5, "created_at": "2026-03-26T09:00:00Z", "updated_at": "2026-04-27T09:00:00Z", "confidence": 1 }
+      ],
+      "pastPapers": [
+        {
+          "session": "ON",
+          "year": 2025,
+          "paperNumber": "P1",
+          "score": 76,
+          "chapterIndices": [2, 3, 5],
+          "notes": [
+            { "title": "Integration by substitution", "body": "Rewrite limits immediately after substituting to avoid back-substitution errors." },
+            { "title": "Vectors", "body": "Use position vectors carefully when proving collinearity." }
+          ]
+        }
+      ],
+      "studySessions": [
+        {
+          "id": "demo-math-001",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Differentiation",
+          "study_date": "2026-04-20",
+          "revisions": [
+            { "id": "math-diff-d14", "date": "2026-05-04", "cycle": "Day 14", "completed": true },
+            { "id": "math-diff-d30", "date": "2026-05-20", "cycle": "Day 30", "completed": false }
+          ],
+          "purgedCompletedCount": 3,
+          "created_at": "2026-04-20T08:30:00Z"
+        },
+        {
+          "id": "demo-math-002",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Integration",
+          "study_date": "2026-04-27",
+          "revisions": [
+            { "id": "math-int-d7", "date": "2026-05-04", "cycle": "Day 7", "completed": false },
+            { "id": "math-int-d14", "date": "2026-05-11", "cycle": "Day 14", "completed": false }
+          ],
+          "purgedCompletedCount": 1,
+          "created_at": "2026-04-27T08:30:00Z"
+        }
+      ],
+      "flashcards": [
+        { "front": "What is the discriminant of ax^2 + bx + c?", "back": "b^2 - 4ac.", "confidence": 2, "times_studied": 6, "correct_count": 6, "wrong_count": 0, "last_studied_at": "2026-05-03T08:00:00Z", "source": "manual", "distractors": ["2a", "-b / 2a", "ac - b^2"], "chapterIndex": 0 },
+        { "front": "Differentiate x^n.", "back": "n x^(n-1).", "confidence": 2, "times_studied": 8, "correct_count": 7, "wrong_count": 1, "last_studied_at": "2026-05-02T08:00:00Z", "source": "ai", "distractors": ["x^(n+1)/(n+1)", "n x^(n+1)", "x^(n-1)"], "chapterIndex": 1 },
+        { "front": "What does a stationary point satisfy?", "back": "dy/dx = 0.", "confidence": 2, "times_studied": 5, "correct_count": 4, "wrong_count": 1, "last_studied_at": "2026-05-01T08:00:00Z", "source": "ai", "distractors": ["y = 0 only", "d2y/dx2 = 0 only", "x = 0 always"], "chapterIndex": 1 },
+        { "front": "What is the integral of x^n?", "back": "x^(n+1)/(n+1) + C, for n not equal to -1.", "confidence": 1, "times_studied": 4, "correct_count": 2, "wrong_count": 2, "last_studied_at": "2026-04-30T08:00:00Z", "source": "ai", "distractors": ["n x^(n-1)", "x^n + C", "ln x for all n"], "chapterIndex": 2 },
+        { "front": "State sin^2 x + cos^2 x.", "back": "sin^2 x + cos^2 x = 1.", "confidence": 1, "times_studied": 3, "correct_count": 1, "wrong_count": 2, "last_studied_at": "2026-04-29T08:00:00Z", "source": "manual", "distractors": ["tan x", "0", "2"], "chapterIndex": 3 },
+        { "front": "What is the sum to infinity of a geometric series?", "back": "S = a / (1 - r), where |r| < 1.", "confidence": 2, "times_studied": 5, "correct_count": 5, "wrong_count": 0, "last_studied_at": "2026-04-28T08:00:00Z", "source": "ai", "distractors": ["a(1-r)", "ar/(1-r)", "n/2(a+l)"], "chapterIndex": 4 }
+      ]
+    },
+    {
+      "name": "Computer Science",
+      "icon_name": "Code",
+      "color_index": 2,
+      "custom_color": null,
+      "sort_order": 4,
+      "board_id": "cambridge",
+      "tier_id": "a-level",
+      "curriculum_subject_id": "computer-science-9618",
+      "exam_date": "2026-06-11",
+      "chapters": [
+        { "name": "Data Representation", "topicals_completed": true, "sort_order": 0, "created_at": "2026-03-01T09:00:00Z", "updated_at": "2026-05-03T09:00:00Z", "confidence": 4 },
+        { "name": "Processor Fundamentals", "topicals_completed": true, "sort_order": 1, "created_at": "2026-03-05T09:00:00Z", "updated_at": "2026-05-02T09:00:00Z", "confidence": 3 },
+        { "name": "Databases", "topicals_completed": false, "sort_order": 2, "created_at": "2026-03-10T09:00:00Z", "updated_at": "2026-04-30T09:00:00Z", "confidence": 2 },
+        { "name": "Algorithms", "topicals_completed": true, "sort_order": 3, "created_at": "2026-03-14T09:00:00Z", "updated_at": "2026-04-29T09:00:00Z", "confidence": 4 },
+        { "name": "Object-Oriented Programming", "topicals_completed": false, "sort_order": 4, "created_at": "2026-03-19T09:00:00Z", "updated_at": "2026-04-28T09:00:00Z", "confidence": 2 },
+        { "name": "Network Security", "topicals_completed": false, "sort_order": 5, "created_at": "2026-03-23T09:00:00Z", "updated_at": "2026-04-27T09:00:00Z", "confidence": 1 }
+      ],
+      "pastPapers": [
+        {
+          "session": "ON",
+          "year": 2025,
+          "paperNumber": "12",
+          "score": 84,
+          "chapterIndices": [1, 2, 5],
+          "notes": [
+            { "title": "SQL joins", "body": "Use table aliases and check whether the question needs INNER JOIN or LEFT JOIN." },
+            { "title": "Security definitions", "body": "Keep hashing, encryption, salting, and authentication distinct." }
+          ]
+        }
+      ],
+      "studySessions": [
+        {
+          "id": "demo-cs-001",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Algorithms",
+          "study_date": "2026-04-20",
+          "revisions": [
+            { "id": "cs-algo-d14", "date": "2026-05-04", "cycle": "Day 14", "completed": true },
+            { "id": "cs-algo-d30", "date": "2026-05-20", "cycle": "Day 30", "completed": false }
+          ],
+          "purgedCompletedCount": 3,
+          "created_at": "2026-04-20T17:40:00Z"
+        },
+        {
+          "id": "demo-cs-002",
+          "subject_id": "",
+          "chapter_id": "",
+          "chapter_name": "Databases",
+          "study_date": "2026-05-01",
+          "revisions": [
+            { "id": "cs-db-d3", "date": "2026-05-04", "cycle": "Day 3", "completed": false },
+            { "id": "cs-db-d7", "date": "2026-05-08", "cycle": "Day 7", "completed": false }
+          ],
+          "purgedCompletedCount": 0,
+          "created_at": "2026-05-01T17:40:00Z"
+        }
+      ],
+      "flashcards": [
+        { "front": "What is two's complement used for?", "back": "Representing negative binary integers.", "confidence": 2, "times_studied": 5, "correct_count": 4, "wrong_count": 1, "last_studied_at": "2026-05-03T17:00:00Z", "source": "ai", "distractors": ["Compressing images", "Encrypting passwords", "Sorting arrays"], "chapterIndex": 0 },
+        { "front": "What does the program counter store?", "back": "The address of the next instruction to be fetched.", "confidence": 1, "times_studied": 4, "correct_count": 2, "wrong_count": 2, "last_studied_at": "2026-05-02T17:00:00Z", "source": "ai", "distractors": ["The current ALU result", "All user data", "The clock speed"], "chapterIndex": 1 },
+        { "front": "What is a primary key?", "back": "A field or combination of fields that uniquely identifies each record in a table.", "confidence": 1, "times_studied": 3, "correct_count": 1, "wrong_count": 2, "last_studied_at": "2026-05-01T17:00:00Z", "source": "manual", "distractors": ["A duplicated field", "A temporary variable", "A network address"], "chapterIndex": 2 },
+        { "front": "What is binary search's main requirement?", "back": "The data must be sorted.", "confidence": 2, "times_studied": 7, "correct_count": 7, "wrong_count": 0, "last_studied_at": "2026-04-30T17:00:00Z", "source": "ai", "distractors": ["The data must be encrypted", "The list must contain strings only", "The list must be unsorted"], "chapterIndex": 3 },
+        { "front": "What is encapsulation?", "back": "Bundling data with methods and restricting direct access to internal state.", "confidence": 1, "times_studied": 2, "correct_count": 1, "wrong_count": 1, "last_studied_at": "2026-04-29T17:00:00Z", "source": "ai", "distractors": ["Copying code into every class", "Running code in parallel", "Deleting unused variables"], "chapterIndex": 4 },
+        { "front": "Why is salting used with password hashes?", "back": "It adds unique random data before hashing, making precomputed attacks much harder.", "confidence": 0, "times_studied": 1, "correct_count": 0, "wrong_count": 1, "last_studied_at": "2026-04-27T17:00:00Z", "source": "ai", "distractors": ["It decrypts the password", "It shortens every password", "It removes the need for authentication"], "chapterIndex": 5 }
+      ]
+    }
+  ],
+  "timerSessions": [
+    { "subjectName": "Biology", "name": "Biology active recall", "duration_seconds": 3300, "mode": "stopwatch", "started_at": "2026-04-27T13:30:00Z" },
+    { "subjectName": "Chemistry", "name": "Chemistry past paper review", "duration_seconds": 4200, "mode": "countdown", "started_at": "2026-04-27T16:00:00Z" },
+    { "subjectName": "Physics", "name": "Physics equations sprint", "duration_seconds": 2700, "mode": "stopwatch", "started_at": "2026-04-28T10:00:00Z" },
+    { "subjectName": "Pure Mathematics", "name": "Integration drills", "duration_seconds": 3600, "mode": "countdown", "started_at": "2026-04-28T14:30:00Z" },
+    { "subjectName": "Computer Science", "name": "Algorithm tracing", "duration_seconds": 2400, "mode": "stopwatch", "started_at": "2026-04-29T15:45:00Z" },
+    { "subjectName": "Biology", "name": "Transport recap", "duration_seconds": 3000, "mode": "stopwatch", "started_at": "2026-04-30T11:10:00Z" },
+    { "subjectName": "Chemistry", "name": "Mechanisms flashcards", "duration_seconds": 2100, "mode": "stopwatch", "started_at": "2026-04-30T17:20:00Z" },
+    { "subjectName": "Physics", "name": "Electric fields", "duration_seconds": 3900, "mode": "countdown", "started_at": "2026-05-01T09:20:00Z" },
+    { "subjectName": "Pure Mathematics", "name": "Trigonometry cleanup", "duration_seconds": 2700, "mode": "stopwatch", "started_at": "2026-05-01T13:00:00Z" },
+    { "subjectName": "Computer Science", "name": "Database joins", "duration_seconds": 3000, "mode": "stopwatch", "started_at": "2026-05-02T10:10:00Z" },
+    { "subjectName": "Biology", "name": "Immunity weak spots", "duration_seconds": 2400, "mode": "countdown", "started_at": "2026-05-02T15:40:00Z" },
+    { "subjectName": "Chemistry", "name": "Equilibria practice", "duration_seconds": 3600, "mode": "stopwatch", "started_at": "2026-05-03T09:00:00Z" },
+    { "subjectName": "Physics", "name": "Waves review", "duration_seconds": 1800, "mode": "stopwatch", "started_at": "2026-05-03T12:15:00Z" },
+    { "subjectName": "Pure Mathematics", "name": "Pure maths paper corrections", "duration_seconds": 4500, "mode": "countdown", "started_at": "2026-05-03T16:30:00Z" },
+    { "subjectName": "Biology", "name": "Morning revision block", "duration_seconds": 2100, "mode": "stopwatch", "started_at": "2026-05-04T06:15:00Z" },
+    { "subjectName": "Computer Science", "name": "Security definitions", "duration_seconds": 1800, "mode": "stopwatch", "started_at": "2026-05-04T07:30:00Z" }
+  ]
+}

@@ -3,8 +3,8 @@ import React, { useMemo, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { ArrowCounterClockwise, Cards } from 'phosphor-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
@@ -64,7 +64,7 @@ export function StudySummary({
   showUpsellBanner, onUpsellPress,
 }: StudySummaryProps) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const encouragementRef = useRef<string | null>(null);
   if (encouragementRef.current === null) {
@@ -83,7 +83,7 @@ export function StudySummary({
   const orangeRotation = -90 + greenPortion * 360;
 
   return (
-    <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, Spacing.md) }]}>
+    <View style={[styles.container, { paddingBottom: Math.max(bottomInset, Spacing.md) }]}>
       {showUpsellBanner && onUpsellPress && (
         <TouchableOpacity style={styles.upsellBanner} onPress={onUpsellPress} activeOpacity={0.8}>
           <Text style={styles.upsellText}>Unlock unlimited AI with Recall+</Text>

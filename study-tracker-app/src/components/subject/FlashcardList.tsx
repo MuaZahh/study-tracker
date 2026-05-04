@@ -1,11 +1,11 @@
 import React, { useMemo, useCallback } from 'react';
 import { View, Text, TouchableOpacity, FlatList, StyleSheet, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Cards, Plus, Upload, Sparkle } from 'phosphor-react-native';
 import { FlashcardItem } from './FlashcardItem';
 import { Flashcard } from '@/src/types/database';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAlert } from '@/src/components/common/AlertContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { Typography, Spacing, BorderRadius, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { sw, sh, ms, SCREEN_HEIGHT } from '@/src/constants/responsive';
 
@@ -24,8 +24,8 @@ interface FlashcardListProps {
 export function FlashcardList({ flashcards, chapterName, onAdd, onImport, onGenerate, onEdit, onDelete, onScroll }: FlashcardListProps) {
   const { colors } = useTheme();
   const { alert } = useAlert();
-  const insets = useSafeAreaInsets();
-  const styles = useMemo(() => createStyles(colors, insets.bottom), [colors, insets.bottom]);
+  const bottomInset = useBottomObstructionInset();
+  const styles = useMemo(() => createStyles(colors, bottomInset), [colors, bottomInset]);
 
   const showAddOptions = useCallback(() => {
     const buttons: Parameters<typeof alert>[2] = [

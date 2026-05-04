@@ -10,7 +10,6 @@ import {
   View,
 } from 'react-native';
 import Animated, { FadeInDown, Easing } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { CaretLeft, Check, X as XIcon, Sparkle } from 'phosphor-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -20,6 +19,7 @@ import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { OnboardingProgressBar } from '@/src/components/onboarding/OnboardingProgressBar';
 import { useAlert } from '@/src/components/common/AlertContext';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import {
   Typography,
@@ -30,8 +30,8 @@ import {
 } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 
-const TOTAL_STEPS = 12;
-const CURRENT_STEP = 11;
+const TOTAL_STEPS = 15;
+const CURRENT_STEP = 14;
 const NEXT_ROUTE = '/(auth)/onboarding/step11-complete' as const;
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
@@ -78,7 +78,7 @@ const COMPARISON: readonly ComparisonRow[] = [
 export default function Step10PaywallScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const { isPro, offering, purchasePackage } = useSubscription();
   const { alert } = useAlert();
   const { data } = useOnboarding();
@@ -110,13 +110,44 @@ export default function Step10PaywallScreen() {
   const priceString = monthlyPackage?.product?.priceString ?? null;
   const offeringsLoaded = offering !== null;
 
+  // Detect a configured introductory free trial (App Store Connect / Play
+  // Console → Subscription → Introductory offer → Free).
+  // With no trial configured, introPrice is null → all copy stays as-is.
+  // When you ship a 7-day free trial on the product, copy snaps on
+  // automatically — no code change required.
+  const introOffer = useMemo(() => {
+    const intro = monthlyPackage?.product?.introPrice;
+    if (!intro || intro.price !== 0) return null;
+    const count = intro.periodNumberOfUnits ?? 7;
+    const unit = (intro.periodUnit ?? 'DAY').toString().toLowerCase();
+    return { count, unit };
+  }, [monthlyPackage]);
+
+  // "7-day" for adjectival use ("Start 7-day free trial")
+  const introAdjectival = introOffer ? `${introOffer.count}-${introOffer.unit}` : null;
+  // "7 days" for prepositional use ("Free for 7 days")
+  const introNoun = introOffer
+    ? `${introOffer.count} ${introOffer.unit}${introOffer.count > 1 ? 's' : ''}`
+    : null;
+
   const personalizedSubtitle = useMemo(
     () => getPersonalizedSubtitle(data.studyStruggles, data.studyMotivation),
     [data.studyStruggles, data.studyMotivation],
   );
 
+  const comparisonRows = useMemo<readonly ComparisonRow[]>(
+    () =>
+      introAdjectival
+        ? [
+            { label: `${introAdjectival} free trial`, free: false, plus: true },
+            ...COMPARISON,
+          ]
+        : COMPARISON,
+    [introAdjectival],
+  );
+
   const handleBack = useDebouncePress(() => {
-    router.push('/(auth)/onboarding/step9-goals');
+    router.push('/(auth)/onboarding/commitment');
   });
 
   const handlePurchase = useCallback(async () => {
@@ -136,6 +167,7 @@ export default function Step10PaywallScreen() {
   }, [monthlyPackage, purchasing, purchasePackage]);
 
   const handleStartFree = useDebouncePress(() => {
+    setPurchasing(false);
     router.push(NEXT_ROUTE);
   });
 
@@ -145,9 +177,10 @@ export default function Step10PaywallScreen() {
     FadeInDown.duration(ENTER_MS).delay(delay).easing(EASE_OUT);
 
   return (
-    <View style={[styles.container, { paddingBottom: insets.bottom + Spacing.md }]}>
+    <View style={[styles.container, { paddingBottom: bottomInset + Spacing.md }]}>
       {/* Subtle purple glow at top — very faint, not a hard gradient */}
       <LinearGradient
+        pointerEvents="none"
         colors={[colors.purple + '0D', colors.purple + '05', 'transparent']}
         locations={[0, 0.4, 1]}
         style={styles.gradientBg}
@@ -198,10 +231,10 @@ export default function Step10PaywallScreen() {
           </View>
 
           {/* Data rows */}
-          {COMPARISON.map((row, i) => (
+          {comparisonRows.map((row, i) => (
             <View
               key={row.label}
-              style={[styles.compRow, i < COMPARISON.length - 1 && styles.compRowBorder]}
+              style={[styles.compRow, i < comparisonRows.length - 1 && styles.compRowBorder]}
             >
               <Text style={styles.compLabel} numberOfLines={1}>{row.label}</Text>
               <View style={styles.compValueCol}>
@@ -232,13 +265,20 @@ export default function Step10PaywallScreen() {
 
         {/* Price + trust signal */}
         <Animated.View entering={fadeIn(STAGGER_MS * 4)} style={styles.priceArea}>
+          {introNoun && (
+            <Text style={styles.trialOverline}>Free for {introNoun}</Text>
+          )}
           {priceString && (
             <View style={styles.pricePill}>
               <Text style={styles.priceText}>{priceString}</Text>
               <Text style={styles.pricePeriod}>/month</Text>
             </View>
           )}
-          <Text style={styles.trustSignal}>Cancel anytime. No commitments.</Text>
+          <Text style={styles.trustSignal}>
+            {introOffer
+              ? `Then ${priceString ?? '£1.99'}/month. Cancel anytime.`
+              : 'Cancel anytime. No commitments.'}
+          </Text>
         </Animated.View>
       </ScrollView>
 
@@ -260,15 +300,18 @@ export default function Step10PaywallScreen() {
             <ActivityIndicator color={colors.accentText} />
           ) : (
             <Text style={styles.primaryButtonText} maxFontSizeMultiplier={1.3}>
-              {priceString ? `Start Recall+ — ${priceString}/mo` : 'Start Recall+'}
+              {introAdjectival
+                ? `Start ${introAdjectival} free trial`
+                : priceString
+                ? `Start Recall+ — ${priceString}/mo`
+                : 'Start Recall+'}
             </Text>
           )}
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.secondaryButton, purchasing && styles.buttonDisabled]}
+          style={styles.secondaryButton}
           onPress={handleStartFree}
-          disabled={purchasing}
           activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel="Continue for free"
@@ -430,6 +473,11 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.secondaryText,
       marginLeft: Spacing.xs,
     },
+    trialOverline: {
+      ...Typography.overline,
+      color: colors.purple,
+      marginBottom: Spacing.sm,
+    },
     trustSignal: {
       ...Typography.captionSmall,
       color: colors.secondaryText,
@@ -439,6 +487,8 @@ const createStyles = (colors: ThemeColors) =>
     bottomArea: {
       gap: Spacing.smd,
       paddingTop: Spacing.md,
+      zIndex: 2,
+      elevation: 2,
     },
     primaryButton: {
       backgroundColor: colors.purple,

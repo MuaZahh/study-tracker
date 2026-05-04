@@ -31,9 +31,13 @@ interface WebhookPayload {
 const ENTITLEMENT_ID = "recall_plus";
 
 const CREDIT_PACK_AMOUNTS: Record<string, number> = {
+  // Live product IDs (confirmed in RevenueCat dashboard 2026-04-20).
+  recall_50_credits: 50,
+  recall_100_credits: 100,
+  // Legacy IDs kept for in-flight webhook retries; safe to remove after a
+  // few months with zero occurrences in production logs.
   recall_credits_50: 50,
   recall_credits_100: 100,
-  // Legacy IDs (deleted from Google Play but may appear in old webhook retries)
   ai_credits_50: 50,
   ai_credits_100: 100,
 };
@@ -199,7 +203,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
       const { error } = await supabase
         .from("profiles")
-        .update({ is_pro: true, pro_expires_at: proExpiresAt })
+        .update({ is_pro: true, pro_expires_at: proExpiresAt, has_insights: true })
         .eq("id", userId);
 
       if (error) {
@@ -248,7 +252,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (SUBSCRIPTION_DEACTIVATE_EVENTS.has(eventType)) {
       const { error } = await supabase
         .from("profiles")
-        .update({ is_pro: false, pro_expires_at: null })
+        .update({ is_pro: false, pro_expires_at: null, has_insights: false })
         .eq("id", userId);
 
       if (error) {

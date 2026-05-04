@@ -58,6 +58,12 @@ export async function generateFlashcards(req: GenerateRequest): Promise<Generate
       signal: controller.signal,
     });
   } catch (networkErr) {
+    // Distinguish timeout from generic network failure — a 60s abort usually
+    // means the PDF is large or the AI is slow, not a broken connection.
+    if (networkErr instanceof Error && networkErr.name === 'AbortError') {
+      if (__DEV__) console.warn('[aiService] Request timed out after 60s');
+      throw new Error('Generation took too long. Try with less content or a smaller PDF.');
+    }
     if (__DEV__) console.warn('[aiService] Network error:', networkErr);
     throw new Error('Please check your internet connection and try again.');
   } finally {
@@ -108,6 +114,12 @@ export async function generateFlashcards(req: GenerateRequest): Promise<Generate
       // Expected: AI service busy — warn, not error
       if (__DEV__) console.warn('[aiService] AI service unavailable (503)');
       throw new Error('Our AI service is temporarily busy. Please try again in a moment.');
+    }
+
+    if (status === 401) {
+      // Expected: JWT expired between refreshSession and fetch, or RLS change
+      if (__DEV__) console.warn('[aiService] Session expired mid-request (401)');
+      throw new Error('Your session expired. Please close this screen and sign in again.');
     }
 
     // Unexpected failure

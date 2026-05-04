@@ -2,9 +2,9 @@ import React, { useMemo, useEffect, useCallback, useRef } from 'react';
 import { View, TouchableOpacity, StyleSheet, Text, LayoutChangeEvent } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
 import { House, Books, Timer, Gear } from 'phosphor-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardHandler } from 'react-native-keyboard-controller';
 import { useTheme } from './ThemeContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { FontFamily, Spacing, ThemeColors, ThemeShadows } from '@/src/constants/theme';
 import { tabBarTranslateY } from './FABContext';
 import { getFocusedRouteNameFromRoute, CommonActions } from '@react-navigation/native';
@@ -25,7 +25,7 @@ const TABS = [
 const TIMING_CONFIG = { duration: 250, easing: Easing.bezier(0.23, 1, 0.32, 1) };
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
-  const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const { colors, shadows } = useTheme();
 
   // Tab bar slides down + fades when hidden
@@ -36,7 +36,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
     opacity: withTiming(tabBarTranslateY.value > 0 ? 0 : 1, { duration: 300, easing: Easing.bezier(0.23, 1, 0.32, 1) }),
   }));
 
-  const bottomOffset = Math.max(insets.bottom, Spacing.smd);
+  const bottomOffset = Math.max(bottomInset, Spacing.smd);
   const styles = useMemo(() => createStyles(colors, bottomOffset, shadows), [colors, bottomOffset, shadows]);
 
   // Slide tab bar off-screen when keyboard opens (composes with FABContext.setTabBarHidden).

@@ -7,13 +7,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { CaretDown, CaretLeft, CaretRight } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { SelectionRow } from '@/src/components/common/SelectionRow';
 import { OnboardingProgressBar } from '@/src/components/onboarding/OnboardingProgressBar';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { CURRICULUMS, BoardDef } from '@/src/data/onboarding/curriculums';
 import {
@@ -23,8 +23,8 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 13;
-const CURRENT_STEP = 8;
+const TOTAL_STEPS = 15;
+const CURRENT_STEP = 9;
 const NEXT_ROUTE = '/(auth)/onboarding/step7-subjects';
 const BACK_ICON_SIZE = 20;
 const BACK_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
@@ -38,7 +38,7 @@ interface SelectedTier {
 export default function Step6BoardsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const { data, updateData } = useOnboarding();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -98,7 +98,7 @@ export default function Step6BoardsScreen() {
     <View
       style={[
         styles.container,
-        { paddingBottom: insets.bottom + Spacing.md },
+        { paddingBottom: bottomInset + Spacing.md },
       ]}
     >
       {/* Top row: back chevron + progress bar */}
@@ -279,7 +279,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     tiersContainer: {
       paddingHorizontal: Spacing.md,
-      gap: Spacing.xs,
+      gap: Spacing.sm,
     },
     bottomArea: {
       paddingTop: Spacing.md,

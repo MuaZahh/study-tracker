@@ -5,6 +5,9 @@ node_modules/
 
 # Expo
 .expo/
+
+# Supabase CLI local link state (do not commit)
+supabase/.temp/
 dist/
 web-build/
 expo-env.d.ts

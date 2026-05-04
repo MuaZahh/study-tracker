@@ -4,11 +4,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { CaretLeft } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { Typography, Spacing, ThemeColors, FontFamily } from '@/src/constants/theme';
 import { ms, sh } from '@/src/constants/responsive';
 
 export default function PrivacyScreen() {
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -25,7 +27,7 @@ export default function PrivacyScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + Spacing.xl }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomInset + Spacing.xl }]}
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"
@@ -48,7 +50,7 @@ export default function PrivacyScreen() {
 
         <Text style={styles.sectionTitle}>3. AI Processing</Text>
         <Text style={styles.body}>
-          Your study data is sent to Anthropic's Claude API to generate flashcards and insights. The data sent is limited to what is needed for generation, such as subject names, chapter names, flashcard content, and study patterns. We do not use your data to train AI models. AI-generated content is stored in your account only.
+          Your study data is sent to OpenAI's API to generate flashcards and insights. The data sent is limited to what is needed for generation, such as subject names, chapter names, flashcard content, and study patterns. We do not use your data to train AI models. AI-generated content is stored in your account only.
         </Text>
 
         <Text style={styles.sectionTitle}>4. Data Storage</Text>
@@ -60,7 +62,7 @@ export default function PrivacyScreen() {
         <Text style={styles.body}>
           We do not sell your data. We do not share your data with advertisers. Third-party services with limited access:{'\n\n'}
           • Supabase — database hosting{'\n'}
-          • Anthropic (Claude) — AI generation{'\n'}
+          • OpenAI — AI generation{'\n'}
           • RevenueCat — subscription and purchase management{'\n'}
           • Google/Apple — authentication and payment processing{'\n'}
           • Sentry — crash reporting (anonymous, no personal data)

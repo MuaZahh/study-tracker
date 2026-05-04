@@ -62,6 +62,12 @@ export async function generateAIInsights(
       signal: controller.signal,
     });
   } catch (networkErr) {
+    // Distinguish timeout from generic network failure — a 60s abort usually
+    // means the AI is slow, not a broken connection.
+    if (networkErr instanceof Error && networkErr.name === 'AbortError') {
+      if (__DEV__) console.warn('[aiInsightsService] Request timed out after 60s');
+      throw new Error('Generation took too long. Please try again in a moment.');
+    }
     if (__DEV__) console.warn('[aiInsightsService] Network error:', networkErr);
     throw new Error('Please check your internet connection and try again.');
   } finally {
@@ -100,6 +106,12 @@ export async function generateAIInsights(
       // Expected: AI service busy — warn, not error
       if (__DEV__) console.warn('[aiInsightsService] AI service unavailable (503)');
       throw new Error('Our AI service is temporarily busy. Please try again in a moment.');
+    }
+
+    if (status === 401) {
+      // Expected: JWT expired between refreshSession and fetch, or RLS change
+      if (__DEV__) console.warn('[aiInsightsService] Session expired mid-request (401)');
+      throw new Error('Your session expired. Please close this screen and sign in again.');
     }
 
     // Unexpected failure

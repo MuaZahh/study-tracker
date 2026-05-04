@@ -1,10 +1,10 @@
 import React, { useMemo, useCallback } from 'react';
 import { View, Text, FlatList, StyleSheet, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {ListChecks} from 'phosphor-react-native';
 import { ChapterItem } from './ChapterItem';
 import { Chapter, StudySession } from '@/src/types/database';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { Typography, Spacing, ThemeColors } from '@/src/constants/theme';
 import { sh, ms } from '@/src/constants/responsive';
 
@@ -28,8 +28,8 @@ interface ChapterListProps {
 
 export function ChapterList({ chapters, studySessions, todayLoggedChapterIds, flashcardCountMap, flashcardMasteryMap, confidenceMap, subjectAccentColor, onToggle, onQuickLog, onLog, onFlashcards, onEdit, onDelete, onScroll, headerComponent }: ChapterListProps) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const styles = useMemo(() => createStyles(colors, insets.bottom), [colors, insets.bottom]);
+  const bottomInset = useBottomObstructionInset();
+  const styles = useMemo(() => createStyles(colors, bottomInset), [colors, bottomInset]);
 
   const loggedChapterIds = useMemo(() => {
     const ids = new Set<string>();

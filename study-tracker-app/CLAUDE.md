@@ -56,7 +56,7 @@ Single `loadAllData()` function on mount fetches past papers, flashcards, and fl
 - `src/lib/useDebouncePress.ts` -- reusable debounce hook (default 400ms) applied to all action buttons across 28 files; prevents double-tap on API calls, navigation, purchases, form submissions
 - `src/lib/useUpsellTriggers.ts` -- upsell trigger system with `DEBUG_FORCE_SHOW` and `DEBUG_FORCE_MODAL` flags for testing; triggers: milestone modal (7 days), study summary banner (10 sessions), home banner (14 days)
 - `src/services/supabaseService.ts` -- all Supabase queries + auth functions; bulk-fetch with `Promise.all`; `updateFlashcardsBulk` has 3-retry with backoff; auth guards on update/delete mutations
-- `src/services/aiService.ts` -- client for `generate-flashcards` Edge Function (text/PDF -> Claude -> flashcards with distractors)
+- `src/services/aiService.ts` -- client for `generate-flashcards` Edge Function (text/PDF -> OpenAI -> flashcards with distractors)
 - `src/services/aiInsightsService.ts` -- client for `generate-ai-insights` Edge Function; also reads cached insights from `user_ai_insights` table
 - `src/services/dataTransferService.ts` -- import/export v2 backup data with sanitization (insert-then-delete pattern); exports include flashcards, timer sessions, past paper notes, chapter confidence
 - `src/services/studyPlanService.ts` -- study plan CRUD and AI enhancement
@@ -324,7 +324,7 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 - All 58 previously hardcoded colors replaced with theme tokens across the entire codebase
 
 ## AI Flashcard Generation
-- **Edge Function**: `supabase/functions/generate-flashcards/index.ts` -- Deno, proxies Claude Sonnet API
+- **Edge Function**: `supabase/functions/generate-flashcards/index.ts` -- Deno, proxies OpenAI Responses API
 - **Deploy**: `npx supabase functions deploy generate-flashcards --no-verify-jwt`
 - **Prompt**: generates cards ONLY from provided content, never from chapter/subject name alone; generates 3 distractors per card for Learn mode
 - **Credits**: `profiles.ai_credits` -- 1 credit per flashcard generation (after free tier exhausted); deducted atomically before Claude call, refunded on failure
@@ -333,7 +333,7 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 - **Modal**: `GenerateFlashcardsModal` -- text/PDF tabs -> skeleton -> review -> bulk save
 
 ## AI Insights
-- **Edge Function**: `supabase/functions/generate-ai-insights/index.ts` -- Deno, proxies Claude Haiku API
+- **Edge Function**: `supabase/functions/generate-ai-insights/index.ts` -- Deno, proxies OpenAI Responses API
 - **Deploy**: `npx supabase functions deploy generate-ai-insights --no-verify-jwt`
 - **Cost**: 2 credits per generation; **Free tier**: uses monthly credits (5/month); **Recall+ tier**: 4/week; tracked via `credits_spent` in `user_ai_insights`
 - **Caching**: results stored in `user_ai_insights` table with SHA-256 data hash; cached for 7 days; identical data returns cached result (no credit charge)
@@ -347,7 +347,7 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 
 ## Credits & Subscription System
 - **Storage**: `profiles.ai_credits` (integer column in Supabase `profiles` table)
-- **Purchase**: RevenueCat ENABLED with test key; entitlement ID: `recall_plus`; product IDs: `recall_plus_monthly` ($1.99/month), `ai_credits_50` ($1.99, 50 credits), `ai_credits_100` ($2.99, 100 credits); yearly subscription REMOVED
+- **Purchase**: RevenueCat ENABLED; entitlement ID: `recall_plus`; product IDs: `recall_plus_monthly` ($1.99/month), `recall_50_credits` ($1.99, 50 credits), `recall_100_credits` ($2.99, 100 credits); yearly subscription REMOVED. Packages in the `recall` offering: `$rc_monthly`, `$rc_custom_credits_50`, `$rc_custom_credits_100`.
 - **Paywall**: `RevenueCatUI.presentPaywallIfNeeded` available for contextual upsell
 - **Free tier**: 5 credits per calendar month (shared between flashcards and insights)
 - **Flashcard generation cost**: 1 credit per generation
@@ -356,7 +356,7 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 - **Recall+ tier (insights)**: 4 generations per week
 - **Credit deduction (flashcards)**: 1 credit per generation; atomic `UPDATE profiles SET ai_credits = ai_credits - 1 WHERE ai_credits > 0` with `.gt()` guard
 - **Credit deduction (insights)**: 2 credits per generation; atomic `UPDATE profiles SET ai_credits = available - 2 WHERE ai_credits >= 2` with `.gte()` guard
-- **Refund on failure**: both Edge Functions refund credits if Claude API fails, response is malformed, or DB insert fails; refund is read-then-write (non-atomic -- known H4 security issue)
+- **Refund on failure**: Edge Functions refund credits if OpenAI API fails, response is malformed, or DB insert fails; refund is read-then-write (non-atomic -- known H4 security issue)
 - **SubscriptionContext**: exposes `aiCredits`, `hasInsights`, `freeGenerationsUsed`, `freeGenerationsRemaining`, `offering`, `isRevenueCatReady`, `purchasePackage`, `presentPaywall`, `purchaseCredits`, `purchaseInsights`, `restorePurchases`, `refreshCredits`
 - **No `isPro` / `isAdFree`**: these concepts do not exist in the current codebase; the subscription model is credit-based + Recall+ monthly subscription
 
@@ -392,7 +392,7 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 - `pendingOAuthFlow=true` + on `+not-found` or outside auth → redirect to `/(auth)/auth`
 - `pendingOAuthFlow=true` + in auth group → block routing (let auth screen handle it)
 - No session + not in auth → auth screen
-- Session + !onboarded + not in auth/onboarding → auth screen (handles stale sessions from deleted accounts)
+- Session + !onboarded + not already on onboarding routes → `/(auth)/onboarding/name` (resume questionnaire; persisted session survives app kill)
 - Session + onboarded + not in tabs → tabs
 - **NEVER sign out from the routing effect** — only the auth screen and delete account should call signOut. Calling signOut from routing causes race conditions with active OAuth flows.
 
@@ -425,7 +425,7 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 - If deps change → effect re-runs → new subscription → `INITIAL_SESSION` fires → infinite loop
 
 ### Other Auth Patterns
-- **Email sign-up**: credentials stored in `OnboardingContext` (memory) until step11; `signUp()` called at step11 completion
+- **Email sign-up**: after ToS, `signUp()` runs before leaving `auth.tsx` (session persists); onboarding answers stay in-memory until step11 writes them — `step11-complete` still calls `signUp()` only if there is **no session** (older builds / interrupted flows)
 - **Google sign-up step11**: already authenticated → skip `signUp()`, just call `completeOnboarding()`
 - **Legal screens**: separate Terms and Privacy screens in both `(auth)/` and `settings/`
 - Session storage: chunked `expo-secure-store` adapter (>1800 bytes split)
@@ -445,6 +445,7 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 
 ## Build & Deploy
 - **Version bumping**: After every batch of changes, bump `version` in `app.json` (e.g. "1.0.0" → "1.0.1"). EAS auto-increments `versionCode` for Android. The version shows in Settings as "Recall v{version}".
+- **Subscription provider**: `SubscriptionProvider` lives in root `app/_layout.tsx` inside `AuthProvider`, so both onboarding paywall and tabs share one RevenueCat state.
 - **Expo Go**: works for email auth, UI dev. Google OAuth and RevenueCat do NOT work in Expo Go.
 - **RevenueCat**: Enabled with test key. Switch to production key before Play Store release.
 - **Sentry plugin**: Removed from `app.json` plugins — JS-side `Sentry.init()` still captures errors. Re-add with auth token for source map uploads later.
@@ -452,5 +453,5 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 - **Production AAB**: `eas build --platform android --profile production` — `SENTRY_DISABLE_AUTO_UPLOAD=true` in eas.json env
 - **Preview APK**: `eas build --platform android --profile preview`
 - **Edge Functions**: `npx supabase functions deploy generate-flashcards --no-verify-jwt` / `npx supabase functions deploy generate-ai-insights --no-verify-jwt`
-- **Secrets**: `npx supabase secrets set CLAUDE_API_KEY=sk-ant-...`
+- **Secrets**: `npx supabase secrets set OPENAI_API_KEY=sk-proj-...`
 - **Unused blur packages removed**: `@react-native-community/blur` and `@sbaiahmed1/react-native-blur` — both defined `attr/blurRadius` causing Android resource merge conflict. App uses `expo-blur`.

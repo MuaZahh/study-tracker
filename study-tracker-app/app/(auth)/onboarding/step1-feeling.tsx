@@ -5,12 +5,12 @@ import { useTheme } from '@/src/components/common/ThemeContext';
 import { OnboardingScreenWrapper } from '@/src/components/onboarding/OnboardingScreenWrapper';
 import { SelectionRow } from '@/src/components/common/SelectionRow';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
-import { setReturnAuthState } from '@/app/(auth)/auth';
 import { Spacing, ThemeColors } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 13;
+const TOTAL_STEPS = 15;
 const CURRENT_STEP = 1;
 const NEXT_ROUTE = '/(auth)/onboarding/step2-struggles' as const;
+const BACK_ROUTE = '/(auth)/onboarding/name' as const;
 
 interface FeelingOption {
   readonly emoji: string;
@@ -43,28 +43,18 @@ export default function Step1FeelingScreen() {
     router.push(NEXT_ROUTE);
   }, [selected, updateData, router]);
 
-  const handleSkip = useCallback(() => {
-    updateData({ examFeeling: null });
-    router.push(NEXT_ROUTE);
-  }, [updateData, router]);
+  const headline = data.firstName
+    ? `Hey ${data.firstName}, how are you feeling about your exams?`
+    : 'How are you feeling about your exams?';
 
   return (
     <OnboardingScreenWrapper
       progress={CURRENT_STEP / TOTAL_STEPS}
-      headline="How are you feeling about your exams?"
+      headline={headline}
       showBack
-      onBack={() => {
-        // Google users: _pendingGoogleUser is still set → auth restores state ④
-        // Email users: set return state so auth restores state ③ (sign-up)
-        if (!data.isGoogleAuth) {
-          setReturnAuthState('signUp');
-        }
-        router.replace('/(auth)/auth');
-      }}
+      onBack={() => router.push(BACK_ROUTE)}
       continueDisabled={selected === null}
       onContinue={handleContinue}
-      showSkip
-      onSkip={handleSkip}
     >
       <View style={styles.rowsContainer}>
         {FEELING_OPTIONS.map((option) => (

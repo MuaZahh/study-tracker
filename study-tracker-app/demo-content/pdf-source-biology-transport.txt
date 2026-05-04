@@ -1,0 +1,17 @@
+Cell Membranes and Transport
+
+The cell surface membrane controls movement of substances into and out of the cell. It is described by the fluid mosaic model. The membrane is fluid because phospholipids and some proteins can move sideways within the layer. It is a mosaic because many different proteins are scattered through the phospholipid bilayer.
+
+Phospholipids have hydrophilic phosphate heads and hydrophobic fatty acid tails. In water, they arrange into a bilayer with the heads facing the watery solutions outside and inside the cell, and the tails pointing inwards away from water. Small non-polar molecules such as oxygen and carbon dioxide can diffuse through the phospholipid bilayer. Charged ions and large polar molecules cannot pass easily through the hydrophobic core, so they need transport proteins.
+
+Channel proteins form pores that allow specific ions or small polar molecules to pass through by facilitated diffusion. Carrier proteins bind to a specific molecule, change shape, and release the molecule on the other side of the membrane. Facilitated diffusion is passive, meaning it does not require ATP, and substances move down their concentration gradient.
+
+Diffusion is the net movement of particles from a region of higher concentration to a region of lower concentration. The rate of diffusion increases when the concentration gradient is steeper, the temperature is higher, the surface area is larger, and the diffusion distance is shorter.
+
+Osmosis is the net movement of water molecules across a partially permeable membrane from a region of higher water potential to a region of lower water potential. Pure water has the highest water potential. Adding solutes lowers water potential because fewer free water molecules are available to move.
+
+In a hypotonic solution, animal cells gain water by osmosis and may burst because they have no cell wall. Plant cells become turgid because the cell wall resists expansion and creates pressure. In a hypertonic solution, animal cells lose water and shrink, while plant cells become plasmolysed as the cytoplasm pulls away from the cell wall. In an isotonic solution, there is no net movement of water.
+
+Active transport moves substances against their concentration gradient, from lower concentration to higher concentration. It requires ATP from respiration and uses carrier proteins called pumps. Active transport is important in root hair cells absorbing mineral ions from dilute soil solution and in epithelial cells absorbing glucose from the small intestine.
+
+Endocytosis is the bulk movement of material into a cell using vesicles formed from the cell surface membrane. Exocytosis is the bulk movement of material out of a cell when vesicles fuse with the cell surface membrane. These processes require energy and are used for substances too large to pass through membrane proteins.

@@ -893,7 +893,7 @@ export default function AIInsightsScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const handleScroll = useHideTabBarOnScroll();
   const { insights: rawInsights, generatedAt, loading, generating, error, generate } = useAIInsights();
-  const { isPro, canGenerate: hasCredits, totalCredits, refreshCredits } = useSubscription();
+  const { isPro, canGenerate: hasCredits, hasInsights: hasInsightsEntitlement } = useSubscription();
   const { subjects } = useSubjects();
   const { session } = useAuth();
   const { bootData } = useBoot();
@@ -961,7 +961,10 @@ export default function AIInsightsScreen() {
     [insights],
   );
   const isEmpty = !loading && !generating && sortedInsights.length === 0;
-  const canGenerate = isPro || hasCredits;
+  // Generating requires the Recall+ entitlement (free users can't generate
+  // even if they have credits — insights are a paid feature). Pro users bypass
+  // this; the server enforces the weekly cap.
+  const canGenerate = isPro || (hasInsightsEntitlement && hasCredits);
 
   // Compute dashboard data from cache
   const dashboard = useMemo(() => computeDashboardData(subjects, weeklyGoalHours), [subjects, bootData, weeklyGoalHours]);

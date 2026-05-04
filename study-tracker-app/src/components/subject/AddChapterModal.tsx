@@ -80,7 +80,10 @@ export function AddChapterModal({ visible, editingChapter, onSubmit, onClose }: 
           maxLength={50}
           autoFocus
           returnKeyType="done"
-          onSubmitEditing={handleSubmit}
+          onSubmitEditing={() => {
+            if (!name.trim()) return;
+            handleSubmit();
+          }}
         />
       </KeyboardAwareScrollView>
     </BottomSheet>

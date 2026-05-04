@@ -1,24 +1,21 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
-import { View, Text, TouchableOpacity, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Rocket, CaretLeft } from 'phosphor-react-native';
+import { Rocket } from 'phosphor-react-native';
 import * as Sentry from '@sentry/react-native';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
 import { useAuth } from '@/src/components/common/AuthContext';
 import { useTheme } from '@/src/components/common/ThemeContext';
-import { OnboardingProgressBar } from '@/src/components/onboarding/OnboardingProgressBar';
 import { clearPendingGoogleUser } from '@/app/(auth)/auth';
 import { completeOnboarding, OnboardingPersonalData } from '@/src/services/supabaseService';
 import { supabase } from '@/src/lib/supabase';
 import { getSubject } from '@/src/data/onboarding/curriculums';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { getGMTOffset } from '@/src/constants/timezones';
-
-const TOTAL_STEPS = 13;
-const CURRENT_STEP = 13;
 
 function toUserMessage(error: unknown): string {
   const msg = error instanceof Error ? error.message : String(error);
@@ -38,6 +35,7 @@ export default function Step11CompleteScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [status, setStatus] = useState<Status>('saving');
@@ -91,7 +89,10 @@ export default function Step11CompleteScreen() {
         const creds = data.credentials;
         if (!creds) throw new Error('Your sign-up details were lost. Please start over.');
         try {
-          await signUp(creds.email, creds.password, creds.fullName);
+          // Full name removed from sign-up — first_name is captured in
+          // onboarding/name.tsx and written to profiles.first_name via
+          // completeOnboarding below.
+          await signUp(creds.email, creds.password);
           // Clear password from memory after sign-up
           updateData({ credentials: null });
         } catch (err: any) {
@@ -136,11 +137,13 @@ export default function Step11CompleteScreen() {
       });
 
       const personalData: OnboardingPersonalData = {
+        firstName: data.firstName,
         examFeeling: data.examFeeling,
         studyStruggles: data.studyStruggles,
         studyMotivation: data.studyMotivation,
         successGoal: data.successGoal,
         revisionMethods: data.revisionMethods,
+        commitmentLevel: data.commitmentLevel,
       };
 
       await completeOnboarding(subjectPayloads, data.timezoneOffset, data.weeklyGoalHours, personalData);
@@ -168,22 +171,10 @@ export default function Step11CompleteScreen() {
   });
 
   return (
-    <View style={[styles.container, { paddingBottom: insets.bottom + Spacing.md }]}>
-      {/* Top row: back chevron + progress bar */}
-      <View style={styles.topRow}>
-        <Pressable
-          onPress={() => router.push('/(auth)/onboarding/step10-paywall')}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          testID="onboarding.button.back"
-        >
-          <CaretLeft size={20} color={colors.secondaryText} weight="bold" />
-        </Pressable>
-        <View style={styles.progressBarWithBack}>
-          <OnboardingProgressBar progress={CURRENT_STEP / TOTAL_STEPS} />
-        </View>
-      </View>
+    <View style={[styles.container, { paddingTop: insets.top + Spacing.md, paddingBottom: bottomInset + Spacing.md }]}>
+      {/* No back button or progress bar — onboarding has committed at this
+          point, so there's nothing to navigate back to without corrupting
+          the profile write. Content centers on its own via flex: 1. */}
 
       <View style={styles.content}>
         {status === 'saving' && (
@@ -201,7 +192,9 @@ export default function Step11CompleteScreen() {
             <View style={styles.iconCircle}>
               <Rocket size={ms(48)} color={colors.primaryText} weight="fill" />
             </View>
-            <Text style={styles.heroTitle}>You're ready. Let's crush it.</Text>
+            <Text style={styles.heroTitle}>
+              {data.firstName ? `You're ready, ${data.firstName}. Let's crush it.` : "You're ready. Let's crush it."}
+            </Text>
             <Text style={styles.heroSubtitle}>
               Your subjects and chapters are ready to go. Time to start crushing those exams.
             </Text>
@@ -276,15 +269,6 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       backgroundColor: colors.offWhite,
       paddingHorizontal: Spacing.lg,
-    },
-    topRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingTop: Spacing.md,
-    },
-    progressBarWithBack: {
-      flex: 1,
-      marginLeft: Spacing.smd,
     },
     content: {
       flex: 1,

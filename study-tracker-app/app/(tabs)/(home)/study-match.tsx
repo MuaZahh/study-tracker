@@ -14,6 +14,7 @@ import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/sr
 import { ms, sh, sw, SCREEN_WIDTH, SCREEN_HEIGHT } from '@/src/constants/responsive';
 import { SkeletonBox } from '@/src/components/common/Skeleton';
 import { MatchTile, TileState } from '@/src/components/study/MatchTile';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import {
   generateGrid,
   checkMatch,
@@ -39,8 +40,9 @@ export default function StudyMatchScreen() {
   const segments = useSegments();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const upsell = useUpsellTriggers();
-  const styles = useMemo(() => createStyles(colors, insets.top, insets.bottom), [colors, insets.top, insets.bottom]);
+  const styles = useMemo(() => createStyles(colors, insets.top, bottomInset), [colors, insets.top, bottomInset]);
 
   // ── Navigation ──────────────────────────────────────────────────────────
   const goBack = useCallback(() => {
@@ -240,7 +242,7 @@ export default function StudyMatchScreen() {
   const gridPadding = Spacing.md;
   const tileWidth = (SCREEN_WIDTH - gridPadding * 2 - gridGap * (cols - 1)) / cols;
   const headerHeight = ms(44) + Spacing.sm * 2;
-  const availableHeight = SCREEN_HEIGHT - insets.top - insets.bottom - headerHeight - Spacing.md * 2;
+  const availableHeight = SCREEN_HEIGHT - insets.top - bottomInset - headerHeight - Spacing.md * 2;
   const tileHeight = (availableHeight - gridGap * (rows - 1)) / rows;
 
   // ── Personal best comparison text ───────────────────────────────────────

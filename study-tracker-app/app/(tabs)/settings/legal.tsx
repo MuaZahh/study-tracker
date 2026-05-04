@@ -136,7 +136,7 @@ function PrivacyContent({ styles }: { styles: ReturnType<typeof createStyles> })
 
       <Text style={styles.sectionTitle}>3. AI Processing</Text>
       <Text style={styles.body}>
-        Your study data is sent to Anthropic's Claude API to generate flashcards and insights. The data sent is limited to what is needed for generation, such as subject names, chapter names, flashcard content, and study patterns. We do not use your data to train AI models. AI-generated content is stored in your account only.
+        Your study data is sent to OpenAI's API to generate flashcards and insights. The data sent is limited to what is needed for generation, such as subject names, chapter names, flashcard content, and study patterns. We do not use your data to train AI models. AI-generated content is stored in your account only.
       </Text>
 
       <Text style={styles.sectionTitle}>4. Data Storage</Text>
@@ -148,7 +148,7 @@ function PrivacyContent({ styles }: { styles: ReturnType<typeof createStyles> })
       <Text style={styles.body}>
         We do not sell your data. We do not share your data with advertisers. Third-party services with limited access:{'\n\n'}
         • Supabase — database hosting{'\n'}
-        • Anthropic (Claude) — AI generation{'\n'}
+        • OpenAI — AI generation{'\n'}
         • RevenueCat — subscription management{'\n'}
         • Google/Apple — payment processing
       </Text>

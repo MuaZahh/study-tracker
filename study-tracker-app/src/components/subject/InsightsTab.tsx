@@ -1,6 +1,5 @@
 import React, { useMemo, useState, useCallback } from 'react';
 import { View, Text, ScrollView, StyleSheet, NativeSyntheticEvent, NativeScrollEvent, TouchableOpacity, Modal, LayoutChangeEvent } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { TrendUp, TrendDown, Minus, CheckCircle, Sparkle, Warning, CaretRight } from 'phosphor-react-native';
 import { useRouter } from 'expo-router';
@@ -8,6 +7,8 @@ import { Typography, FontFamily, Spacing, BorderRadius, Shadows, ThemeColors } f
 import { sh, ms, SCREEN_HEIGHT } from '@/src/constants/responsive';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
+import { SectionAction } from '@/src/components/common/SectionAction';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { PastPaper, StudySession, Chapter, Flashcard, TimerSession } from '@/src/types/database';
 import { formatLocalDate } from '@/src/lib/dates';
 import { EmptyInsightsState } from './insights/EmptyInsightsState';
@@ -74,9 +75,9 @@ export function InsightsTab({
   const { colors } = useTheme();
   const { isPro } = useSubscription();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const dialogContentPaddingBottom = Math.max(16, insets.bottom + 8);
-  const dialogCardMarginBottom = insets.bottom;
+  const bottomInset = useBottomObstructionInset();
+  const dialogContentPaddingBottom = Math.max(16, bottomInset + 8);
+  const dialogCardMarginBottom = bottomInset;
   const styles = useMemo(() => createStyles(colors), [colors]);
   const today = useMemo(() => toDateStr(new Date()), []);
 
@@ -603,18 +604,11 @@ export function InsightsTab({
             </View>
           ))}
           <View style={styles.seeAllRow}>
-            <TouchableOpacity
+            <SectionAction
               onPress={() => setWeakChaptersSheet(true)}
-              activeOpacity={0.7}
-              style={styles.seeAllTouchable}
-            >
-              <Text style={styles.seeAllText}>
-                {weakChapters.length > previewCount
-                  ? `See all ${weakChapters.length} chapters`
-                  : 'View details'}
-              </Text>
-              <CaretRight size={ms(14)} color={colors.secondaryText} />
-            </TouchableOpacity>
+              label={weakChapters.length > previewCount ? `See all ${weakChapters.length} chapters` : 'View details'}
+              showChevron
+            />
           </View>
         </View>
       )}
@@ -638,14 +632,11 @@ export function InsightsTab({
           ))}
           {leechCards.length > previewCount && (
             <View style={styles.seeAllRow}>
-              <TouchableOpacity
+              <SectionAction
                 onPress={() => setLeechSheet(true)}
-                activeOpacity={0.7}
-                style={styles.seeAllTouchable}
-              >
-                <Text style={styles.seeAllText}>See all {leechCards.length} cards</Text>
-                <CaretRight size={ms(14)} color={colors.secondaryText} weight="bold" />
-              </TouchableOpacity>
+                label={`See all ${leechCards.length} cards`}
+                showChevron
+              />
             </View>
           )}
         </View>
@@ -914,16 +905,6 @@ const createStyles = (colors: ThemeColors) =>
       borderTopWidth: 1,
       borderTopColor: colors.border,
       alignItems: 'center',
-    },
-    seeAllTouchable: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Spacing.xs,
-    },
-    seeAllText: {
-      ...Typography.captionSmall,
-      fontFamily: FontFamily.semiBold,
-      color: colors.secondaryText,
     },
     riskName: {
       ...Typography.body,

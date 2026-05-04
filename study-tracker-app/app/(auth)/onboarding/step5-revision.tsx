@@ -12,7 +12,7 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 13;
+const TOTAL_STEPS = 15;
 const CURRENT_STEP = 5;
 const NEXT_ROUTE = '/(auth)/onboarding/bombshell';
 const BACK_ROUTE = '/(auth)/onboarding/step4-success' as const;
@@ -87,11 +87,6 @@ export default function Step5RevisionScreen() {
     router.push(NEXT_ROUTE as never);
   }, [buildResult, updateData, router]);
 
-  const handleSkip = useCallback(() => {
-    updateData({ revisionMethods: [] });
-    router.push(NEXT_ROUTE as never);
-  }, [updateData, router]);
-
   const handleBack = useCallback(() => {
     router.push(BACK_ROUTE);
   }, [router]);
@@ -105,8 +100,6 @@ export default function Step5RevisionScreen() {
       onBack={handleBack}
       continueDisabled={!hasSelection}
       onContinue={handleContinue}
-      showSkip
-      onSkip={handleSkip}
     >
       <View style={styles.rowsContainer}>
         {REVISION_OPTIONS.map((option) => (

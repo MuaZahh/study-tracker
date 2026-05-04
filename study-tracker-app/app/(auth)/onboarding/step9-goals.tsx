@@ -12,9 +12,9 @@ import {
 } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 
-const TOTAL_STEPS = 13;
-const CURRENT_STEP = 11;
-const NEXT_ROUTE = '/(auth)/onboarding/step10-paywall' as const;
+const TOTAL_STEPS = 15;
+const CURRENT_STEP = 12;
+const NEXT_ROUTE = '/(auth)/onboarding/commitment' as const;
 const BACK_ROUTE = '/(auth)/onboarding/step8-timezone' as const;
 
 const MIN_GOAL_HOURS = 1;
@@ -64,6 +64,8 @@ export default function Step9GoalsScreen() {
       subtitle="Be honest — even a little goes a long way."
       onBack={handleBack}
       onContinue={handleContinue}
+      showSkip
+      onSkip={handleSkip}
     >
       <View style={styles.content}>
         <View style={styles.stepperRow}>

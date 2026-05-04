@@ -18,8 +18,8 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 
-const TOTAL_STEPS = 13;
-const CURRENT_STEP = 9;
+const TOTAL_STEPS = 15;
+const CURRENT_STEP = 10;
 const NEXT_ROUTE = '/(auth)/onboarding/step8-timezone' as const;
 const BACK_ROUTE = '/(auth)/onboarding/step6-boards' as const;
 

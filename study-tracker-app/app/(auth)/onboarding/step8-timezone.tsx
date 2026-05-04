@@ -8,13 +8,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { CaretLeft, CheckCircle, MagnifyingGlass } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Checkbox } from '@/src/components/common/Checkbox';
 import { OnboardingProgressBar } from '@/src/components/onboarding/OnboardingProgressBar';
 import { useOnboarding } from '@/src/components/onboarding/OnboardingContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import {
   Typography,
@@ -25,8 +25,8 @@ import {
 import { ms } from '@/src/constants/responsive';
 import { TIMEZONES, getDeviceTimezone, getGMTOffset } from '@/src/constants/timezones';
 
-const TOTAL_STEPS = 13;
-const CURRENT_STEP = 10;
+const TOTAL_STEPS = 15;
+const CURRENT_STEP = 11;
 const NEXT_ROUTE = '/(auth)/onboarding/step9-goals' as const;
 const BACK_ROUTE_SUBJECTS = '/(auth)/onboarding/step7-subjects' as const;
 const BACK_ROUTE_BOARDS = '/(auth)/onboarding/step6-boards' as const;
@@ -41,7 +41,7 @@ export default function Step8TimezoneScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { data, updateData } = useOnboarding();
-  const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const flatListRef = useRef<FlatList>(null);
 
@@ -169,7 +169,7 @@ export default function Step8TimezoneScreen() {
   ), [selectedTimezone, isAutoDetected, searchQuery, colors, styles]);
 
   return (
-    <View style={[styles.container, { paddingBottom: insets.bottom + Spacing.md }]}>
+    <View style={[styles.container, { paddingBottom: bottomInset + Spacing.md }]}>
       {/* Top row: back chevron + progress bar */}
       <View style={styles.topRow}>
         <Pressable

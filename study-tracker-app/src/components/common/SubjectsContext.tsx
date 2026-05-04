@@ -1,9 +1,9 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, ReactNode } from 'react';
 import { SecureStorage } from '@/src/lib/secureStorage';
 import { Subject } from '@/src/types/database';
-import { supabase } from '@/src/lib/supabase';
 import * as db from '@/src/services/supabaseService';
 import { perf } from '@/src/lib/perf';
+import { useAuth } from '@/src/components/common/AuthContext';
 
 const STORAGE_KEY = 'subjects_cache';
 
@@ -30,22 +30,39 @@ function persistSubjects(data: Subject[]) {
 }
 
 export function SubjectsProvider({ children }: { children: ReactNode }) {
+  const { session, loading: authLoading } = useAuth();
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [loading, setLoading] = useState(true);
-  const hasFetchedRef = useRef(false);
 
-  // Fetch subjects directly from Supabase on mount — no local cache layer needed.
-  // Boot preloader waits for subjects before fetching chapters/sessions/timers.
+  // Fetch subjects only after auth resolves. Fetching before auth is ready can
+  // briefly return an empty list, then race the boot preloader into rendering
+  // the home skeleton for longer than intended during OAuth/dev launches.
   useEffect(() => {
+    if (authLoading) return;
+    if (!session) {
+      setSubjects([]);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
     perf.start('subjects:network');
     db.fetchSubjects().then((data) => {
+      if (cancelled) return;
       perf.end('subjects:network');
       setSubjects(data);
+      persistSubjects(data);
       setLoading(false);
-    }).catch(() => {
+    }).catch((error) => {
+      if (cancelled) return;
+      if (__DEV__) console.error('Failed to fetch subjects:', error);
       setLoading(false);
     });
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, session?.user.id]);
 
   const refreshSubjects = useCallback(async () => {
     perf.start('subjects:network');
@@ -73,25 +90,6 @@ export function SubjectsProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     }
   }, []);
-
-  // Listen for auth state — fetch subjects once on sign-in, clear on sign-out
-  useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
-      if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && s) {
-        if (!hasFetchedRef.current) {
-          hasFetchedRef.current = true;
-          refreshSubjects();
-        }
-      } else if (event === 'SIGNED_OUT') {
-        hasFetchedRef.current = false;
-        setSubjects([]);
-        persistSubjects([]);
-        setLoading(false);
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, [refreshSubjects]);
 
   const addSubject = useCallback(async (name: string, iconName: string, colorIndex?: number, customColor?: string) => {
     try {

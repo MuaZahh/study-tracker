@@ -8,10 +8,11 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Cards, Brain, Lightning, CaretRight, Trophy, Clock } from 'phosphor-react-native';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
+import { SectionAction } from '@/src/components/common/SectionAction';
 import { useTheme } from '@/src/components/common/ThemeContext';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { Typography, FontFamily, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
 import { ms, sh, SCREEN_HEIGHT } from '@/src/constants/responsive';
 import { Flashcard, Chapter } from '@/src/types/database';
@@ -64,9 +65,9 @@ export function StudyTab({
   const { colors } = useTheme();
   const router = useRouter();
   const segments = useSegments();
-  const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const emptyPaddingBottom = Math.max(sh(100), insets.bottom + sh(80));
+  const emptyPaddingBottom = Math.max(sh(100), bottomInset + sh(80));
 
   // ── Derived counts ──────────────────────────────────────────────────────
 
@@ -158,7 +159,7 @@ export function StudyTab({
       style={styles.scroll}
       contentContainerStyle={[
         styles.content,
-        { paddingBottom: ms(72, 0.3) + Math.max(insets.bottom, Spacing.smd) + Spacing.md },
+        { paddingBottom: ms(72, 0.3) + Math.max(bottomInset, Spacing.smd) + Spacing.md },
       ]}
       onScroll={onScroll}
       scrollEventThrottle={16}
@@ -278,9 +279,7 @@ export function StudyTab({
               By Chapter
             </Text>
             {chaptersWithCards.length > MAX_VISIBLE_CHAPTERS && (
-              <TouchableOpacity onPress={() => setShowAllChapters(true)} activeOpacity={0.7}>
-                <Text style={[styles.viewAllText, { color: colors.purple }]}>VIEW ALL</Text>
-              </TouchableOpacity>
+              <SectionAction onPress={() => setShowAllChapters(true)} />
             )}
           </View>
           <View style={[styles.chaptersCard, { backgroundColor: colors.card }]}>
@@ -524,10 +523,6 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-    },
-    viewAllText: {
-      ...Typography.overline,
-      fontSize: ms(11, 0.3),
     },
     sheetTitle: {
       ...Typography.h3,

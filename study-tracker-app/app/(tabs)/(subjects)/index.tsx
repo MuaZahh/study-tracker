@@ -20,6 +20,7 @@ import { cacheGet, cacheHas, onCacheUpdate } from '@/src/lib/dataCache';
 import * as db from '@/src/services/supabaseService';
 import { useDebouncePress } from '@/src/lib/useDebouncePress';
 import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import type { HomeData } from '@/src/lib/bootPreloader';
 
 const TAB_BAR_HEIGHT = ms(60);
@@ -30,10 +31,11 @@ export default function SubjectsScreen() {
   const { subjects, addSubject, deleteSubject, refreshSubjects } = useSubjects();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const { alert } = useAlert();
   const { bootData, reboot } = useBoot();
   const router = useRouter();
-  const styles = useMemo(() => createStyles(colors, insets.bottom), [colors, insets.bottom]);
+  const styles = useMemo(() => createStyles(colors, bottomInset), [colors, bottomInset]);
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);

@@ -4,7 +4,9 @@ import { useTheme } from './ThemeContext';
 import { FontFamily, Spacing } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 
-const ICON = require('@/assets/branding/recall-icon.png');
+// Metro resolves `require()` statically; use a relative path so the icon
+// always bundles (TS `@/*` aliases are not applied to every require() pipeline).
+const ICON = require('../../../assets/branding/recall-icon.png');
 
 interface RecallLogoProps {
   /** Base height of the R icon in pixels before responsive scaling (default: 30). */

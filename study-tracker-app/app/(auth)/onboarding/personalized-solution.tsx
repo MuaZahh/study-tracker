@@ -23,11 +23,11 @@ import {
 } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
 
-const TOTAL_STEPS = 13;
-const CURRENT_STEP = 7;
-// Positioned between bombshell and step6-boards
+const TOTAL_STEPS = 15;
+const CURRENT_STEP = 8;
+// Positioned between demo-flashcards and step6-boards
 const NEXT_ROUTE = '/(auth)/onboarding/step6-boards' as const;
-const BACK_ROUTE = '/(auth)/onboarding/bombshell' as const;
+const BACK_ROUTE = '/(auth)/onboarding/demo-flashcards' as const;
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const ENTER_MS = 380;
@@ -152,7 +152,7 @@ export default function PersonalizedSolutionScreen() {
   return (
     <OnboardingScreenWrapper
       progress={CURRENT_STEP / TOTAL_STEPS}
-      headline="Here's how Recall helps you."
+      headline={data.firstName ? `Here's how Recall helps you, ${data.firstName}.` : "Here's how Recall helps you."}
       onBack={() => router.push(BACK_ROUTE as never)}
       onContinue={() => router.push(NEXT_ROUTE)}
       continueLabel="Set up my subjects"

@@ -176,28 +176,35 @@ function pickBaseVariant(methods: ReadonlySet<RevisionMethod>): Omit<BombshellVa
   return DEFAULT_VARIANT;
 }
 
-function pickSubtitle(examFeeling: string | null): string {
+function pickSubtitle(examFeeling: string | null, firstName: string | null): string {
+  // Vocative form — "Sarah," prefix feels more personal than "Hi Sarah!"
+  const v = firstName ? `${firstName}, ` : '';
   switch (examFeeling) {
     case 'stressed':
     case 'worried':
-      return "Take a breath. Here's what we noticed.";
+      return firstName
+        ? `Take a breath, ${firstName}. Here's what we noticed.`
+        : "Take a breath. Here's what we noticed.";
     case 'confident':
     case 'good':
-      return "Here's something worth seeing.";
+      return firstName
+        ? `${firstName}, here's something worth seeing.`
+        : "Here's something worth seeing.";
     case 'okay':
     default:
-      return 'Based on what you told us.';
+      return `${v}based on what you told us.`.replace(/^b/, firstName ? 'b' : 'B');
   }
 }
 
 export function computeBombshell(
   revisionMethods: readonly string[],
   examFeeling: string | null,
+  firstName: string | null = null,
 ): BombshellVariant {
   const methods = extractKnownMethods(revisionMethods);
   const base = pickBaseVariant(methods);
   return {
     ...base,
-    subtitle: pickSubtitle(examFeeling),
+    subtitle: pickSubtitle(examFeeling, firstName),
   };
 }

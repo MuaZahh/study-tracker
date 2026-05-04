@@ -16,6 +16,7 @@ import { SortingCounters } from '@/src/components/study/SortingCounters';
 import { LearnQuestion as LearnQuestionComponent } from '@/src/components/study/LearnQuestion';
 import { StudySummary } from '@/src/components/study/StudySummary';
 import { StudyOptionsSheet } from '@/src/components/study/StudyOptionsSheet';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { Flashcard } from '@/src/types/database';
 import { Grade, LearnQuestion } from '@/src/types/study';
 import { generateQuestions, buildRequeue, MAX_ATTEMPTS } from '@/src/lib/learnEngine';
@@ -38,8 +39,9 @@ export default function StudyLearnScreen() {
   const { colors } = useTheme();
   const { alert } = useAlert();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const upsell = useUpsellTriggers();
-  const styles = useMemo(() => createStyles(colors, insets.top, insets.bottom), [colors, insets.top, insets.bottom]);
+  const styles = useMemo(() => createStyles(colors, insets.top, bottomInset), [colors, insets.top, bottomInset]);
 
   // ── Navigation ──────────────────────────────────────────────────────────
 
