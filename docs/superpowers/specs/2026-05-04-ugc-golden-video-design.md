@@ -38,13 +38,14 @@
 
 ### 3.1 Beat map (directional times)
 
+**Pipeline reality:** The batch renderer composes **one hook segment + exactly two body clips + end card** (`UgcAvatarHookVideo`). There is **no third “bridge” clip**. If you want a quick second agitating detail, fold it into **`hook.text`** (e.g. two short sentences in one hook VO) or into the opening of **Demo A** copy—not a separate timeline segment.
+
 | Phase | Time (approx.) | Visual | Audio / caption |
 |-------|----------------|--------|-----------------|
-| **Hook** | 0:00–0:05 | Full-frame hook (stock or AI): face, desk chaos, or tension — **no logo cold open** | **One sharp pain**; name optional (`{{Name}}`); caption = VO |
-| **Bridge** | 0:02–0:05 (overlap OK) | Same or quick cut; keep motion | Agitation in **one concrete detail** (still same pain) |
+| **Hook** | 0:00–0:05 | Full-frame hook (stock or AI): face, desk chaos, or tension — **no logo cold open** | **One sharp pain** (optional second sentence for agitation); name optional (`{{Name}}`); caption = VO |
 | **Demo A** | ~0:05–~0:12 | Screen recording: **single** flow that addresses that pain | “Here’s what I do now” — **app-forward**, not generic |
 | **Demo B** | ~0:12–~0:20 | Second UI beat: mechanism proof (cards, quiz, paste→cards, etc.) | Outcome line + **say “Recall”** clearly once |
-| **Outro** | ~0:20–~0:24 if needed | Hold UI or short face beat only if audio requires | Short verbal CTA (search / download Recall) |
+| **Outro** | ~0:20–~0:24 if needed | Hold on Demo B visual if audio runs long | Short verbal CTA (search / download Recall) — usually same segment as Demo B, not a third clip |
 | **End card** | ~4s | Recall logo, headline, App Store line | **No new story** — CTA only |
 
 ### 3.2 Example trace (single pain: notification chaos)

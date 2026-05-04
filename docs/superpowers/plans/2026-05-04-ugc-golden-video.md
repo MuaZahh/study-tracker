@@ -19,7 +19,7 @@
 | `docs/superpowers/specs/2026-05-04-ugc-golden-video-design.md` | Source of truth (already committed) |
 | `recall-marketing/scripts/nekta-batch/ai-broll/QC-CHECKLIST.md` | Pre-flight QC; extended with golden-video criteria |
 | `recall-marketing/scripts/nekta-batch/ai-broll/README.md` | Hook/Together ops; link spec + graduation steps |
-| `recall-marketing/scripts/nekta-batch/README.md` | **Create** — operator runbook (commands, variants, hybrid policy) |
+| `recall-marketing/scripts/nekta-batch/README.md` | Operator runbook (commands, variants, hybrid policy) |
 | `recall-marketing/scripts/nekta-batch/expand-stories.mjs` | Template source; no logic change unless audit finds copy violating “one pain” |
 
 ---
@@ -29,7 +29,7 @@
 **Files:**
 - Modify: `recall-marketing/scripts/nekta-batch/ai-broll/QC-CHECKLIST.md`
 
-- [ ] **Step 1: Append a new section** after the existing numbered list (before EOF). Paste exactly:
+- [x] **Step 1: Append a new section** after the existing numbered list (before EOF). Paste exactly:
 
 ```markdown
 
@@ -44,12 +44,12 @@ Aligns with `docs/superpowers/specs/2026-05-04-ugc-golden-video-design.md`.
 5. **Hybrid discipline** — If using Together/custom hook: only after the **same** demo pairing was tested on **stock** hooks for that pain angle.
 ```
 
-- [ ] **Step 2: Verify file**
+- [x] **Step 2: Verify file**
 
 Run: `wc -l recall-marketing/scripts/nekta-batch/ai-broll/QC-CHECKLIST.md`  
 Expected: line count increases by ~15.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add recall-marketing/scripts/nekta-batch/ai-broll/QC-CHECKLIST.md
@@ -63,7 +63,7 @@ git commit -m "docs(nekta-batch): add golden UGC QC criteria"
 **Files:**
 - Modify: `recall-marketing/scripts/nekta-batch/ai-broll/README.md`
 
-- [ ] **Step 1: Insert after the first `#` heading paragraph** (after the opening 2–3 lines, before `## Layout`) this block:
+- [x] **Step 1: Insert after the first `#` heading paragraph** (after the opening 2–3 lines, before `## Layout`) this block:
 
 ```markdown
 
@@ -77,7 +77,7 @@ git commit -m "docs(nekta-batch): add golden UGC QC criteria"
 4. On the winning row only: set **`hook.hookBackgroundFile`** and run `npm run ugc:generate-ai-broll -- --id <id>` **or** drop an MP4 in `hooks/` — see Together section below.
 ```
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 git add recall-marketing/scripts/nekta-batch/ai-broll/README.md
@@ -91,7 +91,7 @@ git commit -m "docs(ai-broll): link golden spec and hybrid graduation"
 **Files:**
 - Create: `recall-marketing/scripts/nekta-batch/README.md`
 
-- [ ] **Step 1: Create file** with this content:
+- [x] **Step 1: Create file** with this content:
 
 ```markdown
 # Nekta-batch UGC (Recall)
@@ -136,7 +136,7 @@ node --check scripts/nekta-batch/expand-stories.mjs
 See `ai-broll/QC-CHECKLIST.md` before paid spend on AI hooks.
 ```
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 git add recall-marketing/scripts/nekta-batch/README.md
@@ -151,20 +151,24 @@ git commit -m "docs(nekta-batch): operator README for UGC batch"
 - Modify: `recall-marketing/scripts/nekta-batch/expand-stories.mjs` (only if audit fails)
 - Modify: `recall-marketing/scripts/nekta-batch/videos.json` (regenerated)
 
-- [ ] **Step 1: Manual audit** — For each `SPECS` entry, confirm: (a) hook does not introduce a **second** unrelated pain; (b) `c1t` and `c2t` both relate to that hook; (c) `c2t` contains **Recall** or **{{app}}** resolving to Recall in batch.
+- [x] **Step 1: Manual audit** — For each `SPECS` entry, confirm: (a) hook does not introduce a **second** unrelated pain; (b) `c1t` and `c2t` both relate to that hook; (c) `c2t` contains **Recall** or **{{app}}** resolving to Recall in batch.
 
-- [ ] **Step 2: If any row fails**, edit the `SPECS` object in `expand-stories.mjs`, then run:
+- [x] **Step 2: If any row fails**, edit the `SPECS` object in `expand-stories.mjs`, then run:
 
 ```bash
 cd recall-marketing && node scripts/nekta-batch/expand-stories.mjs
 ```
 
-- [ ] **Step 3: Commit** (if JSON/script changed)
+**Execution:** Audit passed; no SPECS edits, command not required.
+
+- [x] **Step 3: Commit** (if JSON/script changed)
 
 ```bash
 git add recall-marketing/scripts/nekta-batch/expand-stories.mjs recall-marketing/scripts/nekta-batch/videos.json
 git commit -m "fix(ugc): align expand-stories with golden one-pain rule"
 ```
+
+**Execution:** Skipped — audit passed with no `expand-stories.mjs` / `videos.json` changes.
 
 ---
 
