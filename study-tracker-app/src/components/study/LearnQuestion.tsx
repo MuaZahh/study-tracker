@@ -1,5 +1,5 @@
 // src/components/study/LearnQuestion.tsx
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState, useRef, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { Typography, Spacing, BorderRadius, ThemeColors } from '@/src/constants/theme';
@@ -18,9 +18,17 @@ export const LearnQuestion = React.memo(function LearnQuestion({ question, isRet
 
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [answered, setAnswered] = useState(false);
+  const answeringRef = useRef(false);
+
+  useEffect(() => {
+    setSelectedOption(null);
+    setAnswered(false);
+    answeringRef.current = false;
+  }, [question.card.id]);
 
   const handleOptionPress = useCallback((option: string) => {
-    if (answered) return;
+    if (answered || answeringRef.current) return;
+    answeringRef.current = true;
 
     setSelectedOption(option);
     setAnswered(true);
@@ -29,7 +37,7 @@ export const LearnQuestion = React.memo(function LearnQuestion({ question, isRet
     if (correct) {
       setTimeout(() => onAnswer(true), CORRECT_DELAY_MS);
     }
-  }, [answered, question.correctAnswer, onAnswer]);
+  }, [answered, question.correctAnswer, question.card.id, onAnswer]);
 
   const handleIncorrectContinue = useCallback(() => {
     if (answered && selectedOption !== question.correctAnswer) {

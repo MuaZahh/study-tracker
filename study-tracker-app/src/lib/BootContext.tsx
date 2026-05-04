@@ -36,6 +36,7 @@ function persistBootResult(result: BootResult, userId: string) {
       todayRevisions: result.todayRevisions,
       allSessions: result.allSessions,
       weeklyStats: result.weeklyStats,
+      weeklyGoalHours: result.weeklyGoalHours,
       streak: result.streak,
       // insights/activeInsight are recomputed each boot — not cached
     };
@@ -62,6 +63,7 @@ export function BootProvider({ children }: { children: ReactNode }) {
   // ── Reset on sign-out / account deletion ──────────────────────────────
   useEffect(() => {
     if (!session) {
+      bootVersion.current += 1;
       setBootData(null);
       setBootReady(false);
       hasBooted.current = false;
@@ -119,10 +121,21 @@ export function BootProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (subjects.length === 0) {
-      // Subjects finished loading from network but user has none — unblock UI
-      if (!bootReady) {
-        setBootReady(true);
-      }
+      const version = ++bootVersion.current;
+      hasBooted.current = false;
+      preloadAllSubjectData([], true)
+        .then((result) => {
+          if (bootVersion.current !== version) return;
+          setBootData(result);
+          persistBootResult(result, session.user.id);
+          setBootReady(true);
+        })
+        .catch((err) => {
+          console.error('[BootProvider] empty-subject preload failed:', err);
+          Sentry.captureException(err, { tags: { location: 'BootProvider.emptySubjects' } });
+          if (bootVersion.current !== version) return;
+          setBootReady(true);
+        });
       return;
     }
     if (hasBooted.current) return;
@@ -153,7 +166,7 @@ export function BootProvider({ children }: { children: ReactNode }) {
     return () => {
       if (subjects.length === 0) return;
       const version = ++bootVersion.current;
-      preloadAllSubjectData(subjects)
+      preloadAllSubjectData(subjects, true)
         .then((result) => {
           if (bootVersion.current !== version) return;
           setBootData(result);

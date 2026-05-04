@@ -118,6 +118,7 @@ export default function StudyMatchScreen() {
 
   // ── Start game ──────────────────────────────────────────────────────────
   const startGame = useCallback(() => {
+    stopTimer();
     const pairCount = Math.min(allCards.length, 4);
     const grid = generateGrid(allCards, pairCount);
     setTiles(grid);
@@ -131,30 +132,37 @@ export default function StudyMatchScreen() {
     lockRef.current = false;
     setPhase('playing');
     startTimer();
-  }, [allCards, startTimer]);
+  }, [allCards, startTimer, stopTimer]);
 
   // ── End game ────────────────────────────────────────────────────────────
   const endGame = useCallback(async (finalTime: number) => {
     stopTimer();
-    const best = await getPersonalBest(subjectId!);
-    setPersonalBest(best);
-    if (best === null || finalTime < best) {
-      await savePersonalBest(subjectId!, finalTime);
-      setIsNewRecord(true);
-      setPersonalBest(finalTime);
+    try {
+      const best = await getPersonalBest(subjectId!);
+      setPersonalBest(best);
+      if (best === null || finalTime < best) {
+        try {
+          await savePersonalBest(subjectId!, finalTime);
+        } catch (e) {
+          if (__DEV__) console.warn('[study-match] savePersonalBest failed:', e);
+        }
+        setIsNewRecord(true);
+        setPersonalBest(finalTime);
+      }
+      const durationSeconds = Math.round(finalTime / 1000);
+      if (durationSeconds > 10) {
+        db.createTimerSession(
+          subjectId!,
+          'Match',
+          durationSeconds,
+          'stopwatch',
+          new Date(startTimeRef.current).toISOString(),
+        ).catch((err) => { if (__DEV__) console.warn('[study-match] auto-timer save failed:', err); });
+      }
+      upsell.recordStudySessionComplete();
+    } finally {
+      setPhase('results');
     }
-    const durationSeconds = Math.round(finalTime / 1000);
-    if (durationSeconds > 10) {
-      db.createTimerSession(
-        subjectId!,
-        'Match',
-        durationSeconds,
-        'stopwatch',
-        new Date(startTimeRef.current).toISOString(),
-      ).catch((err) => { if (__DEV__) console.warn('[study-match] auto-timer save failed:', err); });
-    }
-    upsell.recordStudySessionComplete();
-    setPhase('results');
   }, [subjectId, stopTimer, upsell.recordStudySessionComplete]);
 
   // ── Tile tap ────────────────────────────────────────────────────────────

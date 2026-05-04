@@ -187,20 +187,17 @@ async function signInWithGoogleNative(): Promise<GoogleSignInResult | null> {
     const name = userMeta?.full_name ?? userMeta?.name ?? '';
 
     let isExistingUser = false;
-    try {
-      const { data: profile, error: profileErr } = await supabase
-        .from('profiles')
-        .select('onboarded')
-        .eq('id', user.id)
-        .single();
-      if (profileErr && profileErr.code !== 'PGRST116') {
-        if (__DEV__) console.warn('[signInWithGoogleNative] profile check error:', profileErr.message);
-      }
+    const { data: profile, error: profileErr } = await supabase
+      .from('profiles')
+      .select('onboarded')
+      .eq('id', user.id)
+      .single();
+    if (profileErr?.code === 'PGRST116') {
+      isExistingUser = false;
+    } else if (profileErr) {
+      throw new Error('Unable to verify your account. Please check your connection and try again.');
+    } else {
       isExistingUser = profile?.onboarded === true;
-    } catch (err: any) {
-      if (err?.code !== 'PGRST116') {
-        throw new Error('Unable to verify your account. Please check your connection and try again.');
-      }
     }
 
     return { name, email, isExistingUser };
@@ -278,21 +275,17 @@ async function signInWithGoogleBrowser(): Promise<GoogleSignInResult | null> {
       .eq('id', user.id)
       .single();
 
-    if (profileErr && profileErr.code !== 'PGRST116') {
-      if (__DEV__) console.warn('[signInWithGoogle] profile check error:', profileErr.message);
-    }
-
-    if (__DEV__) console.log('[signInWithGoogle] profile data:', JSON.stringify(profile));
-
-    // Only onboarded flag matters — not subject count.
-    // A user who completed onboarding with 0 subjects is still an existing user.
-    isExistingUser = profile?.onboarded === true;
-  } catch (err: any) {
-    // PGRST116 = row not found (genuinely new user) — that's fine
-    // Any other error (network, auth, etc.) should NOT default to "new user"
-    if (err?.code !== 'PGRST116') {
+    if (profileErr?.code === 'PGRST116') {
+      isExistingUser = false;
+    } else if (profileErr) {
       throw new Error('Unable to verify your account. Please check your connection and try again.');
+    } else {
+      isExistingUser = profile?.onboarded === true;
     }
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg.includes('Unable to verify your account')) throw err;
+    throw new Error('Unable to verify your account. Please check your connection and try again.');
   }
 
   return { name, email, isExistingUser };
@@ -388,6 +381,15 @@ export async function completeOnboarding(
 ): Promise<void> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
+
+  const { data: profileRow } = await supabase
+    .from('profiles')
+    .select('onboarded')
+    .eq('id', user.id)
+    .maybeSingle();
+  if (profileRow?.onboarded === true) {
+    return;
+  }
 
   // Clean up any subjects from a previous partial attempt (idempotency).
   // Chapters cascade-delete via FK, so only subjects need explicit cleanup.

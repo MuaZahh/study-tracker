@@ -613,11 +613,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
     Date.now() + CACHE_DURATION_DAYS * 24 * 60 * 60 * 1000,
   ).toISOString();
 
-  // Delete all previous rows for this user — keep only the new one
+  // Prune expired rows only — keep history for weekly Pro caps and auditing.
   await supabase
     .from("user_ai_insights")
     .delete()
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .lt("expires_at", new Date().toISOString());
 
   const { error: insertError } = await supabase
     .from("user_ai_insights")

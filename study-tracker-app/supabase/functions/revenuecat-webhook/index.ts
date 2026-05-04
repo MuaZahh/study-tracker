@@ -81,6 +81,30 @@ function isProSubscriptionEvent(event: RevenueCatEvent): boolean {
     event.entitlement_ids.includes(ENTITLEMENT_ID);
 }
 
+/**
+ * Postgres unique-violation on primary key (`event_id`).
+ * PostgREST returns code 23505; message often includes "duplicate key".
+ */
+function isUniqueViolationClaimError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = (error as { code?: string }).code;
+  const msg =
+    `${(error as { message?: string }).message ?? ""} ${(error as { details?: string }).details ?? ""}`
+      .toLowerCase();
+  return code === "23505" || msg.includes("duplicate key") ||
+    msg.includes("unique constraint");
+}
+
+/**
+ * Releases the idempotency claim so RevenueCat retries can re-run after a transient failure.
+ */
+async function releaseWebhookClaim(
+  supabase: ReturnType<typeof createClient>,
+  eventId: string,
+): Promise<void> {
+  await supabase.from("webhook_events").delete().eq("event_id", eventId);
+}
+
 // -- Main handler -----------------------------------------------------------
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -144,25 +168,24 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const supabase = createClient(supabaseUrl, serviceRoleKey);
 
-  // 4b. Deduplicate — skip if we've already processed this event
-  const eventId = event.id ?? `${eventType}_${userId}_${event.purchased_at_ms ?? Date.now()}`;
-  const { data: existing } = await supabase
-    .from("webhook_events")
-    .select("event_id")
-    .eq("event_id", eventId)
-    .maybeSingle();
+  const eventId = event.id ??
+    `${eventType}_${userId}_${event.purchased_at_ms ?? Date.now()}`;
 
-  if (existing) {
-    console.log(`[revenuecat-webhook] Duplicate event ${eventId} — skipping`);
-    return jsonResponse({ ok: true, duplicate: true });
-  }
-
-  // Record this event before processing
-  await supabase.from("webhook_events").insert({
+  // Claim this event atomically via primary key (`event_id`) — races dedupe cleanly.
+  const { error: claimError } = await supabase.from("webhook_events").insert({
     event_id: eventId,
     user_id: userId,
     event_type: eventType,
   });
+
+  if (claimError) {
+    if (isUniqueViolationClaimError(claimError)) {
+      console.log(`[revenuecat-webhook] Duplicate event ${eventId} — skipping`);
+      return jsonResponse({ ok: true, duplicate: true });
+    }
+    console.error("[revenuecat-webhook] Failed to insert webhook_events:", claimError);
+    return jsonResponse({ ok: false, error: "Failed to record event" }, 500);
+  }
 
   // 5. Handle the event
   try {
@@ -197,24 +220,27 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return jsonResponse({ ok: true, handled: false });
       }
 
-      const proExpiresAt = event.expiration_at_ms
-        ? new Date(event.expiration_at_ms).toISOString()
-        : null;
+      const expiresPatch = event.expiration_at_ms != null
+        ? { pro_expires_at: new Date(event.expiration_at_ms).toISOString() }
+        : {};
 
       const { error } = await supabase
         .from("profiles")
-        .update({ is_pro: true, pro_expires_at: proExpiresAt, has_insights: true })
+        .update({ is_pro: true, has_insights: true, ...expiresPatch })
         .eq("id", userId);
 
       if (error) {
         console.error(
           `[revenuecat-webhook] DB error activating subscription: ${error.message}`,
         );
+        await releaseWebhookClaim(supabase, eventId);
         return jsonResponse({ ok: false, error: "DB update failed" }, 500);
       }
 
       console.log(
-        `[revenuecat-webhook] Activated pro for user: ${userId} (expires: ${proExpiresAt})`,
+        `[revenuecat-webhook] Activated pro for user: ${userId} (expires: ${
+          "pro_expires_at" in expiresPatch ? expiresPatch.pro_expires_at : "unchanged"
+        })`,
       );
 
       return jsonResponse({ ok: true });
@@ -223,11 +249,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
     // --- Subscription cancellation (auto-renewal stopped, still active) ---
     if (eventType === "CANCELLATION") {
       // User cancelled auto-renewal but retains access until billing period ends.
-      // Keep is_pro = true; update pro_expires_at so the client can show
-      // "Expires [date]" instead of "Renews [date]".
-      const proExpiresAt = event.expiration_at_ms
-        ? new Date(event.expiration_at_ms).toISOString()
-        : null;
+      // Never null out `pro_expires_at`: some payloads omit `expiration_at_ms`.
+      if (event.expiration_at_ms == null) {
+        console.log(
+          `[revenuecat-webhook] CANCELLATION without expiration_at_ms — skipping profile update`,
+        );
+        return jsonResponse({ ok: true, handled: false });
+      }
+
+      const proExpiresAt = new Date(event.expiration_at_ms).toISOString();
 
       const { error } = await supabase
         .from("profiles")
@@ -238,6 +268,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         console.error(
           `[revenuecat-webhook] DB error handling cancellation: ${error.message}`,
         );
+        await releaseWebhookClaim(supabase, eventId);
         return jsonResponse({ ok: false, error: "DB update failed" }, 500);
       }
 
@@ -259,6 +290,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         console.error(
           `[revenuecat-webhook] DB error deactivating subscription: ${error.message}`,
         );
+        await releaseWebhookClaim(supabase, eventId);
         return jsonResponse({ ok: false, error: "DB update failed" }, 500);
       }
 
@@ -277,6 +309,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   } catch (err) {
     // Return 500 so RevenueCat retries — transient failures should be retried
     console.error(`[revenuecat-webhook] Unexpected error: ${String(err)}`);
+    await releaseWebhookClaim(supabase, eventId);
     return jsonResponse({ ok: false, error: "Internal error" }, 500);
   }
 });

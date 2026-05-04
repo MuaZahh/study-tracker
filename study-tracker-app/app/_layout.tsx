@@ -196,12 +196,16 @@ function RootNavigator() {
     // Only log when routing will actually DO something (redirect)
     const willRedirect = (!session && !inAuthGroup) ||
       (session && !onboarded && !inAuthGroup && !inOnboarding) ||
+      (session && onboarded && inOnboarding) ||
       (session && onboarded && !inTabsGroup && !inOnboarding);
     if (__DEV__ && willRedirect) console.log('[Routing]', { hasSession: !!session, inAuthGroup, inTabsGroup, onboarded, inOnboarding });
 
     if (!session && !inAuthGroup) {
       // No session → send to auth screen
       router.replace('/(auth)/auth' as any);
+    } else if (session && onboarded && inOnboarding) {
+      // Onboarded users must never remain in onboarding (avoids destructive re-completion).
+      router.replace('/(tabs)' as any);
     } else if (session && !onboarded && !inAuthGroup && !inOnboarding) {
       // Session exists but onboarding not finished (e.g. email sign-up persisted,
       // or Google account still needs questionnaire). Resume onboarding —

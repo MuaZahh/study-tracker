@@ -313,10 +313,12 @@ export default function AuthScreen() {
     // because the latter sets loading=true which flickers the showGuard.
     // The onAuthStateChange listener will handle the rest (clear session, etc).
     setPendingOAuthFlow(false);
-    supabase.auth.signOut().catch((err) => {
+    try {
+      await supabase.auth.signOut();
+    } catch (err) {
       if (__DEV__) console.warn('[auth] signOut during startOver failed:', err);
       Sentry.captureException(err, { tags: { location: 'auth.handleStartOver.signOut' } });
-    });
+    }
   };
 
   // ── Create Account (State ③) ───────────────────────────────────────────────
@@ -404,6 +406,11 @@ export default function AuthScreen() {
     } catch (err: unknown) {
       setLoading(false);
       setPendingOAuthFlow(false);
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        /* best-effort: clear partial session after failed OAuth */
+      }
       alert('Google Sign-In Failed', toUserMessage(err));
     } finally {
       setGoogleLoading(false);

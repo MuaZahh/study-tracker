@@ -9,6 +9,7 @@ import { resolveSubjectAccent } from '@/src/constants/subjectColors';
 import { todayLocal } from '@/src/lib/dates';
 import { perf } from '@/src/lib/perf';
 import * as db from '@/src/services/supabaseService';
+import { supabase } from '@/src/lib/supabase';
 import type { Subject, StudySession, Chapter, TimerSession } from '@/src/types/database';
 import type { RevisionItem } from '@/src/components/home/RevisionCard';
 import { computeInsights, selectTopInsight, type CrossSubjectInsight, type InsightRotationState } from '@/src/lib/crossSubjectInsights';
@@ -105,8 +106,6 @@ function stripOldRevisions(sessions: StudySession[], cutoffStr: string): StudySe
   });
 }
 
-const PURGE_KEY = 'revision_purge_week';
-
 /**
  * Purge old revision data from Supabase — runs once per week.
  * Rolls up completed counts into purgedCompletedCount, then removes
@@ -116,8 +115,12 @@ async function purgeOldRevisionsFromDb(
   sessions: StudySession[],
   cutoffStr: string,
 ): Promise<void> {
-  // Check if we already purged this week
-  const lastPurge = await SecureStorage.getItem(PURGE_KEY);
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+
+  const purgeKey = `revision_purge_week.${user.id}`;
+  // Check if we already purged this week (scoped per signed-in user)
+  const lastPurge = await SecureStorage.getItem(purgeKey);
   if (lastPurge === cutoffStr) return;
 
   const updates: { id: string; revisions: StudySession['revisions']; purgedCompletedCount: number }[] = [];
@@ -138,7 +141,7 @@ async function purgeOldRevisionsFromDb(
   }
 
   if (updates.length === 0) {
-    await SecureStorage.setItem(PURGE_KEY, cutoffStr);
+    await SecureStorage.setItem(purgeKey, cutoffStr);
     return;
   }
 
@@ -152,7 +155,7 @@ async function purgeOldRevisionsFromDb(
     );
   }
 
-  await SecureStorage.setItem(PURGE_KEY, cutoffStr);
+  await SecureStorage.setItem(purgeKey, cutoffStr);
 }
 
 /**
