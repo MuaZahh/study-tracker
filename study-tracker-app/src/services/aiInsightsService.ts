@@ -1,17 +1,98 @@
 import * as Sentry from '@sentry/react-native';
 import { supabase, SUPABASE_ANON_KEY } from '@/src/lib/supabase';
-import type { AggregatedStudyData } from '@/src/lib/insightDataAggregator';
+import type { AggregatedStudyData, PatternsContextPayload } from '@/src/lib/insightDataAggregator';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
 export type { AIInsight } from '@/src/types/aiInsights';
 import type { AIInsight } from '@/src/types/aiInsights';
+import type {
+  ConceptClusterPattern,
+  InsightPatternsPayload,
+  PaperWeakThemePattern,
+} from '@/src/types/aiInsightPatterns';
 
 export interface AIInsightsResponse {
   readonly generated_at: string;
   readonly insights: readonly AIInsight[];
+  readonly patterns: InsightPatternsPayload;
   readonly data_hash: string;
   readonly cached: boolean;
+}
+
+const EMPTY_PATTERNS: InsightPatternsPayload = {
+  concept_clusters: [],
+  paper_recurring_themes: [],
+};
+
+function normalizeInsightPatterns(raw: unknown): InsightPatternsPayload {
+  if (!raw || typeof raw !== 'object') return EMPTY_PATTERNS;
+  const o = raw as Record<string, unknown>;
+  const cc = o.concept_clusters;
+  const pt = o.paper_recurring_themes;
+  const clusters: ConceptClusterPattern[] = Array.isArray(cc)
+    ? (cc as unknown[]).flatMap((row): ConceptClusterPattern[] => {
+        if (!row || typeof row !== 'object') return [];
+        const r = row as Record<string, unknown>;
+        if (
+          typeof r.id !== 'string' ||
+          typeof r.label !== 'string' ||
+          typeof r.subject_id !== 'string' ||
+          typeof r.subject_name_hint !== 'string' ||
+          typeof r.evidence !== 'string' ||
+          !Array.isArray(r.chapter_ids) ||
+          !Array.isArray(r.chapter_name_hints) ||
+          !Array.isArray(r.flashcard_ids)
+        ) {
+          return [];
+        }
+        return [
+          {
+            id: r.id,
+            label: r.label,
+            subject_id: r.subject_id,
+            subject_name_hint: r.subject_name_hint,
+            chapter_ids: [...r.chapter_ids].filter((x): x is string => typeof x === 'string'),
+            chapter_name_hints: [...r.chapter_name_hints].filter((x): x is string => typeof x === 'string'),
+            flashcard_ids: [...r.flashcard_ids].filter((x): x is string => typeof x === 'string'),
+            evidence: r.evidence,
+          },
+        ];
+      })
+    : [];
+  const themes: PaperWeakThemePattern[] = Array.isArray(pt)
+    ? (pt as unknown[]).flatMap((row): PaperWeakThemePattern[] => {
+        if (!row || typeof row !== 'object') return [];
+        const r = row as Record<string, unknown>;
+        if (
+          typeof r.id !== 'string' ||
+          typeof r.theme !== 'string' ||
+          typeof r.evidence !== 'string' ||
+          typeof r.action_key !== 'string' ||
+          typeof r.paper_count !== 'number' ||
+          !Array.isArray(r.subject_ids)
+        ) {
+          return [];
+        }
+        const primary =
+          typeof r.primary_subject_id === 'string' ? r.primary_subject_id : null;
+        return [
+          {
+            id: r.id,
+            theme: r.theme,
+            subject_ids: [...r.subject_ids].filter((x): x is string => typeof x === 'string'),
+            paper_count: r.paper_count,
+            evidence: r.evidence,
+            action_key: r.action_key as PaperWeakThemePattern['action_key'],
+            primary_subject_id: primary,
+          },
+        ];
+      })
+    : [];
+  return {
+    concept_clusters: clusters,
+    paper_recurring_themes: themes,
+  };
 }
 
 interface GeneratePreferences {
@@ -27,6 +108,7 @@ interface GeneratePreferences {
  */
 export async function generateAIInsights(
   studyData: AggregatedStudyData,
+  patternsContext: PatternsContextPayload | null,
   preferences: GeneratePreferences,
 ): Promise<AIInsightsResponse> {
   if (__DEV__) console.log('[aiInsightsService] generateAIInsights called');
@@ -54,6 +136,7 @@ export async function generateAIInsights(
       },
       body: JSON.stringify({
         study_data: studyData,
+        patterns_context: patternsContext,
         preferences: {
           exam_date: preferences.examDate ?? null,
           board: preferences.board ?? null,
@@ -125,11 +208,13 @@ export async function generateAIInsights(
   if (!data.insights || !Array.isArray(data.insights)) {
     throw new Error('Invalid response from server');
   }
+  const patternsPayload = normalizeInsightPatterns(data.patterns);
   if (__DEV__) console.log('[aiInsightsService] Generated', data.insights.length, 'insights');
 
   return {
     generated_at: data.generated_at,
     insights: data.insights ?? [],
+    patterns: patternsPayload,
     data_hash: data.data_hash,
     cached: data.cached ?? false,
   };
@@ -148,7 +233,7 @@ export async function getCachedInsights(): Promise<AIInsightsResponse | null> {
 
   const { data, error } = await supabase
     .from('user_ai_insights')
-    .select('generated_at, insights, data_hash')
+    .select('generated_at, insights, data_hash, insight_patterns')
     .eq('user_id', user.id)
     .gt('expires_at', new Date().toISOString())
     .order('created_at', { ascending: false })
@@ -176,9 +261,12 @@ export async function getCachedInsights(): Promise<AIInsightsResponse | null> {
     visual: (raw.visual as AIInsight['visual']) ?? null,
   }));
 
+  const patternsPayload = normalizeInsightPatterns(data.insight_patterns);
+
   return {
     generated_at: data.generated_at,
     insights: normalized,
+    patterns: patternsPayload,
     data_hash: data.data_hash,
     cached: true,
   };

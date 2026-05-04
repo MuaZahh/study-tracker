@@ -12,12 +12,13 @@ import { useBoot } from '@/src/lib/BootContext';
 import { cacheGet } from '@/src/lib/dataCache';
 import { todayLocal } from '@/src/lib/dates';
 import { SecureStorage } from '@/src/lib/secureStorage';
-import { aggregateStudyData } from '@/src/lib/insightDataAggregator';
+import { aggregateStudyData, aggregatePatternsContext } from '@/src/lib/insightDataAggregator';
+import type { InsightPatternsPayload } from '@/src/types/aiInsightPatterns';
 import type { AggregatorInput } from '@/src/lib/insightDataAggregator';
 import { checkInsightThreshold } from '@/src/lib/insightThreshold';
 import type { ThresholdCheckResult, ThresholdShortfall } from '@/src/lib/insightThreshold';
 import { generateAIInsights, getCachedInsights } from '@/src/services/aiInsightsService';
-import type { AIInsight, AIInsightsResponse } from '@/src/services/aiInsightsService';
+import type { AIInsight } from '@/src/services/aiInsightsService';
 import { useAuth } from '@/src/components/common/AuthContext';
 import * as db from '@/src/services/supabaseService';
 import type { Subject, Chapter, Flashcard, PastPaper, StudySession, TimerSession } from '@/src/types/database';
@@ -26,8 +27,14 @@ import type { Subject, Chapter, Flashcard, PastPaper, StudySession, TimerSession
 // Pro users are capped server-side (4/week) but do NOT spend credits.
 export const INSIGHT_CREDIT_COST = 2;
 
+const EMPTY_PATTERN_PAYLOAD: InsightPatternsPayload = {
+  concept_clusters: [],
+  paper_recurring_themes: [],
+};
+
 export interface AIInsightsState {
   readonly insights: readonly AIInsight[] | null;
+  readonly patterns: InsightPatternsPayload;
   readonly generatedAt: string | null;
   readonly loading: boolean;
   readonly generating: boolean;
@@ -63,6 +70,7 @@ export function useAIInsights(): AIInsightsState {
   const cacheKey = user?.id ? `ai_insights_local_cache.${user.id}` : null;
 
   const [insights, setInsights] = useState<readonly AIInsight[] | null>(null);
+  const [patterns, setPatterns] = useState<InsightPatternsPayload>(EMPTY_PATTERN_PAYLOAD);
   const [generatedAt, setGeneratedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -84,9 +92,14 @@ export function useAIInsights(): AIInsightsState {
       try {
         const raw = await SecureStorage.getItem(cacheKey);
         if (raw && !cancelled) {
-          const parsed = JSON.parse(raw) as { insights: AIInsight[]; generated_at: string };
+          const parsed = JSON.parse(raw) as {
+            insights: AIInsight[];
+            patterns?: InsightPatternsPayload;
+            generated_at: string;
+          };
           if (parsed.insights && parsed.insights.length > 0) {
             setInsights(parsed.insights);
+            setPatterns(parsed.patterns ?? EMPTY_PATTERN_PAYLOAD);
             setGeneratedAt(parsed.generated_at);
             setLoading(false);
           }
@@ -103,12 +116,17 @@ export function useAIInsights(): AIInsightsState {
         if (cancelled) return;
         if (cached && cached.insights.length > 0) {
           setInsights(cached.insights);
+          setPatterns(cached.patterns);
           setGeneratedAt(cached.generated_at);
           // Update local cache with latest from Supabase
           if (cacheKey) {
             await SecureStorage.setItem(
               cacheKey,
-              JSON.stringify({ insights: cached.insights, generated_at: cached.generated_at }),
+              JSON.stringify({
+                insights: cached.insights,
+                patterns: cached.patterns,
+                generated_at: cached.generated_at,
+              }),
             );
           }
         }
@@ -210,6 +228,7 @@ export function useAIInsights(): AIInsightsState {
         });
       }
       const aggregated = aggregateStudyData(input);
+      const patternsContext = aggregatePatternsContext(input);
       if (__DEV__) {
         const payloadSize = JSON.stringify(aggregated).length;
         console.log('[useAIInsights] aggregated payload:', {
@@ -239,19 +258,24 @@ export function useAIInsights(): AIInsightsState {
       // Find first subject with an exam date for preferences
       const subjectWithExam = subjects.find(s => s.exam_date);
 
-      const response = await generateAIInsights(aggregated, {
+      const response = await generateAIInsights(aggregated, patternsContext, {
         examDate: subjectWithExam?.exam_date ?? null,
         board: subjects[0]?.board_id ?? null,
       });
 
       setInsights(response.insights);
+      setPatterns(response.patterns);
       setGeneratedAt(response.generated_at);
 
       // Persist to local cache so next app launch has instant data
       if (cacheKey) {
         await SecureStorage.setItem(
           cacheKey,
-          JSON.stringify({ insights: response.insights, generated_at: response.generated_at }),
+          JSON.stringify({
+            insights: response.insights,
+            patterns: response.patterns,
+            generated_at: response.generated_at,
+          }),
         ).catch((err) => {
           if (__DEV__) console.warn('[useAIInsights] cache write failed:', err);
         });
@@ -296,12 +320,13 @@ export function useAIInsights(): AIInsightsState {
     } finally {
       setGenerating(false);
     }
-  }, [generating, isPro, totalCredits, buildAggregatorInput, subjects, refreshCredits]);
+  }, [generating, isPro, totalCredits, buildAggregatorInput, subjects, refreshCredits, cacheKey]);
 
   // Auto-generate removed — insights are only generated on explicit user tap.
 
   return {
     insights,
+    patterns,
     generatedAt,
     loading,
     generating,

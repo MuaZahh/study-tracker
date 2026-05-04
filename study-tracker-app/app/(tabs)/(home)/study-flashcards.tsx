@@ -32,10 +32,17 @@ function buildDeck(cards: Flashcard[]): Flashcard[] {
 // ── Component ──────────────────────────────────────────────────────────────
 
 export default function StudyFlashcardsScreen() {
-  const { subjectId, chapterId } = useLocalSearchParams<{
+  const { subjectId, chapterId, focusIds } = useLocalSearchParams<{
     subjectId: string;
     chapterId?: string;
+    focusIds?: string;
   }>();
+
+  const focusIdSet = useMemo(() => {
+    if (typeof focusIds !== 'string' || !focusIds.trim()) return null;
+    const ids = focusIds.split(',').map((s) => s.trim()).filter(Boolean);
+    return ids.length > 0 ? new Set(ids) : null;
+  }, [focusIds]);
   const router = useRouter();
   const segments = useSegments();
   const { colors } = useTheme();
@@ -94,10 +101,13 @@ export default function StudyFlashcardsScreen() {
     let cancelled = false;
     (async () => {
       try {
-        const cards = chapterId
+        let cards = chapterId
           ? await db.fetchFlashcards(chapterId)
           : await db.fetchFlashcardsBySubject(subjectId!);
         if (cancelled) return;
+        if (focusIdSet && focusIdSet.size > 0) {
+          cards = cards.filter((c) => focusIdSet.has(c.id));
+        }
         setAllCards(cards);
         const shuffledDeck = buildDeck(cards);
         deckRef.current = shuffledDeck;
@@ -111,7 +121,7 @@ export default function StudyFlashcardsScreen() {
       }
     })();
     return () => { cancelled = true; };
-  }, [subjectId, chapterId]);
+  }, [subjectId, chapterId, focusIdSet]);
 
   // ── Cleanup: save partial grades on unmount ────────────────────────────
 
@@ -283,11 +293,16 @@ export default function StudyFlashcardsScreen() {
   }
 
   if (deck.length === 0) {
+    const focusFiltered = !!(focusIdSet && focusIdSet.size > 0);
     return (
       <View style={styles.container}>
         <View style={styles.emptyContainer}>
           <Cards size={ms(48)} color={colors.gray} weight="duotone" />
-          <Text style={styles.emptyText}>No flashcards to study yet. Add some from the Chapters tab.</Text>
+          <Text style={styles.emptyText}>
+            {focusFiltered
+              ? 'Those flashcards are not available here anymore. Open the subject and refresh Insights.'
+              : 'No flashcards to study yet. Add some from the Chapters tab.'}
+          </Text>
           <TouchableOpacity style={styles.backButton} onPress={goBack}>
             <CaretLeft size={ms(18)} color={colors.accentText} weight="bold" />
             <Text style={styles.backButtonText}>Go back</Text>

@@ -530,7 +530,11 @@ export default function HomeScreen() {
     greetingRef.current = pool[Math.floor(Math.random() * pool.length)];
   }
 
-  const isLoading = !bootReady || subjectsLoading;
+  // Home content is hydrated from BootContext — do not tie the shell skeleton
+  // to `subjectsLoading`. Subjects fetch can lag or stall while boot cache / RPC
+  // data is already valid, which previously left users on HomeSkeleton forever
+  // (`bootReady === true && subjectsLoading === true`).
+  const isLoading = !bootReady;
 
   return (
     <ScreenBackground>

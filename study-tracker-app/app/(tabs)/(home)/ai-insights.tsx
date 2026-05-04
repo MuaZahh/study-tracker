@@ -1,5 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+} from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -8,28 +14,25 @@ import Animated, {
   withSequence,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import Svg, { Circle as SvgCircle } from 'react-native-svg';
+import { useRouter, type Router } from 'expo-router';
 import type { IconProps } from 'phosphor-react-native';
 import {
   CaretLeft, CaretRight, ArrowsClockwise, Sparkle,
   Exam, ChartLineUp, Target, Lightbulb, Trophy,
+  Info, GitMerge, Newspaper,
 } from 'phosphor-react-native';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useAIInsights } from '@/src/lib/useAIInsights';
 import { useHideTabBarOnScroll } from '@/src/lib/useHideTabBarOnScroll';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { useSubjects } from '@/src/components/common/SubjectsContext';
-import { useAuth } from '@/src/components/common/AuthContext';
 import { useBoot } from '@/src/lib/BootContext';
 import { cacheGet } from '@/src/lib/dataCache';
-import { supabase } from '@/src/lib/supabase';
-import { SecureStorage } from '@/src/lib/secureStorage';
-import { resolveSubjectAccent } from '@/src/constants/subjectColors';
 import { SkeletonBox } from '@/src/components/common/Skeleton';
 import { BottomSheet } from '@/src/components/common/BottomSheet';
+import { useBottomObstructionInset } from '@/src/lib/useBottomObstructionInset';
 import { Typography, FontFamily, ThemeColors, Spacing, BorderRadius } from '@/src/constants/theme';
-import { sw, sh, ms, SCREEN_WIDTH } from '@/src/constants/responsive';
+import { sw, sh, ms } from '@/src/constants/responsive';
 import {
   ACTION_KEY_MAP,
 } from '@/src/types/aiInsights';
@@ -41,12 +44,16 @@ import type {
   BarChartData,
   StatRowData,
 } from '@/src/types/aiInsights';
-import type { TimerSession, Flashcard, PastPaper } from '@/src/types/database';
+import type {
+  ConceptClusterPattern,
+  InsightPatternsPayload,
+  PaperWeakThemePattern,
+} from '@/src/types/aiInsightPatterns';
+import type { TimerSession } from '@/src/types/database';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
-const DEFAULT_WEEKLY_GOAL_HOURS = 10;
 
 // Sequential messages reflecting actual AI pipeline steps
 const INSIGHT_LOADING_MESSAGES = [
@@ -77,168 +84,142 @@ const CATEGORY_CONFIG: Record<CategoryKey, CategoryConfig> = {
   motivation: { icon: Trophy, colorKey: 'green', label: 'Motivation' },
 };
 
-// ── Helper: get category color from insight ──────────────────────────────────
-
-function getCategoryColor(insight: AIInsight, colors: ThemeColors): string {
-  const config = CATEGORY_CONFIG[insight.category];
-  return colors[config.colorKey] as string;
+function resolvedInsightTitle(insight: AIInsight): string {
+  const t = insight.title?.trim();
+  return t?.length ? t : `${CATEGORY_CONFIG[insight.category].label} recommendation`;
 }
 
-// ── Helper: get icon bg style class ──────────────────────────────────────────
-
-function getIconBgColor(insight: AIInsight, colors: ThemeColors): string {
-  const catColor = getCategoryColor(insight, colors);
-  return catColor + '1F'; // ~12% opacity
-}
-
-// ── Triple Score Rings (SVG) ─────────────────────────────────────────────────
-
-const RING_SIZE = ms(180);
-const RING_CX = RING_SIZE / 2;
-const RING_CY = RING_SIZE / 2;
-const RING_STROKE = ms(7);
-
-interface RingConfig {
-  readonly radius: number;
-  readonly color: string;
-  readonly percent: number;
-}
-
-function TripleRings({
-  rings,
-  centerScore,
-  colors,
-}: {
-  rings: readonly [RingConfig, RingConfig, RingConfig];
-  centerScore: number;
-  colors: ThemeColors;
-}) {
+function patternHasContent(p: InsightPatternsPayload): boolean {
   return (
-    <View style={{ width: RING_SIZE, height: RING_SIZE }}>
-      <Svg width={RING_SIZE} height={RING_SIZE}>
-        {rings.map((ring, i) => {
-          const circ = 2 * Math.PI * ring.radius;
-          const clamped = Math.max(0, Math.min(100, ring.percent));
-          const offset = circ * (1 - clamped / 100);
-          return (
-            <React.Fragment key={i}>
-              <SvgCircle
-                cx={RING_CX}
-                cy={RING_CY}
-                r={ring.radius}
-                fill="none"
-                stroke={colors.track}
-                strokeWidth={RING_STROKE}
-              />
-              {clamped > 0 && (
-                <SvgCircle
-                  cx={RING_CX}
-                  cy={RING_CY}
-                  r={ring.radius}
-                  fill="none"
-                  stroke={ring.color}
-                  strokeWidth={RING_STROKE}
-                  strokeLinecap="round"
-                  strokeDasharray={circ}
-                  strokeDashoffset={offset}
-                  rotation={-90}
-                  origin={`${RING_CX}, ${RING_CY}`}
-                />
-              )}
-            </React.Fragment>
-          );
-        })}
-      </Svg>
-      <View style={tripleRingStyles.centerOverlay}>
-        <Text style={[tripleRingStyles.centerScore, { color: colors.primaryText }]}>
-          {Math.round(centerScore)}
+    (p.concept_clusters?.length ?? 0) + (p.paper_recurring_themes?.length ?? 0) >
+    0
+  );
+}
+
+/** A1+A2 surfaced above the checklist — mined from overlapping weak cards / paper notes */
+function PatternMiningSection({
+  patterns,
+  colors,
+  styles,
+  subjectNameById,
+  onOpenCluster,
+  onOpenPaper,
+}: {
+  patterns: InsightPatternsPayload;
+  colors: ThemeColors;
+  styles: ReturnType<typeof createStyles>;
+  subjectNameById: ReadonlyMap<string, string>;
+  onOpenCluster: (c: ConceptClusterPattern) => void;
+  onOpenPaper: (t: PaperWeakThemePattern) => void;
+}) {
+  if (!patternHasContent(patterns)) return null;
+
+  return (
+    <View style={styles.patternSectionOuter}>
+      <View style={styles.patternBlockHeader}>
+        <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+          Pattern signals
         </Text>
-        <Text style={[tripleRingStyles.centerLabel, { color: colors.secondaryText }]}>
-          Readiness
+        <Text style={[styles.patternSectionSubtitle, { color: colors.secondaryText }]}>
+          Threads spotted across decks & papers
         </Text>
+      </View>
+
+      <View style={[styles.patternGroupCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.patternGroupLabel, { color: colors.breakBlue }]}>
+          Cross-chapter threads
+        </Text>
+        {patterns.concept_clusters.length === 0 ? (
+          <Text style={[styles.patternEmptyLine, { color: colors.grayDark }]}>
+            Need more overlapping weak-card signal — keep studying and refresh.
+          </Text>
+        ) : (
+          patterns.concept_clusters.map((cluster) => {
+            const sname =
+              subjectNameById.get(cluster.subject_id)?.trim()
+              ?? cluster.subject_name_hint;
+            const chPreview =
+              cluster.chapter_name_hints.filter(Boolean).slice(0, 3).join(' · ')
+              || `${cluster.chapter_ids.length} chapters`;
+            return (
+              <TouchableOpacity
+                key={`cc-${cluster.id}`}
+                style={styles.patternRow}
+                activeOpacity={0.7}
+                onPress={() => onOpenCluster(cluster)}
+              >
+                <View style={[styles.patternIconBadge, { backgroundColor: colors.purpleDim }]}>
+                  <GitMerge size={ms(17)} color={colors.purple} weight="bold" />
+                </View>
+                <View style={styles.patternRowMid}>
+                  <Text
+                    style={[styles.patternRowTitle, { color: colors.primaryText }]}
+                    numberOfLines={2}
+                    maxFontSizeMultiplier={1.2}
+                  >
+                    {cluster.label}
+                  </Text>
+                  <Text style={[styles.patternRowMeta, { color: colors.secondaryText }]} numberOfLines={1}>
+                    {sname}
+                  </Text>
+                  <Text style={[styles.patternRowMeta, { color: colors.grayDark }]} numberOfLines={2}>
+                    {chPreview}
+                  </Text>
+                </View>
+                <CaretRight size={ms(16)} color={colors.grayDark} weight="bold" />
+              </TouchableOpacity>
+            );
+          })
+        )}
+      </View>
+
+      <View style={[styles.patternGroupCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.patternGroupLabel, { color: colors.orange }]}>
+          Papers & notes echoes
+        </Text>
+        {patterns.paper_recurring_themes.length === 0 ? (
+          <Text style={[styles.patternEmptyLine, { color: colors.grayDark }]}>
+            Mark tricky chapters & notes on past papers — repeats show here.
+          </Text>
+        ) : (
+          patterns.paper_recurring_themes.map((theme) => {
+            const sname = theme.subject_ids
+              .map((id) => subjectNameById.get(id)?.trim() || id.slice(0, 6))
+              .join(', ');
+            return (
+              <TouchableOpacity
+                key={`pt-${theme.id}`}
+                style={styles.patternRow}
+                activeOpacity={0.7}
+                onPress={() => onOpenPaper(theme)}
+              >
+                <View style={[styles.patternIconBadge, { backgroundColor: colors.orangeDim }]}>
+                  <Newspaper size={ms(17)} color={colors.orange} weight="bold" />
+                </View>
+                <View style={styles.patternRowMid}>
+                  <Text style={[styles.patternRowTitle, { color: colors.primaryText }]} numberOfLines={2}>
+                    {theme.theme}
+                  </Text>
+                  <Text style={[styles.patternRowMeta, { color: colors.secondaryText }]} numberOfLines={2}>
+                    {sname}
+                  </Text>
+                  <View style={styles.patternPaperPillWrap}>
+                    <View style={[styles.patternPaperPill, { backgroundColor: colors.card2 }]}>
+                      <Text style={[styles.patternPaperPillText, { color: colors.secondaryText }]}>
+                        {theme.paper_count} papers
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+                <CaretRight size={ms(16)} color={colors.grayDark} weight="bold" />
+              </TouchableOpacity>
+            );
+          })
+        )}
       </View>
     </View>
   );
 }
-
-const tripleRingStyles = StyleSheet.create({
-  centerOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  centerScore: {
-    fontSize: ms(40, 0.3),
-    fontFamily: FontFamily.extraBold,
-    letterSpacing: -1,
-    lineHeight: ms(48, 0.3),
-  },
-  centerLabel: {
-    fontSize: ms(11, 0.3),
-    fontFamily: FontFamily.medium,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: sh(4),
-  },
-});
-
-// ── Ring Legend Row ───────────────────────────────────────────────────────────
-
-function RingLegend({
-  dotColor,
-  label,
-  value,
-  valueColor,
-  colors,
-}: {
-  dotColor: string;
-  label: string;
-  value: string;
-  valueColor: string;
-  colors: ThemeColors;
-}) {
-  return (
-    <View style={legendStyles.row}>
-      <View style={legendStyles.labelRow}>
-        <View style={[legendStyles.dot, { backgroundColor: dotColor }]} />
-        <Text style={[legendStyles.label, { color: colors.secondaryText }]} numberOfLines={1}>{label}</Text>
-      </View>
-      <Text style={[legendStyles.value, { color: valueColor }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-    </View>
-  );
-}
-
-const legendStyles = StyleSheet.create({
-  row: {
-    flexDirection: 'column',
-    gap: sh(1),
-  },
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: sw(6),
-  },
-  dot: {
-    width: ms(7),
-    height: ms(7),
-    borderRadius: ms(4),
-  },
-  label: {
-    fontSize: ms(11, 0.3),
-    fontFamily: FontFamily.medium,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  value: {
-    fontSize: ms(18, 0.3),
-    fontFamily: FontFamily.bold,
-    letterSpacing: -0.5,
-  },
-});
 
 // ── Weekly Bar Chart ─────────────────────────────────────────────────────────
 
@@ -260,7 +241,7 @@ function WeeklyBarChart({
     <View>
       <View style={barChartStyles.header}>
         <Text style={[barChartStyles.title, { color: colors.secondaryText }]}>
-          Weekly Study Hours
+          Study time
         </Text>
         <Text style={[barChartStyles.headerValue, { color: colors.primaryText }]}>
           {totalHours.toFixed(1)}h total
@@ -281,9 +262,9 @@ function WeeklyBarChart({
                   barChartStyles.barFill,
                   {
                     height: barHeight,
-                    backgroundColor: isEmpty ? colors.card2 : colors.purple,
+                    backgroundColor: isEmpty ? colors.track : colors.breakBlue,
                     borderWidth: isToday && isEmpty ? 1 : 0,
-                    borderColor: colors.purple + '66',
+                    borderColor: colors.border + 'CC',
                     borderStyle: 'dashed',
                   },
                 ]}
@@ -291,7 +272,7 @@ function WeeklyBarChart({
               <Text
                 style={[
                   barChartStyles.dayLabel,
-                  { color: isToday ? colors.purple : colors.secondaryText },
+                  { color: isToday ? colors.accent : colors.secondaryText },
                   isToday && { fontFamily: FontFamily.bold },
                 ]}
               >
@@ -352,246 +333,51 @@ const barChartStyles = StyleSheet.create({
   },
 });
 
-// ── Subject Time Breakdown ───────────────────────────────────────────────────
-
-interface SubjectHours {
-  readonly name: string;
-  readonly hours: number;
-  readonly accentColor: string;
-}
-
-function SubjectBreakdown({
-  subjects,
-  colors,
-}: {
-  subjects: readonly SubjectHours[];
-  colors: ThemeColors;
-}) {
-  const maxHours = Math.max(...subjects.map((s) => s.hours), 0.1);
-
-  return (
-    <View>
-      <View style={subjectStyles.header}>
-        <Text style={[subjectStyles.title, { color: colors.secondaryText }]}>
-          Subject Breakdown
-        </Text>
-        <Text style={[subjectStyles.headerValue, { color: colors.primaryText }]}>
-          This week
-        </Text>
-      </View>
-      <View style={subjectStyles.list}>
-        {subjects.map((subj) => {
-          const pct = maxHours > 0 ? (subj.hours / maxHours) * 100 : 0;
-          return (
-            <View key={subj.name} style={subjectStyles.row}>
-              <View style={[subjectStyles.dot, { backgroundColor: subj.accentColor }]} />
-              <Text
-                style={[subjectStyles.name, { color: colors.secondaryText }]}
-                numberOfLines={1}
-              >
-                {subj.name}
-              </Text>
-              <View style={[subjectStyles.track, { backgroundColor: colors.card2 }]}>
-                <View
-                  style={[
-                    subjectStyles.fill,
-                    { width: `${pct}%`, backgroundColor: subj.accentColor },
-                  ]}
-                />
-              </View>
-              <Text
-                style={[
-                  subjectStyles.hrs,
-                  { color: subj.hours > 0 ? subj.accentColor : colors.secondaryText },
-                ]}
-              >
-                {subj.hours.toFixed(1)}h
-              </Text>
-            </View>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
-const subjectStyles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: sh(14),
-  },
-  title: {
-    fontSize: ms(13, 0.3),
-    fontFamily: FontFamily.semiBold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  headerValue: {
-    fontSize: ms(13, 0.3),
-    fontFamily: FontFamily.bold,
-  },
-  list: {
-    gap: sh(10),
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: sw(10),
-  },
-  dot: {
-    width: ms(8),
-    height: ms(8),
-    borderRadius: ms(4),
-  },
-  name: {
-    fontSize: ms(13, 0.3),
-    fontFamily: FontFamily.medium,
-    width: sw(110),
-  },
-  track: {
-    flex: 1,
-    height: sh(6),
-    borderRadius: ms(3),
-    overflow: 'hidden',
-  },
-  fill: {
-    height: '100%',
-    borderRadius: ms(3),
-  },
-  hrs: {
-    fontSize: ms(12, 0.3),
-    fontFamily: FontFamily.semiBold,
-    width: sw(36),
-    textAlign: 'right',
-  },
-});
-
-// ── Activity Heatmap ─────────────────────────────────────────────────────────
-
-function ActivityHeatmap({
-  dayHours,
-  todayIndex,
-  colors,
-}: {
-  dayHours: readonly number[];
-  todayIndex: number;
-  colors: ThemeColors;
-}) {
-  const maxHours = Math.max(...dayHours, 0.1);
-
-  function getSquareColor(hours: number): string {
-    if (hours <= 0) return colors.card2;
-    const ratio = hours / maxHours;
-    if (ratio < 0.25) return colors.purple + '2E'; // ~18%
-    if (ratio < 0.5) return colors.purple + '59';  // ~35%
-    if (ratio < 0.75) return colors.purple + '8C'; // ~55%
-    return colors.purple + 'C7'; // ~78%
-  }
-
-  return (
-    <View>
-      <Text style={[heatmapStyles.title, { color: colors.secondaryText }]}>
-        7-Day Activity
-      </Text>
-      <View style={heatmapStyles.days}>
-        {dayHours.map((hours, i) => {
-          const isToday = i === todayIndex;
-          return (
-            <View key={i} style={heatmapStyles.day}>
-              <View
-                style={[
-                  heatmapStyles.square,
-                  { backgroundColor: getSquareColor(hours) },
-                  isToday && { borderWidth: 1.5, borderColor: colors.purple },
-                ]}
-              />
-              <Text
-                style={[
-                  heatmapStyles.dayLabel,
-                  { color: isToday ? colors.purple : colors.secondaryText },
-                  isToday && { fontFamily: FontFamily.bold },
-                ]}
-              >
-                {DAY_LABELS[i]}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
-const heatmapStyles = StyleSheet.create({
-  title: {
-    fontSize: ms(11, 0.3),
-    fontFamily: FontFamily.semiBold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: sh(12),
-  },
-  days: {
-    flexDirection: 'row',
-    gap: sw(8),
-  },
-  day: {
-    flex: 1,
-    alignItems: 'center',
-    gap: sh(5),
-  },
-  square: {
-    width: '100%',
-    aspectRatio: 1,
-    borderRadius: ms(7),
-  },
-  dayLabel: {
-    fontSize: ms(9, 0.3),
-    fontFamily: FontFamily.medium,
-    textTransform: 'uppercase',
-  },
-});
-
 // ── Insight Row ──────────────────────────────────────────────────────────────
 
 function InsightRow({
   insight,
   onPress,
+  isLast,
   colors,
   styles,
 }: {
   insight: AIInsight;
   onPress: () => void;
+  isLast?: boolean;
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
 }) {
   const config = CATEGORY_CONFIG[insight.category];
   const catColor = colors[config.colorKey] as string;
   const IconComponent = config.icon;
+  const title = resolvedInsightTitle(insight);
 
   return (
     <TouchableOpacity
-      style={[styles.insightRow, { backgroundColor: colors.card }]}
+      style={[
+        styles.insightRow,
+        { borderBottomColor: colors.border },
+        !isLast && { borderBottomWidth: StyleSheet.hairlineWidth },
+      ]}
       activeOpacity={0.7}
       onPress={onPress}
     >
-      <View style={[styles.insightIcon, { backgroundColor: catColor + '1F' }]}>
+      <View style={[styles.insightIcon, { borderColor: colors.border, backgroundColor: colors.card2, marginTop: sh(2) }]}>
         <IconComponent size={ms(18)} color={catColor} weight="fill" />
       </View>
       <View style={styles.insightMid}>
-        <Text style={[styles.insightTitle, { color: colors.primaryText }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-          {insight.title}
+        <Text style={[styles.insightCat, { color: colors.secondaryText }]}>
+          {config.label}
+        </Text>
+        <Text style={[styles.insightTitle, { color: colors.primaryText }]} numberOfLines={2} maxFontSizeMultiplier={1.25}>
+          {title}
+        </Text>
+        <Text style={[styles.insightPreview, { color: colors.secondaryText }]} numberOfLines={2} maxFontSizeMultiplier={1.2}>
+          {insight.description}
         </Text>
       </View>
-      {insight.highlight && (
-        <Text style={[styles.insightNumber, { color: catColor }]} maxFontSizeMultiplier={1.3}>
-          {insight.highlight.value}
-        </Text>
-      )}
-      <View style={styles.insightChevron}>
-        <CaretRight size={ms(16)} color={colors.grayDark} weight="bold" />
-      </View>
+      <CaretRight size={ms(18)} color={colors.grayDark} weight="bold" />
     </TouchableOpacity>
   );
 }
@@ -621,7 +407,7 @@ function ModalBarChart({ data, colors }: { data: BarChartData; colors: ThemeColo
         const numVal = Number(val) || 0;
         return (
           <View key={i} style={{ flex: 1, alignItems: 'center' }}>
-            <View style={{ width: '70%', height: numVal > 0 ? (numVal / maxVal) * sh(32) : sh(2), backgroundColor: numVal > 0 ? colors.purple : colors.track, borderRadius: 2, minHeight: sh(2) }} />
+            <View style={{ width: '70%', height: numVal > 0 ? (numVal / maxVal) * sh(32) : sh(2), backgroundColor: numVal > 0 ? colors.breakBlue : colors.track, borderRadius: 2, minHeight: sh(2) }} />
             <Text style={{ ...Typography.captionSmall, fontSize: ms(9, 0.3), color: colors.secondaryText, marginTop: sh(4) }}>{labels[i]}</Text>
           </View>
         );
@@ -687,6 +473,7 @@ function InsightDetailContent({
   const config = CATEGORY_CONFIG[insight.category];
   const catColor = colors[config.colorKey] as string;
   const IconComponent = config.icon;
+  const modalTitle = resolvedInsightTitle(insight);
 
   // Resolve action config — supports new action_key format and old target/label format
   const actionConfig = useMemo(() => {
@@ -721,7 +508,7 @@ function InsightDetailContent({
           <IconComponent size={ms(20)} color={catColor} weight="fill" />
         </View>
         <Text style={[modalStyles.title, { color: colors.primaryText }]}>
-          {insight.title}
+          {modalTitle}
         </Text>
       </View>
 
@@ -733,14 +520,21 @@ function InsightDetailContent({
       {/* Visual */}
       {insight.visual && <InsightVisualRenderer visual={insight.visual} colors={colors} />}
 
+      <View style={[modalStyles.aiNote, { borderColor: colors.border, backgroundColor: colors.card2 }]}>
+        <Info size={ms(14)} color={colors.secondaryText} weight="regular" />
+        <Text style={[modalStyles.aiNoteText, { color: colors.secondaryText }]}>
+          AI-generated suggestion from your signals — not marking scheme advice and may be imperfect. Use your judgement.
+        </Text>
+      </View>
+
       {/* CTA */}
       {insight.action && actionConfig && (
         <TouchableOpacity
-          style={[modalStyles.cta, { backgroundColor: colors.card2, borderColor: colors.border }]}
+          style={[modalStyles.cta, { backgroundColor: colors.purple }]}
           activeOpacity={0.7}
           onPress={() => onAction(insight.action)}
         >
-          <Text style={[modalStyles.ctaText, { color: colors.primaryText }]} maxFontSizeMultiplier={1.3}>
+          <Text style={[Typography.button, { color: '#FFFFFF' }]} maxFontSizeMultiplier={1.3}>
             {actionConfig.label}
           </Text>
         </TouchableOpacity>
@@ -775,56 +569,177 @@ const modalStyles = StyleSheet.create({
     lineHeight: ms(23, 0.3),
     marginBottom: sh(20),
   },
+  // Matches refreshBtn / Generate primary actions (pill, padding, typography on children)
   cta: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: sh(14),
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    marginTop: sh(16),
+    gap: sw(8),
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.full,
+    alignSelf: 'stretch',
+    marginTop: sh(14),
   },
-  ctaText: {
-    ...Typography.bodyLead,
+  aiNote: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: sw(10),
+    paddingVertical: sh(10),
+    paddingHorizontal: sw(12),
+    borderRadius: BorderRadius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: sh(14),
+    marginBottom: sh(8),
+  },
+  aiNoteText: {
+    ...Typography.captionSmall,
+    flex: 1,
+    lineHeight: ms(18, 0.3),
   },
 });
+
+function PatternClusterDetailContent({
+  router,
+  cluster,
+  colors,
+  subjectLabel,
+  onDismiss,
+}: {
+  router: Router;
+  cluster: ConceptClusterPattern;
+  colors: ThemeColors;
+  subjectLabel: string;
+  onDismiss: () => void;
+}) {
+  const chapterLines = cluster.chapter_name_hints.filter(Boolean);
+  return (
+    <ScrollView
+      showsVerticalScrollIndicator={false}
+      bounces={false}
+      style={{ maxHeight: sh(520) }}
+    >
+      <View style={modalStyles.header}>
+        <View style={[modalStyles.icon, { backgroundColor: colors.purpleDim }]}>
+          <GitMerge size={ms(20)} color={colors.purple} weight="bold" />
+        </View>
+        <Text style={[modalStyles.title, { color: colors.primaryText }]}>{cluster.label}</Text>
+      </View>
+      <Text style={[modalStyles.description, { color: colors.secondaryText }]}>
+        {cluster.evidence}
+      </Text>
+      <Text style={[Typography.overline, { color: colors.secondaryText, marginBottom: sh(6), letterSpacing: 0.85 }]}>
+        {subjectLabel.toUpperCase()}
+      </Text>
+      {chapterLines.length > 0 ? (
+        <View style={{ gap: sh(6), marginBottom: sh(16) }}>
+          {chapterLines.map((line, i) => (
+            <Text key={`${cluster.id}-ch-${i}`} style={[Typography.captionSmall, { color: colors.secondaryText }]}>
+              · {line}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      <TouchableOpacity
+        style={[modalStyles.cta, { backgroundColor: colors.purple }]}
+        activeOpacity={0.7}
+        onPress={() => {
+          onDismiss();
+          router.push({
+            pathname: '/(tabs)/(home)/study-flashcards',
+            params: {
+              subjectId: cluster.subject_id,
+              focusIds: cluster.flashcard_ids.join(','),
+            },
+          } as any);
+        }}
+      >
+        <Text style={[Typography.button, { color: '#FFFFFF' }]} maxFontSizeMultiplier={1.3}>
+          Study these cards
+        </Text>
+      </TouchableOpacity>
+      <View style={[modalStyles.aiNote, { borderColor: colors.border, backgroundColor: colors.card2 }]}>
+        <Info size={ms(14)} color={colors.secondaryText} weight="regular" />
+        <Text style={[modalStyles.aiNoteText, { color: colors.secondaryText }]}>
+          AI-detected pattern — check your cards if something looks off.
+        </Text>
+      </View>
+      <View style={{ height: sh(8) }} />
+    </ScrollView>
+  );
+}
+
+function PatternPaperDetailContent({
+  router,
+  theme,
+  colors,
+  onDismiss,
+}: {
+  router: Router;
+  theme: PaperWeakThemePattern;
+  colors: ThemeColors;
+  onDismiss: () => void;
+}) {
+  const cfg = ACTION_KEY_MAP[theme.action_key as ActionKey];
+  return (
+    <ScrollView
+      showsVerticalScrollIndicator={false}
+      bounces={false}
+      style={{ maxHeight: sh(520) }}
+    >
+      <View style={modalStyles.header}>
+        <View style={[modalStyles.icon, { backgroundColor: colors.orangeDim }]}>
+          <Newspaper size={ms(20)} color={colors.orange} weight="bold" />
+        </View>
+        <Text style={[modalStyles.title, { color: colors.primaryText }]}>{theme.theme}</Text>
+      </View>
+      <Text style={[modalStyles.description, { color: colors.secondaryText }]}>{theme.evidence}</Text>
+      {cfg && (
+        <TouchableOpacity
+          style={[modalStyles.cta, { backgroundColor: colors.purple }]}
+          activeOpacity={0.7}
+          onPress={() => {
+            onDismiss();
+            navigateInsightDestination(router, theme.action_key as ActionKey, theme.primary_subject_id);
+          }}
+        >
+          <Text style={[Typography.button, { color: '#FFFFFF' }]} maxFontSizeMultiplier={1.3}>
+            {cfg.label}
+          </Text>
+        </TouchableOpacity>
+      )}
+      <View style={[modalStyles.aiNote, { borderColor: colors.border, backgroundColor: colors.card2 }]}>
+        <Info size={ms(14)} color={colors.secondaryText} weight="regular" />
+        <Text style={[modalStyles.aiNoteText, { color: colors.secondaryText }]}>
+          Based on your flagged chapters & paper notes — not examiner feedback.
+        </Text>
+      </View>
+      <View style={{ height: sh(8) }} />
+    </ScrollView>
+  );
+}
 
 // ── Dashboard data computation ───────────────────────────────────────────────
 
 interface DashboardData {
-  readonly readinessScore: number;
-  readonly weeklyGoalHours: number;
-  readonly weeklyGoalPct: number;
-  readonly masteryPct: number;
   readonly dayHours: readonly number[];
   readonly todayIndex: number;
-  readonly subjectHours: readonly SubjectHours[];
 }
 
 function computeDashboardData(
   subjects: readonly { id: string; name: string; color_index?: number | null; custom_color?: string | null }[],
-  goalHours: number,
 ): DashboardData {
   const now = new Date();
   const dayOfWeek = now.getDay(); // 0=Sun
   const todayIndex = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // Mon=0
 
-  // Get Monday of current week
   const monday = new Date(now);
   const mondayOffset = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
   monday.setDate(now.getDate() - mondayOffset);
   monday.setHours(0, 0, 0, 0);
 
   const weekDayHours: number[] = [0, 0, 0, 0, 0, 0, 0];
-  const subjectHoursMap = new Map<string, number>();
-  let totalFlashcards = 0;
-  let strongFlashcards = 0;
-  let totalPaperScore = 0;
-  let paperCount = 0;
 
   for (const subject of subjects) {
-    subjectHoursMap.set(subject.id, 0);
-
-    // Timer sessions from cache
     const timers = cacheGet<TimerSession[]>(`timerSessions:${subject.id}`)?.data ?? [];
     for (const t of timers) {
       const sessionDate = new Date(t.started_at);
@@ -833,55 +748,50 @@ function computeDashboardData(
         const idx = day === 0 ? 6 : day - 1;
         const hours = t.duration_seconds / 3600;
         weekDayHours[idx] += hours;
-        subjectHoursMap.set(subject.id, (subjectHoursMap.get(subject.id) ?? 0) + hours);
       }
-    }
-
-    // Flashcards from cache
-    const flashcards = cacheGet<Flashcard[]>(`flashcards:${subject.id}`)?.data;
-    if (flashcards) {
-      totalFlashcards += flashcards.length;
-      strongFlashcards += flashcards.filter((fc) => fc.confidence === 2).length;
-    }
-
-    // Past papers from cache
-    const papers = cacheGet<PastPaper[]>(`pastPapers:${subject.id}`)?.data ?? [];
-    for (const p of papers) {
-      totalPaperScore += p.score;
-      paperCount++;
     }
   }
 
-  // Readiness: average past paper score, or flashcard mastery if no papers
-  const masteryPct = totalFlashcards > 0
-    ? Math.round((strongFlashcards / totalFlashcards) * 100)
-    : 0;
-  const readinessScore = paperCount > 0
-    ? Math.round(totalPaperScore / paperCount)
-    : masteryPct;
-
-  // Weekly goal
-  const weeklyGoalHours = weekDayHours.reduce((s, h) => s + h, 0);
-  const weeklyGoalPct = Math.min(100, Math.round((weeklyGoalHours / goalHours) * 100));
-
-  // Subject hours sorted descending
-  const subjectHoursArr: SubjectHours[] = subjects
-    .map((s) => ({
-      name: s.name,
-      hours: subjectHoursMap.get(s.id) ?? 0,
-      accentColor: resolveSubjectAccent(s).accent,
-    }))
-    .sort((a, b) => b.hours - a.hours);
-
   return {
-    readinessScore,
-    weeklyGoalHours,
-    weeklyGoalPct,
-    masteryPct,
     dayHours: weekDayHours,
     todayIndex,
-    subjectHours: subjectHoursArr,
   };
+}
+
+/** Shared navigation resolver for checklist + pattern miners */
+function navigateInsightDestination(
+  router: Router,
+  actionKey: ActionKey | undefined,
+  subjectId: string | null,
+): void {
+  if (!actionKey) return;
+  const config = ACTION_KEY_MAP[actionKey];
+  if (!config) return;
+
+  switch (config.route) {
+    case 'study-flashcards':
+    case 'study-learn':
+    case 'study-match':
+      if (subjectId) {
+        router.push({
+          pathname: `/(tabs)/(home)/${config.route}`,
+          params: { subjectId },
+        } as any);
+      }
+      break;
+    case 'subject':
+      if (subjectId) router.push(`/(tabs)/(home)/subject/${subjectId}`);
+      break;
+    case 'todays-plan':
+      router.push('/(tabs)/(home)/todays-plan');
+      break;
+    case 'timer':
+      router.push('/(tabs)/(timer)');
+      break;
+    case 'home':
+      router.back();
+      break;
+  }
 }
 
 // ── Main screen ──────────────────────────────────────────────────────────────
@@ -889,17 +799,18 @@ function computeDashboardData(
 export default function AIInsightsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomObstructionInset();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const handleScroll = useHideTabBarOnScroll();
-  const { insights: rawInsights, generatedAt, loading, generating, error, generate } = useAIInsights();
+  const { insights: rawInsights, patterns, loading, generating, error, generate } = useAIInsights();
   const { isPro, canGenerate: hasCredits, hasInsights: hasInsightsEntitlement } = useSubscription();
   const { subjects } = useSubjects();
-  const { session } = useAuth();
   const { bootData } = useBoot();
 
   const [selectedInsight, setSelectedInsight] = useState<AIInsight | null>(null);
-  const [weeklyGoalHours, setWeeklyGoalHours] = useState(DEFAULT_WEEKLY_GOAL_HOURS);
+  const [pickedCluster, setPickedCluster] = useState<ConceptClusterPattern | null>(null);
+  const [pickedPaperTheme, setPickedPaperTheme] = useState<PaperWeakThemePattern | null>(null);
   const [loadingMsgIndex, setLoadingMsgIndex] = useState(0);
 
   // Rotate loading messages while generating
@@ -927,34 +838,6 @@ export default function AIInsightsScreen() {
   }, [generating, sparkleOpacity]);
   const sparkleStyle = useAnimatedStyle(() => ({ opacity: sparkleOpacity.value }));
 
-  // Load weekly goal: SecureStorage first (instant), then Supabase in background
-  useEffect(() => {
-    (async () => {
-      try {
-        const cached = await SecureStorage.getItem('weekly_goal_hours');
-        if (cached) setWeeklyGoalHours(parseInt(cached, 10) || DEFAULT_WEEKLY_GOAL_HOURS);
-      } catch (err) {
-        if (__DEV__) console.warn('[AIInsights] cached goal read failed:', err);
-      }
-    })();
-    if (!session?.user?.id) return;
-    (async () => {
-      try {
-        const { data } = await supabase
-          .from('profiles')
-          .select('weekly_goal_hours')
-          .eq('id', session.user.id)
-          .single();
-        if (data?.weekly_goal_hours != null) {
-          setWeeklyGoalHours(data.weekly_goal_hours);
-          SecureStorage.setItem('weekly_goal_hours', String(data.weekly_goal_hours)).catch(() => {});
-        }
-      } catch (err) {
-        if (__DEV__) console.warn('[AIInsights] goal fetch failed:', err);
-      }
-    })();
-  }, [session?.user?.id]);
-
   const insights = rawInsights ?? [];
   const sortedInsights = useMemo(
     () => [...insights].sort((a, b) => a.priority - b.priority),
@@ -966,18 +849,13 @@ export default function AIInsightsScreen() {
   // this; the server enforces the weekly cap.
   const canGenerate = isPro || (hasInsightsEntitlement && hasCredits);
 
-  // Compute dashboard data from cache
-  const dashboard = useMemo(() => computeDashboardData(subjects, weeklyGoalHours), [subjects, bootData, weeklyGoalHours]);
+  const dashboard = useMemo(() => computeDashboardData(subjects), [subjects, bootData]);
 
-  // Updated ago
-  const updatedAgo = useMemo(() => {
-    if (!generatedAt) return null;
-    const diffMs = Date.now() - new Date(generatedAt).getTime();
-    const hours = Math.floor(diffMs / 3_600_000);
-    if (hours < 1) return 'Updated just now';
-    if (hours < 24) return `Updated ${hours}h ago`;
-    return `Updated ${Math.floor(hours / 24)}d ago`;
-  }, [generatedAt]);
+  const subjectNameById = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const s of subjects) m.set(s.id, s.name);
+    return m;
+  }, [subjects]);
 
   const handleInsightPress = useCallback((insight: AIInsight) => {
     setSelectedInsight(insight);
@@ -985,6 +863,11 @@ export default function AIInsightsScreen() {
 
   const handleCloseSheet = useCallback(() => {
     setSelectedInsight(null);
+  }, []);
+
+  const handleClosePatternSheet = useCallback(() => {
+    setPickedCluster(null);
+    setPickedPaperTheme(null);
   }, []);
 
   const handleAction = useCallback((action: AIInsight['action']) => {
@@ -1014,66 +897,43 @@ export default function AIInsightsScreen() {
 
     setSelectedInsight(null);
 
-    const { route } = config;
-
-    switch (route) {
-      case 'study-flashcards':
-      case 'study-learn':
-      case 'study-match':
-        if (subjectId) {
-          router.push({
-            pathname: `/(tabs)/(home)/${route}`,
-            params: { subjectId },
-          } as any);
-        }
-        break;
-      case 'subject':
-        if (subjectId) {
-          router.push(`/(tabs)/(home)/subject/${subjectId}`);
-        }
-        break;
-      case 'todays-plan':
-        router.push('/(tabs)/(home)/todays-plan');
-        break;
-      case 'timer':
-        router.push('/(tabs)/(timer)');
-        break;
-      case 'home':
-        router.back();
-        break;
-    }
+    navigateInsightDestination(router, actionKey, subjectId);
   }, [router]);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.offWhite }]}>
-      {/* Header */}
+      {/* Header — same row pattern as insights-dashboard / credits */}
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => router.back()}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           activeOpacity={0.7}
-          style={styles.backBtn}
+          style={styles.backButton}
         >
-          <CaretLeft size={ms(22)} color={colors.primaryText} weight="bold" />
+          <CaretLeft size={ms(24)} color={colors.primaryText} weight="bold" />
         </TouchableOpacity>
-        <View style={styles.headerText}>
-          <Text style={[Typography.h2, { color: colors.primaryText }]}>AI Insights</Text>
-          {updatedAgo && (
-            <Text style={[Typography.captionSmall, { color: colors.secondaryText, marginTop: sh(1) }]}>
-              {updatedAgo}
-            </Text>
-          )}
-        </View>
-        <View style={styles.backBtn} />
+        <Text style={styles.headerTitle} numberOfLines={1}>
+          Insights
+        </Text>
+        <View style={styles.backButton} />
       </View>
 
       {generating ? (
-        <View style={styles.generatingContainer}>
+        <View
+          style={[
+            styles.generatingContainer,
+            {
+              paddingBottom: Math.max(insets.bottom, Spacing.sm),
+              // Optical center toward full-screen midpoint (flex-only center sits below notch + header axis)
+              transform: [{ translateY: -(insets.top * 0.35 + ms(30)) }],
+            },
+          ]}
+        >
           <Animated.View style={sparkleStyle}>
             <Sparkle size={ms(48)} color={colors.purple} weight="fill" />
           </Animated.View>
           <Text style={[styles.generatingTitle, { color: colors.primaryText }]}>
-            Generating Insights
+            Shaping your insights
           </Text>
           <Text style={[styles.generatingSubtitle, { color: colors.secondaryText }]}>
             {INSIGHT_LOADING_MESSAGES[loadingMsgIndex]}
@@ -1081,34 +941,34 @@ export default function AIInsightsScreen() {
         </View>
       ) : loading ? (
         <View style={{ flex: 1, paddingHorizontal: sw(16), paddingTop: sh(16) }}>
-          <SkeletonBox width="100%" height={ms(180)} borderRadius={BorderRadius.xl} style={{ marginBottom: sh(12) }} />
-          <SkeletonBox width="100%" height={ms(120)} borderRadius={BorderRadius.lg} style={{ marginBottom: sh(12) }} />
+          <SkeletonBox width="100%" height={ms(152)} borderRadius={BorderRadius.lg} style={{ marginBottom: sh(14) }} />
           {[1, 2, 3, 4].map((i) => (
-            <SkeletonBox key={i} width="100%" height={ms(52)} borderRadius={BorderRadius.md} style={{ marginBottom: sh(8) }} />
+            <SkeletonBox key={i} width="100%" height={ms(92)} borderRadius={BorderRadius.md} style={{ marginBottom: sh(10) }} />
           ))}
         </View>
       ) : isEmpty ? (
         <View style={styles.emptyContainer}>
           <Sparkle size={ms(56)} color={colors.purple} weight="fill" />
-          <Text style={styles.emptyTitle}>No AI Insights Yet</Text>
+          <Text style={styles.emptyTitle}>Ready when you are</Text>
           {error ? (
             <View style={styles.errorBanner}>
               <Text style={styles.errorBannerText}>{error}</Text>
             </View>
           ) : (
             <Text style={styles.emptySubtitle}>
-              Add subjects with flashcards or past papers to get personalised insights.
+              Add subjects with flashcards or past papers, then tap generate — judgement-free pointers built from how you
+              actually study.
             </Text>
           )}
           <TouchableOpacity
-            style={[styles.refreshBtn, !canGenerate && { opacity: 0.4 }]}
+            style={[styles.refreshBtn, { backgroundColor: colors.purple }, !canGenerate && { opacity: 0.4 }]}
             activeOpacity={0.7}
             onPress={generate}
             disabled={!canGenerate || generating}
           >
-            <ArrowsClockwise size={ms(18)} color={colors.purple} />
-            <Text style={styles.refreshBtnText} maxFontSizeMultiplier={1.3}>
-              {isPro ? 'Generate Insights' : 'Generate Insights (2 credits)'}
+            <ArrowsClockwise size={ms(18)} color="#FFFFFF" />
+            <Text style={[Typography.button, { color: '#FFFFFF' }]} maxFontSizeMultiplier={1.3}>
+              {isPro ? 'Generate insights' : 'Generate insights (2 credits)'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -1129,110 +989,65 @@ export default function AIInsightsScreen() {
             </View>
           ) : null}
 
-          {/* ── Hero: Triple Rings ── */}
-          <View style={[styles.heroCard, { backgroundColor: colors.card }]}>
-            <View style={styles.ringRow}>
-              <TripleRings
-                rings={[
-                  { radius: ms(82), color: colors.green, percent: dashboard.readinessScore },
-                  { radius: ms(70), color: colors.breakBlue, percent: dashboard.weeklyGoalPct },
-                  { radius: ms(58), color: colors.orange, percent: dashboard.masteryPct },
-                ]}
-                centerScore={dashboard.readinessScore}
-                colors={colors}
-              />
-              <View style={styles.ringStats}>
-                <RingLegend
-                  dotColor={colors.green}
-                  label="Exam Readiness"
-                  value={`${dashboard.readinessScore}%`}
-                  valueColor={colors.green}
-                  colors={colors}
-                />
-                <RingLegend
-                  dotColor={colors.breakBlue}
-                  label="Weekly Goal"
-                  value={`${dashboard.weeklyGoalHours.toFixed(1)} / ${weeklyGoalHours} hrs`}
-                  valueColor={colors.breakBlue}
-                  colors={colors}
-                />
-                <RingLegend
-                  dotColor={colors.orange}
-                  label="Avg Mastery"
-                  value={`${dashboard.masteryPct}%`}
-                  valueColor={colors.orange}
-                  colors={colors}
-                />
-              </View>
-            </View>
-          </View>
-
-          {/* ── Visual Cards Section ── */}
           <View style={styles.visualsSection}>
-            {/* Weekly Bar Chart */}
-            <View style={[styles.visualCard, { backgroundColor: colors.card }]}>
+            <View style={[styles.visualCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <WeeklyBarChart
                 dayHours={dashboard.dayHours}
                 todayIndex={dashboard.todayIndex}
                 colors={colors}
               />
             </View>
-
-            {/* Subject Breakdown */}
-            {dashboard.subjectHours.length > 0 && (
-              <View style={[styles.visualCard, { backgroundColor: colors.card }]}>
-                <SubjectBreakdown subjects={dashboard.subjectHours} colors={colors} />
-              </View>
-            )}
-
-            {/* Activity Heatmap */}
-            <View style={[styles.heatmapCard, { backgroundColor: colors.card }]}>
-              <ActivityHeatmap
-                dayHours={dashboard.dayHours}
-                todayIndex={dashboard.todayIndex}
-                colors={colors}
-              />
-            </View>
           </View>
 
-          {/* ── Insights Section ── */}
+          <PatternMiningSection
+            patterns={patterns}
+            colors={colors}
+            styles={styles}
+            subjectNameById={subjectNameById}
+            onOpenCluster={(c) => {
+              setPickedPaperTheme(null);
+              setPickedCluster(c);
+            }}
+            onOpenPaper={(t) => {
+              setPickedCluster(null);
+              setPickedPaperTheme(t);
+            }}
+          />
+
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-              Insights
+              What to do next
             </Text>
-            <View style={[styles.sectionCount, { backgroundColor: colors.card }]}>
-              <Text style={[styles.sectionCountText, { color: colors.secondaryText }]}>
-                {sortedInsights.length} new
-              </Text>
-            </View>
           </View>
 
           <View style={styles.insightsList}>
-            {sortedInsights.map((insight) => (
+            <View style={[styles.insightsRail, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            {sortedInsights.map((insight, idx) => (
               <InsightRow
                 key={insight.id}
                 insight={insight}
+                isLast={idx === sortedInsights.length - 1}
                 onPress={() => handleInsightPress(insight)}
                 colors={colors}
                 styles={styles}
               />
             ))}
+            </View>
           </View>
 
-          {/* ── Refresh Button ── */}
           <View style={styles.refreshSection}>
             <TouchableOpacity
-              style={[styles.refreshBtn, (!canGenerate || generating) && { opacity: 0.4 }]}
+              style={[styles.refreshBtn, { backgroundColor: colors.purple }, (!canGenerate || generating) && { opacity: 0.4 }]}
               activeOpacity={0.7}
               onPress={generate}
               disabled={!canGenerate || generating}
             >
               <ArrowsClockwise size={ms(18)} color="#FFFFFF" />
-              <Text style={styles.refreshBtnText} maxFontSizeMultiplier={1.3}>
+              <Text style={[Typography.button, { color: '#FFFFFF' }]} maxFontSizeMultiplier={1.3}>
                 {isPro
-                  ? 'Refresh Insights'
+                  ? 'Refresh insights'
                   : canGenerate
-                    ? 'Refresh Insights (2 credits)'
+                    ? 'Refresh insights (2 credits)'
                     : 'No credits remaining'}
               </Text>
             </TouchableOpacity>
@@ -1245,7 +1060,7 @@ export default function AIInsightsScreen() {
             )}
           </View>
 
-          <View style={{ height: sh(120) }} />
+          <View style={{ height: Math.max(bottomInset + sh(40), sh(112)) }} />
         </ScrollView>
       )}
 
@@ -1258,6 +1073,32 @@ export default function AIInsightsScreen() {
           <InsightDetailContent insight={selectedInsight} colors={colors} onAction={handleAction} />
         )}
       </BottomSheet>
+
+      <BottomSheet
+        visible={pickedCluster !== null || pickedPaperTheme !== null}
+        onClose={handleClosePatternSheet}
+      >
+        {pickedCluster && (
+          <PatternClusterDetailContent
+            router={router}
+            cluster={pickedCluster}
+            colors={colors}
+            subjectLabel={
+              subjectNameById.get(pickedCluster.subject_id)?.trim()
+              ?? pickedCluster.subject_name_hint
+            }
+            onDismiss={handleClosePatternSheet}
+          />
+        )}
+        {pickedPaperTheme && (
+          <PatternPaperDetailContent
+            router={router}
+            theme={pickedPaperTheme}
+            colors={colors}
+            onDismiss={handleClosePatternSheet}
+          />
+        )}
+      </BottomSheet>
     </View>
   );
 }
@@ -1268,70 +1109,47 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
 
-    // ── Header ──
+    // ── Header — matches insights-dashboard / credits ──
     header: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: Spacing.mld,
-      paddingTop: sh(12),
-      paddingBottom: sh(12),
+      paddingHorizontal: Spacing.md,
+      paddingVertical: sh(12),
     },
-    backBtn: {
+    backButton: {
       width: ms(44),
       height: ms(44),
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: ms(10),
     },
-    headerText: {
-      alignItems: 'center',
+    headerTitle: {
+      ...Typography.h2,
+      color: colors.primaryText,
     },
 
     scroll: { flex: 1 },
     scrollContent: {},
 
-    // ── Hero Ring Card ──
-    heroCard: {
-      marginHorizontal: Spacing.mld,
-      borderRadius: BorderRadius.xl,
-      paddingVertical: Spacing.lg + Spacing.xs,
-      paddingHorizontal: Spacing.lg,
-      marginTop: sh(8),
-    },
-    ringRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: sw(12),
-    },
-    ringStats: {
-      flex: 1,
-      gap: sh(12),
-    },
-
     // ── Visuals Section ──
     visualsSection: {
       paddingHorizontal: Spacing.mld,
-      paddingTop: sh(16),
+      paddingTop: sh(14),
       gap: sh(16),
     },
     visualCard: {
       borderRadius: BorderRadius.lg,
       padding: Spacing.md + Spacing.xs,
-    },
-    heatmapCard: {
-      borderRadius: BorderRadius.lg,
-      paddingVertical: Spacing.md,
-      paddingHorizontal: Spacing.md + Spacing.xs,
+      borderWidth: StyleSheet.hairlineWidth,
     },
 
     // ── Section Header ──
     sectionHeader: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
+      justifyContent: 'flex-start',
       paddingHorizontal: Spacing.mld,
-      paddingTop: Spacing.mld,
+      paddingTop: Spacing.mld + Spacing.xs,
       paddingBottom: Spacing.smd,
     },
     sectionTitle: {
@@ -1340,54 +1158,127 @@ const createStyles = (colors: ThemeColors) =>
       textTransform: 'uppercase',
       letterSpacing: 0.8,
     },
-    sectionCount: {
-      paddingVertical: sh(2),
-      paddingHorizontal: sw(10),
-      borderRadius: ms(10),
+
+    patternSectionOuter: {
+      paddingHorizontal: Spacing.mld,
+      gap: sh(14),
+      paddingBottom: Spacing.sm,
+      paddingTop: sh(8),
     },
-    sectionCountText: {
+    patternBlockHeader: {
+      gap: sh(5),
+    },
+    patternSectionSubtitle: {
+      ...Typography.captionSmall,
+      opacity: 0.95,
+      lineHeight: ms(17, 0.3),
+    },
+    patternGroupCard: {
+      borderRadius: BorderRadius.lg,
+      padding: Spacing.md,
+      borderWidth: StyleSheet.hairlineWidth,
+      gap: sh(12),
+    },
+    patternGroupLabel: {
       fontSize: ms(11, 0.3),
-      fontFamily: FontFamily.medium,
+      fontFamily: FontFamily.bold,
+      letterSpacing: 0.72,
+      textTransform: 'uppercase',
+    },
+    patternEmptyLine: {
+      ...Typography.captionSmall,
+      lineHeight: ms(17, 0.3),
+    },
+    patternRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: sw(11),
+      paddingVertical: sh(6),
+    },
+    patternIconBadge: {
+      width: ms(36),
+      height: ms(36),
+      borderRadius: BorderRadius.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    patternRowMid: {
+      flex: 1,
+      minWidth: 0,
+      gap: sh(4),
+    },
+    patternRowTitle: {
+      fontSize: ms(14, 0.3),
+      fontFamily: FontFamily.semiBold,
+      lineHeight: ms(20, 0.3),
+    },
+    patternRowMeta: {
+      ...Typography.captionSmall,
+      lineHeight: ms(16, 0.3),
+    },
+    patternPaperPillWrap: {
+      marginTop: sh(6),
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: sw(8),
+    },
+    patternPaperPill: {
+      paddingHorizontal: sw(10),
+      paddingVertical: sh(5),
+      borderRadius: BorderRadius.full,
+    },
+    patternPaperPillText: {
+      fontSize: ms(11, 0.3),
+      fontFamily: FontFamily.semiBold,
     },
 
-    // ── Insights List ──
+    // ── Insights list ──
     insightsList: {
       paddingHorizontal: Spacing.mld,
-      gap: sh(6),
+    },
+    insightsRail: {
+      borderRadius: BorderRadius.lg,
+      overflow: 'hidden',
+      borderWidth: StyleSheet.hairlineWidth,
     },
 
-    // ── Insight Row ──
+    // ── Insight row (title only — full rationale in sheet) ──
     insightRow: {
-      borderRadius: BorderRadius.md,
       paddingVertical: sh(14),
-      paddingHorizontal: sw(16),
+      paddingHorizontal: sw(14),
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       gap: sw(12),
     },
     insightIcon: {
       width: ms(36),
       height: ms(36),
-      borderRadius: ms(9),
+      borderRadius: ms(10),
+      borderWidth: StyleSheet.hairlineWidth,
       alignItems: 'center',
       justifyContent: 'center',
     },
     insightMid: {
       flex: 1,
       minWidth: 0,
+      gap: sh(5),
+    },
+    insightPreview: {
+      ...Typography.captionSmall,
+      lineHeight: ms(17, 0.3),
+      marginTop: sh(4),
+      opacity: 0.92,
+    },
+    insightCat: {
+      fontSize: ms(10, 0.3),
+      fontFamily: FontFamily.bold,
+      textTransform: 'uppercase',
+      letterSpacing: 0.85,
     },
     insightTitle: {
-      fontSize: ms(14, 0.3),
-      fontFamily: FontFamily.semiBold,
-      lineHeight: ms(18, 0.3),
-    },
-    insightNumber: {
       fontSize: ms(15, 0.3),
-      fontFamily: FontFamily.bold,
-      marginLeft: sw(4),
-    },
-    insightChevron: {
-      marginLeft: sw(2),
+      fontFamily: FontFamily.semiBold,
+      lineHeight: ms(21, 0.3),
     },
 
     // ── Refresh Section ──
@@ -1403,13 +1294,8 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       gap: sw(8),
       paddingVertical: Spacing.md,
-      backgroundColor: colors.purple,
       borderRadius: BorderRadius.full,
       alignSelf: 'stretch',
-    },
-    refreshBtnText: {
-      ...Typography.button,
-      color: '#FFFFFF',
     },
     refreshNote: {
       fontSize: ms(12, 0.3),
@@ -1421,11 +1307,12 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: Spacing.sm,
+      gap: Spacing.md,
+      paddingHorizontal: Spacing.xl,
     },
     generatingTitle: {
       ...Typography.h3,
-      marginTop: Spacing.sm,
+      textAlign: 'center',
     },
     generatingSubtitle: {
       ...Typography.bodySmall,

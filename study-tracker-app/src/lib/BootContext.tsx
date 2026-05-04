@@ -160,7 +160,7 @@ export function BootProvider({ children }: { children: ReactNode }) {
         if (bootVersion.current !== version) return;
         setBootReady(true); // unblock even on failure
       });
-  }, [subjectsLoading, session, subjects, bootReady, bootData]);
+  }, [subjectsLoading, session, subjects]);
 
   const reboot = useMemo(() => {
     return () => {

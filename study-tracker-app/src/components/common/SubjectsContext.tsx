@@ -47,6 +47,21 @@ export function SubjectsProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false;
     setLoading(true);
+
+    // Fast path: hydrate from disk so boot + tabs see the last-known list while
+    // the network refresh runs — avoids indefinite home skeleton when fetch hangs.
+    SecureStorage.getItem(STORAGE_KEY).then((raw) => {
+      if (cancelled || raw == null) return;
+      try {
+        const parsed = JSON.parse(raw) as Subject[];
+        if (!Array.isArray(parsed) || parsed.length === 0) return;
+        setSubjects(parsed);
+        setLoading(false);
+      } catch {
+        /* ignore corrupt cache */
+      }
+    }).catch(() => { /* ignore */ });
+
     perf.start('subjects:network');
     db.fetchSubjects().then((data) => {
       if (cancelled) return;

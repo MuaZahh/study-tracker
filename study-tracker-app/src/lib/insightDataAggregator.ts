@@ -84,6 +84,40 @@ const MAX_PAYLOAD_BYTES = 50_000;
 const MAX_SUBJECTS = 50;
 const MAX_CHAPTERS_PER_SUBJECT = 100;
 
+/** Extra payload for AI pattern mining (concept clusters + paper themes); server caps total POST size. */
+const MAX_PATTERNS_CONTEXT_BYTES = 42_000;
+const MAX_PATTERN_WEAK_CARDS_TOTAL = 120;
+const MAX_PATTERN_WEAK_PER_SUBJECT = 45;
+const MAX_CARD_FRONT_CHARS = 110;
+const MAX_PAPERS_SIGNALS_TOTAL = 32;
+const MAX_NOTE_CHARS = 260;
+
+export interface PatternsContextPayload {
+  weak_cards: {
+    subject_id: string;
+    subject_name: string;
+    items: {
+      id: string;
+      chapter_id: string;
+      chapter_name: string;
+      front_preview: string;
+      confidence: 0 | 1 | 2;
+      wrong_count: number;
+      correct_count: number;
+    }[];
+  }[];
+  paper_signals: {
+    subject_id: string;
+    subject_name: string;
+    papers: {
+      year: number;
+      session: string;
+      difficult_chapters: string[];
+      notes_preview: string[];
+    }[];
+  }[];
+}
+
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 function daysAgo(dateStr: string, todayStr: string): number {
@@ -402,4 +436,140 @@ export function aggregateStudyData(input: AggregatorInput): AggregatedStudyData 
   }
 
   return result;
+}
+
+function isWeakFlashcard(fc: Flashcard): boolean {
+  if (fc.confidence === 0 || fc.confidence === 1) return true;
+  return fc.confidence === 2 && fc.wrong_count >= 4;
+}
+
+function truncateText(s: string, maxLen: number): string {
+  const t = s.replace(/\s+/g, ' ').trim();
+  if (t.length <= maxLen) return t;
+  return `${t.slice(0, maxLen - 1)}…`;
+}
+
+/**
+ * Dense context slice for AI pattern threads (weak card fronts + paper scratchpads).
+ * Returns null when there is nothing useful to analyse.
+ */
+export function aggregatePatternsContext(input: AggregatorInput): PatternsContextPayload | null {
+  const { subjects, chaptersBySubject, flashcardsBySubject, pastPapersBySubject } = input;
+
+  const chapterNameBySubject = new Map<string, Map<string, string>>();
+  for (const s of subjects) {
+    const m = new Map<string, string>();
+    for (const ch of chaptersBySubject.get(s.id) ?? []) {
+      m.set(ch.id, ch.name);
+    }
+    chapterNameBySubject.set(s.id, m);
+  }
+
+  /** Per-subject weak-card buckets (needs ≥6 signals per bucket for clustering). */
+  let weak_cards: PatternsContextPayload['weak_cards'] = [];
+
+  for (const subject of subjects.slice(0, MAX_SUBJECTS)) {
+    const flashcards = flashcardsBySubject.get(subject.id) ?? [];
+    const chMap = chapterNameBySubject.get(subject.id) ?? new Map<string, string>();
+    const filtered = flashcards.filter(isWeakFlashcard);
+    filtered.sort((a, b) => {
+      const wa = a.wrong_count / Math.max(1, a.correct_count + a.wrong_count);
+      const wb = b.wrong_count / Math.max(1, b.correct_count + b.wrong_count);
+      if (wb !== wa) return wb - wa;
+      if (b.wrong_count !== a.wrong_count) return b.wrong_count - a.wrong_count;
+      return (a.confidence ?? 99) - (b.confidence ?? 99);
+    });
+    const items = filtered.slice(0, MAX_PATTERN_WEAK_PER_SUBJECT).map(fc => ({
+      id: fc.id,
+      chapter_id: fc.chapter_id,
+      chapter_name: chMap.get(fc.chapter_id) ?? 'Chapter',
+      front_preview: truncateText(fc.front, MAX_CARD_FRONT_CHARS),
+      confidence: fc.confidence,
+      wrong_count: fc.wrong_count,
+      correct_count: fc.correct_count,
+    }));
+
+    if (items.length >= 6) {
+      weak_cards.push({ subject_id: subject.id, subject_name: subject.name, items });
+    }
+  }
+
+  const pooledRows = weak_cards.flatMap(b =>
+    b.items.map(item => ({
+      sid: b.subject_id,
+      sname: b.subject_name,
+      item,
+    })),
+  );
+  if (pooledRows.length > MAX_PATTERN_WEAK_CARDS_TOTAL) {
+    const sortedRows = [...pooledRows];
+    sortedRows.sort((a, b) => {
+      const ra = a.item.wrong_count / Math.max(1, a.item.correct_count + a.item.wrong_count);
+      const rb = b.item.wrong_count / Math.max(1, b.item.correct_count + b.item.wrong_count);
+      if (rb !== ra) return rb - ra;
+      return b.item.wrong_count - a.item.wrong_count;
+    });
+    const keep = new Set(
+      sortedRows.slice(0, MAX_PATTERN_WEAK_CARDS_TOTAL).map(p => `${p.sid}:${p.item.id}`),
+    );
+    weak_cards = weak_cards
+      .map(b => ({
+        ...b,
+        items: b.items.filter(it => keep.has(`${b.subject_id}:${it.id}`)),
+      }))
+      .filter(b => b.items.length >= 6);
+  }
+
+  let paper_signals_mut: PatternsContextPayload['paper_signals'] = [];
+  let paperCount = 0;
+  outer: for (const subject of subjects.slice(0, MAX_SUBJECTS)) {
+    if (paperCount >= MAX_PAPERS_SIGNALS_TOTAL) break;
+    const papers = pastPapersBySubject.get(subject.id) ?? [];
+    const rowPapers: PatternsContextPayload['paper_signals'][0]['papers'] = [];
+    for (const p of papers) {
+      if (paperCount >= MAX_PAPERS_SIGNALS_TOTAL) break outer;
+      const noteBodies = (p.notes ?? [])
+        .map(n => truncateText(`${n.title}: ${n.body}`, MAX_NOTE_CHARS))
+        .filter(Boolean);
+      const diffs = (p.difficultChapters ?? []).map(ch => ch.name);
+      if (noteBodies.length === 0 && diffs.length === 0) continue;
+      rowPapers.push({
+        year: p.year,
+        session: p.session,
+        difficult_chapters: diffs.slice(0, 8),
+        notes_preview: noteBodies.slice(0, 4),
+      });
+      paperCount++;
+    }
+    if (rowPapers.length >= 1) {
+      paper_signals_mut.push({ subject_id: subject.id, subject_name: subject.name, papers: rowPapers });
+    }
+  }
+
+  if (weak_cards.length === 0 && paper_signals_mut.length === 0) return null;
+
+  let payload: PatternsContextPayload = { weak_cards, paper_signals: paper_signals_mut };
+
+  for (let iter = 0; iter < 48 && JSON.stringify(payload).length > MAX_PATTERNS_CONTEXT_BYTES; iter++) {
+    if (weak_cards.length > 0) {
+      const richest = weak_cards.reduce((best, b, bi, arr) =>
+        b.items.length > arr[best].items.length ? bi : best,
+      0);
+      if (weak_cards[richest].items.length > 6) {
+        weak_cards = weak_cards.map((b, i) =>
+          i === richest ? { ...b, items: b.items.slice(0, -1) } : b,
+        );
+      } else {
+        weak_cards = weak_cards.filter((_, i) => i !== richest);
+      }
+      weak_cards = weak_cards.filter(b => b.items.length >= 6);
+    } else if (paper_signals_mut.length > 1) {
+      paper_signals_mut = paper_signals_mut.slice(0, paper_signals_mut.length - 1);
+    } else {
+      break;
+    }
+    payload = { weak_cards, paper_signals: paper_signals_mut };
+  }
+
+  return payload.weak_cards.length > 0 || payload.paper_signals.length > 0 ? payload : null;
 }

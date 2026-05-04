@@ -150,6 +150,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // call setOnboarded + setLoading(false) when it's done.
           if (pendingOAuthRef.current) {
             if (__DEV__) console.log('[AuthContext] OAuth pending — skipping fetchProfile');
+            // Fetch profile is skipped — still unblock dependents (SubjectsProvider,
+            // BootProvider, routing effect). Tabs routing remains gated via `pendingOAuthFlow`.
+            setLoading(false);
           } else {
             fetchProfile(s.user.id).catch((err) =>
               { if (__DEV__) console.error('[AuthContext] fetchProfile threw unexpectedly:', err); }

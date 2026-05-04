@@ -4,6 +4,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 interface RequestBody {
   study_data: Record<string, unknown>;
+  /** Narrow slice for clustering — weak-card fronts & paper excerpts (optional). */
+  patterns_context?: Record<string, unknown> | null;
   preferences?: {
     exam_date?: string | null;
     board?: string | null;
@@ -35,6 +37,32 @@ interface AIInsight {
   visual: InsightVisual | null;
 }
 
+interface ConceptClusterPatternRow {
+  id: string;
+  label: string;
+  subject_id: string;
+  subject_name_hint: string;
+  chapter_ids: string[];
+  chapter_name_hints: string[];
+  flashcard_ids: string[];
+  evidence: string;
+}
+
+interface PaperRecurringThemeRow {
+  id: string;
+  theme: string;
+  subject_ids: string[];
+  paper_count: number;
+  evidence: string;
+  action_key: string;
+  primary_subject_id: string | null;
+}
+
+interface InsightPatternsPayload {
+  concept_clusters: ConceptClusterPatternRow[];
+  paper_recurring_themes: PaperRecurringThemeRow[];
+}
+
 // ── Constants ───────────────────────────────────────────────────────────────
 
 const CORS_HEADERS = {
@@ -45,11 +73,12 @@ const CORS_HEADERS = {
 };
 
 const MAX_PAYLOAD_BYTES = 50_000;
+const MAX_TOTAL_REQUEST_BYTES = 110_000;
 const RATE_LIMIT_SECONDS = 10;
 const MONTHLY_FREE_CREDITS = 5;
 const PRO_WEEKLY_INSIGHT_CAP = 4;
 const OPENAI_MODEL = "gpt-5-nano";
-const OPENAI_MAX_OUTPUT_TOKENS = 2048;
+const OPENAI_MAX_OUTPUT_TOKENS = 4096;
 const CACHE_DURATION_DAYS = 7;
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -81,20 +110,71 @@ const VALID_ACTION_KEYS = new Set([
   'view_todays_plan', 'start_timer', 'view_home',
 ]);
 
-const SYSTEM_PROMPT = `You are a study coach. Analyze the student's data and return JSON with personalized insights.
+const SYSTEM_PROMPT = `You produce ONLY "what to do next" coaching from the student's data. No open-ended chat. No tutoring dialogue. Output is a short checklist the app can attach to buttons.
 
-Rules:
-- Reference actual subject/chapter names and numbers from the data
-- Be actionable: tell the student WHAT to do
-- 2 sentences max per description
-- Priority 1-2: urgent, 3: moderate, 4-5: positive/minor
-- Include at least 1 motivational insight
-- Fewer insights (2-3) if data is sparse
-- Flashcard confidence: 0=unseen, 1=weak, 2=strong
-- Generate 4-6 insights covering different categories
+Tone: calm, respectful, teenage-friendly — like a coach who READ their numbers.
 
-Return ONLY valid JSON:
-{"insights":[{"id":"<uuid>","category":"<category>","title":"<max 60 chars>","description":"<2 sentences>","priority":1,"highlight":{"value":"62%","label":"mastered"},"action":{"action_key":"<key>","subject_id":"<uuid or null>"},"subject_ids":["..."]}]}
+TITLE rules (≤60 chars):
+- Start with an imperative verb: Do / Run / Spend / Open / Start / Knock out / Finish / Attack / Dial in / Tick off / Fix / Tighten / Clear
+- Name the PRIMARY subject/chapter/card situation using words from STUDY_SNAPSHOT_JSON (proper nouns as they appear).
+- No questions in the title. No clichés ("crush", "grind", "level up") as standalone title.
+
+STRICT bans — violating ANY of these disqualifies an insight (rewrite or drop it entirely):
+A) Thin calendar / naming fluff: NEVER make the headline hinge on exam date alone, countdown, or naming the awarding body (Cambridge/OCR/AQA/IB etc.). Phrases like "date in sight", "exam creeping up", "[board name] countdown" are DISABLED unless the insight is mostly about fixing a weakest chapter/mode with specifics — and EVEN THEN prefer omitting exam_date from the TITLE.
+B) Voyeur/pep talk: NEVER "keep going:", "You've got momentum", "stay consistent" as the main point without naming a countable thing they did poorly or skipped.
+C) Insider jargon — NEVER expose raw JSON field names or dev tokens in TITLE or DESCRIPTION. Forbidden examples: pct_correct, unknown, confidence 0/1/2 buckets as labels, distribution keys, stale, unseen_count, timer_hours_*, flashcard_summary, subjects[], gen_cards as a noun, slash-commands.
+
+DESCRIPTION rules — EXACTLY 2 sentences each (no bullets, no Markdown):
+1) WHY (evidence sentence): cite ≥1 concrete number FROM THE PAYLOAD but express it LIKE A STUDENT WOULD SAY IT — e.g. "You only get cards right ~33% on Equilibria" not "(pct_correct 33)"; "Immunity pile is untouched" instead of pct_correct unknown; "~1 of your 6 Bio cards hasn't been studied" instead of unseen_count.
+2) WHAT (instruction sentence): prefixed literally with "Do this:" then comma-separated steps that MATCH action_key routes (tap targets in Recall: subject, Flashcards weak pile / Learn chapter / Today's plan / Timer / Past papers).
+
+HIGHLIGHT rules:
+- REQUIRED. value MUST echo a NUMBER from sentence 1 (same unit).
+
+ACTION rules:
+- Every insight SHOULD have action non-null unless an insight is unsupported by data — then SKIP that insight entirely rather than emitting calendar fluff + view_todays_plan.
+- action_key MUST match what sentence 2 tells them to tap.
+- Prefer study_chapter, deep_practice, review_weak_cards, view_past_papers, generate_cards over view_todays_plan when chapter/subject specificity exists.
+
+CATEGORIES — use sparingly so each card feels earned:
+- motivation: ONLY for a HARD metric they already ACHIEVED OR can measure this week FROM PAYLOAD — e.g. streak days, mastery count, PB, timer totals. NEVER motivation that is purely "exam is coming".
+- exam_readiness: tie to weakest chapter/paper score/timer block — concrete next block, NOT date-only urgence.
+
+Coverage:
+- 4–6 insights; span categories; prioritize 2× priority 1–2 when signals show neglect / cramming spike / unseen pile / skew to one mode only.
+- Use exam_date in sentence 2 timing ONLY IF it narrows WHICH weak task to attack today — never as the lone insight storyline.
+
+Fewer insights (2–3) only if STUDY_SNAPSHOT_JSON is genuinely thin.
+
+Return ONLY valid JSON with EXACTLY these top-level keys: "insights" (array), "patterns" (object).
+
+
+PATTERNS (second job — concise, factual; no guesses):
+Patterns object MUST be present:
+"patterns": {"concept_clusters": [...], "paper_recurring_themes": [...]}
+- If extra section "PATTERNS_CONTEXT JSON" appeared in user message WITH weak_cards/paper_signals arrays, analyse it; OTHERWISE both arrays MUST be exactly [] — no invented themes.
+
+concept_clusters rules (≤8 rows):
+- Every row synthesises ONE underlying topic that appears ACROSS MULTIPLE chapters for the SAME subject inside weak_cards excerpts.
+- "id": uuid string; "label" ≤54 chars concise concept name — not a chapter title cut/paste unless necessary.
+- "subject_id"/"subject_name_hint": MUST match payloads.
+- "chapter_ids": UNIQUE array length ≥ 2 chapter UUID strings that BOTH exist under that subject in STUDY SNAPSHOT chapters list.
+- "chapter_name_hints": parallel array of SAME length — human-readable names echoing STUDY SNAPSHOT / patterns_context wording.
+- "flashcard_ids": length ≥ 3 EVERY id MUST be listed verbatim in weak_cards items for THAT subject inside PATTERNS_CONTEXT.
+- "evidence": 1 sentence with ≥1 NUMBER (card counts/wrong_totals/confidence %) taken from STUDY_SNAPSHOT_OR_PATTERNS_CONTEXT.
+
+paper_recurring_themes rules (≤8 rows):
+- Each row groups a RECURRING exam struggle using difficult_chapters and/or notes_preview lines across ≥2 DIFFERENT paper entries referenced in patterns_context/paper_signals AND/OR difficult_chapters that repeat similarly.
+- "theme" ≤70 chars actionable label.
+- "subject_ids": non-empty list of UUIDs from STUDY_SNAPSHOT subjects that materially touch that theme’s papers/snippets.
+- "paper_count": integer ≥ 2 truthful from how many DISTINCT (year,session[,paper]) entries you leaned on inside patterns_context/paper_signals ONLY.
+- "evidence": 1 sentence naming ≥2 paper sessions (year+session shorthand) cited from patterns_context/paper_signals payloads.
+- "action_key": one of view_past_papers | deep_practice | open_subject | generate_cards — must mirror what they'd tap next after reading evidence.
+- "primary_subject_id": uuid for main CTA (must belong to subject_ids; non-null whenever action routes to a subject screen).
+
+insights array unchanged format:
+{"insights":[{"id":"<uuid>","category":"<category>","title":"<≤60 chars imperative>","description":"<sentence1 evidence><space><sentence2 Do this: ...>","priority":1,"highlight":{"value":"62%","label":"weak"},"action":{"action_key":"<key>","subject_id":"<uuid or null>"},"subject_ids":["..."]}]}
+
 
 Categories: exam_readiness, study_pattern, priority, strategy, motivation
 
@@ -117,26 +197,19 @@ action_key must be one of:
 - start_timer: start a timed study session
 - view_home: go to dashboard
 
-Insight ideas to consider (pick what fits the data):
-- Weak/struggling flashcard terms needing review
-- Unseen cards that have never been studied
-- Stale cards going cold (not reviewed in 7+ days)
-- Almost-mastered cards (1 more session to lock in)
-- High error rate on specific chapters
-- Chapters with zero flashcards (suggest generating)
-- Confidence imbalance (most cards weak/unseen)
-- Study mode variety (only using flashcards, never tried learn/match)
-- Subject neglect (haven't studied in days)
-- Study time imbalance across subjects
-- Past paper score trends (improving, plateau, declining)
-- Consistency streak celebrations
-- Study hours dropping or cramming patterns
-- Milestones (cards mastered, hours logged)
-- Spaced repetition timing (cards due for review)
+Data cheat sheet — translate THESE into normal words in output (never quoted field keys):
+- Per-chapter "how often cards are marked right" (~% recall on that pile)
+- How many unseen / barely studied vs strong cards overall
+- Time on timer last 7d vs earlier / gaps since last revision
+- Mode mix — if only flashcards logged, urge Learn/Match WHERE data shows weakest chapter names
+- Past paper scores if present — name year/session plainly
 
-- highlight: key stat number shown on the card (required)
-- action: navigation action or null. subject_id required for subject-specific keys, null for global keys
-- subject_ids: related subject UUIDs from input data`;
+Insight shapes (must stay concrete — pick from real weakest signals first):
+- Weakest TWO chapters BY recall % WITH named subjects
+- Unseen backlog with counts + shortest path (which subject/chapter to open first)
+- Mode monoculture → name specific chapter pair to try Learn/Match after
+- Past paper slump with next paper TIME block + Timer CTA — not countdown pep
+`;
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
@@ -195,7 +268,7 @@ function validateInsights(parsed: unknown): AIInsight[] | null {
         )
       : [];
 
-    // Parse highlight
+    // Parse highlight (required coach card — aligns list row preview with evidence)
     let highlight: AIInsight["highlight"] = null;
     if (insight.highlight && typeof insight.highlight === "object") {
       const h = insight.highlight as Record<string, unknown>;
@@ -203,6 +276,7 @@ function validateInsights(parsed: unknown): AIInsight[] | null {
         highlight = { value: h.value, label: h.label };
       }
     }
+    if (!highlight) continue;
 
     // Parse visual
     let visual: AIInsight["visual"] = null;
@@ -233,29 +307,197 @@ function validateInsights(parsed: unknown): AIInsight[] | null {
   return validated.length > 0 ? validated : null;
 }
 
-function parseInsightsFromResponse(text: string): AIInsight[] | null {
-  // Try direct parse
-  try {
-    const parsed = JSON.parse(text);
-    return validateInsights(parsed);
-  } catch {
-    // Fall through to cleaning
+interface PatternWhitelist {
+  subject_ids: Set<string>;
+  chapters_by_subject: Map<string, Set<string>>;
+  flashcard_ids_by_subject: Map<string, Set<string>>;
+}
+
+function buildPatternWhitelist(
+  studyData: Record<string, unknown>,
+  patternsContext: Record<string, unknown> | null | undefined,
+): PatternWhitelist {
+  const subject_ids = new Set<string>();
+  const chapters_by_subject = new Map<string, Set<string>>();
+  const subjects = (studyData.subjects as Array<Record<string, unknown>> | undefined) ?? [];
+  for (const sub of subjects) {
+    const sid = sub.subject_id;
+    if (typeof sid !== "string") continue;
+    subject_ids.add(sid);
+    const chSet = new Set<string>();
+    const chapters = (sub.chapters as Array<Record<string, unknown>> | undefined) ?? [];
+    for (const ch of chapters) {
+      const cid = ch.chapter_id;
+      if (typeof cid === "string") chSet.add(cid);
+    }
+    chapters_by_subject.set(sid, chSet);
   }
 
-  // Strip markdown code fences
+  const flashcard_ids_by_subject = new Map<string, Set<string>>();
+  const wc = patternsContext?.weak_cards as Array<Record<string, unknown>> | undefined;
+  if (Array.isArray(wc)) {
+    for (const blk of wc) {
+      const sid = blk.subject_id;
+      const items = blk.items as unknown[] | undefined;
+      if (typeof sid !== "string" || !Array.isArray(items)) continue;
+      const bucket = flashcard_ids_by_subject.get(sid) ?? new Set<string>();
+      for (const it of items) {
+        if (typeof it !== "object" || it === null) continue;
+        const fid = (it as Record<string, unknown>).id;
+        if (typeof fid === "string") bucket.add(fid);
+      }
+      flashcard_ids_by_subject.set(sid, bucket);
+    }
+  }
+
+  return { subject_ids, chapters_by_subject, flashcard_ids_by_subject };
+}
+
+function validateInsightPatterns(
+  raw: unknown,
+  whitelist: PatternWhitelist,
+): InsightPatternsPayload {
+  const empty: InsightPatternsPayload = {
+    concept_clusters: [],
+    paper_recurring_themes: [],
+  };
+  if (typeof raw !== "object" || raw === null) return empty;
+  const p = raw as Record<string, unknown>;
+
+  // ── Concept clusters ──
+  const clustersOut: ConceptClusterPatternRow[] = [];
+  const rawClusters = p.concept_clusters;
+  if (Array.isArray(rawClusters)) {
+    for (const row of rawClusters) {
+      if (typeof row !== "object" || row === null) continue;
+      const r = row as Record<string, unknown>;
+      if (
+        typeof r.id !== "string" ||
+        typeof r.label !== "string" ||
+        typeof r.subject_id !== "string" ||
+        typeof r.subject_name_hint !== "string" ||
+        typeof r.evidence !== "string"
+      ) {
+        continue;
+      }
+      if (!whitelist.subject_ids.has(r.subject_id)) continue;
+
+      const chIdsRaw = Array.isArray(r.chapter_ids)
+        ? (r.chapter_ids as unknown[]).filter((id): id is string => typeof id === "string")
+        : [];
+      const chHints = Array.isArray(r.chapter_name_hints)
+        ? (r.chapter_name_hints as unknown[]).filter((s): s is string => typeof s === "string")
+        : [];
+      const cardIds = Array.isArray(r.flashcard_ids)
+        ? (r.flashcard_ids as unknown[]).filter((id): id is string => typeof id === "string")
+        : [];
+
+      const chAllowed = whitelist.chapters_by_subject.get(r.subject_id) ?? new Set<string>();
+      const chFiltered = [...new Set(chIdsRaw)].filter((id) => chAllowed.has(id));
+      if (chFiltered.length < 2) continue;
+
+      const cardAllowed = whitelist.flashcard_ids_by_subject.get(r.subject_id) ?? new Set<string>();
+      const cardsFiltered = [...new Set(cardIds)].filter((id) => cardAllowed.has(id));
+      if (cardsFiltered.length < 3) continue;
+
+      clustersOut.push({
+        id: r.id.slice(0, 40),
+        label: r.label.trim().slice(0, 55),
+        subject_id: r.subject_id,
+        subject_name_hint: r.subject_name_hint.trim().slice(0, 60),
+        chapter_ids: chFiltered.slice(0, 12),
+        chapter_name_hints: chHints.slice(0, chFiltered.length),
+        flashcard_ids: cardsFiltered.slice(0, 40),
+        evidence: r.evidence.trim().slice(0, 280),
+      });
+      if (clustersOut.length >= 8) break;
+    }
+  }
+
+  // ── Paper recurring themes ──
+  const themesOut: PaperRecurringThemeRow[] = [];
+  const rawThemes = p.paper_recurring_themes;
+  if (Array.isArray(rawThemes)) {
+    for (const row of rawThemes) {
+      if (typeof row !== "object" || row === null) continue;
+      const r = row as Record<string, unknown>;
+      if (
+        typeof r.id !== "string" ||
+        typeof r.theme !== "string" ||
+        typeof r.evidence !== "string" ||
+        typeof r.action_key !== "string"
+      ) {
+        continue;
+      }
+      if (!VALID_ACTION_KEYS.has(r.action_key)) continue;
+
+      const subjIds = Array.isArray(r.subject_ids)
+        ? (r.subject_ids as unknown[]).filter((id): id is string => typeof id === "string")
+        : [];
+      const subjFiltered = [...new Set(subjIds)].filter((id) => whitelist.subject_ids.has(id));
+      if (subjFiltered.length === 0) continue;
+
+      const pc =
+        typeof r.primary_subject_id === "string" && whitelist.subject_ids.has(r.primary_subject_id)
+          ? r.primary_subject_id
+          : subjFiltered[0] ?? null;
+
+      let paperCount =
+        typeof r.paper_count === "number" && Number.isFinite(r.paper_count)
+          ? Math.round(r.paper_count)
+          : 0;
+      if (paperCount < 2) continue;
+
+      // Subject-scoped routing actions need a UUID
+      const needsSid = r.action_key !== "view_todays_plan" && r.action_key !== "start_timer" &&
+        r.action_key !== "view_home";
+      if (needsSid && !pc) continue;
+
+      themesOut.push({
+        id: r.id.slice(0, 40),
+        theme: r.theme.trim().slice(0, 70),
+        subject_ids: subjFiltered.slice(0, 8),
+        paper_count: paperCount,
+        evidence: r.evidence.trim().slice(0, 280),
+        action_key: r.action_key,
+        primary_subject_id: needsSid ? pc : null,
+      });
+      if (themesOut.length >= 8) break;
+    }
+  }
+
+  return { concept_clusters: clustersOut, paper_recurring_themes: themesOut };
+}
+
+function tryParseJSONObject(text: string): Record<string, unknown> | null {
+  try {
+    const parsed = JSON.parse(text);
+    return typeof parsed === "object" && parsed !== null ? parsed as Record<string, unknown> : null;
+  } catch {
+    /* fall through */
+  }
   const cleaned = text
     .replace(/^```(?:json)?\s*\n?/m, "")
     .replace(/\n?```\s*$/m, "")
     .trim();
-
   try {
     const parsed = JSON.parse(cleaned);
-    return validateInsights(parsed);
+    return typeof parsed === "object" && parsed !== null ? parsed as Record<string, unknown> : null;
   } catch {
-    // Could not parse
+    return null;
   }
+}
 
-  return null;
+function parseUnifiedFromResponse(
+  text: string,
+  whitelist: PatternWhitelist,
+): { insights: AIInsight[]; patterns: InsightPatternsPayload } | null {
+  const obj = tryParseJSONObject(text);
+  if (!obj) return null;
+  const validatedInsights = validateInsights(obj);
+  if (!validatedInsights) return null;
+  const patternsPayload = validateInsightPatterns(obj.patterns, whitelist);
+  return { insights: validatedInsights, patterns: patternsPayload };
 }
 
 function extractTextFromOpenAIResponse(data: Record<string, unknown>): string | null {
@@ -340,9 +582,26 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse({ error: "Study data is required" }, 400);
   }
 
+  const pc: Record<string, unknown> | null =
+    body.patterns_context !== undefined && body.patterns_context !== null
+      ? body.patterns_context as Record<string, unknown>
+      : null;
+
+  if (pc !== null && typeof pc !== "object") {
+    return jsonResponse({ error: "patterns_context invalid" }, 400);
+  }
+
   const studyDataStr = JSON.stringify(body.study_data);
   if (studyDataStr.length > MAX_PAYLOAD_BYTES) {
     return jsonResponse({ error: "Study data too large" }, 400);
+  }
+
+  const canonicalRequest = JSON.stringify({
+    study_data: body.study_data,
+    patterns_context: pc,
+  });
+  if (canonicalRequest.length > MAX_TOTAL_REQUEST_BYTES) {
+    return jsonResponse({ error: "Combined request payload too large" }, 400);
   }
 
   if (!hasMinimumData(body.study_data)) {
@@ -355,9 +614,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
   }
 
-  // ── Compute Data Hash ─────────────────────────────────────────────────
+  const dataHash = await computeHash(canonicalRequest);
 
-  const dataHash = await computeHash(studyDataStr);
+  const patternWhitelist = buildPatternWhitelist(body.study_data, pc ?? undefined);
 
   // ── Check Cache ───────────────────────────────────────────────────────
 
@@ -372,10 +631,24 @@ Deno.serve(async (req: Request): Promise<Response> => {
     .maybeSingle();
 
   if (cachedRow) {
+    const cachedPatternsRaw = cachedRow.insight_patterns as Record<string, unknown> | null;
+    let patternsLegacy: InsightPatternsPayload = {
+      concept_clusters: [],
+      paper_recurring_themes: [],
+    };
+    if (cachedPatternsRaw && typeof cachedPatternsRaw === "object") {
+      const cc = cachedPatternsRaw.concept_clusters as ConceptClusterPatternRow[] | undefined;
+      const tt = cachedPatternsRaw.paper_recurring_themes as PaperRecurringThemeRow[] | undefined;
+      patternsLegacy = {
+        concept_clusters: Array.isArray(cc) ? cc : [],
+        paper_recurring_themes: Array.isArray(tt) ? tt : [],
+      };
+    }
     return jsonResponse(
       {
         generated_at: cachedRow.generated_at,
         insights: cachedRow.insights,
+        patterns: patternsLegacy,
         data_hash: cachedRow.data_hash,
         cached: true,
       },
@@ -513,7 +786,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
     ? `\n\nStudent preferences:\n- Exam date: ${examDate ?? "not set"}\n- Board: ${board ?? "not set"}`
     : "";
 
-  const userMessage = `Analyze this student's study data and generate personalized insights.${preferencesStr}\n\nStudy data:\n${studyDataStr}`;
+  const userMessage =
+    `Analyze STUDY_SNAPSHOT_JSON and any PATTERNS_CONTEXT_JSON attached below. Produce the unified JSON bundle required by SYSTEM instructions.${preferencesStr}` +
+    `\n\nSTUDY_SNAPSHOT_JSON:\n${studyDataStr}` +
+    (pc ? `\n\nPATTERNS_CONTEXT_JSON:\n${JSON.stringify(pc)}` : "");
 
   const openaiRequestBody = {
     model: OPENAI_MODEL,
@@ -526,6 +802,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // ── Call OpenAI API (with one retry on malformed JSON) ────────────────
 
   let insights: AIInsight[] = [];
+  let patternsOut: InsightPatternsPayload = {
+    concept_clusters: [],
+    paper_recurring_themes: [],
+  };
 
   for (let attempt = 0; attempt < 2; attempt++) {
     let openaiResponse: Response;
@@ -584,8 +864,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    const parsed = parseInsightsFromResponse(responseText);
-    if (!parsed) {
+    const parsedUnified = parseUnifiedFromResponse(responseText, patternWhitelist);
+    if (!parsedUnified) {
       if (attempt === 0) continue;
       await refundCreditsIfDeducted();
       return jsonResponse(
@@ -594,7 +874,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    insights = parsed;
+    insights = parsedUnified.insights;
+    patternsOut = parsedUnified.patterns;
     break;
   }
 
@@ -627,6 +908,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       generated_at: generatedAt,
       expires_at: expiresAt,
       insights,
+      insight_patterns: patternsOut,
       data_hash: dataHash,
       credits_spent: proActive ? 0 : 2,
     });
@@ -646,6 +928,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     {
       generated_at: generatedAt,
       insights,
+      patterns: patternsOut,
       data_hash: dataHash,
       cached: false,
     },
