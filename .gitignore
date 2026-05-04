@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Cursor — local MCP config may contain Bearer tokens
+.cursor/mcp.json
