@@ -60,7 +60,11 @@ export function assertCampaignBudget(budget, items) {
 }
 
 function validateEstimate(estimatedUsd) {
-  const estimate = Number(estimatedUsd ?? 0);
+  if (estimatedUsd == null) {
+    throw new Error(`missing estimate ${estimatedUsd}`);
+  }
+
+  const estimate = Number(estimatedUsd);
   if (!Number.isFinite(estimate) || estimate < 0) {
     throw new Error(`invalid estimate ${estimatedUsd}`);
   }

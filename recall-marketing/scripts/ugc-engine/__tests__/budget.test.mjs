@@ -38,6 +38,26 @@ test("estimateCampaignCost totals variant provider costs", () => {
   assert.equal(total, 0);
 });
 
+test("estimateCampaignCost rejects missing estimates", () => {
+  assert.throws(
+    () => estimateCampaignCost([{ provider: "manual" }]),
+    /missing estimate/,
+  );
+});
+
+test("estimateCampaignCost rejects null estimates", () => {
+  assert.throws(
+    () => estimateCampaignCost([{ provider: "manual", estimatedUsd: null }]),
+    /missing estimate/,
+  );
+});
+
+test("estimateCampaignCost accepts explicit zero estimates", () => {
+  const total = estimateCampaignCost([{ provider: "manual", estimatedUsd: 0 }]);
+
+  assert.equal(total, 0);
+});
+
 test("estimateCampaignCost rejects non-numeric estimates", () => {
   assert.throws(
     () => estimateCampaignCost([{ provider: "manual", estimatedUsd: "bad" }]),
