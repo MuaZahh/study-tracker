@@ -12,6 +12,22 @@ test("transcriptToWords creates simple estimated word timings", () => {
   assert.deepEqual(words[0], { word: "Recall", startMs: 0, endMs: 257 });
 });
 
+test("transcriptToWords validates durationMs", () => {
+  assert.throws(() => transcriptToWords("Recall", { durationMs: -1 }), /durationMs/);
+  assert.throws(
+    () => transcriptToWords("Recall", { durationMs: Number.NaN }),
+    /durationMs/,
+  );
+  assert.throws(() => transcriptToWords("Recall", {}), /durationMs/);
+});
+
+test("transcriptToWords handles empty and zero duration transcripts", () => {
+  assert.deepEqual(transcriptToWords("", { durationMs: 0 }), []);
+  assert.deepEqual(transcriptToWords("Recall", { durationMs: 0 }), [
+    { word: "Recall", startMs: 0, endMs: 0 },
+  ]);
+});
+
 test("groupWordsIntoCaptions groups words into readable chunks", () => {
   const words = transcriptToWords(
     "Recall shows me what to revise today before I waste another hour.",
@@ -23,4 +39,15 @@ test("groupWordsIntoCaptions groups words into readable chunks", () => {
   assert.equal(groups[0].text, "Recall shows me what to");
   assert.equal(groups[1].text, "revise today before I waste");
   assert.equal(groups[2].text, "another hour.");
+});
+
+test("groupWordsIntoCaptions validates maxWords", () => {
+  const words = transcriptToWords("Recall shows progress", {
+    startMs: 0,
+    durationMs: 300,
+  });
+
+  assert.throws(() => groupWordsIntoCaptions(words, { maxWords: 0 }), /maxWords/);
+  assert.throws(() => groupWordsIntoCaptions(words, { maxWords: -1 }), /maxWords/);
+  assert.throws(() => groupWordsIntoCaptions(words, { maxWords: 1.5 }), /maxWords/);
 });
