@@ -14,7 +14,14 @@
     "build": "remotion bundle",
     "bundle:ugc": "remotion bundle src/index.ts --out-dir out/ugc-bundle",
     "upgrade": "remotion upgrade",
-    "lint": "eslint src && tsc"
+    "lint": "eslint src && tsc",
+    "test": "node --test scripts/ugc-engine/__tests__/*.test.mjs",
+    "ugc:plan": "node scripts/ugc-engine/plan-campaign.mjs",
+    "ugc:generate": "node scripts/ugc-engine/generate-variants.mjs",
+    "ugc:preview": "node scripts/ugc-engine/render-previews.mjs",
+    "ugc:qc": "node scripts/ugc-engine/qc-video.mjs",
+    "ugc:auto": "node scripts/ugc-engine/run-autonomous-campaign.mjs",
+    "ugc:metrics": "node scripts/ugc-engine/import-metrics.mjs"
   },
   "repository": {},
   "license": "UNLICENSED",
@@ -25,7 +32,8 @@
     "@remotion/transitions": "4.0.448",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "remotion": "4.0.448"
+    "remotion": "4.0.448",
+    "zod": "^4.1.13"
   },
   "devDependencies": {
     "@remotion/eslint-config-flat": "4.0.448",
