@@ -65,6 +65,34 @@ test("estimateCampaignCost rejects non-numeric estimates", () => {
   );
 });
 
+test("estimateCampaignCost rejects string zero estimates", () => {
+  assert.throws(
+    () => estimateCampaignCost([{ provider: "manual", estimatedUsd: "0" }]),
+    /invalid estimate/,
+  );
+});
+
+test("estimateCampaignCost rejects empty string estimates", () => {
+  assert.throws(
+    () => estimateCampaignCost([{ provider: "manual", estimatedUsd: "" }]),
+    /invalid estimate/,
+  );
+});
+
+test("estimateCampaignCost rejects whitespace string estimates", () => {
+  assert.throws(
+    () => estimateCampaignCost([{ provider: "manual", estimatedUsd: "   " }]),
+    /invalid estimate/,
+  );
+});
+
+test("estimateCampaignCost rejects boolean estimates", () => {
+  assert.throws(
+    () => estimateCampaignCost([{ provider: "manual", estimatedUsd: false }]),
+    /invalid estimate/,
+  );
+});
+
 test("estimateCampaignCost rejects negative estimates", () => {
   assert.throws(
     () => estimateCampaignCost([{ provider: "manual", estimatedUsd: -0.1 }]),

@@ -64,9 +64,12 @@ function validateEstimate(estimatedUsd) {
     throw new Error(`missing estimate ${estimatedUsd}`);
   }
 
-  const estimate = Number(estimatedUsd);
-  if (!Number.isFinite(estimate) || estimate < 0) {
+  if (typeof estimatedUsd !== "number") {
     throw new Error(`invalid estimate ${estimatedUsd}`);
   }
-  return estimate;
+
+  if (!Number.isFinite(estimatedUsd) || estimatedUsd < 0) {
+    throw new Error(`invalid estimate ${estimatedUsd}`);
+  }
+  return estimatedUsd;
 }
