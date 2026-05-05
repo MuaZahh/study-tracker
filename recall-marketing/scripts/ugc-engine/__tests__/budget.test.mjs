@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assertProviderAllowed, estimateCampaignCost } from "../lib/budget.mjs";
+import {
+  assertCampaignBudget,
+  assertProviderAllowed,
+  estimateCampaignCost,
+} from "../lib/budget.mjs";
 
 const freeBudget = {
   dailyUsd: 0,
@@ -32,4 +36,56 @@ test("estimateCampaignCost totals variant provider costs", () => {
   ]);
 
   assert.equal(total, 0);
+});
+
+test("estimateCampaignCost rejects non-numeric estimates", () => {
+  assert.throws(
+    () => estimateCampaignCost([{ provider: "manual", estimatedUsd: "bad" }]),
+    /invalid estimate/,
+  );
+});
+
+test("estimateCampaignCost rejects negative estimates", () => {
+  assert.throws(
+    () => estimateCampaignCost([{ provider: "manual", estimatedUsd: -0.1 }]),
+    /invalid estimate/,
+  );
+});
+
+test("assertCampaignBudget rejects provider aggregate above provider cap", () => {
+  const budget = {
+    ...freeBudget,
+    dailyUsd: 10,
+    providers: {
+      ...freeBudget.providers,
+      openai: { enabled: true, dailyUsd: 1 },
+    },
+  };
+
+  assert.throws(
+    () =>
+      assertCampaignBudget(budget, [
+        { provider: "openai", estimatedUsd: 0.75 },
+        { provider: "openai", estimatedUsd: 0.75 },
+      ]),
+    /Provider openai estimate 1.5 exceeds daily cap 1/,
+  );
+});
+
+test("assertCampaignBudget accepts provider aggregate within provider cap", () => {
+  const budget = {
+    ...freeBudget,
+    dailyUsd: 10,
+    providers: {
+      ...freeBudget.providers,
+      openai: { enabled: true, dailyUsd: 2 },
+    },
+  };
+
+  const total = assertCampaignBudget(budget, [
+    { provider: "openai", estimatedUsd: 0.75 },
+    { provider: "openai", estimatedUsd: 0.75 },
+  ]);
+
+  assert.equal(total, 1.5);
 });

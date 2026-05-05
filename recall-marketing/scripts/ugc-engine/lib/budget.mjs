@@ -1,31 +1,68 @@
 export function estimateCampaignCost(items) {
-  return items.reduce((sum, item) => sum + Number(item.estimatedUsd ?? 0), 0);
+  return items.reduce((sum, item) => sum + validateEstimate(item.estimatedUsd), 0);
 }
 
 export function assertProviderAllowed(budget, provider, estimatedUsd) {
   const config = budget.providers[provider];
+  const estimate = validateEstimate(estimatedUsd);
   if (!config) {
     throw new Error(`Provider ${provider} is not configured in budget.json`);
   }
   if (!config.enabled) {
     throw new Error(`Provider ${provider} is disabled by budget.json`);
   }
-  if (estimatedUsd > config.dailyUsd) {
+  if (estimate > config.dailyUsd) {
     throw new Error(
-      `Provider ${provider} estimate ${estimatedUsd} exceeds daily cap ${config.dailyUsd}`,
+      `Provider ${provider} estimate ${estimate} exceeds daily cap ${config.dailyUsd}`,
     );
   }
-  if (estimatedUsd > budget.dailyUsd) {
+  if (estimate > budget.dailyUsd) {
     throw new Error(
-      `Campaign estimate ${estimatedUsd} exceeds daily cap ${budget.dailyUsd}`,
+      `Campaign estimate ${estimate} exceeds daily cap ${budget.dailyUsd}`,
     );
   }
 }
 
 export function assertCampaignBudget(budget, items) {
-  const total = estimateCampaignCost(items);
+  let total = 0;
+  const providerTotals = new Map();
+
+  for (const item of items) {
+    const provider = item.provider;
+    const config = budget.providers[provider];
+    const estimate = validateEstimate(item.estimatedUsd);
+
+    if (!config) {
+      throw new Error(`Provider ${provider} is not configured in budget.json`);
+    }
+    if (!config.enabled) {
+      throw new Error(`Provider ${provider} is disabled by budget.json`);
+    }
+
+    total += estimate;
+    providerTotals.set(provider, (providerTotals.get(provider) ?? 0) + estimate);
+  }
+
   if (total > budget.dailyUsd) {
     throw new Error(`Campaign estimate ${total} exceeds daily cap ${budget.dailyUsd}`);
   }
+
+  for (const [provider, providerTotal] of providerTotals.entries()) {
+    const providerCap = budget.providers[provider].dailyUsd;
+    if (providerTotal > providerCap) {
+      throw new Error(
+        `Provider ${provider} estimate ${providerTotal} exceeds daily cap ${providerCap}`,
+      );
+    }
+  }
+
   return total;
+}
+
+function validateEstimate(estimatedUsd) {
+  const estimate = Number(estimatedUsd ?? 0);
+  if (!Number.isFinite(estimate) || estimate < 0) {
+    throw new Error(`invalid estimate ${estimatedUsd}`);
+  }
+  return estimate;
 }
