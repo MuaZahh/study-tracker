@@ -401,6 +401,12 @@ git commit -m "feat(ugc): add creative data defaults"
 
 **Files:**
 - Modify: `recall-marketing/package.json`
+- Create: `recall-marketing/scripts/ugc-engine/plan-campaign.mjs`
+- Create: `recall-marketing/scripts/ugc-engine/generate-variants.mjs`
+- Create: `recall-marketing/scripts/ugc-engine/render-previews.mjs`
+- Create: `recall-marketing/scripts/ugc-engine/qc-video.mjs`
+- Create: `recall-marketing/scripts/ugc-engine/run-autonomous-campaign.mjs`
+- Create: `recall-marketing/scripts/ugc-engine/import-metrics.mjs`
 - Create: `recall-marketing/scripts/ugc-engine/lib/paths.mjs`
 - Create: `recall-marketing/scripts/ugc-engine/lib/json-file.mjs`
 - Create: `recall-marketing/scripts/ugc-engine/lib/schemas.mjs`
@@ -591,6 +597,21 @@ npm install
 ```
 
 Expected: `package-lock.json` updates and `zod` is installed.
+
+- [ ] **Step 3a: Scaffold package command entrypoints**
+
+Create minimal Node ESM stubs for each new `ugc:*` package script:
+
+```bash
+recall-marketing/scripts/ugc-engine/plan-campaign.mjs
+recall-marketing/scripts/ugc-engine/generate-variants.mjs
+recall-marketing/scripts/ugc-engine/render-previews.mjs
+recall-marketing/scripts/ugc-engine/qc-video.mjs
+recall-marketing/scripts/ugc-engine/run-autonomous-campaign.mjs
+recall-marketing/scripts/ugc-engine/import-metrics.mjs
+```
+
+Each stub should print `Usage: npm run <script-name> -- [options]` and the scaffold message for `--help`/`-h`, and otherwise print the scaffold message to stderr and exit 1 until later UGC engine tasks replace the stubs.
 
 - [ ] **Step 4: Create path helper**
 
