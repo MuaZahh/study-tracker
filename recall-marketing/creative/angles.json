@@ -1,0 +1,35 @@
+[
+  {
+    "id": "exam-panic",
+    "name": "Exam Panic",
+    "pain": "Exams are close and the student does not know what to revise today.",
+    "audience": "GCSE and A-level students in the final weeks before exams",
+    "promise": "Recall turns revision chaos into today's focused tasks.",
+    "proofFeatures": ["today-plan", "subject-progress", "revision-checkbox"],
+    "emotionalArc": ["skeptical", "surprised", "relieved"],
+    "objection": "Another planner will become more admin.",
+    "cta": "Try Recall"
+  },
+  {
+    "id": "notes-graveyard",
+    "name": "Notes Graveyard",
+    "pain": "The student spends time making notes and never turns them into recall practice.",
+    "audience": "Students who over-prepare notes and under-test themselves",
+    "promise": "Recall turns study material into active review.",
+    "proofFeatures": ["ai-flashcards", "flashcard-review", "spaced-repetition"],
+    "emotionalArc": ["called-out", "curious", "confident"],
+    "objection": "Flashcards take too long to make.",
+    "cta": "Download Recall today"
+  },
+  {
+    "id": "flashcard-overload",
+    "name": "Flashcard Overload",
+    "pain": "The student has lots of cards but no clear review plan.",
+    "audience": "Students who already use flashcards but forget to review them",
+    "promise": "Recall spaces review so cards come back at the right time.",
+    "proofFeatures": ["flashcard-review", "spaced-repetition", "chapter-confidence"],
+    "emotionalArc": ["overwhelmed", "surprised", "in-control"],
+    "objection": "Spaced repetition sounds complicated.",
+    "cta": "Search Recall on the App Store"
+  }
+]

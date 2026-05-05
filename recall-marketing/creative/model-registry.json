@@ -1,0 +1,43 @@
+{
+  "llm": {
+    "variantWriter": {
+      "provider": "manual",
+      "model": "template-rules"
+    }
+  },
+  "voice": {
+    "preview": {
+      "provider": "manual",
+      "model": "uploaded-audio"
+    }
+  },
+  "transcription": {
+    "preview": {
+      "provider": "manual",
+      "model": "provided-captions"
+    }
+  },
+  "avatar": {
+    "preview": {
+      "provider": "manual",
+      "model": "uploaded-video"
+    },
+    "final": {
+      "provider": "manual",
+      "model": "uploaded-video"
+    }
+  },
+  "broll": {
+    "default": {
+      "provider": "manual",
+      "model": "uploaded-video"
+    },
+    "together": {
+      "provider": "together",
+      "model": "Wan-AI/wan2.7-t2v",
+      "ratio": "9:16",
+      "resolution": "720P",
+      "seconds": 5
+    }
+  }
+}

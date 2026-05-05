@@ -1,0 +1,11 @@
+[
+  {
+    "id": "manual-student-01",
+    "provider": "manual",
+    "displayName": "Manual Student Clip",
+    "style": "student selfie, casual, natural light",
+    "defaultClipAssetId": "manual-creator-fixture",
+    "allowedUsage": "local-development",
+    "status": "active"
+  }
+]
