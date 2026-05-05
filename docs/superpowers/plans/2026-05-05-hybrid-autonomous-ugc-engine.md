@@ -313,7 +313,7 @@ Create `recall-marketing/creative/assets.json`:
   {
     "id": "manual-creator-fixture",
     "type": "creatorClip",
-    "file": "scripts/nekta-batch/ai-broll/hooks/hook-the-2am-cycle.mp4",
+    "file": "creative/fixtures/manual-creator-fixture.mp4",
     "features": ["creator-hook"],
     "angles": ["exam-panic", "notes-graveyard", "flashcard-overload"],
     "durationMs": 5000,
@@ -324,7 +324,7 @@ Create `recall-marketing/creative/assets.json`:
   {
     "id": "flashcards-run",
     "type": "screenRecording",
-    "file": "/Users/zaheemnazoordeen/Documents/sess_flashcards-5card-run_18s.mov",
+    "file": "creative/fixtures/flashcards-run-fixture.mp4",
     "features": ["flashcard-review", "spaced-repetition"],
     "angles": ["notes-graveyard", "flashcard-overload"],
     "durationMs": 18000,
@@ -335,7 +335,7 @@ Create `recall-marketing/creative/assets.json`:
   {
     "id": "calendar-strip",
     "type": "screenRecording",
-    "file": "/Users/zaheemnazoordeen/Documents/int_calendar-strip-tap-days_5s.mov",
+    "file": "creative/fixtures/calendar-strip-fixture.mp4",
     "features": ["today-plan", "revision-checkbox"],
     "angles": ["exam-panic"],
     "durationMs": 5000,
