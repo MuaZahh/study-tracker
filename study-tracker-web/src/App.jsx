@@ -1,5 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, BookOpen, CheckCircle, Circle, Edit2, Trash2, Award, Calendar, FileText, AlertCircle, Check, X, GripVertical, Database } from 'lucide-react';
+import {
+  Plus,
+  BookOpen,
+  CheckCircle,
+  Circle,
+  Trash as Trash2,
+  Trophy as Award,
+  CalendarBlank as Calendar,
+  FileText,
+  WarningCircle as AlertCircle,
+  X,
+  DotsSixVertical as GripVertical,
+  Database
+} from '@phosphor-icons/react';
 import {
   DndContext,
   closestCenter,
