@@ -485,7 +485,7 @@ const StudyTracker = () => {
       <div 
         ref={setNodeRef} 
         style={style} 
-        className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg"
+        className="chapter-row flex items-center gap-3 p-3 bg-gray-50 rounded-lg"
       >
         <div 
           {...attributes} 
@@ -993,7 +993,7 @@ const StudyTracker = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+          <div className="subject-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
             {visibleSubjects.map(subject => {
               const revisionStatus = getSubjectRevisionStatus(subject);
               
@@ -1146,7 +1146,7 @@ const StudyTracker = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="container mx-auto px-4 py-8">
-        <div className="mb-6">
+        <div className="detail-header mb-6">
           <div className="flex justify-between items-center">
             <div>
               <button
@@ -1184,7 +1184,7 @@ const StudyTracker = () => {
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex gap-4 mb-6">
+        <div className="detail-tabs flex gap-4 mb-6">
           <button
             onClick={() => setCalendarView('chapters')}
             className={`px-4 py-2 rounded-lg font-medium transition-colors ${
@@ -1208,9 +1208,9 @@ const StudyTracker = () => {
         </div>
 
         {calendarView === 'chapters' ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div className="detail-content chapters-content grid grid-cols-1 lg:grid-cols-2 gap-8">
             {/* Chapters Section */}
-            <div className="bg-white rounded-xl shadow-lg p-6">
+            <div className="content-section chapters-section bg-white rounded-xl shadow-lg p-6">
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-xl font-semibold text-gray-800">Chapters</h2>
                 <button
@@ -1248,7 +1248,7 @@ const StudyTracker = () => {
             </div>
 
             {/* Past Papers Section */}
-            <div className="bg-white rounded-xl shadow-lg p-6">
+            <div className="content-section papers-section bg-white rounded-xl shadow-lg p-6">
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-xl font-semibold text-gray-800">Past Papers</h2>
                 <button
@@ -1309,9 +1309,9 @@ const StudyTracker = () => {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="detail-content calendar-content grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Today's Revisions */}
-            <div className="lg:col-span-1">
+            <div className="revision-sidebar lg:col-span-1">
               <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
                 <h2 className="text-xl font-semibold text-gray-800 mb-1">Due revisions</h2>
                 <p className="mb-4 text-sm text-gray-500">Missed revisions stay here until you complete them.</p>
@@ -1479,7 +1479,7 @@ const StudyTracker = () => {
             </div>
 
             {/* Calendar View */}
-            <div className="lg:col-span-2">
+            <div className="calendar-panel lg:col-span-2">
               <div className="bg-white rounded-xl shadow-lg p-6">
                 <div className="flex justify-between items-center mb-6">
                   <h2 className="text-xl font-semibold text-gray-800">

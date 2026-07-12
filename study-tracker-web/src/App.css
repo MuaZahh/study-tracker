@@ -209,12 +209,30 @@ select { color-scheme: dark; }
   .container > .grid.grid-cols-1.md\:grid-cols-2.lg\:grid-cols-3 { grid-template-columns: 1fr !important; margin-top: 20px; }
   .container > .grid.grid-cols-1.md\:grid-cols-2.lg\:grid-cols-3 > div { padding: 18px !important; }
 
-  .container > .mb-6 { padding-top: max(12px, env(safe-area-inset-top)); }
-  .container > .mb-6 > .flex { align-items: flex-start !important; }
-  .container > .mb-6 > .flex > button { display: none; }
-  .container > .mb-6 h1 { font-size: 2rem !important; }
-  .container > .flex.gap-4.mb-6 { top: 112px; width: 100%; display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 20px !important; }
-  .container > .flex.gap-4.mb-6 button { padding-inline: 8px !important; font-size: .875rem; }
+  .detail-header {
+    position: static !important;
+    padding: max(18px, env(safe-area-inset-top)) 2px 18px !important;
+    background: transparent !important;
+  }
+  .detail-header > .flex { align-items: flex-start !important; }
+  .detail-header > .flex > button { display: none; }
+  .detail-header h1 { font-size: 2.45rem !important; margin-top: 5px; }
+  .detail-header .mt-2 { margin-top: 14px !important; }
+  .detail-header .mt-2 > span { font-size: .8125rem !important; }
+  .detail-header .mt-2 button { min-width: 54px; border: 1px solid var(--border); }
+
+  .detail-tabs {
+    position: sticky !important;
+    top: 8px !important;
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    margin: 0 0 24px !important;
+    padding: 4px !important;
+    background: color-mix(in srgb, var(--surface) 94%, transparent) !important;
+    backdrop-filter: blur(16px);
+  }
+  .detail-tabs button { padding-inline: 7px !important; font-size: .84rem; white-space: nowrap; }
 
   .grid.grid-cols-1.lg\:grid-cols-2,
   .grid.grid-cols-1.lg\:grid-cols-3 { display: flex !important; flex-direction: column; gap: 18px !important; }
@@ -241,8 +259,8 @@ select { color-scheme: dark; }
   .lg\:col-span-2 > .bg-white > .flex:first-child { position: sticky; left: 0; }
   .flex.gap-4.mb-4.text-sm { min-width: 500px; flex-wrap: wrap; gap: 8px 14px !important; }
 
-  .flex.gap-3 { flex-wrap: wrap; }
-  .flex.gap-3 > button { min-width: calc(50% - 6px); }
+  .fixed.inset-0 .flex.gap-3 { flex-wrap: wrap; }
+  .fixed.inset-0 .flex.gap-3 > button { min-width: calc(50% - 6px); }
 }
 
 @media (max-width: 380px) {
@@ -253,4 +271,53 @@ select { color-scheme: dark; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Purpose-built core layouts. These intentionally override the legacy utility
+   bridge so phone layouts do not depend on generic class combinations. */
+.subject-grid { container-type: inline-size; }
+
+.content-section {
+  min-width: 0;
+  border: 1px solid var(--border);
+}
+
+.chapter-row {
+  display: grid !important;
+  grid-template-columns: 28px 44px minmax(0, 1fr) auto auto;
+  align-items: center !important;
+  gap: 10px !important;
+  min-height: 68px;
+  padding: 10px 12px !important;
+  border: 1px solid var(--border);
+  border-radius: 16px !important;
+  background: var(--surface-raised) !important;
+}
+.chapter-row > div:first-child { display: grid; place-items: center; min-height: 44px; }
+.chapter-row > button { display: grid; place-items: center; width: 44px; min-width: 44px; padding: 0 !important; }
+.chapter-row > span { min-width: 0; overflow-wrap: anywhere; }
+.chapter-row > span.flex-1 { line-height: 1.25; }
+.chapter-row > span.text-sm { font-size: .78rem !important; }
+
+@media (max-width: 767px) {
+  .detail-content { gap: 28px !important; }
+  .content-section { padding: 0 !important; border: 0 !important; background: transparent !important; }
+  .content-section > .flex:first-child { margin-bottom: 14px !important; }
+  .content-section > .flex:first-child h2 { font-size: 1.25rem !important; }
+  .content-section > .flex:first-child button { min-width: 44px; padding: 0 14px !important; }
+
+  .chapter-row {
+    grid-template-columns: 22px 44px minmax(0, 1fr) 44px;
+    min-height: 66px;
+    padding: 8px 8px 8px 10px !important;
+    gap: 8px !important;
+  }
+  .chapter-row > span.text-sm { display: none; }
+  .chapter-row > span.flex-1 { font-size: .96rem; }
+  .chapter-row > div:first-child { color: var(--quiet); }
+
+  .papers-section { padding-top: 10px !important; }
+  .revision-sidebar > .bg-white,
+  .calendar-panel > .bg-white { border-radius: 18px !important; }
+  .calendar-content { padding-bottom: 24px; }
 }
