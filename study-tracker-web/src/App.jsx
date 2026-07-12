@@ -50,6 +50,7 @@ const StudyTracker = () => {
   const [selectedDayData, setSelectedDayData] = useState(null);
   const [showBackupRestore, setShowBackupRestore] = useState(false);
   const [selectedHardChapters, setSelectedHardChapters] = useState({});
+  const [showOverdueList, setShowOverdueList] = useState(false);
 
   // Load data from Firebase on component mount
   useEffect(() => {
@@ -346,6 +347,11 @@ const StudyTracker = () => {
     });
 
     return revisions.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  };
+
+  const getTodayRevisions = () => {
+    const today = new Date().toISOString().split('T')[0];
+    return getDueRevisions().filter(revision => revision.dueDate === today);
   };
 
   // Get all overdue revisions
@@ -1314,7 +1320,7 @@ const StudyTracker = () => {
             <div className="revision-sidebar lg:col-span-1">
               <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
                 <h2 className="text-xl font-semibold text-gray-800 mb-1">Due revisions</h2>
-                <p className="mb-4 text-sm text-gray-500">Missed revisions stay here until you complete them.</p>
+                <p className="mb-4 text-sm text-gray-500">Only what needs your attention today.</p>
                 
                 {shouldShowOverdueWarning() && (
                   <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
@@ -1330,16 +1336,14 @@ const StudyTracker = () => {
                         <X size={18} />
                       </button>
                     </div>
-                    {getNonDismissedOverdueRevisions().map(revision => (
-                      <div key={`${revision.sessionId}-${revision.revisionIndex}`} className="text-sm text-red-600 mb-1">
-                        {revision.chapterName} - {revision.cycle} (Due: {new Date(revision.dueDate).toLocaleDateString()})
-                      </div>
-                    ))}
+                    <p className="text-sm text-red-600">
+                      {getNonDismissedOverdueRevisions().length} older revision{getNonDismissedOverdueRevisions().length === 1 ? '' : 's'} moved to the bottom.
+                    </p>
                   </div>
                 )}
 
                 <div className="space-y-3">
-                  {getDueRevisions().map(revision => {
+                  {getTodayRevisions().map(revision => {
                     const relatedQuestions = getQuestionsForChapter(revision.chapterName);
                     return (
                       <div key={`${revision.sessionId}-${revision.revisionIndex}`}
@@ -1359,11 +1363,6 @@ const StudyTracker = () => {
                             }`}>
                               {revision.cycle} revision
                             </p>
-                            {revision.isOverdue && (
-                              <p className="mt-1 text-sm font-medium text-red-600">
-                                Overdue · due {new Date(`${revision.dueDate}T00:00:00`).toLocaleDateString()}
-                              </p>
-                            )}
                             {relatedQuestions.length > 0 && (
                               <div className="mt-2 p-2 bg-yellow-50 border border-yellow-200 rounded text-sm">
                                 <p className="font-medium text-yellow-800 mb-1">Questions to review:</p>
@@ -1390,7 +1389,7 @@ const StudyTracker = () => {
                     );
                   })}
                   
-                  {getDueRevisions().length === 0 && (
+                  {getTodayRevisions().length === 0 && (
                     <div className="text-center py-4 text-gray-500">
                       <CheckCircle size={48} className="mx-auto mb-2 opacity-50 text-green-500" />
                       <p>You're caught up.</p>
@@ -1590,6 +1589,41 @@ const StudyTracker = () => {
                   })}
                 </div>
               </div>
+
+              {getOverdueRevisions().length > 0 && (
+                <section className="overdue-backlog">
+                  <button
+                    onClick={() => setShowOverdueList(!showOverdueList)}
+                    className="overdue-backlog-toggle"
+                    aria-expanded={showOverdueList}
+                  >
+                    <span>
+                      <strong>Older revisions</strong>
+                      <small>{getOverdueRevisions().length} waiting</small>
+                    </span>
+                    <span aria-hidden="true">{showOverdueList ? '−' : '+'}</span>
+                  </button>
+
+                  {showOverdueList && (
+                    <div className="overdue-backlog-list">
+                      {getOverdueRevisions().map(revision => (
+                        <div className="overdue-backlog-row" key={`${revision.sessionId}-${revision.revisionIndex}`}>
+                          <div>
+                            <strong>{revision.chapterName}</strong>
+                            <span>{revision.cycle} · {new Date(`${revision.dueDate}T00:00:00`).toLocaleDateString()}</span>
+                          </div>
+                          <button
+                            onClick={() => toggleRevisionComplete(revision.sessionId, revision.revisionIndex)}
+                            aria-label={`Complete ${revision.chapterName} ${revision.cycle}`}
+                          >
+                            <Circle size={22} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
             </div>
           </div>
         )}
