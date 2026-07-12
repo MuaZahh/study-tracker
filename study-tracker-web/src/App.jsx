@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Plus, BookOpen, CheckCircle, Circle, Edit2, Trash2, Award, Calendar, FileText, AlertCircle, Check, X, GripVertical, Database } from 'lucide-react';
 import {
   DndContext,
@@ -23,6 +23,7 @@ import { createBackup } from './services/backupService';
 import BackupRestore from './components/BackupRestore';
 
 const StudyTracker = () => {
+  const [activeLevel, setActiveLevel] = useState(() => localStorage.getItem('studyTrackerActiveLevel') || 'AS');
   const [subjects, setSubjects] = useState([]);
   const [currentView, setCurrentView] = useState('subjects');
   const [selectedSubject, setSelectedSubject] = useState(null);
@@ -30,6 +31,7 @@ const StudyTracker = () => {
   const [showAddChapter, setShowAddChapter] = useState(false);
   const [showAddPaper, setShowAddPaper] = useState(false);
   const [newSubjectName, setNewSubjectName] = useState('');
+  const [newSubjectLevel, setNewSubjectLevel] = useState(activeLevel);
   const [newChapterName, setNewChapterName] = useState('');
   const [newPaper, setNewPaper] = useState({
     session: 'MJ',
@@ -74,6 +76,10 @@ const StudyTracker = () => {
 
     loadData();
   }, []);
+
+  useEffect(() => {
+    localStorage.setItem('studyTrackerActiveLevel', activeLevel);
+  }, [activeLevel]);
 
   // Save data to Firebase whenever subjects change
   useEffect(() => {
@@ -313,8 +319,10 @@ const StudyTracker = () => {
     }
   };
 
-  // Get revisions due today
-  const getRevisionsForToday = () => {
+  // Keep every due revision actionable until it is completed. Previously, missed
+  // revisions disappeared from this list after their exact due date and could only
+  // be seen in a non-actionable warning.
+  const getDueRevisions = () => {
     if (!selectedSubject || !selectedSubject.studySessions) return [];
     
     const today = new Date().toISOString().split('T')[0];
@@ -322,20 +330,22 @@ const StudyTracker = () => {
 
     selectedSubject.studySessions.forEach(session => {
       session.revisions.forEach((revision, index) => {
-        if (revision.date === today) {
+        if (revision.date <= today && !revision.completed) {
           revisions.push({
             sessionId: session.id,
             chapterName: session.chapterName,
             studyDate: session.studyDate,
             revisionIndex: index,
             cycle: revision.cycle,
-            completed: revision.completed
+            completed: revision.completed,
+            dueDate: revision.date,
+            isOverdue: revision.date < today
           });
         }
       });
     });
 
-    return revisions;
+    return revisions.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   };
 
   // Get all overdue revisions
@@ -527,12 +537,14 @@ const StudyTracker = () => {
       const newSubject = {
         id: Date.now(),
         name: newSubjectName.trim(),
+        level: newSubjectLevel,
         chapters: [],
         pastPapers: [],
         studySessions: [] // Add this for calendar functionality
       };
       setSubjects([...subjects, newSubject]);
       setNewSubjectName('');
+      setNewSubjectLevel(activeLevel);
       setShowAddSubject(false);
     }
   };
@@ -739,7 +751,7 @@ const StudyTracker = () => {
 
   const buildHardChaptersArray = () => {
     return Object.entries(selectedHardChapters)
-      .filter(([_, data]) => data.selected)
+      .filter(([, data]) => data.selected)
       .map(([chapterId, data]) => ({
         chapterId: parseInt(chapterId),
         chapterName: data.chapterName,
@@ -873,6 +885,29 @@ const StudyTracker = () => {
     return Math.round((completed / subject.chapters.length) * 100);
   };
 
+  const changeSubjectLevel = async (level) => {
+    if (!selectedSubject || (selectedSubject.level || 'AS') === level) return;
+
+    try {
+      await createBackup({ subjects, dismissedRevisions }, {
+        type: 'change',
+        action: 'change-subject-level',
+        target: selectedSubject.name,
+        subject: selectedSubject.name,
+        description: `Before moving ${selectedSubject.name} to ${level} Level`
+      });
+    } catch (error) {
+      console.error('Failed to create backup before changing subject level:', error);
+    }
+
+    const updatedSubjects = subjects.map(subject =>
+      subject.id === selectedSubject.id ? { ...subject, level } : subject
+    );
+    setSubjects(updatedSubjects);
+    setSelectedSubject({ ...selectedSubject, level });
+    setActiveLevel(level);
+  };
+
   const getAverageScore = (subject) => {
     if (subject.pastPapers.length === 0) return 0;
     const total = subject.pastPapers.reduce((sum, paper) => sum + parseFloat(paper.score), 0);
@@ -924,12 +959,29 @@ const StudyTracker = () => {
   };
 
   if (currentView === 'subjects') {
+    const visibleSubjects = subjects.filter(subject => (subject.level || 'AS') === activeLevel);
     return (
       <div className="min-h-screen bg-gray-50">
         <div className="container mx-auto px-4 py-8">
           <div className="text-center mb-8">
-            <h1 className="text-4xl font-bold text-blue-600 mb-2">Study Tracker</h1>
-            <p className="text-gray-600">Track your progress across all subjects</p>
+            <h1 className="text-4xl font-bold text-blue-600 mb-2">Recall</h1>
+            <p className="text-gray-600">Your revision, clearly organised.</p>
+            <div className="mt-5 inline-flex rounded-lg bg-gray-200 p-1" aria-label="Qualification level">
+              {['AS', 'A2'].map(level => (
+                <button
+                  key={level}
+                  onClick={() => {
+                    setActiveLevel(level);
+                    setNewSubjectLevel(level);
+                  }}
+                  className={`rounded-md px-6 py-2 text-sm font-semibold transition-colors ${
+                    activeLevel === level ? 'bg-blue-500 text-white shadow' : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  {level} Level
+                </button>
+              ))}
+            </div>
             <div className="mt-4">
               <button
                 onClick={() => setShowBackupRestore(true)}
@@ -942,7 +994,7 @@ const StudyTracker = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-            {subjects.map(subject => {
+            {visibleSubjects.map(subject => {
               const revisionStatus = getSubjectRevisionStatus(subject);
               
               return (
@@ -952,6 +1004,9 @@ const StudyTracker = () => {
                   <div className="flex justify-between items-start mb-4">
                     <div className="flex items-center gap-2">
                       <h3 className="text-xl font-semibold text-gray-800">{subject.name}</h3>
+                      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
+                        {subject.level || 'AS'}
+                      </span>
                       {revisionStatus.hasDueRevisions && (
                         <div className="flex items-center bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full text-xs font-medium">
                           <Calendar size={12} className="mr-1" />
@@ -1013,12 +1068,12 @@ const StudyTracker = () => {
                 <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
                   <Plus size={24} className="text-blue-500" />
                 </div>
-                <h3 className="text-lg font-medium text-gray-800 mb-2">Add New Subject</h3>
+                <h3 className="text-lg font-medium text-gray-800 mb-2">Add a subject</h3>
                 <button
                   onClick={() => setShowAddSubject(true)}
                   className="text-blue-500 hover:text-blue-700 font-medium"
                 >
-                  Get Started
+                  Add subject
                 </button>
               </div>
             </div>
@@ -1027,7 +1082,7 @@ const StudyTracker = () => {
           {showAddSubject && (
             <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
               <div className="bg-white rounded-xl p-6 w-full max-w-md mx-4">
-                <h3 className="text-xl font-semibold mb-4">Add New Subject</h3>
+                <h3 className="text-xl font-semibold mb-4">Add a subject</h3>
                 <input
                   type="text"
                   placeholder="Subject name"
@@ -1036,6 +1091,23 @@ const StudyTracker = () => {
                   className="w-full border border-gray-300 rounded-lg px-4 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   onKeyPress={(e) => e.key === 'Enter' && addSubject()}
                 />
+                <label className="mb-2 block text-sm font-medium text-gray-700">Level</label>
+                <div className="mb-4 grid grid-cols-2 gap-2">
+                  {['AS', 'A2'].map(level => (
+                    <button
+                      key={level}
+                      type="button"
+                      onClick={() => setNewSubjectLevel(level)}
+                      className={`rounded-lg border px-4 py-2 font-medium ${
+                        newSubjectLevel === level
+                          ? 'border-blue-500 bg-blue-50 text-blue-700'
+                          : 'border-gray-300 text-gray-600'
+                      }`}
+                    >
+                      {level} Level
+                    </button>
+                  ))}
+                </div>
                 <div className="flex gap-3">
                   <button
                     onClick={addSubject}
@@ -1047,6 +1119,7 @@ const StudyTracker = () => {
                     onClick={() => {
                       setShowAddSubject(false);
                       setNewSubjectName('');
+                      setNewSubjectLevel(activeLevel);
                     }}
                     className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-400 transition-colors"
                   >
@@ -1083,6 +1156,22 @@ const StudyTracker = () => {
                 ← Back to Subjects
               </button>
               <h1 className="text-3xl font-bold text-blue-600">{selectedSubject.name}</h1>
+              <div className="mt-2 flex items-center gap-2">
+                <span className="text-sm text-gray-500">Level:</span>
+                {['AS', 'A2'].map(level => (
+                  <button
+                    key={level}
+                    onClick={() => changeSubjectLevel(level)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      (selectedSubject.level || 'AS') === level
+                        ? 'bg-blue-500 text-white'
+                        : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+                    }`}
+                  >
+                    {level}
+                  </button>
+                ))}
+              </div>
             </div>
             <button
               onClick={() => setShowBackupRestore(true)}
@@ -1224,7 +1313,8 @@ const StudyTracker = () => {
             {/* Today's Revisions */}
             <div className="lg:col-span-1">
               <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
-                <h2 className="text-xl font-semibold text-gray-800 mb-4">Today's Revisions</h2>
+                <h2 className="text-xl font-semibold text-gray-800 mb-1">Due revisions</h2>
+                <p className="mb-4 text-sm text-gray-500">Missed revisions stay here until you complete them.</p>
                 
                 {shouldShowOverdueWarning() && (
                   <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
@@ -1249,7 +1339,7 @@ const StudyTracker = () => {
                 )}
 
                 <div className="space-y-3">
-                  {getRevisionsForToday().map(revision => {
+                  {getDueRevisions().map(revision => {
                     const relatedQuestions = getQuestionsForChapter(revision.chapterName);
                     return (
                       <div key={`${revision.sessionId}-${revision.revisionIndex}`}
@@ -1269,6 +1359,11 @@ const StudyTracker = () => {
                             }`}>
                               {revision.cycle} revision
                             </p>
+                            {revision.isOverdue && (
+                              <p className="mt-1 text-sm font-medium text-red-600">
+                                Overdue · due {new Date(`${revision.dueDate}T00:00:00`).toLocaleDateString()}
+                              </p>
+                            )}
                             {relatedQuestions.length > 0 && (
                               <div className="mt-2 p-2 bg-yellow-50 border border-yellow-200 rounded text-sm">
                                 <p className="font-medium text-yellow-800 mb-1">Questions to review:</p>
@@ -1295,10 +1390,10 @@ const StudyTracker = () => {
                     );
                   })}
                   
-                  {getRevisionsForToday().length === 0 && !shouldShowOverdueWarning() && (
+                  {getDueRevisions().length === 0 && (
                     <div className="text-center py-4 text-gray-500">
                       <CheckCircle size={48} className="mx-auto mb-2 opacity-50 text-green-500" />
-                      <p>No revisions due today!</p>
+                      <p>You're caught up.</p>
                     </div>
                   )}
                 </div>
