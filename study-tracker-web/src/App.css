@@ -76,8 +76,8 @@ h1, h2, h3 { letter-spacing: -.035em; }
 
 .detail-content { align-items: start; }
 .chapters-content { grid-template-columns: minmax(0, 1fr) minmax(320px, .72fr) !important; }
-.calendar-content { grid-template-columns: minmax(300px, .75fr) minmax(0, 1.65fr) !important; }
-.content-section, .revision-sidebar > .bg-white, .calendar-panel > .bg-white { border: 1px solid var(--border); border-radius: 20px !important; }
+.revision-content { grid-template-columns: minmax(340px, .9fr) minmax(380px, 1.1fr) !important; }
+.content-section, .revision-sidebar > .bg-white { border: 1px solid var(--border); border-radius: 20px !important; }
 
 /* Dense, readable list rows. */
 .chapter-row { display: grid !important; grid-template-columns: 28px 44px minmax(0, 1fr) auto 44px; align-items: center !important; gap: 10px !important; min-height: 64px; padding: 9px 10px !important; border: 1px solid var(--border); border-radius: 14px !important; background: var(--surface-2) !important; }
@@ -90,23 +90,27 @@ input, select, textarea { min-height: 48px; color: var(--text) !important; backg
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 select { color-scheme: dark; }
 
-/* Calendar */
-.calendar-panel .grid-cols-7 { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; min-width: 0 !important; }
-.calendar-panel .grid-cols-7 > div { min-width: 0; border-color: var(--border) !important; }
-.calendar-panel .min-h-\[80px\] { min-height: 72px !important; }
+/* The old month calendar is intentionally removed from the revision workflow. */
+.revision-calendar { display: none !important; }
 
 /* Backlog is deliberately quiet and last. */
-.overdue-backlog { margin-top: 22px; border-top: 1px solid var(--border); padding-top: 14px; }
+.overdue-backlog { margin: 0; padding: 20px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); }
+.overdue-backlog-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+.overdue-backlog-heading > div { display: flex; flex-direction: column; gap: 2px; }
+.overdue-backlog-heading strong { font-size: 1.1rem; }
+.overdue-backlog-heading small { color: var(--muted); }
+.overdue-complete-all { display: inline-flex; align-items: center; gap: 7px; padding: 0 13px; border: 1px solid rgba(16,185,129,.35); border-radius: 999px; color: var(--green); background: rgba(16,185,129,.08); font-size: .82rem; font-weight: 700; white-space: nowrap; }
 .overdue-backlog-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 10px 2px; color: var(--muted); background: transparent; border: 0; text-align: left; }
-.overdue-backlog-toggle > span:first-child { display: flex; flex-direction: column; gap: 2px; }
-.overdue-backlog-toggle strong { color: var(--text); }
-.overdue-backlog-toggle small { color: var(--muted); }
 .overdue-backlog-toggle > span:last-child { font-size: 1.5rem; }
 .overdue-backlog-list { display: grid; gap: 8px; margin-top: 8px; }
 .overdue-backlog-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 10px; padding: 12px 10px 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
 .overdue-backlog-row > div { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .overdue-backlog-row span { color: var(--muted); font-size: .78rem; }
 .overdue-backlog-row button { display: grid; place-items: center; padding: 0; color: var(--muted); }
+.overdue-backlog-empty { display: flex; align-items: center; gap: 12px; color: var(--green); }
+.overdue-backlog-empty > div { display: flex; flex-direction: column; gap: 2px; }
+.overdue-backlog-empty strong { color: var(--text); }
+.overdue-backlog-empty small { color: var(--muted); }
 
 /* Dialogs become sheets on phones. */
 .fixed.inset-0 { background: rgba(0,0,0,.7) !important; backdrop-filter: blur(5px); padding: 16px; }
@@ -125,7 +129,7 @@ select { color-scheme: dark; }
   .detail-header h1 { font-size: 2.65rem !important; }
   .detail-tabs { top: 8px !important; display: grid !important; grid-template-columns: 1fr 1fr; width: 100% !important; margin-bottom: 22px !important; }
   .detail-tabs button { min-width: 0; padding-inline: 8px !important; font-size: .84rem; white-space: nowrap; }
-  .detail-content, .chapters-content, .calendar-content { display: flex !important; flex-direction: column; gap: 24px !important; }
+  .detail-content, .chapters-content, .revision-content { display: flex !important; flex-direction: column; gap: 24px !important; }
   .content-section { width: 100%; padding: 0 !important; border: 0 !important; background: transparent !important; }
   .content-section > .flex:first-child { margin-bottom: 12px !important; }
 
@@ -133,17 +137,10 @@ select { color-scheme: dark; }
   .chapter-row > span.text-sm { display: none; }
   .chapter-row > div:first-child { width: 22px; }
 
-  .calendar-panel, .revision-sidebar { width: 100%; }
-  .calendar-panel > .bg-white { padding: 14px 10px !important; }
-  .calendar-panel > .bg-white > .flex:first-child { display: grid !important; grid-template-columns: 1fr auto; gap: 8px; }
-  .calendar-panel > .bg-white > .flex:first-child h2 { font-size: 1.2rem !important; }
-  .calendar-panel > .bg-white > .flex:first-child button { padding-inline: 7px !important; }
-  .calendar-panel .flex.gap-4.mb-4.text-sm { display: grid !important; grid-template-columns: repeat(3,auto); min-width: 0 !important; gap: 7px !important; font-size: .68rem !important; }
-  .calendar-panel .grid-cols-7 { gap: 3px !important; }
-  .calendar-panel .grid-cols-7 > .py-2 { padding: 4px 0 !important; font-size: .68rem; }
-  .calendar-panel .min-h-\[80px\] { min-height: 46px !important; padding: 4px !important; border-radius: 8px !important; }
-  .calendar-panel .min-h-\[80px\] .text-sm { font-size: .7rem !important; }
-  .calendar-panel .min-h-\[80px\] .w-2 { width: 5px !important; height: 5px !important; }
+  .overdue-panel, .revision-sidebar { width: 100%; }
+  .overdue-backlog { padding: 16px; }
+  .overdue-backlog-heading { align-items: flex-start; }
+  .overdue-complete-all { padding-inline: 10px; }
 
   .fixed.inset-0 { align-items: flex-end !important; padding: 0 !important; }
   .fixed.inset-0 > .bg-white { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 24px 18px max(24px,env(safe-area-inset-bottom)) !important; border-radius: 24px 24px 0 0 !important; }

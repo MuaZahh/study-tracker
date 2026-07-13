@@ -35,8 +35,10 @@ import { saveSubjects, saveDismissedRevisions, loadUserData } from './services/f
 import { createBackup } from './services/backupService';
 import BackupRestore from './components/BackupRestore';
 
+const normalizeLevel = (level) => level === 'A2' ? 'A2' : 'A1';
+
 const StudyTracker = () => {
-  const [activeLevel, setActiveLevel] = useState(() => localStorage.getItem('studyTrackerActiveLevel') || 'AS');
+  const [activeLevel, setActiveLevel] = useState(() => normalizeLevel(localStorage.getItem('studyTrackerActiveLevel')));
   const [subjects, setSubjects] = useState([]);
   const [currentView, setCurrentView] = useState('subjects');
   const [selectedSubject, setSelectedSubject] = useState(null);
@@ -390,6 +392,41 @@ const StudyTracker = () => {
     });
 
     return overdueRevisions;
+  };
+
+  const completeAllOverdueRevisions = async () => {
+    const overdueRevisions = getOverdueRevisions();
+    if (!selectedSubject || overdueRevisions.length === 0) return;
+
+    try {
+      await createBackup({ subjects, dismissedRevisions }, {
+        type: 'change',
+        action: 'complete-overdue-revisions',
+        subject: selectedSubject.name,
+        description: `Before completing ${overdueRevisions.length} overdue revisions for ${selectedSubject.name}`
+      });
+    } catch (error) {
+      console.error('Failed to create backup before completing overdue revisions:', error);
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+    const updatedSubjects = subjects.map(subject =>
+      subject.id === selectedSubject.id
+        ? {
+            ...subject,
+            studySessions: (subject.studySessions || []).map(session => ({
+              ...session,
+              revisions: session.revisions.map(revision =>
+                revision.date < today ? { ...revision, completed: true } : revision
+              )
+            }))
+          }
+        : subject
+    );
+
+    setSubjects(updatedSubjects);
+    setSelectedSubject(updatedSubjects.find(subject => subject.id === selectedSubject.id));
+    setShowOverdueList(false);
   };
 
   // Delete study session
@@ -905,7 +942,7 @@ const StudyTracker = () => {
   };
 
   const changeSubjectLevel = async (level) => {
-    if (!selectedSubject || (selectedSubject.level || 'AS') === level) return;
+    if (!selectedSubject || normalizeLevel(selectedSubject.level) === level) return;
 
     try {
       await createBackup({ subjects, dismissedRevisions }, {
@@ -978,7 +1015,7 @@ const StudyTracker = () => {
   };
 
   if (currentView === 'subjects') {
-    const visibleSubjects = subjects.filter(subject => (subject.level || 'AS') === activeLevel);
+    const visibleSubjects = subjects.filter(subject => normalizeLevel(subject.level) === activeLevel);
     return (
       <div className="min-h-screen bg-gray-50">
         <div className="container mx-auto px-4 py-8">
@@ -986,7 +1023,7 @@ const StudyTracker = () => {
             <h1 className="text-4xl font-bold text-blue-600 mb-2">Recall</h1>
             <p className="text-gray-600">Your revision, clearly organised.</p>
             <div className="mt-5 inline-flex rounded-lg bg-gray-200 p-1" aria-label="Qualification level">
-              {['AS', 'A2'].map(level => (
+              {['A1', 'A2'].map(level => (
                 <button
                   key={level}
                   onClick={() => {
@@ -1024,7 +1061,7 @@ const StudyTracker = () => {
                     <div className="flex items-center gap-2">
                       <h3 className="text-xl font-semibold text-gray-800">{subject.name}</h3>
                       <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
-                        {subject.level || 'AS'}
+                        {normalizeLevel(subject.level)}
                       </span>
                       {revisionStatus.hasDueRevisions && (
                         <div className="flex items-center bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full text-xs font-medium">
@@ -1112,7 +1149,7 @@ const StudyTracker = () => {
                 />
                 <label className="mb-2 block text-sm font-medium text-gray-700">Level</label>
                 <div className="mb-4 grid grid-cols-2 gap-2">
-                  {['AS', 'A2'].map(level => (
+                  {['A1', 'A2'].map(level => (
                     <button
                       key={level}
                       type="button"
@@ -1177,12 +1214,12 @@ const StudyTracker = () => {
               <h1 className="text-3xl font-bold text-blue-600">{selectedSubject.name}</h1>
               <div className="mt-2 flex items-center gap-2">
                 <span className="text-sm text-gray-500">Level:</span>
-                {['AS', 'A2'].map(level => (
+                {['A1', 'A2'].map(level => (
                   <button
                     key={level}
                     onClick={() => changeSubjectLevel(level)}
                     className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                      (selectedSubject.level || 'AS') === level
+                      normalizeLevel(selectedSubject.level) === level
                         ? 'bg-blue-500 text-white'
                         : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
                     }`}
@@ -1222,7 +1259,7 @@ const StudyTracker = () => {
                 : 'bg-white text-gray-700 hover:bg-gray-100'
             }`}
           >
-            Revision Calendar
+            Revisions
           </button>
         </div>
 
@@ -1328,7 +1365,7 @@ const StudyTracker = () => {
             </div>
           </div>
         ) : (
-          <div className="detail-content calendar-content grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="detail-content revision-content grid grid-cols-1 lg:grid-cols-2 gap-8">
             {/* Today's Revisions */}
             <div className="revision-sidebar lg:col-span-1">
               <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
@@ -1490,9 +1527,8 @@ const StudyTracker = () => {
               </div>
             </div>
 
-            {/* Calendar View */}
-            <div className="calendar-panel lg:col-span-2">
-              <div className="bg-white rounded-xl shadow-lg p-6">
+            <div className="overdue-panel">
+              <div className="revision-calendar bg-white rounded-xl shadow-lg p-6">
                 <div className="flex justify-between items-center mb-6">
                   <h2 className="text-xl font-semibold text-gray-800">
                     {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
@@ -1603,17 +1639,24 @@ const StudyTracker = () => {
                 </div>
               </div>
 
-              {getOverdueRevisions().length > 0 && (
+              {getOverdueRevisions().length > 0 ? (
                 <section className="overdue-backlog">
+                  <div className="overdue-backlog-heading">
+                    <div>
+                      <strong>Overdue revisions</strong>
+                      <small>{getOverdueRevisions().length} waiting</small>
+                    </div>
+                    <button onClick={completeAllOverdueRevisions} className="overdue-complete-all">
+                      <CheckCircle size={18} weight="bold" />
+                      Complete all
+                    </button>
+                  </div>
                   <button
                     onClick={() => setShowOverdueList(!showOverdueList)}
                     className="overdue-backlog-toggle"
                     aria-expanded={showOverdueList}
                   >
-                    <span>
-                      <strong>Older revisions</strong>
-                      <small>{getOverdueRevisions().length} waiting</small>
-                    </span>
+                    <span>{showOverdueList ? 'Hide overdue revisions' : 'Show overdue revisions'}</span>
                     <span aria-hidden="true">{showOverdueList ? '−' : '+'}</span>
                   </button>
 
@@ -1635,6 +1678,14 @@ const StudyTracker = () => {
                       ))}
                     </div>
                   )}
+                </section>
+              ) : (
+                <section className="overdue-backlog overdue-backlog-empty">
+                  <CheckCircle size={24} weight="duotone" />
+                  <div>
+                    <strong>No overdue revisions</strong>
+                    <small>Everything older has been completed.</small>
+                  </div>
                 </section>
               )}
             </div>
