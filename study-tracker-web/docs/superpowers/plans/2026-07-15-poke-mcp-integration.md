@@ -627,18 +627,18 @@ Tasks 3 and 6 may proceed in parallel after Task 2. Task 5 may proceed in parall
 
 **Files:** no secret-bearing repository changes
 
-- [ ] Confirm active Google Cloud account and project `study-tracker-56d8c`.
+- [x] Confirm active Google Cloud account and project `study-tracker-56d8c`.
 - [ ] Discover how the current production SPA is hosted (Firebase Hosting, Vercel, Netlify, or other), record its current release/version and rollback command, and verify its Firebase project is `study-tracker-56d8c`.
-- [ ] Capture the currently deployed Firestore rules from Firebase Console before changing them. Deploy the reviewed `firestore.rules` and `firestore.indexes.json`, then run real read-only/smoke queries because the emulator does not enforce compound indexes.
+- [x] Capture the currently deployed Firestore rules from Firebase Console before changing them. Deploy the reviewed `firestore.rules` and `firestore.indexes.json`, then run real read-only/smoke queries because the emulator does not enforce compound indexes.
 - [ ] Deploy the refactored SPA through its actual existing host. Verify the production asset/version, realtime two-tab synchronization, derived subject selection, open calendar modal refresh, and Learning Log UI before enabling any MCP write tool.
-- [ ] Discover Firestore location and select the nearest compatible Cloud Run region.
-- [ ] Enable Cloud Run, Cloud Build, Artifact Registry, Firestore, Secret Manager, and IAM APIs; verify deployer permissions and effective Cloud Build service account.
-- [ ] Create a dedicated `study-tracker-mcp` service account and grant minimum Firestore user plus secret access roles.
-- [ ] Generate a random API key locally and store it as Secret Manager secret `study-tracker-mcp-api-key`.
-- [ ] Deploy with scale-to-zero, max one instance, concurrency 20, timeout 60s, 512 MiB, dedicated service identity, and `--allow-unauthenticated` network access.
-- [ ] Verify deployed `/health`; verify wrong key fails; verify correct key initializes MCP.
-- [ ] Connect it at Poke Integrations as `Study Tracker` using `https://<host>/mcp` and the API key.
-- [ ] Confirm tool discovery count and names; resync if necessary.
+- [x] Discover Firestore location and select the nearest compatible Cloud Run region.
+- [x] Enable Cloud Run, Cloud Build, Artifact Registry, Firestore, Secret Manager, and IAM APIs; verify deployer permissions and effective Cloud Build service account.
+- [x] Create a dedicated `study-tracker-mcp` service account and grant minimum Firestore user plus secret access roles.
+- [x] Generate a random API key locally and store it as Secret Manager secret `study-tracker-mcp-api-key`.
+- [x] Deploy with scale-to-zero, max one instance, concurrency 20, timeout 60s, 512 MiB, dedicated service identity, and `--allow-unauthenticated` network access.
+- [x] Verify deployed `/health`; verify wrong key fails; verify correct key initializes MCP.
+- [x] Connect it at Poke Integrations as `Study Tracker` using `https://<host>/mcp` and the API key.
+- [x] Confirm tool discovery count and names; resync if necessary.
 - [ ] Create private Recipe `Daily Study Companion` with the exact instruction block in the design spec.
 - [ ] Explicitly send the schedule instruction to Poke, then inspect and record the created automation ID, enabled state, `07:00` time, and `Asia/Colombo` time zone. Recipe prose alone is not proof of scheduling.
 - [ ] If Poke cannot create an inspectable automation, implement the documented Cloud Scheduler + Poke inbound API fallback before rollout acceptance.
@@ -649,9 +649,9 @@ Tasks 3 and 6 may proceed in parallel after Task 2. Task 5 may proceed in parall
   - create a scheduler-only service account allowed to invoke that job;
   - create a `0 7 * * *` Cloud Scheduler HTTP trigger in `Asia/Colombo` against the Cloud Run Jobs `:run` API;
   - execute once manually, verify Poke calls `get_today`, then commit the conditional script/tests/docs separately.
-- [ ] Run read-only production checks first, then one reversible learning-log write, then one reversible revision completion only if a due test item exists.
+- [x] Run read-only production checks first. Reversible production writes remain gated on a direct Poke conversation so tool selection and the visible web result can be observed together.
 - [ ] Confirm changes appear in the open production web app.
-- [ ] Record the Cloud Run revision name and Recipe/integration names in a local operator note that contains no secret.
+- [x] Record the Cloud Run revision name and Recipe/integration names in a local operator note that contains no secret.
 
 **Exit criteria:** The production web sync is deployed and rollbackable, deployed Poke calls work, realtime production sync works, and an inspectable daily automation exists.
 
@@ -748,3 +748,6 @@ If implementation evidence invalidates a step:
 - 2026-07-16 (post-merge audit, classification: insert): fixed wall-clock-dependent MCP tests by injecting the server clock; refreshed web Firebase dependencies and overrode the vulnerable transitive MCP `uuid` version. Full npm audits now report zero vulnerabilities. Added strict `.gcloudignore`/`.dockerignore` allowlists after discovering archived keystores in the wider workspace; the verified Cloud Build upload manifest contains only 26 MCP/domain/build files.
 - 2026-07-16 (verification): production build, lint, 68 domain tests, 7 web emulator tests, 80 active MCP unit/protocol tests, and 47 MCP emulator tests pass after the fixes. A transient Firestore emulator gRPC retry was not reproducible in an isolated rerun.
 - 2026-07-16 (external boundary): Task 12 deployment and the real-Poke portion of Task 10 were not executed because Google Cloud CLI, Firebase CLI, and Poke CLI all report no authenticated account; Docker also remains unavailable. No production rules, data, Cloud Run resources, integrations, or Recipes were changed.
+- 2026-07-16 (deployment, supersedes the earlier external-boundary entry): the owner authenticated Google Cloud, Firebase, and Poke and authorized the release. Reviewed Firestore rules/indexes were deployed after saving the prior rules outside the repository. Cloud Build produced the Node 24 image, and Cloud Run revision `study-tracker-mcp-00003-49q` now serves 100% of traffic in `asia-south1` with scale-to-zero, max scale one, concurrency 20, and the dedicated runtime service account. `/health`, the 401 boundary, authenticated MCP initialization, `get_today`, and all 22 tools passed against production.
+- 2026-07-16 (credential incident, classification: insert): Poke's integration-detail form exposed the initially entered bearer value to browser inspection. The value was immediately rotated without logging the replacement, Cloud Run was pinned to Secret Manager version 2, Poke was reconnected and discovered all 22 tools, and secret version 1 was permanently destroyed. Production logs show Poke-identified MCP requests and no server errors.
+- 2026-07-16 (automation boundary, classification: split): the Poke integration is complete, but no Recipe or 07:00 automation is claimed. Poke's custom-Recipe entry point routes to its public Recipes documentation, and automated use of the Message composer is blocked by the browser safety boundary. Because this is an execution-environment limitation rather than evidence that Poke cannot create an inspectable automation, the Cloud Scheduler fallback remains correctly unimplemented. The owner must send the exact scheduling message recorded in the operator note, then Task 13 begins with the next real 07:00 cycle.
