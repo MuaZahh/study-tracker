@@ -9,7 +9,7 @@ import { ERROR_CODES, toJsonRpcError } from './errors.js';
 /**
  * Build the Express app for the stateless MCP HTTP service.
  *
- * - GET /healthz is unauthenticated and never touches Firestore/firebase-admin.
+ * - GET /health is unauthenticated and never touches Firestore/firebase-admin.
  * - POST /mcp constructs a fresh McpServer + StreamableHTTPServerTransport per
  *   request (stateless mode) and closes both in `finally`.
  * - GET/DELETE /mcp return 405: there are no server sessions to stream/delete.
@@ -40,7 +40,8 @@ export function createApp(config, { repository, logger = createLogger(config) } 
     next();
   });
 
-  app.get('/healthz', (req, res) => {
+  // Cloud Run reserves some paths ending in "z", including /healthz.
+  app.get('/health', (req, res) => {
     res.status(200).json({ status: 'ok', version: SERVER_VERSION });
   });
 

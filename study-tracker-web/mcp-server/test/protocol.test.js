@@ -140,7 +140,7 @@ describe('MCP Streamable HTTP protocol', () => {
       await client.close();
     }
     // Server still healthy afterwards.
-    const health = await fetch(`${ctx.baseUrl}/healthz`);
+    const health = await fetch(`${ctx.baseUrl}/health`);
     assert.equal(health.status, 200);
   });
 });

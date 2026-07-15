@@ -55,8 +55,8 @@ describe('http auth', () => {
     await ctx.close();
   });
 
-  test('GET /healthz returns 200 ok without auth', async () => {
-    const response = await fetch(`${ctx.baseUrl}/healthz`);
+  test('GET /health returns 200 ok without auth', async () => {
+    const response = await fetch(`${ctx.baseUrl}/health`);
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.status, 'ok');

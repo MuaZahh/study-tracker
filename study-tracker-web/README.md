@@ -42,7 +42,7 @@ npm run test:web-emulator
 ## MCP server (`mcp-server/`)
 
 Node 24 LTS, ESM, `@modelcontextprotocol/sdk` pinned at 1.29.0. Stateless
-Streamable HTTP at `POST /mcp` behind a Bearer key; `GET /healthz` is the only
+Streamable HTTP at `POST /mcp` behind a Bearer key; `GET /health` is the only
 unauthenticated route.
 
 ```bash

@@ -375,7 +375,7 @@ Tasks 3 and 6 may proceed in parallel after Task 2. Task 5 may proceed in parall
 
 - [x] Use built-in `node:test`; add `test`, `start`, and `dev` scripts. Add only minimal development dependencies if the runner proves insufficient.
 - [x] Implement strict config parsing; process startup fails with a readable error if required production variables are missing.
-- [x] Implement `/healthz` returning `{status:'ok', version}` without touching Firestore.
+- [x] Implement `/health` returning `{status:'ok', version}` without touching Firestore.
 - [x] Implement Bearer middleware for `/mcp`; capture request ID and `X-Poke-User-Id`; never log authorization.
 - [x] For every POST, create a fresh `McpServer` from `createServer(repository)` and a fresh `StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })`; connect, handle, then close both in `finally`. Never reuse one MCP server across per-request transports.
 - [x] Register a temporary `server_info` test tool only; it must be removed when real tools land.
@@ -605,7 +605,7 @@ Tasks 3 and 6 may proceed in parallel after Task 2. Task 5 may proceed in parall
 
 - [x] Add `mcp-server/cloudbuild.yaml` that runs `docker build -f mcp-server/Dockerfile ... .` from the repository-root build context and pushes the tagged Artifact Registry image.
 
-- [ ] Verify `/healthz`, authenticated MCP initialize, and graceful stop in the container.
+- [ ] Verify `/health`, authenticated MCP initialize, and graceful stop in the container.
 - [x] Add exact deployment commands, IAM roles, secret creation, verification, rollback, and key rotation to the runbook without inserting real secret values.
 - [x] Commit:
 
@@ -636,7 +636,7 @@ Tasks 3 and 6 may proceed in parallel after Task 2. Task 5 may proceed in parall
 - [ ] Create a dedicated `study-tracker-mcp` service account and grant minimum Firestore user plus secret access roles.
 - [ ] Generate a random API key locally and store it as Secret Manager secret `study-tracker-mcp-api-key`.
 - [ ] Deploy with scale-to-zero, max one instance, concurrency 20, timeout 60s, 512 MiB, dedicated service identity, and `--allow-unauthenticated` network access.
-- [ ] Verify deployed `/healthz`; verify wrong key fails; verify correct key initializes MCP.
+- [ ] Verify deployed `/health`; verify wrong key fails; verify correct key initializes MCP.
 - [ ] Connect it at Poke Integrations as `Study Tracker` using `https://<host>/mcp` and the API key.
 - [ ] Confirm tool discovery count and names; resync if necessary.
 - [ ] Create private Recipe `Daily Study Companion` with the exact instruction block in the design spec.
@@ -668,7 +668,7 @@ Tasks 3 and 6 may proceed in parallel after Task 2. Task 5 may proceed in parall
 - [ ] Before 07:00, note expected overdue/today/session counts from the web app.
 - [ ] Confirm the scheduled message arrives after 07:00 and matches ordering/counts.
 - [ ] If it does not arrive, test in order:
-  1. `/healthz`;
+  1. `/health`;
   2. manual Poke `get_today` request;
   3. Poke integration status/tool sync;
   4. Recipe automation status/time zone;

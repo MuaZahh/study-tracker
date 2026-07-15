@@ -336,7 +336,7 @@ gcloud run services describe study-tracker-mcp \
 ### Health
 
 ```bash
-curl --fail --silent --show-error 'https://<CLOUD_RUN_HOST>/healthz'
+curl --fail --silent --show-error 'https://<CLOUD_RUN_HOST>/health'
 ```
 
 Expected: HTTP 200 and a small status/version object.
@@ -517,7 +517,7 @@ One successful scheduled run closes the initial rollout.
 1. Check Poke automation exists, is enabled, and uses `Asia/Colombo`.
 2. Call `get_today` manually from Poke.
 3. Check Poke integration status and resync tools.
-4. Check `/healthz`.
+4. Check `/health`.
 5. Read Cloud Run logs around 07:00.
 6. If manual Poke works, the problem is scheduling/Recipe configuration, not MCP.
 7. If the automation exists, diagnose and repair it. The Scheduler fallback applies when Poke cannot create or expose an inspectable automation, not automatically after a delivery miss.
