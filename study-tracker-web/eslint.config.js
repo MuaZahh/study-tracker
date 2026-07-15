@@ -5,7 +5,8 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // The MCP server is an isolated Node package with its own tooling.
+  globalIgnores(['dist', 'mcp-server']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [

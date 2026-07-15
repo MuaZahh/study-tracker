@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Plus,
   BookOpen,
@@ -31,12 +31,13 @@ import {
 import {
   CSS
 } from '@dnd-kit/utilities';
-import { saveSubjects, saveDismissedRevisions, loadUserData } from './services/firebaseService';
-import { createBackup } from './services/backupService';
+import { subscribeToUserData, executeStudyCommand } from './services/firebaseService';
+import { firebaseEnvironment } from './firebase';
 import BackupRestore from './components/BackupRestore';
 import {
   normalizeLevel,
-  calculateRevisionDates,
+  getDateInTimeZone,
+  getDueRevisions,
   getSubjectProgress,
   getAverageScore
 } from './domain/studyDomain';
@@ -45,7 +46,7 @@ const StudyTracker = () => {
   const [activeLevel, setActiveLevel] = useState(() => normalizeLevel(localStorage.getItem('studyTrackerActiveLevel')));
   const [subjects, setSubjects] = useState([]);
   const [currentView, setCurrentView] = useState('subjects');
-  const [selectedSubject, setSelectedSubject] = useState(null);
+  const [selectedSubjectId, setSelectedSubjectId] = useState(null);
   const [showAddSubject, setShowAddSubject] = useState(false);
   const [showAddChapter, setShowAddChapter] = useState(false);
   const [showAddPaper, setShowAddPaper] = useState(false);
@@ -59,7 +60,7 @@ const StudyTracker = () => {
     score: '',
     hardChapters: ''
   });
-  
+
   // New states for calendar view
   const [calendarView, setCalendarView] = useState('chapters');
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -70,98 +71,90 @@ const StudyTracker = () => {
   const [showBackupRestore, setShowBackupRestore] = useState(false);
   const [selectedHardChapters, setSelectedHardChapters] = useState({});
   const [showOverdueList, setShowOverdueList] = useState(false);
+  const [pendingCommandCount, setPendingCommandCount] = useState(0);
+  const [commandError, setCommandError] = useState('');
 
-  // Load data from Firebase on component mount
+  // The Firestore snapshot owns subjects and dismissals; the selected subject
+  // is derived by ID so remote MCP updates can never leave a stale copy here.
+  const selectedSubject = useMemo(
+    () => subjects.find(subject => String(subject.id) === String(selectedSubjectId)) ?? null,
+    [subjects, selectedSubjectId]
+  );
+
+  const queryState = useMemo(
+    () => ({ subjects, dismissedRevisions: [...dismissedRevisions] }),
+    [subjects, dismissedRevisions]
+  );
+
+  const today = getDateInTimeZone();
+
+  // Subscribe to the authoritative user document. localStorage is read-only
+  // fallback for initial rendering when Firestore cannot be reached.
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        const userData = await loadUserData();
-        setSubjects(userData.subjects);
-        setDismissedRevisions(userData.dismissedRevisions);
-
-      } catch (error) {
-        console.error('Failed to load data from Firebase:', error);
-        // Fallback to localStorage if Firebase fails
+    let receivedSnapshot = false;
+    const unsubscribe = subscribeToUserData({
+      onData: (state) => {
+        receivedSnapshot = true;
+        setSubjects(state.subjects);
+        setDismissedRevisions(new Set(state.dismissedRevisions));
+      },
+      onError: (error) => {
+        console.error('Failed to subscribe to Firebase data:', error);
+        if (receivedSnapshot) return;
         const savedSubjects = localStorage.getItem('studyTrackerSubjects');
         if (savedSubjects) {
           setSubjects(JSON.parse(savedSubjects));
         }
-
         const savedDismissedRevisions = localStorage.getItem('studyTrackerDismissedRevisions');
         if (savedDismissedRevisions) {
           setDismissedRevisions(new Set(JSON.parse(savedDismissedRevisions)));
         }
+        setCommandError('Live sync is unavailable; showing the last locally cached data read-only.');
       }
-    };
+    });
 
-    loadData();
+    return unsubscribe;
   }, []);
 
   useEffect(() => {
     localStorage.setItem('studyTrackerActiveLevel', activeLevel);
   }, [activeLevel]);
 
-  // Save data to Firebase whenever subjects change
-  useEffect(() => {
-    if (subjects.length > 0) {
-      saveSubjects(subjects).catch(error => {
-        console.error('Failed to save subjects to Firebase:', error);
-        // Fallback to localStorage
-        localStorage.setItem('studyTrackerSubjects', JSON.stringify(subjects));
-      });
+  // Every mutation goes through exactly one shared-domain command applied in a
+  // Firestore transaction. Returns the command result, or null on failure
+  // (the failure is surfaced through the nonblocking error banner).
+  const dispatchCommand = async (command) => {
+    setPendingCommandCount(count => count + 1);
+    setCommandError('');
+    try {
+      return await executeStudyCommand(command);
+    } catch (error) {
+      console.error(`Study command ${command.type} failed:`, error);
+      setCommandError(error?.message ?? 'Could not save your change. Please try again.');
+      return null;
+    } finally {
+      setPendingCommandCount(count => count - 1);
     }
-  }, [subjects]);
-
-  // Save dismissed revisions to Firebase
-  useEffect(() => {
-    if (dismissedRevisions.size > 0) {
-      saveDismissedRevisions(dismissedRevisions).catch(error => {
-        console.error('Failed to save dismissed revisions to Firebase:', error);
-        // Fallback to localStorage
-        localStorage.setItem('studyTrackerDismissedRevisions', JSON.stringify(Array.from(dismissedRevisions)));
-      });
-    }
-  }, [dismissedRevisions]);
+  };
 
   // Helper function to dismiss current overdue warnings permanently
   const dismissOverdueWarning = async () => {
     if (!selectedSubject) return;
-
-    // Create backup before dismissing overdue warnings
-    try {
-      const userData = { subjects, dismissedRevisions };
-      await createBackup(userData, {
-        type: 'change',
-        action: 'dismiss-overdue',
-        subject: selectedSubject.name,
-        description: `Before dismissing overdue revision warnings for ${selectedSubject.name}`
-      });
-    } catch (error) {
-      console.error('Failed to create backup before dismissing overdue warnings:', error);
-    }
-
-    // Get all currently overdue revisions and mark them as dismissed
-    const currentOverdueRevisions = getOverdueRevisions();
-    const newDismissedRevisions = new Set(dismissedRevisions);
-
-    currentOverdueRevisions.forEach(revision => {
-      const revisionId = `${revision.sessionId}-${revision.revisionIndex}`;
-      newDismissedRevisions.add(revisionId);
+    await dispatchCommand({
+      type: 'revision.dismissOverdue',
+      subject: selectedSubject.id,
+      today
     });
-
-    setDismissedRevisions(newDismissedRevisions);
   };
+
+  const dueRevisionsForSelected = useMemo(
+    () => (selectedSubject ? getDueRevisions(queryState, { today, subject: selectedSubject.id }) : []),
+    [queryState, selectedSubject, today]
+  );
 
   // Get overdue revisions that haven't been dismissed
-  const getNonDismissedOverdueRevisions = () => {
-    if (!selectedSubject || !selectedSubject.studySessions) return [];
-    
-    const allOverdueRevisions = getOverdueRevisions();
-    return allOverdueRevisions.filter(revision => {
-      const revisionId = `${revision.sessionId}-${revision.revisionIndex}`;
-      return !dismissedRevisions.has(revisionId);
-    });
-  };
+  const getNonDismissedOverdueRevisions = () =>
+    dueRevisionsForSelected.filter(revision => revision.isOverdue && !revision.dismissed);
 
   // Check if overdue warning should be shown for current subject
   const shouldShowOverdueWarning = () => {
@@ -171,249 +164,68 @@ const StudyTracker = () => {
   // Add study session to calendar
   const addStudySession = async (chapterName, date) => {
     if (!selectedSubject || !chapterName) return;
-
-    // Create backup before adding study session
-    try {
-      const userData = { subjects, dismissedRevisions };
-      await createBackup(userData, {
-        type: 'change',
-        action: 'add-study-session',
-        target: chapterName,
-        subject: selectedSubject.name,
-        date: date,
-        description: `Before adding study session: ${chapterName} on ${date} for ${selectedSubject.name}`
-      });
-    } catch (error) {
-      console.error('Failed to create backup before adding study session:', error);
-    }
-
-    const studySession = {
-      id: Date.now(),
-      chapterName,
-      studyDate: date,
-      revisions: calculateRevisionDates(date),
-      lastRevisionCompleted: -1 // Track which revision cycle we're on
-    };
-
-    const updatedSubjects = subjects.map(subject =>
-      subject.id === selectedSubject.id
-        ? {
-            ...subject,
-            studySessions: [...(subject.studySessions || []), studySession]
-          }
-        : subject
-    );
-
-    setSubjects(updatedSubjects);
-    setSelectedSubject({
-      ...selectedSubject,
-      studySessions: [...(selectedSubject.studySessions || []), studySession]
+    await dispatchCommand({
+      type: 'session.add',
+      subject: selectedSubject.id,
+      chapter: chapterName,
+      id: crypto.randomUUID(),
+      studyDate: date
     });
   };
 
   // Handle clicking on a calendar day
   const handleDayClick = (day) => {
     if (!day) return;
-    
+
     const dateStr = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    const events = getEventsForDate(day);
-    
-    setSelectedDayData({
-      date: dateStr,
-      dayNumber: day,
-      ...events
-    });
+
+    // Only the date identity is stored; studies and revisions are derived from
+    // the authoritative subjects so an open modal updates after remote writes.
+    setSelectedDayData({ date: dateStr, dayNumber: day });
     setShowDayEditModal(true);
   };
 
-  // Mark revision as completed
-  const toggleRevisionComplete = async (sessionId, revisionIndex) => {
-    // First, find the current session to check its state
-    const currentSession = selectedSubject.studySessions.find(s => s.id === sessionId);
-    if (!currentSession) return;
+  // Set a revision's completion explicitly (never toggle blindly on retry)
+  const setRevisionCompleted = async (sessionId, revisionIndex, completed) => {
+    if (!selectedSubject) return;
+    const session = (selectedSubject.studySessions ?? []).find(candidate => String(candidate.id) === String(sessionId));
+    const revision = session?.revisions?.[revisionIndex];
+    if (!revision) return;
 
-    const isCompleting = !currentSession.revisions[revisionIndex].completed;
-    const revision = currentSession.revisions[revisionIndex];
-
-    // Create backup before toggling revision completion
-    try {
-      const userData = { subjects, dismissedRevisions };
-      const action = isCompleting ? 'complete-revision' : 'reset-revision';
-      await createBackup(userData, {
-        type: 'change',
-        action: action,
-        target: currentSession.chapterName,
-        subject: selectedSubject.name,
-        cycle: revision.cycle,
-        description: `Before ${isCompleting ? 'completing' : 'resetting'} revision: ${currentSession.chapterName} - ${revision.cycle} for ${selectedSubject.name}`
-      });
-    } catch (error) {
-      console.error('Failed to create backup before toggling revision completion:', error);
-    }
-
-    const updatedSubjects = subjects.map(subject =>
-      subject.id === selectedSubject.id
-        ? {
-            ...subject,
-            studySessions: subject.studySessions.map(session =>
-              session.id === sessionId
-                ? {
-                    ...session,
-                    revisions: session.revisions.map((rev, idx) =>
-                      idx === revisionIndex
-                        ? { ...rev, completed: !rev.completed }
-                        : rev
-                    ),
-                    lastRevisionCompleted: revisionIndex
-                  }
-                : session
-            )
-          }
-        : subject
-    );
-
-    setSubjects(updatedSubjects);
-
-    // Update selected subject using the updated subjects
-    const updatedSelectedSubject = updatedSubjects.find(s => s.id === selectedSubject.id);
-    setSelectedSubject(updatedSelectedSubject);
-
-    // If completing a revision, remove it from dismissed revisions
-    if (isCompleting) {
-      const revisionId = `${sessionId}-${revisionIndex}`;
-      const newDismissedRevisions = new Set(dismissedRevisions);
-      newDismissedRevisions.delete(revisionId);
-      setDismissedRevisions(newDismissedRevisions);
-    }
-  };
-
-  // Keep every due revision actionable until it is completed. Previously, missed
-  // revisions disappeared from this list after their exact due date and could only
-  // be seen in a non-actionable warning.
-  const getDueRevisions = () => {
-    if (!selectedSubject || !selectedSubject.studySessions) return [];
-    
-    const today = new Date().toISOString().split('T')[0];
-    const revisions = [];
-
-    selectedSubject.studySessions.forEach(session => {
-      session.revisions.forEach((revision, index) => {
-        if (revision.date <= today && !revision.completed) {
-          revisions.push({
-            sessionId: session.id,
-            chapterName: session.chapterName,
-            studyDate: session.studyDate,
-            revisionIndex: index,
-            cycle: revision.cycle,
-            completed: revision.completed,
-            dueDate: revision.date,
-            isOverdue: revision.date < today
-          });
-        }
-      });
+    await dispatchCommand({
+      type: 'revision.setCompleted',
+      subject: selectedSubject.id,
+      sessionId,
+      revisionId: revision.id,
+      completed
     });
-
-    return revisions.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   };
 
-  const getTodayRevisions = () => {
-    const today = new Date().toISOString().split('T')[0];
-    return getDueRevisions().filter(revision => revision.dueDate === today);
-  };
+  // Keep every due revision actionable until it is completed.
+  const getTodayRevisions = () => dueRevisionsForSelected.filter(revision => revision.dueDate === today);
 
   // Get all overdue revisions
-  const getOverdueRevisions = () => {
-    if (!selectedSubject || !selectedSubject.studySessions) return [];
-    
-    const today = new Date().toISOString().split('T')[0];
-    const overdueRevisions = [];
-
-    selectedSubject.studySessions.forEach(session => {
-      session.revisions.forEach((revision, index) => {
-        if (revision.date < today && !revision.completed) {
-          overdueRevisions.push({
-            sessionId: session.id,
-            chapterName: session.chapterName,
-            studyDate: session.studyDate,
-            revisionIndex: index,
-            cycle: revision.cycle,
-            dueDate: revision.date
-          });
-        }
-      });
-    });
-
-    return overdueRevisions;
-  };
+  const getOverdueRevisions = () => dueRevisionsForSelected.filter(revision => revision.isOverdue);
 
   const completeAllOverdueRevisions = async () => {
-    const overdueRevisions = getOverdueRevisions();
-    if (!selectedSubject || overdueRevisions.length === 0) return;
-
-    try {
-      await createBackup({ subjects, dismissedRevisions }, {
-        type: 'change',
-        action: 'complete-overdue-revisions',
-        subject: selectedSubject.name,
-        description: `Before completing ${overdueRevisions.length} overdue revisions for ${selectedSubject.name}`
-      });
-    } catch (error) {
-      console.error('Failed to create backup before completing overdue revisions:', error);
+    if (!selectedSubject || getOverdueRevisions().length === 0) return;
+    const result = await dispatchCommand({
+      type: 'revision.completeOverdue',
+      subject: selectedSubject.id,
+      today
+    });
+    if (result) {
+      setShowOverdueList(false);
     }
-
-    const today = new Date().toISOString().split('T')[0];
-    const updatedSubjects = subjects.map(subject =>
-      subject.id === selectedSubject.id
-        ? {
-            ...subject,
-            studySessions: (subject.studySessions || []).map(session => ({
-              ...session,
-              revisions: session.revisions.map(revision =>
-                revision.date < today ? { ...revision, completed: true } : revision
-              )
-            }))
-          }
-        : subject
-    );
-
-    setSubjects(updatedSubjects);
-    setSelectedSubject(updatedSubjects.find(subject => subject.id === selectedSubject.id));
-    setShowOverdueList(false);
   };
 
   // Delete study session
   const deleteStudySession = async (sessionId) => {
-    const sessionToDelete = selectedSubject.studySessions?.find(s => s.id === sessionId);
-    if (!sessionToDelete) return;
-
-    // Create backup before deleting study session
-    try {
-      const userData = { subjects, dismissedRevisions };
-      await createBackup(userData, {
-        type: 'change',
-        action: 'delete-study-session',
-        target: sessionToDelete.chapterName,
-        subject: selectedSubject.name,
-        date: sessionToDelete.studyDate,
-        description: `Before deleting study session: ${sessionToDelete.chapterName} on ${sessionToDelete.studyDate} for ${selectedSubject.name}`
-      });
-    } catch (error) {
-      console.error('Failed to create backup before deleting study session:', error);
-    }
-
-    const updatedSubjects = subjects.map(subject =>
-      subject.id === selectedSubject.id
-        ? {
-            ...subject,
-            studySessions: subject.studySessions.filter(session => session.id !== sessionId)
-          }
-        : subject
-    );
-
-    setSubjects(updatedSubjects);
-    setSelectedSubject({
-      ...selectedSubject,
-      studySessions: selectedSubject.studySessions.filter(session => session.id !== sessionId)
+    if (!selectedSubject) return;
+    await dispatchCommand({
+      type: 'session.delete',
+      subject: selectedSubject.id,
+      sessionId
     });
   };
 
@@ -444,10 +256,9 @@ const StudyTracker = () => {
     return days;
   };
 
-  const getEventsForDate = (day) => {
-    if (!selectedSubject || !selectedSubject.studySessions || !day) return { studies: [], revisions: [] };
+  const getEventsForDateString = (dateStr) => {
+    if (!selectedSubject || !selectedSubject.studySessions || !dateStr) return { studies: [], revisions: [] };
 
-    const dateStr = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     const studies = [];
     const revisions = [];
 
@@ -455,7 +266,7 @@ const StudyTracker = () => {
       if (session.studyDate === dateStr) {
         studies.push(session);
       }
-      
+
       session.revisions.forEach((revision, index) => {
         if (revision.date === dateStr) {
           revisions.push({
@@ -471,7 +282,13 @@ const StudyTracker = () => {
     return { studies, revisions };
   };
 
-  const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 
+  const getEventsForDate = (day) => {
+    if (!day) return { studies: [], revisions: [] };
+    const dateStr = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return getEventsForDateString(dateStr);
+  };
+
+  const monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
                       'July', 'August', 'September', 'October', 'November', 'December'];
 
   // Sortable chapter component
@@ -490,24 +307,24 @@ const StudyTracker = () => {
     };
 
     return (
-      <div 
-        ref={setNodeRef} 
-        style={style} 
+      <div
+        ref={setNodeRef}
+        style={style}
         className="chapter-row flex items-center gap-3 p-3 bg-gray-50 rounded-lg"
       >
-        <div 
-          {...attributes} 
-          {...listeners} 
+        <div
+          {...attributes}
+          {...listeners}
           className="cursor-grab active:cursor-grabbing text-gray-400 hover:text-gray-600"
         >
           <GripVertical size={16} />
         </div>
         <button
-          onClick={() => toggleChapterCompletion(chapter.id)}
+          onClick={() => setChapterCompleted(chapter.id, !chapter.topicalsCompleted)}
           className="text-blue-500 hover:text-blue-700 transition-colors"
         >
-          {chapter.topicalsCompleted ? 
-            <CheckCircle size={20} className="text-green-500" /> : 
+          {chapter.topicalsCompleted ?
+            <CheckCircle size={20} className="text-green-500" /> :
             <Circle size={20} />
           }
         </button>
@@ -529,201 +346,90 @@ const StudyTracker = () => {
 
   const addSubject = async () => {
     if (newSubjectName.trim()) {
-      // Create backup before adding subject
-      try {
-        const userData = { subjects, dismissedRevisions };
-        await createBackup(userData, {
-          type: 'change',
-          action: 'add-subject',
-          target: newSubjectName.trim(),
-          description: `Before adding subject: ${newSubjectName.trim()}`
-        });
-      } catch (error) {
-        console.error('Failed to create backup before adding subject:', error);
-      }
-
-      const newSubject = {
-        id: Date.now(),
+      const result = await dispatchCommand({
+        type: 'subject.add',
+        id: crypto.randomUUID(),
         name: newSubjectName.trim(),
-        level: newSubjectLevel,
-        chapters: [],
-        pastPapers: [],
-        studySessions: [] // Add this for calendar functionality
-      };
-      setSubjects([...subjects, newSubject]);
-      setNewSubjectName('');
-      setNewSubjectLevel(activeLevel);
-      setShowAddSubject(false);
+        level: newSubjectLevel
+      });
+      if (result) {
+        setNewSubjectName('');
+        setNewSubjectLevel(activeLevel);
+        setShowAddSubject(false);
+      }
     }
   };
 
   const deleteSubject = async (subjectId) => {
-    const subjectToDelete = subjects.find(s => s.id === subjectId);
-    if (!subjectToDelete) return;
-
-    // Create backup before deleting subject
-    try {
-      const userData = { subjects, dismissedRevisions };
-      await createBackup(userData, {
-        type: 'change',
-        action: 'delete-subject',
-        target: subjectToDelete.name,
-        description: `Before deleting subject: ${subjectToDelete.name}`
-      });
-    } catch (error) {
-      console.error('Failed to create backup before deleting subject:', error);
-    }
-
-    setSubjects(subjects.filter(s => s.id !== subjectId));
-    if (selectedSubject && selectedSubject.id === subjectId) {
+    const result = await dispatchCommand({
+      type: 'subject.delete',
+      subject: subjectId
+    });
+    if (result && selectedSubjectId && String(selectedSubjectId) === String(subjectId)) {
       setCurrentView('subjects');
-      setSelectedSubject(null);
+      setSelectedSubjectId(null);
     }
   };
 
   const addChapter = async () => {
     if (newChapterName.trim() && selectedSubject) {
-      // Create backup before adding chapter
-      try {
-        const userData = { subjects, dismissedRevisions };
-        await createBackup(userData, {
-          type: 'change',
-          action: 'add-chapter',
-          target: newChapterName.trim(),
-          subject: selectedSubject.name,
-          description: `Before adding chapter: ${newChapterName.trim()} to ${selectedSubject.name}`
-        });
-      } catch (error) {
-        console.error('Failed to create backup before adding chapter:', error);
-      }
-
-      const newChapter = {
-        id: Date.now(),
-        name: newChapterName.trim(),
-        topicalsCompleted: false
-      };
-
-      setSubjects(subjects.map(subject =>
-        subject.id === selectedSubject.id
-          ? { ...subject, chapters: [...subject.chapters, newChapter] }
-          : subject
-      ));
-
-      setSelectedSubject({
-        ...selectedSubject,
-        chapters: [...selectedSubject.chapters, newChapter]
+      const result = await dispatchCommand({
+        type: 'chapter.add',
+        subject: selectedSubject.id,
+        id: crypto.randomUUID(),
+        name: newChapterName.trim()
       });
-
-      setNewChapterName('');
-      setShowAddChapter(false);
+      if (result) {
+        setNewChapterName('');
+        setShowAddChapter(false);
+      }
     }
   };
 
-  const toggleChapterCompletion = async (chapterId) => {
-    const chapterToToggle = selectedSubject.chapters.find(c => c.id === chapterId);
-    if (!chapterToToggle) return;
-
-    // Create backup before toggling completion
-    try {
-      const userData = { subjects, dismissedRevisions };
-      const action = chapterToToggle.topicalsCompleted ? 'incomplete-chapter' : 'complete-chapter';
-      await createBackup(userData, {
-        type: 'change',
-        action: action,
-        target: chapterToToggle.name,
-        subject: selectedSubject.name,
-        description: `Before ${chapterToToggle.topicalsCompleted ? 'marking incomplete' : 'completing'}: ${chapterToToggle.name} in ${selectedSubject.name}`
-      });
-    } catch (error) {
-      console.error('Failed to create backup before toggling chapter completion:', error);
-    }
-
-    const updatedSubjects = subjects.map(subject =>
-      subject.id === selectedSubject.id
-        ? {
-            ...subject,
-            chapters: subject.chapters.map(chapter =>
-              chapter.id === chapterId
-                ? { ...chapter, topicalsCompleted: !chapter.topicalsCompleted }
-                : chapter
-            )
-          }
-        : subject
-    );
-
-    setSubjects(updatedSubjects);
-    setSelectedSubject({
-      ...selectedSubject,
-      chapters: selectedSubject.chapters.map(chapter =>
-        chapter.id === chapterId
-          ? { ...chapter, topicalsCompleted: !chapter.topicalsCompleted }
-          : chapter
-      )
+  const setChapterCompleted = async (chapterId, completed) => {
+    if (!selectedSubject) return;
+    await dispatchCommand({
+      type: 'chapter.setCompleted',
+      subject: selectedSubject.id,
+      chapter: chapterId,
+      completed
     });
   };
 
   const deleteChapter = async (chapterId) => {
-    const chapterToDelete = selectedSubject.chapters.find(c => c.id === chapterId);
+    const chapterToDelete = selectedSubject?.chapters.find(c => String(c.id) === String(chapterId));
     if (!chapterToDelete) return;
 
-    // Create backup before deleting chapter
-    try {
-      const userData = { subjects, dismissedRevisions };
-      await createBackup(userData, {
-        type: 'change',
-        action: 'delete-chapter',
-        target: chapterToDelete.name,
-        subject: selectedSubject.name,
-        description: `Before deleting chapter: ${chapterToDelete.name} from ${selectedSubject.name}`
-      });
-    } catch (error) {
-      console.error('Failed to create backup before deleting chapter:', error);
+    const relatedSessions = (selectedSubject.studySessions ?? []).filter(
+      session => session.chapterName === chapterToDelete.name
+    );
+    if (relatedSessions.length > 0) {
+      const confirmed = window.confirm(
+        `Deleting "${chapterToDelete.name}" also deletes ${relatedSessions.length} study session(s) and their revisions. Continue?`
+      );
+      if (!confirmed) return;
     }
 
-    setSubjects(subjects.map(subject =>
-      subject.id === selectedSubject.id
-        ? { ...subject, chapters: subject.chapters.filter(c => c.id !== chapterId) }
-        : subject
-    ));
-
-    setSelectedSubject({
-      ...selectedSubject,
-      chapters: selectedSubject.chapters.filter(c => c.id !== chapterId)
+    await dispatchCommand({
+      type: 'chapter.delete',
+      subject: selectedSubject.id,
+      chapter: chapterId,
+      deleteRelatedSessions: relatedSessions.length > 0
     });
   };
 
   const handleDragEnd = async (event) => {
     const { active, over } = event;
 
-    if (active.id !== over.id) {
-      // Create backup before reordering chapters
-      try {
-        const userData = { subjects, dismissedRevisions };
-        await createBackup(userData, {
-          type: 'change',
-          action: 'reorder-chapters',
-          subject: selectedSubject.name,
-          description: `Before reordering chapters in ${selectedSubject.name}`
-        });
-      } catch (error) {
-        console.error('Failed to create backup before reordering chapters:', error);
-      }
-
+    if (over && active.id !== over.id && selectedSubject) {
       const oldIndex = selectedSubject.chapters.findIndex(chapter => chapter.id === active.id);
       const newIndex = selectedSubject.chapters.findIndex(chapter => chapter.id === over.id);
-
       const newChapters = arrayMove(selectedSubject.chapters, oldIndex, newIndex);
 
-      const updatedSubjects = subjects.map(subject =>
-        subject.id === selectedSubject.id
-          ? { ...subject, chapters: newChapters }
-          : subject
-      );
-
-      setSubjects(updatedSubjects);
-      setSelectedSubject({
-        ...selectedSubject,
-        chapters: newChapters
+      await dispatchCommand({
+        type: 'chapter.reorder',
+        subject: selectedSubject.id,
+        chapterIds: newChapters.map(chapter => chapter.id)
       });
     }
   };
@@ -739,10 +445,13 @@ const StudyTracker = () => {
   const handleHardChapterToggle = (chapterId, chapterName, isSelected) => {
     setSelectedHardChapters(prev => ({
       ...prev,
-      [chapterId]: {
+      [String(chapterId)]: {
         selected: isSelected,
+        // Object keys stringify IDs, so the original ID is kept in the value
+        // to preserve numeric/UUID types verbatim (never parseInt).
+        chapterId,
         chapterName: chapterName,
-        questionNumbers: prev[chapterId]?.questionNumbers || ''
+        questionNumbers: prev[String(chapterId)]?.questionNumbers || ''
       }
     }));
   };
@@ -750,18 +459,18 @@ const StudyTracker = () => {
   const handleQuestionNumbersChange = (chapterId, value) => {
     setSelectedHardChapters(prev => ({
       ...prev,
-      [chapterId]: {
-        ...prev[chapterId],
+      [String(chapterId)]: {
+        ...prev[String(chapterId)],
         questionNumbers: value
       }
     }));
   };
 
   const buildHardChaptersArray = () => {
-    return Object.entries(selectedHardChapters)
-      .filter(([, data]) => data.selected)
-      .map(([chapterId, data]) => ({
-        chapterId: parseInt(chapterId),
+    return Object.values(selectedHardChapters)
+      .filter(data => data.selected)
+      .map(data => ({
+        chapterId: data.chapterId,
         chapterName: data.chapterName,
         questionNumbers: data.questionNumbers
           .split(',')
@@ -804,128 +513,55 @@ const StudyTracker = () => {
 
   const addPastPaper = async () => {
     if (selectedSubject && newPaper.score !== '') {
-      // Create backup before adding past paper
-      try {
-        const userData = { subjects, dismissedRevisions };
-        await createBackup(userData, {
-          type: 'change',
-          action: 'add-paper',
-          subject: selectedSubject.name,
-          paperInfo: {
-            session: newPaper.session,
-            year: parseInt(newPaper.year),
-            paperNumber: parseInt(newPaper.paperNumber)
-          },
-          description: `Before adding paper: ${newPaper.session} ${newPaper.year} Paper ${newPaper.paperNumber} for ${selectedSubject.name}`
-        });
-      } catch (error) {
-        console.error('Failed to create backup before adding past paper:', error);
-      }
-
-      const paper = {
-        id: Date.now(),
+      const result = await dispatchCommand({
+        type: 'paper.add',
+        subject: selectedSubject.id,
+        id: crypto.randomUUID(),
         session: newPaper.session,
         year: parseInt(newPaper.year),
         paperNumber: newPaper.paperNumber,
         score: newPaper.score,
         hardChapters: buildHardChaptersArray()
-      };
-
-      setSubjects(subjects.map(subject =>
-        subject.id === selectedSubject.id
-          ? { ...subject, pastPapers: [...subject.pastPapers, paper] }
-          : subject
-      ));
-
-      setSelectedSubject({
-        ...selectedSubject,
-        pastPapers: [...selectedSubject.pastPapers, paper]
       });
 
-      setNewPaper({
-        session: 'MJ',
-        year: new Date().getFullYear(),
-        paperNumber: 1,
-        score: ''
-      });
-      setSelectedHardChapters({});
-      setShowAddPaper(false);
+      if (result) {
+        setNewPaper({
+          session: 'MJ',
+          year: new Date().getFullYear(),
+          paperNumber: 1,
+          score: ''
+        });
+        setSelectedHardChapters({});
+        setShowAddPaper(false);
+      }
     }
   };
 
   const deletePastPaper = async (paperId) => {
-    const paperToDelete = selectedSubject.pastPapers?.find(p => p.id === paperId);
-    if (!paperToDelete) return;
-
-    // Create backup before deleting past paper
-    try {
-      const userData = { subjects, dismissedRevisions };
-      await createBackup(userData, {
-        type: 'change',
-        action: 'delete-paper',
-        subject: selectedSubject.name,
-        paperInfo: {
-          session: paperToDelete.session,
-          year: paperToDelete.year,
-          paperNumber: paperToDelete.paperNumber
-        },
-        description: `Before deleting paper: ${paperToDelete.session} ${paperToDelete.year} Paper ${paperToDelete.paperNumber} for ${selectedSubject.name}`
-      });
-    } catch (error) {
-      console.error('Failed to create backup before deleting past paper:', error);
-    }
-
-    setSubjects(subjects.map(subject =>
-      subject.id === selectedSubject.id
-        ? { ...subject, pastPapers: subject.pastPapers.filter(p => p.id !== paperId) }
-        : subject
-    ));
-
-    setSelectedSubject({
-      ...selectedSubject,
-      pastPapers: selectedSubject.pastPapers.filter(p => p.id !== paperId)
+    if (!selectedSubject) return;
+    await dispatchCommand({
+      type: 'paper.delete',
+      subject: selectedSubject.id,
+      paperId
     });
   };
 
   const changeSubjectLevel = async (level) => {
     if (!selectedSubject || normalizeLevel(selectedSubject.level) === level) return;
-
-    try {
-      await createBackup({ subjects, dismissedRevisions }, {
-        type: 'change',
-        action: 'change-subject-level',
-        target: selectedSubject.name,
-        subject: selectedSubject.name,
-        description: `Before moving ${selectedSubject.name} to ${level} Level`
-      });
-    } catch (error) {
-      console.error('Failed to create backup before changing subject level:', error);
+    const result = await dispatchCommand({
+      type: 'subject.setLevel',
+      subject: selectedSubject.id,
+      level
+    });
+    if (result) {
+      setActiveLevel(level);
     }
-
-    const updatedSubjects = subjects.map(subject =>
-      subject.id === selectedSubject.id ? { ...subject, level } : subject
-    );
-    setSubjects(updatedSubjects);
-    setSelectedSubject({ ...selectedSubject, level });
-    setActiveLevel(level);
   };
 
   // Get revision status for a subject
   const getSubjectRevisionStatus = (subject) => {
-    if (!subject.studySessions || subject.studySessions.length === 0) {
-      return { hasDueRevisions: false, todayCount: 0 };
-    }
-
-    const today = new Date().toISOString().split('T')[0];
-    let todayCount = 0;
-
-    subject.studySessions.forEach(session => {
-      session.revisions.forEach(revision => {
-        if (!revision.completed && revision.date === today) {
-          todayCount++;
-        }
-      });
-    });
+    const todayCount = getDueRevisions(queryState, { today, subject: subject.id })
+      .filter(revision => revision.dueDate === today).length;
 
     return {
       hasDueRevisions: todayCount > 0,
@@ -933,31 +569,49 @@ const StudyTracker = () => {
     };
   };
 
-  // Handle data restoration from backup
+  // Restores arrive through the realtime snapshot; only the selection needs
+  // repairing when the restored data no longer contains the open subject.
   const handleDataRestored = (restoredData) => {
-    if (restoredData.subjects) {
-      setSubjects(restoredData.subjects);
-    }
-    if (restoredData.dismissedRevisions) {
-      setDismissedRevisions(new Set(restoredData.dismissedRevisions));
-    }
-    // If we're currently viewing a subject that might have changed, refresh the view
-    if (selectedSubject) {
-      const updatedSubject = restoredData.subjects?.find(s => s.id === selectedSubject.id);
-      if (updatedSubject) {
-        setSelectedSubject(updatedSubject);
-      } else {
-        // Subject was deleted in the restored data
-        setCurrentView('subjects');
-        setSelectedSubject(null);
-      }
+    if (!selectedSubjectId) return;
+    const stillExists = restoredData.subjects?.some(
+      subject => String(subject.id) === String(selectedSubjectId)
+    );
+    if (!stillExists) {
+      setCurrentView('subjects');
+      setSelectedSubjectId(null);
     }
   };
 
-  if (currentView === 'subjects') {
+  // Nonblocking sync status plus the emulator marker required for development.
+  const statusBanners = (
+    <>
+      {firebaseEnvironment.useEmulator && (
+        <div className="fixed top-0 left-0 right-0 z-[70] bg-purple-700 text-white text-center text-xs font-semibold py-1">
+          Firestore Emulator — {firebaseEnvironment.projectId} @ {firebaseEnvironment.emulatorHost}
+        </div>
+      )}
+      {pendingCommandCount > 0 && (
+        <div className="fixed bottom-4 left-4 z-[70] bg-blue-600 text-white text-sm px-3 py-1.5 rounded-lg shadow">
+          Saving…
+        </div>
+      )}
+      {commandError && (
+        <div className="fixed bottom-4 left-4 z-[70] bg-red-600 text-white text-sm px-3 py-1.5 rounded-lg shadow flex items-center gap-2">
+          <AlertCircle size={16} />
+          <span>{commandError}</span>
+          <button onClick={() => setCommandError('')} aria-label="Dismiss error">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  if (currentView === 'subjects' || !selectedSubject) {
     const visibleSubjects = subjects.filter(subject => normalizeLevel(subject.level) === activeLevel);
     return (
       <div className="min-h-screen bg-gray-50">
+        {statusBanners}
         <div className="container mx-auto px-4 py-8">
           <div className="text-center mb-8">
             <h1 className="text-4xl font-bold text-blue-600 mb-2">Recall</h1>
@@ -992,7 +646,7 @@ const StudyTracker = () => {
           <div className="subject-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
             {visibleSubjects.map(subject => {
               const revisionStatus = getSubjectRevisionStatus(subject);
-              
+
               return (
                 <div key={subject.id} className={`bg-white rounded-xl shadow-lg hover:shadow-xl transition-shadow duration-300 p-6 border-l-4 ${
                   revisionStatus.todayCount > 0 ? 'border-yellow-500' : 'border-blue-500'
@@ -1017,7 +671,7 @@ const StudyTracker = () => {
                       <Trash2 size={18} />
                     </button>
                   </div>
-                
+
                 <div className="space-y-3 mb-4">
                   <div className="flex items-center text-sm text-gray-600">
                     <BookOpen size={16} className="mr-2" />
@@ -1039,7 +693,7 @@ const StudyTracker = () => {
                     <span className="text-blue-600 font-semibold">{getSubjectProgress(subject)}%</span>
                   </div>
                   <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div 
+                    <div
                       className="bg-blue-500 h-2 rounded-full transition-all duration-300"
                       style={{ width: `${getSubjectProgress(subject)}%` }}
                     ></div>
@@ -1048,7 +702,7 @@ const StudyTracker = () => {
 
                 <button
                   onClick={() => {
-                    setSelectedSubject(subject);
+                    setSelectedSubjectId(subject.id);
                     setCurrentView('subject-detail');
                   }}
                   className="w-full bg-blue-500 text-white py-2 px-4 rounded-lg hover:bg-blue-600 transition-colors duration-200 font-medium"
@@ -1139,8 +793,11 @@ const StudyTracker = () => {
     );
   }
 
+  const selectedDayEvents = selectedDayData ? getEventsForDateString(selectedDayData.date) : { studies: [], revisions: [] };
+
   return (
     <div className="min-h-screen bg-gray-50">
+      {statusBanners}
       <div className="container mx-auto px-4 py-8">
         <div className="detail-header mb-6">
           <div className="flex justify-between items-center">
@@ -1184,8 +841,8 @@ const StudyTracker = () => {
           <button
             onClick={() => setCalendarView('chapters')}
             className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-              calendarView === 'chapters' 
-                ? 'bg-blue-500 text-white' 
+              calendarView === 'chapters'
+                ? 'bg-blue-500 text-white'
                 : 'bg-white text-gray-700 hover:bg-gray-100'
             }`}
           >
@@ -1194,8 +851,8 @@ const StudyTracker = () => {
           <button
             onClick={() => setCalendarView('calendar')}
             className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-              calendarView === 'calendar' 
-                ? 'bg-blue-500 text-white' 
+              calendarView === 'calendar'
+                ? 'bg-blue-500 text-white'
                 : 'bg-white text-gray-700 hover:bg-gray-100'
             }`}
           >
@@ -1219,12 +876,12 @@ const StudyTracker = () => {
               </div>
 
               {selectedSubject.chapters.length > 0 ? (
-                <DndContext 
+                <DndContext
                   sensors={sensors}
                   collisionDetection={closestCenter}
                   onDragEnd={handleDragEnd}
                 >
-                  <SortableContext 
+                  <SortableContext
                     items={selectedSubject.chapters.map(chapter => chapter.id)}
                     strategy={verticalListSortingStrategy}
                   >
@@ -1294,7 +951,7 @@ const StudyTracker = () => {
                     )}
                   </div>
                 ))}
-                
+
                 {selectedSubject.pastPapers.length === 0 && (
                   <div className="text-center py-8 text-gray-500">
                     <FileText size={48} className="mx-auto mb-2 opacity-50" />
@@ -1311,7 +968,7 @@ const StudyTracker = () => {
               <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
                 <h2 className="text-xl font-semibold text-gray-800 mb-1">Due revisions</h2>
                 <p className="mb-4 text-sm text-gray-500">Only what needs your attention today.</p>
-                
+
                 {shouldShowOverdueWarning() && (
                   <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
                     <div className="flex items-center justify-between mb-2">
@@ -1337,20 +994,14 @@ const StudyTracker = () => {
                     const relatedQuestions = getQuestionsForChapter(revision.chapterName);
                     return (
                       <div key={`${revision.sessionId}-${revision.revisionIndex}`}
-                           className={`p-3 rounded-lg border ${
-                             revision.completed
-                               ? 'bg-green-50 border-green-200'
-                               : 'bg-gray-50 border-gray-300'
-                           }`}>
+                           className="p-3 rounded-lg border bg-gray-50 border-gray-300">
                         <div className="flex items-start justify-between">
                           <div className="flex-1">
                             <h4 className="font-medium text-gray-800">{revision.chapterName}</h4>
                             <p className="text-sm text-gray-600 mt-1">
                               Original study date: {new Date(revision.studyDate).toLocaleDateString()}
                             </p>
-                            <p className={`text-sm font-medium mt-1 ${
-                              revision.completed ? 'text-green-700' : 'text-gray-700'
-                            }`}>
+                            <p className="text-sm font-medium mt-1 text-gray-700">
                               {revision.cycle} revision
                             </p>
                             {relatedQuestions.length > 0 && (
@@ -1365,20 +1016,16 @@ const StudyTracker = () => {
                             )}
                           </div>
                           <button
-                            onClick={() => toggleRevisionComplete(revision.sessionId, revision.revisionIndex)}
-                            className={`transition-colors p-1 rounded ${
-                              revision.completed
-                                ? 'text-green-600 hover:text-green-700'
-                                : 'text-gray-400 hover:text-gray-600'
-                            }`}
+                            onClick={() => setRevisionCompleted(revision.sessionId, revision.revisionIndex, true)}
+                            className="transition-colors p-1 rounded text-gray-400 hover:text-gray-600"
                           >
-                            {revision.completed ? <CheckCircle size={24} /> : <Circle size={24} />}
+                            <Circle size={24} />
                           </button>
                         </div>
                       </div>
                     );
                   })}
-                  
+
                   {getTodayRevisions().length === 0 && (
                     <div className="text-center py-4 text-gray-500">
                       <CheckCircle size={48} className="mx-auto mb-2 opacity-50 text-green-500" />
@@ -1425,11 +1072,10 @@ const StudyTracker = () => {
                 <h3 className="text-lg font-semibold text-gray-800 mb-4">Study Sessions</h3>
                 <div className="space-y-2 max-h-64 overflow-y-auto">
                   {selectedSubject.studySessions && selectedSubject.studySessions.length > 0 ? (
-                    selectedSubject.studySessions
+                    [...selectedSubject.studySessions]
                       .sort((a, b) => {
                         // Get the earliest upcoming revision for each session
                         const getEarliestUpcomingRevision = (session) => {
-                          const today = new Date().toISOString().split('T')[0];
                           const upcomingRevisions = session.revisions.filter(rev => !rev.completed && rev.date >= today);
                           if (upcomingRevisions.length === 0) {
                             // If no upcoming revisions, get the earliest overdue revision
@@ -1438,10 +1084,10 @@ const StudyTracker = () => {
                           }
                           return upcomingRevisions[0].date;
                         };
-                        
+
                         const aEarliestDate = getEarliestUpcomingRevision(a);
                         const bEarliestDate = getEarliestUpcomingRevision(b);
-                        
+
                         return aEarliestDate.localeCompare(bEarliestDate);
                       })
                       .map(session => (
@@ -1519,18 +1165,15 @@ const StudyTracker = () => {
                       {day}
                     </div>
                   ))}
-                  
+
                   {/* Calendar days */}
                   {getCalendarDays().map((day, index) => {
                     const events = day ? getEventsForDate(day) : { studies: [], revisions: [] };
-                    const isToday = day === new Date().getDate() && 
-                                   currentMonth.getMonth() === new Date().getMonth() &&
-                                   currentMonth.getFullYear() === new Date().getFullYear();
-                    
+
                     // Create date string for this calendar day
                     const dateStr = day ? `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}` : null;
-                    const todayStr = new Date().toISOString().split('T')[0];
-                    
+                    const isToday = dateStr === today;
+
                     return (
                       <div
                         key={index}
@@ -1544,25 +1187,25 @@ const StudyTracker = () => {
                             <div className={`text-sm font-medium mb-1 ${isToday ? 'text-blue-700' : 'text-gray-700'}`}>
                               {day}
                             </div>
-                            
+
                             <div className="flex flex-wrap gap-1">
                               {/* Study sessions - always green */}
                               {events.studies.map(study => (
                                 <div key={study.id} className="w-2 h-2 bg-green-500 rounded-full" title={`Studied: ${study.chapterName}`}></div>
                               ))}
-                              
+
                               {/* Revisions */}
                               {events.revisions.map(revision => {
-                                const isOverdue = dateStr < todayStr && !revision.completed;
+                                const isOverdue = dateStr < today && !revision.completed;
                                 const isCompleted = revision.completed;
-                                
+
                                 return (
                                   <div
                                     key={`${revision.sessionId}-${revision.revisionIndex}`}
                                     className={`w-2 h-2 rounded-full ${
-                                      isCompleted 
-                                        ? 'bg-green-500 ring-1 ring-green-600' 
-                                        : isOverdue 
+                                      isCompleted
+                                        ? 'bg-green-500 ring-1 ring-green-600'
+                                        : isOverdue
                                           ? 'bg-red-500'
                                           : 'bg-yellow-500'
                                     }`}
@@ -1609,7 +1252,7 @@ const StudyTracker = () => {
                             <span>{revision.cycle} · {new Date(`${revision.dueDate}T00:00:00`).toLocaleDateString()}</span>
                           </div>
                           <button
-                            onClick={() => toggleRevisionComplete(revision.sessionId, revision.revisionIndex)}
+                            onClick={() => setRevisionCompleted(revision.sessionId, revision.revisionIndex, true)}
                             aria-label={`Complete ${revision.chapterName} ${revision.cycle}`}
                           >
                             <Circle size={22} />
@@ -1671,7 +1314,7 @@ const StudyTracker = () => {
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
             <div className="bg-white rounded-xl p-6 w-full max-w-md mx-4">
               <h3 className="text-xl font-semibold mb-4">Add Past Paper</h3>
-              
+
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Session</label>
@@ -1731,18 +1374,18 @@ const StudyTracker = () => {
                           <label className="flex items-center gap-2 cursor-pointer">
                             <input
                               type="checkbox"
-                              checked={selectedHardChapters[chapter.id]?.selected || false}
+                              checked={selectedHardChapters[String(chapter.id)]?.selected || false}
                               onChange={(e) => handleHardChapterToggle(chapter.id, chapter.name, e.target.checked)}
                               className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                             />
                             <span className="font-medium text-gray-800">{chapter.name}</span>
                           </label>
-                          {selectedHardChapters[chapter.id]?.selected && (
+                          {selectedHardChapters[String(chapter.id)]?.selected && (
                             <div className="mt-2 ml-6">
                               <input
                                 type="text"
                                 placeholder="Question numbers (e.g., Q3, Q5a, Q7)"
-                                value={selectedHardChapters[chapter.id]?.questionNumbers || ''}
+                                value={selectedHardChapters[String(chapter.id)]?.questionNumbers || ''}
                                 onChange={(e) => handleQuestionNumbersChange(chapter.id, e.target.value)}
                                 className="w-full text-sm border border-gray-300 rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
                               />
@@ -1801,11 +1444,11 @@ const StudyTracker = () => {
               </div>
 
               {/* Study Sessions */}
-              {selectedDayData.studies.length > 0 && (
+              {selectedDayEvents.studies.length > 0 && (
                 <div className="mb-6">
                   <h4 className="text-lg font-medium text-gray-800 mb-3">Study Sessions</h4>
                   <div className="space-y-2">
-                    {selectedDayData.studies.map(study => (
+                    {selectedDayEvents.studies.map(study => (
                       <div key={study.id} className="p-3 bg-green-50 border border-green-200 rounded-lg">
                         <div className="flex justify-between items-center">
                           <span className="font-medium text-green-800">{study.chapterName}</span>
@@ -1818,14 +1461,13 @@ const StudyTracker = () => {
               )}
 
               {/* Revisions */}
-              {selectedDayData.revisions.length > 0 && (
+              {selectedDayEvents.revisions.length > 0 && (
                 <div className="mb-6">
                   <h4 className="text-lg font-medium text-gray-800 mb-3">Revisions</h4>
                   <div className="space-y-3">
-                    {selectedDayData.revisions.map(revision => {
+                    {selectedDayEvents.revisions.map(revision => {
                       const dateStr = selectedDayData.date;
-                      const todayStr = new Date().toISOString().split('T')[0];
-                      const isOverdue = dateStr < todayStr && !revision.completed;
+                      const isOverdue = dateStr < today && !revision.completed;
                       const relatedQuestions = getQuestionsForChapter(revision.chapterName);
 
                       return (
@@ -1858,19 +1500,7 @@ const StudyTracker = () => {
                               )}
                             </div>
                             <button
-                              onClick={() => {
-                                toggleRevisionComplete(revision.sessionId, revision.revisionIndex);
-                                // Update the modal data to reflect the change
-                                const updatedRevisions = selectedDayData.revisions.map(rev =>
-                                  rev.sessionId === revision.sessionId && rev.revisionIndex === revision.revisionIndex
-                                    ? { ...rev, completed: !rev.completed }
-                                    : rev
-                                );
-                                setSelectedDayData({
-                                  ...selectedDayData,
-                                  revisions: updatedRevisions
-                                });
-                              }}
+                              onClick={() => setRevisionCompleted(revision.sessionId, revision.revisionIndex, !revision.completed)}
                               className={`transition-colors p-1 rounded ${
                                 revision.completed
                                   ? 'text-green-600 hover:text-green-700'
@@ -1888,7 +1518,7 @@ const StudyTracker = () => {
               )}
 
               {/* No events message */}
-              {selectedDayData.studies.length === 0 && selectedDayData.revisions.length === 0 && (
+              {selectedDayEvents.studies.length === 0 && selectedDayEvents.revisions.length === 0 && (
                 <div className="text-center py-8 text-gray-500">
                   <Calendar size={48} className="mx-auto mb-2 opacity-50" />
                   <p>No study sessions or revisions for this day</p>

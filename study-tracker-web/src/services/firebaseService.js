@@ -1,7 +1,6 @@
 import {
   doc,
   getDoc,
-  setDoc,
   onSnapshot,
   runTransaction,
   serverTimestamp
@@ -178,37 +177,11 @@ export const createStudyDataService = (db = defaultDb) => {
     }
   };
 
-  /** @deprecated Whole-array autosave; removed once App.jsx uses commands. */
-  const saveSubjects = async (subjects) => {
-    try {
-      await setDoc(getUserDocRef(), { subjects, lastUpdated: serverTimestamp() }, { merge: true });
-    } catch (error) {
-      console.error('Error saving subjects:', error);
-      throw error;
-    }
-  };
-
-  /** @deprecated Whole-array autosave; removed once App.jsx uses commands. */
-  const saveDismissedRevisions = async (dismissedRevisions) => {
-    try {
-      await setDoc(
-        getUserDocRef(),
-        { dismissedRevisions: Array.from(dismissedRevisions), lastUpdated: serverTimestamp() },
-        { merge: true }
-      );
-    } catch (error) {
-      console.error('Error saving dismissed revisions:', error);
-      throw error;
-    }
-  };
-
   return {
     subscribeToUserData,
     executeStudyCommand,
     replaceUserData,
-    loadUserData,
-    saveSubjects,
-    saveDismissedRevisions
+    loadUserData
   };
 };
 
@@ -218,5 +191,3 @@ export const subscribeToUserData = defaultService.subscribeToUserData;
 export const executeStudyCommand = defaultService.executeStudyCommand;
 export const replaceUserData = defaultService.replaceUserData;
 export const loadUserData = defaultService.loadUserData;
-export const saveSubjects = defaultService.saveSubjects;
-export const saveDismissedRevisions = defaultService.saveDismissedRevisions;
