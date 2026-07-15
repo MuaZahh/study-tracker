@@ -56,6 +56,17 @@ Build the production-shaped image:
 docker build -f mcp-server/Dockerfile -t study-tracker-mcp:local .
 ```
 
+The repository-root `.dockerignore` and `.gcloudignore` are strict allowlists.
+Before any remote build, verify the upload manifest contains only
+`mcp-server/**`, `src/domain/**`, and the ignore files:
+
+```bash
+gcloud meta list-files-for-upload
+```
+
+Never submit a build if archives, keystores, environment files, screenshots, or
+other workspace projects appear in that list.
+
 Do not proceed if any command fails.
 
 ## 3. Local Poke Tunnel Gate

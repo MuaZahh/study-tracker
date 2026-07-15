@@ -17,7 +17,7 @@ export const SERVER_VERSION = packageJson.version;
  *
  * @param {object} repository Study repository (contract in
  *   repositories/studyRepository.js).
- * @param {{ timeZone?: string, logger?: object, requestContext?: object }} [options]
+ * @param {{ timeZone?: string, logger?: object, requestContext?: object, now?: () => Date }} [options]
  *   requestContext carries per-request identity (requestId, pokeUserId) into
  *   mutation audit records.
  * @returns {McpServer}

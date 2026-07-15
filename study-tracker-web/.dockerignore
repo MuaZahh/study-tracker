@@ -1,0 +1,13 @@
+# Match the Cloud Build upload allowlist so local/remote Docker contexts cannot
+# accidentally include archives, credentials, screenshots, or web build output.
+**
+!.dockerignore
+!mcp-server/
+!mcp-server/Dockerfile
+!mcp-server/package.json
+!mcp-server/package-lock.json
+!mcp-server/src/
+!mcp-server/src/**
+!src/
+!src/domain/
+!src/domain/studyDomain.js

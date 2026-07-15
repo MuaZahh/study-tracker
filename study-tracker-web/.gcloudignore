@@ -1,0 +1,16 @@
+# Cloud Build only needs the MCP server and the shared pure domain module.
+# Keep this as an allowlist: the workspace also contains archives and local
+# artifacts that must never be uploaded with `gcloud builds submit .`.
+**
+!.gcloudignore
+!.dockerignore
+!mcp-server/
+!mcp-server/Dockerfile
+!mcp-server/cloudbuild.yaml
+!mcp-server/package.json
+!mcp-server/package-lock.json
+!mcp-server/src/
+!mcp-server/src/**
+!src/
+!src/domain/
+!src/domain/studyDomain.js

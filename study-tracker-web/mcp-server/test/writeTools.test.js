@@ -19,7 +19,10 @@ const FIXED_NOW = new Date(`${FIXTURE_TODAY}T06:30:00Z`);
 /** One client+server session over linked in-memory transports. */
 async function withClient(repository, fn) {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  const server = createServer(repository, { timeZone: 'Asia/Colombo' });
+  const server = createServer(repository, {
+    timeZone: 'Asia/Colombo',
+    now: () => FIXED_NOW,
+  });
   const client = new Client({ name: 'write-tools-test', version: '1.0.0' });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   try {

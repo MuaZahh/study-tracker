@@ -72,10 +72,14 @@ const inclusiveRangeDays = (startDate, endDate) => {
  *
  * @param {import('@modelcontextprotocol/sdk/server/mcp.js').McpServer} server
  * @param {object} repository Study repository (contract in repositories/studyRepository.js)
- * @param {{ timeZone?: string, logger?: object }} [options]
+ * @param {{ timeZone?: string, logger?: object, now?: () => Date }} [options]
  */
-export function registerReadTools(server, repository, { timeZone = 'Asia/Colombo', logger } = {}) {
-  const todayInZone = () => getDateInTimeZone(new Date(), timeZone);
+export function registerReadTools(
+  server,
+  repository,
+  { timeZone = 'Asia/Colombo', logger, now = () => new Date() } = {}
+) {
+  const todayInZone = () => getDateInTimeZone(now(), timeZone);
 
   server.registerTool(
     'get_today',

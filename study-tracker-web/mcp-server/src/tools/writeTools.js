@@ -39,14 +39,14 @@ const changedField = z
  *
  * @param {import('@modelcontextprotocol/sdk/server/mcp.js').McpServer} server
  * @param {object} repository
- * @param {{ timeZone?: string, logger?: object, requestContext?: object }} [options]
+ * @param {{ timeZone?: string, logger?: object, requestContext?: object, now?: () => Date }} [options]
  */
 export function registerWriteTools(
   server,
   repository,
-  { timeZone = 'Asia/Colombo', logger, requestContext = {} } = {}
+  { timeZone = 'Asia/Colombo', logger, requestContext = {}, now = () => new Date() } = {}
 ) {
-  const todayInZone = () => getDateInTimeZone(new Date(), timeZone);
+  const todayInZone = () => getDateInTimeZone(now(), timeZone);
 
   const execute = (tool, args, command) =>
     repository.executeCommand(command, {

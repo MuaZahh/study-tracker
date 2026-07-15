@@ -10,6 +10,8 @@
 #
 # _IMAGE must be a fully qualified Artifact Registry tag; use the full git
 # commit SHA as the immutable tag (never deploy only "latest").
+# The repository-root .gcloudignore is an allowlist; do not remove it or submit
+# from a different directory because this workspace contains unrelated archives.
 steps:
   - name: 'gcr.io/cloud-builders/docker'
     args:
