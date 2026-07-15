@@ -22,7 +22,7 @@ import {
   importFromJson,
   cleanupOldBackups
 } from '../services/backupService';
-import { saveSubjects, saveDismissedRevisions } from '../services/firebaseService';
+import { replaceUserData } from '../services/firebaseService';
 
 const BackupRestore = ({ userData, onDataRestored, onClose }) => {
   const [backups, setBackups] = useState([]);
@@ -77,11 +77,7 @@ const BackupRestore = ({ userData, onDataRestored, onClose }) => {
       setIsOperationInProgress(true);
       setError('');
 
-      const restoredData = await restoreFromBackup(
-        backupId,
-        saveSubjects,
-        saveDismissedRevisions
-      );
+      const restoredData = await restoreFromBackup(backupId, replaceUserData);
 
       setSuccess('Data restored successfully');
       setShowConfirmRestore(false);
@@ -141,11 +137,7 @@ const BackupRestore = ({ userData, onDataRestored, onClose }) => {
       setIsOperationInProgress(true);
       setError('');
 
-      const importedData = await importFromJson(
-        importText,
-        saveSubjects,
-        saveDismissedRevisions
-      );
+      const importedData = await importFromJson(importText, replaceUserData);
 
       setSuccess('Data imported successfully');
       setShowImportModal(false);

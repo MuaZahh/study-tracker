@@ -25,3 +25,15 @@ dist-ssr
 
 # Cursor — local MCP config may contain Bearer tokens
 .cursor/mcp.json
+
+# Environment files: examples are committed, real values never
+.env
+.env.*
+!.env.example
+
+# Firebase emulator local state
+.firebase/
+firebase-export-*/
+
+# Service account credentials must never be committed
+*service-account*.json

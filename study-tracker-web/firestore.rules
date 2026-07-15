@@ -1,0 +1,38 @@
+rules_version = '2';
+
+// Personal single-user study tracker.
+//
+// The browser client is intentionally unauthenticated: this is a private,
+// single-user deployment and the web app talks straight to Firestore. These
+// rules make that existing posture explicit instead of pretending otherwise.
+// The MCP server uses the Admin SDK, which bypasses rules entirely; keeping
+// mcpAudit/mcpIdempotency closed here blocks browser tampering with the
+// server's bookkeeping.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /userData/default-user {
+      allow read, write: if true;
+
+      match /backups/{backupId} {
+        allow read, write: if true;
+      }
+
+      match /learningLogs/{logId} {
+        allow read, write: if true;
+      }
+
+      // Server-only bookkeeping written via Admin SDK; browsers get no access.
+      match /mcpAudit/{auditId} {
+        allow read, write: if false;
+      }
+
+      match /mcpIdempotency/{keyHash} {
+        allow read, write: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

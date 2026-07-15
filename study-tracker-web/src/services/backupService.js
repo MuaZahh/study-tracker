@@ -10,7 +10,7 @@ import {
   serverTimestamp,
   deleteDoc
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db } from '../firebase.js';
 
 // Collection and document structure
 const USER_ID = 'default-user';
@@ -18,9 +18,6 @@ const COLLECTIONS = {
   USER_DATA: 'userData',
   BACKUPS: 'backups'
 };
-
-// Get user document reference
-const getUserDocRef = () => doc(db, COLLECTIONS.USER_DATA, USER_ID);
 
 // Get backups collection reference
 const getBackupsCollectionRef = () => collection(db, COLLECTIONS.USER_DATA, USER_ID, COLLECTIONS.BACKUPS);
@@ -37,13 +34,34 @@ const getBackupsCollectionRef = () => collection(db, COLLECTIONS.USER_DATA, USER
  */
 export const createBackup = async (userData, context = {}) => {
   try {
-    const timestamp = new Date().toISOString();
-    const backupId = `backup_${Date.now()}`;
+    const backup = buildBackupDocument(userData, context);
 
-    // Generate descriptive backup name
-    const backupName = generateBackupName(context, timestamp);
+    const backupDocRef = doc(getBackupsCollectionRef(), backup.id);
+    await setDoc(backupDocRef, { ...backup.document, createdAt: serverTimestamp() });
 
-    const backupData = {
+    return backup.id;
+  } catch (error) {
+    console.error('Error creating backup:', error);
+    throw error;
+  }
+};
+
+/**
+ * Pure backup-document construction shared by direct backups and the
+ * transactional persistence layer. The caller supplies Firestore timestamps.
+ * @param {Object} userData - `{ subjects, dismissedRevisions }`
+ * @param {Object} context - Backup context (type, action, target, description)
+ * @param {Object} [options] - `{ now }` injectable clock for deterministic tests
+ * @returns {{ id: string, document: Object }}
+ */
+export const buildBackupDocument = (userData, context = {}, { now = new Date() } = {}) => {
+  const timestamp = now.toISOString();
+  const backupId = `backup_${now.getTime()}`;
+  const backupName = generateBackupName(context, timestamp);
+
+  return {
+    id: backupId,
+    document: {
       id: backupId,
       name: backupName,
       timestamp,
@@ -59,19 +77,9 @@ export const createBackup = async (userData, context = {}) => {
         subjectCount: userData.subjects?.length || 0,
         totalChapters: userData.subjects?.reduce((total, subject) => total + (subject.chapters?.length || 0), 0) || 0,
         totalStudySessions: userData.subjects?.reduce((total, subject) => total + (subject.studySessions?.length || 0), 0) || 0
-      },
-      createdAt: serverTimestamp()
-    };
-
-    const backupDocRef = doc(getBackupsCollectionRef(), backupId);
-    await setDoc(backupDocRef, backupData);
-
-    console.log(`Backup created: ${backupName} (${backupId})`);
-    return backupId;
-  } catch (error) {
-    console.error('Error creating backup:', error);
-    throw error;
-  }
+      }
+    }
+  };
 };
 
 /**
@@ -279,41 +287,37 @@ export const getBackup = async (backupId) => {
 };
 
 /**
- * Restore data from a backup
+ * Restore data from a backup through the atomic full-state replacement API.
+ * The replace callback creates the safety backup inside its own transaction,
+ * so restore can never partially apply.
  * @param {string} backupId - The backup ID to restore from
- * @param {Function} saveSubjectsCallback - Callback to save subjects
- * @param {Function} saveDismissedRevisionsCallback - Callback to save dismissed revisions
+ * @param {Function} replaceUserDataCallback - `replaceUserData(restoredData, options)`
  * @returns {Promise<Object>} Restored data
  */
-export const restoreFromBackup = async (backupId, saveSubjectsCallback, saveDismissedRevisionsCallback) => {
+export const restoreFromBackup = async (backupId, replaceUserDataCallback) => {
   try {
-    // Get the backup data
     const backup = await getBackup(backupId);
     if (!backup) {
       throw new Error('Backup not found');
     }
 
     const { data } = backup;
+    await replaceUserDataCallback(
+      {
+        subjects: data.subjects || [],
+        dismissedRevisions: data.dismissedRevisions || []
+      },
+      {
+        source: 'restore',
+        backupContext: {
+          type: 'safety',
+          action: 'pre-restore',
+          target: backup.name || backupId,
+          description: `Safety backup before restoring from ${backup.name || backupId}`
+        }
+      }
+    );
 
-    // Create a backup of current state before restoring
-    const currentUserData = await getCurrentUserData();
-    await createBackup(currentUserData, {
-      type: 'safety',
-      action: 'pre-restore',
-      target: backup.name || backupId,
-      description: `Safety backup before restoring from ${backup.name || backupId}`
-    });
-
-    // Restore the data using the provided callbacks
-    if (data.subjects) {
-      await saveSubjectsCallback(data.subjects);
-    }
-
-    if (data.dismissedRevisions) {
-      await saveDismissedRevisionsCallback(new Set(data.dismissedRevisions));
-    }
-
-    console.log(`Data restored from backup: ${backup.name || backupId}`);
     return data;
   } catch (error) {
     console.error('Error restoring from backup:', error);
@@ -367,33 +371,6 @@ export const cleanupOldBackups = async (keepCount = 10) => {
 
 
 /**
- * Get current user data from Firestore
- * @returns {Promise<Object>} Current user data
- */
-const getCurrentUserData = async () => {
-  try {
-    const userDocRef = getUserDocRef();
-    const docSnap = await getDoc(userDocRef);
-
-    if (docSnap.exists()) {
-      const data = docSnap.data();
-      return {
-        subjects: data.subjects || [],
-        dismissedRevisions: new Set(data.dismissedRevisions || [])
-      };
-    }
-
-    return {
-      subjects: [],
-      dismissedRevisions: new Set()
-    };
-  } catch (error) {
-    console.error('Error getting current user data:', error);
-    throw error;
-  }
-};
-
-/**
  * Export backup data as JSON for download
  * @param {string} backupId - The backup ID to export
  * @returns {Promise<string>} JSON string of backup data
@@ -413,13 +390,12 @@ export const exportBackupAsJson = async (backupId) => {
 };
 
 /**
- * Import and restore data from JSON
+ * Import and restore data from JSON through the atomic replacement API.
  * @param {string} jsonString - JSON string containing backup data
- * @param {Function} saveSubjectsCallback - Callback to save subjects
- * @param {Function} saveDismissedRevisionsCallback - Callback to save dismissed revisions
+ * @param {Function} replaceUserDataCallback - `replaceUserData(restoredData, options)`
  * @returns {Promise<Object>} Imported data
  */
-export const importFromJson = async (jsonString, saveSubjectsCallback, saveDismissedRevisionsCallback) => {
+export const importFromJson = async (jsonString, replaceUserDataCallback) => {
   try {
     const importData = JSON.parse(jsonString);
 
@@ -428,26 +404,22 @@ export const importFromJson = async (jsonString, saveSubjectsCallback, saveDismi
       throw new Error('Invalid backup file format');
     }
 
-    // Create a backup of current state before importing
-    const currentUserData = await getCurrentUserData();
-    await createBackup(currentUserData, {
-      type: 'safety',
-      action: 'pre-import',
-      description: 'Safety backup before importing JSON data'
-    });
-
     const { data } = importData;
+    await replaceUserDataCallback(
+      {
+        subjects: data.subjects || [],
+        dismissedRevisions: data.dismissedRevisions || []
+      },
+      {
+        source: 'restore',
+        backupContext: {
+          type: 'safety',
+          action: 'pre-import',
+          description: 'Safety backup before importing JSON data'
+        }
+      }
+    );
 
-    // Import the data
-    if (data.subjects) {
-      await saveSubjectsCallback(data.subjects);
-    }
-
-    if (data.dismissedRevisions) {
-      await saveDismissedRevisionsCallback(new Set(data.dismissedRevisions));
-    }
-
-    console.log('Data imported from JSON');
     return data;
   } catch (error) {
     console.error('Error importing from JSON:', error);

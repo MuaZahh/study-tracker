@@ -8,6 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "test:domain": "node --test src/domain/studyDomain.test.js",
+    "test:web-emulator": "node --test src/services/firebaseService.emulator.test.js",
     "preview": "vite preview"
   },
   "dependencies": {
