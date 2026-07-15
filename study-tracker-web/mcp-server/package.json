@@ -1,0 +1,21 @@
+{
+  "name": "study-tracker-mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Stateless Streamable HTTP MCP server for the Study Tracker personal web app.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.29.0",
+    "express": "^5.2.1",
+    "firebase-admin": "^14.1.0",
+    "zod": "^4.4.3"
+  }
+}

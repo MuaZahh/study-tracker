@@ -37,3 +37,7 @@ firebase-export-*/
 
 # Service account credentials must never be committed
 *service-account*.json
+
+# MCP server local files
+study-tracker-web/mcp-server/.env*
+!study-tracker-web/mcp-server/.env.example
