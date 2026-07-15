@@ -8,7 +8,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test \"test/**/*.test.js\"",
+    "test": "node --test \"test/*.test.js\"",
+    "test:emulator": "node --test \"test/emulator/*.test.js\" \"test/repository.test.js\"",
     "start": "node src/index.js",
     "dev": "node --watch src/index.js"
   },
