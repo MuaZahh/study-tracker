@@ -1,0 +1,27 @@
+# Cloud Build config for the Study Tracker MCP server image.
+#
+# Submit from study-tracker-web/ (the build context that contains both
+# mcp-server/ and src/domain):
+#
+#   gcloud builds submit . \
+#     --config=mcp-server/cloudbuild.yaml \
+#     --substitutions='_IMAGE=<REGION>-docker.pkg.dev/study-tracker-56d8c/study-tracker/mcp:<GIT_SHA>' \
+#     --project=study-tracker-56d8c
+#
+# _IMAGE must be a fully qualified Artifact Registry tag; use the full git
+# commit SHA as the immutable tag (never deploy only "latest").
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-f'
+      - 'mcp-server/Dockerfile'
+      - '-t'
+      - '${_IMAGE}'
+      - '.'
+
+images:
+  - '${_IMAGE}'
+
+options:
+  logging: CLOUD_LOGGING_ONLY

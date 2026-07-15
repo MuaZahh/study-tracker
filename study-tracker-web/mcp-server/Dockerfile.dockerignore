@@ -1,0 +1,29 @@
+# Applies to builds using -f mcp-server/Dockerfile with the study-tracker-web
+# build context (BuildKit per-Dockerfile ignore file).
+# Only mcp-server/{package*.json,src} and src/domain are needed.
+
+.git
+.gitignore
+node_modules
+**/node_modules
+dist
+docs
+archive
+public
+index.html
+*.png
+*.jpg
+*.webm
+*.mp4
+*.log
+.playwright-mcp
+.firebase
+firebase-export-*
+.env
+.env.*
+!.env.example
+*service-account*.json
+*.keystore
+*.jks
+mcp-server/test
+mcp-server/.env*
