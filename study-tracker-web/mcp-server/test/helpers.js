@@ -12,16 +12,18 @@ const silentLogger = Object.freeze({
 
 /**
  * Start the app on an ephemeral port with test configuration.
+ * @param {NodeJS.ProcessEnv} [envOverrides]
+ * @param {{ repository?: object }} [dependencies]
  * @returns {Promise<{ baseUrl: string, config: object, close: () => Promise<void> }>}
  */
-export async function startTestApp(envOverrides = {}) {
+export async function startTestApp(envOverrides = {}, { repository } = {}) {
   const config = loadConfig({
     NODE_ENV: 'test',
     MCP_API_KEY: TEST_API_KEY,
     LOG_LEVEL: 'error',
     ...envOverrides,
   });
-  const app = createApp(config, { repository: undefined, logger: silentLogger });
+  const app = createApp(config, { repository, logger: silentLogger });
 
   const httpServer = await new Promise((resolve, reject) => {
     const server = app.listen(0, '127.0.0.1', () => resolve(server));

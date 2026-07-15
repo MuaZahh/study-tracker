@@ -1,6 +1,8 @@
 import { loadConfig } from './config.js';
 import { createApp } from './app.js';
 import { createLogger } from './logger.js';
+import { getDb } from './firebaseAdmin.js';
+import { createFirestoreStudyRepository } from './repositories/firestoreStudyRepository.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -14,9 +16,13 @@ function main() {
   }
 
   const logger = createLogger(config);
-  // Repository wiring arrives in Task 7 (Firebase Admin). Health checks and
-  // the temporary server_info tool need no Firestore access.
-  const app = createApp(config, { repository: undefined, logger });
+  const repository = createFirestoreStudyRepository({
+    db: getDb(config),
+    userId: config.firestoreUserId,
+    timeZone: config.studyTimeZone,
+    logger,
+  });
+  const app = createApp(config, { repository, logger });
 
   const httpServer = app.listen(config.port, '0.0.0.0', () => {
     logger.info('listening', {
