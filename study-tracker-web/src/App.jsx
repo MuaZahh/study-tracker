@@ -34,6 +34,7 @@ import {
 import { subscribeToUserData, executeStudyCommand } from './services/firebaseService';
 import { firebaseEnvironment } from './firebase';
 import BackupRestore from './components/BackupRestore';
+import LearningLog from './components/LearningLog';
 import {
   normalizeLevel,
   getDateInTimeZone,
@@ -69,6 +70,7 @@ const StudyTracker = () => {
   const [showDayEditModal, setShowDayEditModal] = useState(false);
   const [selectedDayData, setSelectedDayData] = useState(null);
   const [showBackupRestore, setShowBackupRestore] = useState(false);
+  const [showLearningLog, setShowLearningLog] = useState(false);
   const [selectedHardChapters, setSelectedHardChapters] = useState({});
   const [showOverdueList, setShowOverdueList] = useState(false);
   const [pendingCommandCount, setPendingCommandCount] = useState(0);
@@ -632,10 +634,17 @@ const StudyTracker = () => {
                 </button>
               ))}
             </div>
-            <div className="mt-4">
+            <div className="mt-4 flex items-center justify-center gap-3">
+              <button
+                onClick={() => setShowLearningLog(true)}
+                className="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition-colors flex items-center gap-2"
+              >
+                <BookOpen size={16} />
+                Learning Log
+              </button>
               <button
                 onClick={() => setShowBackupRestore(true)}
-                className="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition-colors flex items-center gap-2 mx-auto"
+                className="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition-colors flex items-center gap-2"
               >
                 <Database size={16} />
                 Backup & Restore
@@ -786,6 +795,14 @@ const StudyTracker = () => {
               userData={{ subjects, dismissedRevisions }}
               onDataRestored={handleDataRestored}
               onClose={() => setShowBackupRestore(false)}
+            />
+          )}
+
+          {/* Learning Log Modal */}
+          {showLearningLog && (
+            <LearningLog
+              subjects={subjects}
+              onClose={() => setShowLearningLog(false)}
             />
           )}
         </div>
