@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "test:domain": "node --test src/domain/studyDomain.test.js",
     "preview": "vite preview"
   },
   "dependencies": {
