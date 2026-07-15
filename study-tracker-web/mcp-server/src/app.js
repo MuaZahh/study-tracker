@@ -48,7 +48,14 @@ export function createApp(config, { repository, logger = createLogger(config) } 
 
   app.post('/mcp', bearerAuth, async (req, res) => {
     // Fresh server + transport per request; never reuse across requests.
-    const server = createServer(repository, { timeZone: config.studyTimeZone, logger });
+    const server = createServer(repository, {
+      timeZone: config.studyTimeZone,
+      logger,
+      requestContext: {
+        requestId: req.requestId,
+        ...(req.pokeUserId ? { pokeUserId: req.pokeUserId } : {}),
+      },
+    });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

@@ -5,6 +5,8 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { startTestApp, TEST_API_KEY } from './helpers.js';
 import { createInMemoryStudyRepository } from '../src/repositories/studyRepository.js';
 import { READ_TOOL_NAMES } from '../src/tools/readTools.js';
+import { WRITE_TOOL_NAMES } from '../src/tools/writeTools.js';
+import { LEARNING_TOOL_NAMES } from '../src/tools/learningTools.js';
 import { buildFixtureUserData, FIXTURE_TODAY } from './fixtures/userData.js';
 
 async function connectClient(baseUrl, { name = 'protocol-test-client' } = {}) {
@@ -55,13 +57,13 @@ describe('MCP Streamable HTTP protocol', () => {
     }
   });
 
-  test('tools/list exposes exactly the five read tools (server_info is gone)', async () => {
+  test('tools/list exposes exactly the documented tool surface (server_info is gone)', async () => {
     const client = await connectClient(ctx.baseUrl);
     try {
       const { tools } = await client.listTools();
       assert.deepEqual(
         tools.map((tool) => tool.name).sort(),
-        [...READ_TOOL_NAMES].sort()
+        [...READ_TOOL_NAMES, ...WRITE_TOOL_NAMES, ...LEARNING_TOOL_NAMES].sort()
       );
       assert.ok(!tools.some((tool) => tool.name === 'server_info'));
     } finally {

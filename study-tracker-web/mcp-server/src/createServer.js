@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { registerReadTools } from './tools/readTools.js';
+import { registerWriteTools } from './tools/writeTools.js';
+import { registerLearningTools } from './tools/learningTools.js';
 
 const packageJson = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8')
@@ -15,7 +17,9 @@ export const SERVER_VERSION = packageJson.version;
  *
  * @param {object} repository Study repository (contract in
  *   repositories/studyRepository.js).
- * @param {{ timeZone?: string, logger?: object }} [options]
+ * @param {{ timeZone?: string, logger?: object, requestContext?: object }} [options]
+ *   requestContext carries per-request identity (requestId, pokeUserId) into
+ *   mutation audit records.
  * @returns {McpServer}
  */
 export function createServer(repository, options = {}) {
@@ -25,6 +29,8 @@ export function createServer(repository, options = {}) {
   });
 
   registerReadTools(server, repository, options);
+  registerWriteTools(server, repository, options);
+  registerLearningTools(server, repository, options);
 
   return server;
 }
