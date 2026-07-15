@@ -10,8 +10,11 @@ import {
   resolveChapter,
   getDueRevisions,
   getTodaySummary,
+  getCalendarEvents,
   getSubjectProgress,
-  getAverageScore
+  getAverageScore,
+  applyStudyCommand,
+  StudyDomainError
 } from './studyDomain.js';
 
 // Fixed "today" for every assertion; the domain never reads the wall clock here.
@@ -349,5 +352,458 @@ describe('progress and scores', () => {
   test('average score is 0 with no papers', () => {
     const subject = normalizeStudyState(buildState()).subjects[0];
     assert.equal(getAverageScore(subject), 0);
+  });
+});
+
+describe('getCalendarEvents', () => {
+  test('returns study and revision events inside the inclusive range', () => {
+    const state = normalizeStudyState(buildState());
+    const events = getCalendarEvents(state, { startDate: '2026-07-01', endDate: '2026-07-08' });
+
+    assert.deepEqual(
+      events.map(event => [event.type, event.date]),
+      [
+        ['study', '2026-07-01'],
+        ['revision', '2026-07-04'],
+        ['revision', '2026-07-08']
+      ]
+    );
+  });
+
+  test('rejects an inverted range', () => {
+    const state = normalizeStudyState(buildState());
+    assert.throws(
+      () => getCalendarEvents(state, { startDate: '2026-07-08', endDate: '2026-07-01' }),
+      error => error instanceof StudyDomainError && error.code === 'INVALID_ARGUMENT'
+    );
+  });
+});
+
+const assertDomainError = (fn, code) => {
+  assert.throws(fn, error => {
+    assert.ok(error instanceof StudyDomainError, `expected StudyDomainError, got ${error.constructor.name}: ${error.message}`);
+    assert.equal(error.code, code);
+    return true;
+  });
+};
+
+describe('applyStudyCommand', () => {
+  test('rejects unknown command types', () => {
+    assertDomainError(() => applyStudyCommand(buildState(), { type: 'subject.rename' }), 'INVALID_ARGUMENT');
+  });
+
+  test('never mutates the input state', () => {
+    const state = normalizeStudyState(buildState());
+    const frozen = JSON.stringify(state);
+
+    applyStudyCommand(state, { type: 'subject.add', id: 'uuid-new', name: 'Biology', level: 'A1' });
+    applyStudyCommand(state, { type: 'chapter.setCompleted', subject: 'Physics', chapter: 'Waves', completed: true });
+    applyStudyCommand(state, { type: 'revision.setCompleted', subject: 'Physics', sessionId: 900, revisionId: 'rev-0', completed: true });
+
+    assert.equal(JSON.stringify(state), frozen);
+  });
+
+  describe('subject.add', () => {
+    test('creates a subject with empty child collections', () => {
+      const { state, result } = applyStudyCommand(buildState(), {
+        type: 'subject.add',
+        id: 'uuid-bio',
+        name: '  Biology ',
+        level: 'A2'
+      });
+
+      assert.equal(result.changed, true);
+      const subject = state.subjects.find(candidate => candidate.id === 'uuid-bio');
+      assert.equal(subject.name, 'Biology');
+      assert.equal(subject.level, 'A2');
+      assert.deepEqual(subject.chapters, []);
+      assert.deepEqual(subject.pastPapers, []);
+      assert.deepEqual(subject.studySessions, []);
+    });
+
+    test('rejects duplicate names case-insensitively', () => {
+      assertDomainError(
+        () => applyStudyCommand(buildState(), { type: 'subject.add', id: 'uuid-x', name: 'physics', level: 'A1' }),
+        'ALREADY_EXISTS'
+      );
+    });
+
+    test('requires a caller-generated ID', () => {
+      assertDomainError(
+        () => applyStudyCommand(buildState(), { type: 'subject.add', name: 'Biology', level: 'A1' }),
+        'INVALID_ARGUMENT'
+      );
+    });
+  });
+
+  describe('subject.delete', () => {
+    test('removes the subject and its dismissal markers', () => {
+      const { state, result } = applyStudyCommand(
+        buildState({ dismissedRevisions: ['900-0', 'other-1'] }),
+        { type: 'subject.delete', subject: 'Physics' }
+      );
+
+      assert.equal(result.changed, true);
+      assert.deepEqual(state.subjects, []);
+      assert.deepEqual(state.dismissedRevisions, ['other-1']);
+    });
+
+    test('errors when the subject does not exist', () => {
+      assertDomainError(
+        () => applyStudyCommand(buildState(), { type: 'subject.delete', subject: 'History' }),
+        'NOT_FOUND'
+      );
+    });
+
+    test('errors when a name is ambiguous', () => {
+      const twin = buildSubject({ id: 999, studySessions: [] });
+      assertDomainError(
+        () => applyStudyCommand(buildState({ subjects: [buildSubject(), twin] }), { type: 'subject.delete', subject: 'Physics' }),
+        'AMBIGUOUS_MATCH'
+      );
+    });
+  });
+
+  describe('subject.setLevel', () => {
+    test('sets a new level', () => {
+      const { state, result } = applyStudyCommand(buildState(), {
+        type: 'subject.setLevel',
+        subject: 'Physics',
+        level: 'A1'
+      });
+      assert.equal(result.changed, true);
+      assert.equal(state.subjects[0].level, 'A1');
+    });
+
+    test('is a no-op when already at the requested level', () => {
+      const { result } = applyStudyCommand(buildState(), { type: 'subject.setLevel', subject: 'Physics', level: 'A2' });
+      assert.equal(result.changed, false);
+    });
+
+    test('rejects levels outside A1/A2', () => {
+      assertDomainError(
+        () => applyStudyCommand(buildState(), { type: 'subject.setLevel', subject: 'Physics', level: 'AS' }),
+        'INVALID_ARGUMENT'
+      );
+    });
+  });
+
+  describe('chapter.add', () => {
+    test('adds a unique chapter', () => {
+      const { state, result } = applyStudyCommand(buildState(), {
+        type: 'chapter.add',
+        subject: 'Physics',
+        id: 'uuid-mech',
+        name: 'Mechanics'
+      });
+      assert.equal(result.changed, true);
+      assert.equal(state.subjects[0].chapters.at(-1).name, 'Mechanics');
+      assert.equal(state.subjects[0].chapters.at(-1).topicalsCompleted, false);
+    });
+
+    test('rejects duplicate chapter names', () => {
+      assertDomainError(
+        () => applyStudyCommand(buildState(), { type: 'chapter.add', subject: 'Physics', id: 'uuid-x', name: 'waves' }),
+        'ALREADY_EXISTS'
+      );
+    });
+  });
+
+  describe('chapter.delete', () => {
+    test('deletes an unreferenced chapter', () => {
+      const { state, result } = applyStudyCommand(buildState(), {
+        type: 'chapter.delete',
+        subject: 'Physics',
+        chapter: 'Waves'
+      });
+      assert.equal(result.changed, true);
+      assert.equal(state.subjects[0].chapters.length, 2);
+      assert.deepEqual(result.deletedSessionIds, []);
+    });
+
+    test('conflicts when sessions reference the chapter', () => {
+      assertDomainError(
+        () => applyStudyCommand(buildState(), { type: 'chapter.delete', subject: 'Physics', chapter: 'Vectors' }),
+        'CONFLICT'
+      );
+    });
+
+    test('deletes related sessions and markers when explicitly allowed', () => {
+      const { state, result } = applyStudyCommand(
+        buildState({ dismissedRevisions: ['900-0'] }),
+        { type: 'chapter.delete', subject: 'Physics', chapter: 'Vectors', deleteRelatedSessions: true }
+      );
+      assert.equal(result.changed, true);
+      assert.deepEqual(result.deletedSessionIds, [900]);
+      assert.deepEqual(state.subjects[0].studySessions, []);
+      assert.deepEqual(state.dismissedRevisions, []);
+    });
+  });
+
+  describe('chapter.setCompleted', () => {
+    test('sets explicit completion', () => {
+      const { state, result } = applyStudyCommand(buildState(), {
+        type: 'chapter.setCompleted',
+        subject: 'Physics',
+        chapter: 'Waves',
+        completed: true
+      });
+      assert.equal(result.changed, true);
+      assert.equal(state.subjects[0].chapters[1].topicalsCompleted, true);
+    });
+
+    test('repeating the same state is a safe no-op', () => {
+      const { result } = applyStudyCommand(buildState(), {
+        type: 'chapter.setCompleted',
+        subject: 'Physics',
+        chapter: 'Vectors',
+        completed: true
+      });
+      assert.equal(result.changed, false);
+    });
+
+    test('rejects non-boolean completed values', () => {
+      assertDomainError(
+        () => applyStudyCommand(buildState(), { type: 'chapter.setCompleted', subject: 'Physics', chapter: 'Waves', completed: 'yes' }),
+        'INVALID_ARGUMENT'
+      );
+    });
+  });
+
+  describe('chapter.reorder', () => {
+    test('reorders using the complete ID set', () => {
+      const { state, result } = applyStudyCommand(buildState(), {
+        type: 'chapter.reorder',
+        subject: 'Physics',
+        chapterIds: [557, 555, 'b9a7c3d2-1e2f-4a5b-8c6d-0f1e2d3c4b5a']
+      });
+      assert.equal(result.changed, true);
+      assert.deepEqual(
+        state.subjects[0].chapters.map(chapter => chapter.name),
+        ['Electricity', 'Vectors', 'Waves']
+      );
+    });
+
+    test('rejects incomplete ID sets', () => {
+      assertDomainError(
+        () => applyStudyCommand(buildState(), { type: 'chapter.reorder', subject: 'Physics', chapterIds: [555] }),
+        'INVALID_ARGUMENT'
+      );
+    });
+
+    test('same order is a no-op', () => {
+      const { result } = applyStudyCommand(buildState(), {
+        type: 'chapter.reorder',
+        subject: 'Physics',
+        chapterIds: [555, 'b9a7c3d2-1e2f-4a5b-8c6d-0f1e2d3c4b5a', 557]
+      });
+      assert.equal(result.changed, false);
+    });
+  });
+
+  describe('session.add', () => {
+    test('adds a session with the canonical revision schedule', () => {
+      const { state, result } = applyStudyCommand(buildState(), {
+        type: 'session.add',
+        subject: 'Physics',
+        chapter: 'Waves',
+        id: 'uuid-session',
+        studyDate: '2026-07-15'
+      });
+      assert.equal(result.changed, true);
+      const session = state.subjects[0].studySessions.at(-1);
+      assert.equal(session.chapterName, 'Waves');
+      assert.equal(session.lastRevisionCompleted, -1);
+      assert.deepEqual(
+        session.revisions.slice(0, 4).map(revision => revision.date),
+        ['2026-07-18', '2026-07-22', '2026-07-29', '2026-08-14']
+      );
+      assert.deepEqual(
+        result.revisions.slice(0, 4).map(revision => revision.id),
+        ['rev-0', 'rev-1', 'rev-2', 'rev-3']
+      );
+    });
+
+    test('requires an existing chapter', () => {
+      assertDomainError(
+        () => applyStudyCommand(buildState(), { type: 'session.add', subject: 'Physics', chapter: 'Optics', id: 'x', studyDate: '2026-07-15' }),
+        'NOT_FOUND'
+      );
+    });
+
+    test('rejects malformed study dates', () => {
+      assertDomainError(
+        () => applyStudyCommand(buildState(), { type: 'session.add', subject: 'Physics', chapter: 'Waves', id: 'x', studyDate: '15/07/2026' }),
+        'INVALID_ARGUMENT'
+      );
+    });
+  });
+
+  describe('session.delete', () => {
+    test('deletes the session and its dismissal markers', () => {
+      const { state, result } = applyStudyCommand(
+        buildState({ dismissedRevisions: ['900-0', '900-2', 'zzz-9'] }),
+        { type: 'session.delete', subject: 'Physics', sessionId: 900 }
+      );
+      assert.equal(result.changed, true);
+      assert.deepEqual(state.subjects[0].studySessions, []);
+      assert.deepEqual(state.dismissedRevisions, ['zzz-9']);
+    });
+
+    test('errors for unknown sessions', () => {
+      assertDomainError(
+        () => applyStudyCommand(buildState(), { type: 'session.delete', subject: 'Physics', sessionId: 12345 }),
+        'NOT_FOUND'
+      );
+    });
+  });
+
+  describe('revision.setCompleted', () => {
+    test('completes a revision and clears its dismissal marker', () => {
+      const { state, result } = applyStudyCommand(
+        buildState({ dismissedRevisions: ['900-0'] }),
+        { type: 'revision.setCompleted', subject: 'Physics', sessionId: 900, revisionId: 'rev-0', completed: true }
+      );
+      assert.equal(result.changed, true);
+      const session = state.subjects[0].studySessions[0];
+      assert.equal(session.revisions[0].completed, true);
+      assert.equal(session.lastRevisionCompleted, 0);
+      assert.deepEqual(state.dismissedRevisions, []);
+    });
+
+    test('un-completing keeps dismissal markers intact', () => {
+      const base = buildState({ dismissedRevisions: ['900-1'] });
+      base.subjects[0].studySessions[0].revisions[0].completed = true;
+      const { state } = applyStudyCommand(base, {
+        type: 'revision.setCompleted',
+        subject: 'Physics',
+        sessionId: 900,
+        revisionId: 'rev-0',
+        completed: false
+      });
+      assert.equal(state.subjects[0].studySessions[0].revisions[0].completed, false);
+      assert.deepEqual(state.dismissedRevisions, ['900-1']);
+    });
+
+    test('repeating the same explicit state is a no-op', () => {
+      const { result } = applyStudyCommand(buildState(), {
+        type: 'revision.setCompleted',
+        subject: 'Physics',
+        sessionId: 900,
+        revisionId: 'rev-0',
+        completed: false
+      });
+      assert.equal(result.changed, false);
+    });
+
+    test('errors for unknown revision IDs', () => {
+      assertDomainError(
+        () => applyStudyCommand(buildState(), { type: 'revision.setCompleted', subject: 'Physics', sessionId: 900, revisionId: 'rev-99', completed: true }),
+        'NOT_FOUND'
+      );
+    });
+  });
+
+  describe('revision.completeOverdue', () => {
+    test('completes every revision strictly before today and clears markers', () => {
+      const { state, result } = applyStudyCommand(
+        buildState({ dismissedRevisions: ['900-0'] }),
+        { type: 'revision.completeOverdue', subject: 'Physics', today: TODAY }
+      );
+      assert.equal(result.changed, true);
+      assert.equal(result.completedCount, 2);
+      const revisions = state.subjects[0].studySessions[0].revisions;
+      assert.deepEqual(
+        revisions.map(revision => revision.completed),
+        [true, true, false, false]
+      );
+      assert.deepEqual(state.dismissedRevisions, []);
+    });
+
+    test('is a no-op with nothing overdue', () => {
+      const { result } = applyStudyCommand(buildState(), {
+        type: 'revision.completeOverdue',
+        subject: 'Physics',
+        today: '2026-07-01'
+      });
+      assert.equal(result.changed, false);
+    });
+  });
+
+  describe('revision.dismissOverdue', () => {
+    test('adds markers for current overdue revisions', () => {
+      const { state, result } = applyStudyCommand(buildState(), {
+        type: 'revision.dismissOverdue',
+        subject: 'Physics',
+        today: TODAY
+      });
+      assert.equal(result.changed, true);
+      assert.deepEqual(state.dismissedRevisions.sort(), ['900-0', '900-1']);
+    });
+
+    test('already-dismissed markers are not duplicated', () => {
+      const { state, result } = applyStudyCommand(
+        buildState({ dismissedRevisions: ['900-0', '900-1'] }),
+        { type: 'revision.dismissOverdue', subject: 'Physics', today: TODAY }
+      );
+      assert.equal(result.changed, false);
+      assert.deepEqual(state.dismissedRevisions, ['900-0', '900-1']);
+    });
+  });
+
+  describe('paper.add', () => {
+    test('adds a paper preserving UUID chapter IDs verbatim', () => {
+      const uuid = 'b9a7c3d2-1e2f-4a5b-8c6d-0f1e2d3c4b5a';
+      const { state, result } = applyStudyCommand(buildState(), {
+        type: 'paper.add',
+        subject: 'Physics',
+        id: 'uuid-paper',
+        session: 'ON',
+        year: 2025,
+        paperNumber: '2',
+        score: 72,
+        hardChapters: [{ chapterId: uuid, chapterName: 'Waves', questionNumbers: ['Q3', 'Q5a'] }]
+      });
+      assert.equal(result.changed, true);
+      const paper = state.subjects[0].pastPapers.at(-1);
+      assert.equal(paper.hardChapters[0].chapterId, uuid);
+      assert.deepEqual(paper.hardChapters[0].questionNumbers, ['Q3', 'Q5a']);
+    });
+
+    test('rejects out-of-range scores', () => {
+      assertDomainError(
+        () => applyStudyCommand(buildState(), { type: 'paper.add', subject: 'Physics', id: 'x', session: 'ON', year: 2025, paperNumber: 2, score: 105 }),
+        'INVALID_ARGUMENT'
+      );
+    });
+
+    test('rejects non-integer years', () => {
+      assertDomainError(
+        () => applyStudyCommand(buildState(), { type: 'paper.add', subject: 'Physics', id: 'x', session: 'ON', year: '2025', paperNumber: 2, score: 60 }),
+        'INVALID_ARGUMENT'
+      );
+    });
+  });
+
+  describe('paper.delete', () => {
+    test('deletes one paper by ID', () => {
+      const withPaper = buildState({
+        subjects: [
+          buildSubject({
+            pastPapers: [{ id: 42, session: 'MJ', year: 2025, paperNumber: 2, score: '66', hardChapters: [] }]
+          })
+        ]
+      });
+      const { state, result } = applyStudyCommand(withPaper, { type: 'paper.delete', subject: 'Physics', paperId: 42 });
+      assert.equal(result.changed, true);
+      assert.deepEqual(state.subjects[0].pastPapers, []);
+    });
+
+    test('errors for unknown paper IDs', () => {
+      assertDomainError(
+        () => applyStudyCommand(buildState(), { type: 'paper.delete', subject: 'Physics', paperId: 42 }),
+        'NOT_FOUND'
+      );
+    });
   });
 });

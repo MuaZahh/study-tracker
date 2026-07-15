@@ -34,8 +34,12 @@ import {
 import { saveSubjects, saveDismissedRevisions, loadUserData } from './services/firebaseService';
 import { createBackup } from './services/backupService';
 import BackupRestore from './components/BackupRestore';
-
-const normalizeLevel = (level) => level === 'A2' ? 'A2' : 'A1';
+import {
+  normalizeLevel,
+  calculateRevisionDates,
+  getSubjectProgress,
+  getAverageScore
+} from './domain/studyDomain';
 
 const StudyTracker = () => {
   const [activeLevel, setActiveLevel] = useState(() => normalizeLevel(localStorage.getItem('studyTrackerActiveLevel')));
@@ -162,58 +166,6 @@ const StudyTracker = () => {
   // Check if overdue warning should be shown for current subject
   const shouldShowOverdueWarning = () => {
     return getNonDismissedOverdueRevisions().length > 0;
-  };
-
-  // Helper function to calculate revision dates
-  const calculateRevisionDates = (studyDate) => {
-    const date = new Date(studyDate);
-    const revisions = [
-      { days: 3, completed: false },
-      { days: 7, completed: false },
-      { days: 14, completed: false },
-      { days: 30, completed: false }
-    ];
-
-    // Create initial 4 revisions
-    const allRevisions = revisions.map((rev, index) => {
-      const revisionDate = new Date(date);
-      revisionDate.setDate(revisionDate.getDate() + rev.days);
-      return {
-        id: `rev-${index}`,
-        date: revisionDate.toISOString().split('T')[0],
-        cycle: `Day ${rev.days}`,
-        completed: rev.completed
-      };
-    });
-
-    // Generate maintenance revisions (30-day intervals) until Dec 31, 2028
-    const endDate = new Date(2028, 11, 31); // December 31, 2028
-    let lastRevisionDate = new Date(date);
-    lastRevisionDate.setDate(lastRevisionDate.getDate() + 30); // Start from Day 30
-
-    let revisionIndex = revisions.length; // Start after the initial 4 revisions
-
-    while (true) {
-      // Calculate next maintenance date (30 days from last)
-      const nextMaintenanceDate = new Date(lastRevisionDate);
-      nextMaintenanceDate.setDate(nextMaintenanceDate.getDate() + 30);
-
-      // Stop if we've exceeded 2028
-      if (nextMaintenanceDate > endDate) break;
-
-      // Add maintenance revision
-      allRevisions.push({
-        id: `rev-${revisionIndex}`,
-        date: nextMaintenanceDate.toISOString().split('T')[0],
-        cycle: 'Maintenance (30 days)',
-        completed: false
-      });
-
-      lastRevisionDate = nextMaintenanceDate;
-      revisionIndex++;
-    }
-
-    return allRevisions;
   };
 
   // Add study session to calendar
@@ -935,12 +887,6 @@ const StudyTracker = () => {
     });
   };
 
-  const getSubjectProgress = (subject) => {
-    if (subject.chapters.length === 0) return 0;
-    const completed = subject.chapters.filter(c => c.topicalsCompleted).length;
-    return Math.round((completed / subject.chapters.length) * 100);
-  };
-
   const changeSubjectLevel = async (level) => {
     if (!selectedSubject || normalizeLevel(selectedSubject.level) === level) return;
 
@@ -962,12 +908,6 @@ const StudyTracker = () => {
     setSubjects(updatedSubjects);
     setSelectedSubject({ ...selectedSubject, level });
     setActiveLevel(level);
-  };
-
-  const getAverageScore = (subject) => {
-    if (subject.pastPapers.length === 0) return 0;
-    const total = subject.pastPapers.reduce((sum, paper) => sum + parseFloat(paper.score), 0);
-    return Math.round(total / subject.pastPapers.length);
   };
 
   // Get revision status for a subject

@@ -5,7 +5,6 @@ import {
   serverTimestamp
 } from 'firebase/firestore';
 import { db } from '../firebase';
-import { createBackup } from './backupService';
 
 // Collection names
 const COLLECTIONS = {
@@ -21,19 +20,7 @@ const getUserDocRef = () => doc(db, COLLECTIONS.USER_DATA, USER_ID);
 // Save subjects to Firestore
 export const saveSubjects = async (subjects) => {
   try {
-    // Create backup before saving (if significant changes)
     const userDocRef = getUserDocRef();
-    const currentDoc = await getDoc(userDocRef);
-
-    if (currentDoc.exists()) {
-      const currentData = currentDoc.data();
-      const userData = {
-        subjects: currentData.subjects || [],
-        dismissedRevisions: new Set(currentData.dismissedRevisions || [])
-      };
-
-      // Manual backups are now handled by individual operations, no need for auto-backup here
-    }
 
     await setDoc(userDocRef, {
       subjects,
@@ -49,19 +36,7 @@ export const saveSubjects = async (subjects) => {
 // Save dismissed revisions to Firestore
 export const saveDismissedRevisions = async (dismissedRevisions) => {
   try {
-    // Create backup before saving (if significant changes)
     const userDocRef = getUserDocRef();
-    const currentDoc = await getDoc(userDocRef);
-
-    if (currentDoc.exists()) {
-      const currentData = currentDoc.data();
-      const userData = {
-        subjects: currentData.subjects || [],
-        dismissedRevisions: new Set(currentData.dismissedRevisions || [])
-      };
-
-      // Manual backups are now handled by individual operations, no need for auto-backup here
-    }
 
     await setDoc(userDocRef, {
       dismissedRevisions: Array.from(dismissedRevisions),
