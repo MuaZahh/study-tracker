@@ -13,7 +13,6 @@ import Animated, { FadeInDown, Easing } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { CaretLeft, Check, X as XIcon, Sparkle } from 'phosphor-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { PACKAGE_TYPE } from 'react-native-purchases';
 import { useTheme } from '@/src/components/common/ThemeContext';
 import { useSubscription } from '@/src/components/common/SubscriptionContext';
 import { OnboardingProgressBar } from '@/src/components/onboarding/OnboardingProgressBar';
@@ -29,6 +28,7 @@ import {
   ThemeColors,
 } from '@/src/constants/theme';
 import { ms } from '@/src/constants/responsive';
+import type { SubscriptionPlan } from '@/src/lib/revenueCatConfig';
 
 const TOTAL_STEPS = 15;
 const CURRENT_STEP = 14;
@@ -40,7 +40,6 @@ const ENTER_MS = 350;
 
 // Personalized subtitle based on quiz answers
 function getPersonalizedSubtitle(struggles: string[], motivation: string | null): string {
-  // Match their biggest struggle to a benefit
   if (struggles.includes('forget_material')) {
     return 'You said you forget what you studied.\nRecall+ helps you remember.';
   }
@@ -53,11 +52,9 @@ function getPersonalizedSubtitle(struggles: string[], motivation: string | null)
   if (struggles.includes('cant_stay_focused')) {
     return "Struggling to stay focused?\nRecall+ breaks it down into manageable sessions.";
   }
-  // Fallback to motivation
   if (motivation === 'family_proud') return 'Make them proud.\nRecall+ gives you the edge.';
   if (motivation === 'dream_uni') return 'Your dream uni is waiting.\nRecall+ gets you there.';
   if (motivation === 'prove_myself') return "Show them what you've got.\nRecall+ is your secret weapon.";
-  // Generic fallback
   return 'Get the tools to ace your exams.';
 }
 
@@ -79,12 +76,13 @@ export default function Step10PaywallScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const bottomInset = useBottomObstructionInset();
-  const { isPro, offering, purchasePackage } = useSubscription();
+  const { isPro, weeklyPackage, monthlyPackage, purchasePackage } = useSubscription();
   const { alert } = useAlert();
   const { data } = useOnboarding();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [purchasing, setPurchasing] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan>('monthly');
 
   // Skip if already subscribed
   useEffect(() => {
@@ -93,35 +91,21 @@ export default function Step10PaywallScreen() {
     }
   }, [isPro, router]);
 
-  // Find monthly package
-  const monthlyPackage = useMemo(() => {
-    if (!offering) return null;
-    return (
-      offering.availablePackages.find(
-        (p) => p.packageType === PACKAGE_TYPE.MONTHLY,
-      ) ??
-      offering.availablePackages.find(
-        (p) => p.product.identifier.startsWith('recall_plus_monthly'),
-      ) ??
-      null
-    );
-  }, [offering]);
-
-  const priceString = monthlyPackage?.product?.priceString ?? null;
-  const offeringsLoaded = offering !== null;
+  const selectedPackage = selectedPlan === 'weekly' ? weeklyPackage : monthlyPackage;
+  const selectedPriceString = selectedPackage?.product?.priceString ?? null;
+  const weeklyPriceString = weeklyPackage?.product?.priceString ?? null;
+  const monthlyPriceString = monthlyPackage?.product?.priceString ?? null;
 
   // Detect a configured introductory free trial (App Store Connect / Play
   // Console → Subscription → Introductory offer → Free).
   // With no trial configured, introPrice is null → all copy stays as-is.
-  // When you ship a 7-day free trial on the product, copy snaps on
-  // automatically — no code change required.
   const introOffer = useMemo(() => {
-    const intro = monthlyPackage?.product?.introPrice;
+    const intro = selectedPackage?.product?.introPrice;
     if (!intro || intro.price !== 0) return null;
     const count = intro.periodNumberOfUnits ?? 7;
     const unit = (intro.periodUnit ?? 'DAY').toString().toLowerCase();
     return { count, unit };
-  }, [monthlyPackage]);
+  }, [selectedPackage]);
 
   // "7-day" for adjectival use ("Start 7-day free trial")
   const introAdjectival = introOffer ? `${introOffer.count}-${introOffer.unit}` : null;
@@ -146,25 +130,31 @@ export default function Step10PaywallScreen() {
     [introAdjectival],
   );
 
+  const periodLabel = selectedPlan === 'weekly' ? '/week' : '/month';
+  const periodNoun = selectedPlan === 'weekly' ? 'week' : 'month';
+
   const handleBack = useDebouncePress(() => {
     router.push('/(auth)/onboarding/commitment');
   });
 
   const handlePurchase = useCallback(async () => {
-    if (!monthlyPackage || purchasing) return;
+    if (!selectedPackage || purchasing) return;
     setPurchasing(true);
     try {
-      await purchasePackage(monthlyPackage);
+      await purchasePackage(selectedPackage);
     } catch (err: any) {
       const isCancelled = err?.userCancelled === true || err?.code === 'PURCHASE_CANCELLED_ERROR';
       if (!isCancelled) {
-        Sentry.captureException(err, { tags: { location: 'step10.handlePurchase' } });
+        Sentry.captureException(err, {
+          tags: { location: 'step10.handlePurchase' },
+          extra: { plan: selectedPlan },
+        });
         alert('Purchase Failed', 'Something went wrong. Please try again.');
       }
     } finally {
       setPurchasing(false);
     }
-  }, [monthlyPackage, purchasing, purchasePackage]);
+  }, [selectedPackage, purchasing, purchasePackage, alert, selectedPlan]);
 
   const handleStartFree = useDebouncePress(() => {
     setPurchasing(false);
@@ -176,9 +166,39 @@ export default function Step10PaywallScreen() {
   const fadeIn = (delay: number) =>
     FadeInDown.duration(ENTER_MS).delay(delay).easing(EASE_OUT);
 
+  const renderPlanOption = (plan: SubscriptionPlan, label: string, priceString: string | null) => {
+    const isSelected = selectedPlan === plan;
+    return (
+      <Pressable
+        key={plan}
+        onPress={() => setSelectedPlan(plan)}
+        style={[styles.planOption, isSelected && styles.planOptionSelected]}
+        accessibilityRole="radio"
+        accessibilityState={{ selected: isSelected }}
+        accessibilityLabel={`${label} plan${priceString ? `, ${priceString}` : ''}`}
+        testID={`step10.plan.${plan}`}
+      >
+        <View style={styles.planOptionTopRow}>
+          <Text style={styles.planLabel}>{label}</Text>
+          {plan === 'monthly' && (
+            <View style={styles.bestValuePill}>
+              <Text style={styles.bestValueText}>Best value</Text>
+            </View>
+          )}
+        </View>
+        <View style={styles.planPriceRow}>
+          <Text style={styles.planPrice}>
+            {priceString ?? '—'}
+          </Text>
+          <Text style={styles.planPeriod}>{plan === 'weekly' ? '/week' : '/month'}</Text>
+        </View>
+      </Pressable>
+    );
+  };
+
   return (
     <View style={[styles.container, { paddingBottom: bottomInset + Spacing.md }]}>
-      {/* Subtle purple glow at top — very faint, not a hard gradient */}
+      {/* Subtle purple glow at top */}
       <LinearGradient
         pointerEvents="none"
         colors={[colors.purple + '0D', colors.purple + '05', 'transparent']}
@@ -263,21 +283,17 @@ export default function Step10PaywallScreen() {
           ))}
         </Animated.View>
 
-        {/* Price + trust signal */}
-        <Animated.View entering={fadeIn(STAGGER_MS * 4)} style={styles.priceArea}>
-          {introNoun && (
-            <Text style={styles.trialOverline}>Free for {introNoun}</Text>
-          )}
-          {priceString && (
-            <View style={styles.pricePill}>
-              <Text style={styles.priceText}>{priceString}</Text>
-              <Text style={styles.pricePeriod}>/month</Text>
-            </View>
-          )}
+        {/* Plan picker */}
+        <Animated.View entering={fadeIn(STAGGER_MS * 3)} style={styles.planArea}>
+          <View style={styles.planRow}>
+            {renderPlanOption('weekly', 'Weekly', weeklyPriceString)}
+            {renderPlanOption('monthly', 'Monthly', monthlyPriceString)}
+          </View>
+
           <Text style={styles.trustSignal}>
             {introOffer
-              ? `Then ${priceString ?? '£1.99'}/month. Cancel anytime.`
-              : 'Cancel anytime. No commitments.'}
+              ? `${introNoun} free, then ${selectedPriceString ?? '—'} per ${periodNoun}. Cancel anytime.`
+              : `Cancel anytime. No long-term commitment.`}
           </Text>
         </Animated.View>
       </ScrollView>
@@ -287,10 +303,10 @@ export default function Step10PaywallScreen() {
         <TouchableOpacity
           style={[
             styles.primaryButton,
-            (purchasing || !monthlyPackage) && styles.buttonDisabled,
+            (purchasing || !selectedPackage) && styles.buttonDisabled,
           ]}
           onPress={handlePurchase}
-          disabled={purchasing || !monthlyPackage}
+          disabled={purchasing || !selectedPackage}
           activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel="Subscribe to Recall+"
@@ -302,9 +318,11 @@ export default function Step10PaywallScreen() {
             <Text style={styles.primaryButtonText} maxFontSizeMultiplier={1.3}>
               {introAdjectival
                 ? `Start ${introAdjectival} free trial`
-                : priceString
-                ? `Start Recall+ — ${priceString}/mo`
-                : 'Start Recall+'}
+                : selectedPriceString
+                ? `Start Recall+ — ${selectedPriceString}${periodLabel}`
+                : selectedPackage
+                ? 'Start Recall+'
+                : 'Loading...'}
             </Text>
           )}
         </TouchableOpacity>
@@ -447,40 +465,73 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'space-between',
     },
 
-    // Price
-    priceArea: {
-      alignItems: 'center',
+    // Plan picker
+    planArea: {
+      alignItems: 'stretch',
       marginTop: Spacing.xl,
       paddingBottom: Spacing.sm,
     },
-    pricePill: {
+    planRow: {
+      flexDirection: 'row',
+      gap: Spacing.smd,
+      marginBottom: Spacing.smd,
+    },
+    planOption: {
+      flex: 1,
+      backgroundColor: colors.card,
+      borderRadius: BorderRadius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: Spacing.md,
+      paddingHorizontal: Spacing.smd,
+    },
+    planOptionSelected: {
+      borderColor: colors.purple,
+      borderWidth: 2,
+    },
+    planOptionTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: Spacing.xs,
+    },
+    planLabel: {
+      ...Typography.caption,
+      color: colors.secondaryText,
+      fontFamily: FontFamily.bold,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    bestValuePill: {
+      backgroundColor: colors.purple,
+      borderRadius: BorderRadius.full,
+      paddingHorizontal: Spacing.sm,
+      paddingVertical: 2,
+    },
+    bestValueText: {
+      ...Typography.captionSmall,
+      color: '#FFFFFF',
+      fontFamily: FontFamily.bold,
+      fontSize: 10,
+    },
+    planPriceRow: {
       flexDirection: 'row',
       alignItems: 'baseline',
-      backgroundColor: colors.card,
-      borderRadius: BorderRadius.full,
-      borderWidth: 1,
-      borderColor: colors.accent,
-      paddingVertical: Spacing.sm,
-      paddingHorizontal: Spacing.mld,
-      marginBottom: Spacing.sm,
     },
-    priceText: {
+    planPrice: {
       ...Typography.h3,
       color: colors.primaryText,
     },
-    pricePeriod: {
-      ...Typography.body,
+    planPeriod: {
+      ...Typography.captionSmall,
       color: colors.secondaryText,
       marginLeft: Spacing.xs,
-    },
-    trialOverline: {
-      ...Typography.overline,
-      color: colors.purple,
-      marginBottom: Spacing.sm,
     },
     trustSignal: {
       ...Typography.captionSmall,
       color: colors.secondaryText,
+      textAlign: 'center',
+      marginTop: Spacing.xs,
     },
 
     // Bottom buttons — pinned below scroll

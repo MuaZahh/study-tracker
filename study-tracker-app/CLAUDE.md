@@ -347,7 +347,7 @@ When working on UI tasks, automatically check if any Impeccable skills apply:
 
 ## Credits & Subscription System
 - **Storage**: `profiles.ai_credits` (integer column in Supabase `profiles` table)
-- **Purchase**: RevenueCat ENABLED; entitlement ID: `recall_plus`; product IDs: `recall_plus_monthly` ($1.99/month), `recall_50_credits` ($1.99, 50 credits), `recall_100_credits` ($2.99, 100 credits); yearly subscription REMOVED. Packages in the `recall` offering: `$rc_monthly`, `$rc_custom_credits_50`, `$rc_custom_credits_100`.
+- **Purchase**: RevenueCat ENABLED; entitlement ID: `recall_plus`; product IDs: `recall_plus_weekly` (weekly subscription), `recall_plus_monthly` (monthly subscription), `recall_50_credits` ($1.99, 50 credits), `recall_100_credits` ($2.99, 100 credits); yearly subscription REMOVED. Packages in the `recall` offering: `$rc_weekly`, `$rc_monthly`, `$rc_custom_credits_50`, `$rc_custom_credits_100`. Both weekly and monthly products attach to the same `recall_plus` entitlement — purchasing either flips `isPro = true` with identical feature access. Final prices set in App Store Connect / Play Console.
 - **Paywall**: `RevenueCatUI.presentPaywallIfNeeded` available for contextual upsell
 - **Free tier**: 5 credits per calendar month (shared between flashcards and insights)
 - **Flashcard generation cost**: 1 credit per generation

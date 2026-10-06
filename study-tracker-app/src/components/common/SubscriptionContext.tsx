@@ -12,7 +12,6 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import Purchases, {
   LOG_LEVEL,
-  PACKAGE_TYPE,
   CustomerInfo,
   PurchasesOffering,
   PurchasesPackage,
@@ -20,15 +19,19 @@ import Purchases, {
 import * as Sentry from '@sentry/react-native';
 import { useAuth } from './AuthContext';
 import { supabase } from '@/src/lib/supabase';
-
-// ── Constants ────────────────────────────────────────────────────────────────
-
-const IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? '';
-const ANDROID_KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY ?? '';
-
-const ENTITLEMENT_ID = 'recall_plus';
-type CreditPack = '50' | '100';
-type SubscriptionPlan = 'monthly';
+import {
+  CreditPack,
+  REVENUECAT_ENTITLEMENT_ID,
+  findCreditPackage,
+  findMonthlyPackage,
+  findSubscriptionPackage,
+  findWeeklyPackage,
+  getOfferingPrices,
+  getRecallPlusEntitlement,
+  getRevenueCatApiKey,
+  type RevenueCatPrices,
+  type SubscriptionPlan,
+} from '@/src/lib/revenueCatConfig';
 
 // ── Context type ─────────────────────────────────────────────────────────────
 
@@ -55,6 +58,10 @@ interface SubscriptionContextType {
   // RevenueCat state
   offering: PurchasesOffering | null;
   isRevenueCatReady: boolean;
+  revenueCatError: string | null;
+  prices: RevenueCatPrices;
+  weeklyPackage: PurchasesPackage | null;
+  monthlyPackage: PurchasesPackage | null;
 
   // Actions
   purchasePackage: (pkg: PurchasesPackage) => Promise<void>;
@@ -81,6 +88,10 @@ const SubscriptionContext = createContext<SubscriptionContextType>({
   loading: true,
   offering: null,
   isRevenueCatReady: false,
+  revenueCatError: null,
+  prices: { weekly: null, monthly: null, credits50: null, credits100: null },
+  weeklyPackage: null,
+  monthlyPackage: null,
   purchasePackage: async () => {},
   purchaseCredits: async () => {},
   subscribe: async () => {},
@@ -96,6 +107,37 @@ export const useSubscription = () => useContext(SubscriptionContext);
 
 function isExpoGo(): boolean {
   return Constants.appOwnership === 'expo';
+}
+
+function describeRevenueCatError(err: unknown): string {
+  const maybeError = err as {
+    code?: string | number;
+    message?: string;
+    readableErrorCode?: string;
+    underlyingErrorMessage?: string;
+  } | null;
+
+  const code = maybeError?.readableErrorCode ?? maybeError?.code;
+  const details = maybeError?.underlyingErrorMessage ?? maybeError?.message;
+  const suffix = [code, details].filter(Boolean).map(String).join(': ');
+
+  return suffix
+    ? `Pricing could not load (${suffix}). Pull down to retry.`
+    : 'Pricing could not load. Pull down to retry.';
+}
+
+function summarizeOfferingPackages(offering: PurchasesOffering) {
+  return offering.availablePackages.map((p) => ({
+    id: p.identifier,
+    productId: p.product.identifier,
+    type: p.packageType,
+  }));
+}
+
+function emptyOfferingError(offeringId?: string): string {
+  return offeringId
+    ? `Pricing could not load: RevenueCat returned "${offeringId}", but Google Play returned 0 store products.`
+    : 'Pricing could not load: RevenueCat returned an offering, but Google Play returned 0 store products.';
 }
 
 // Note: is_pro and pro_expires_at are now synced exclusively via the RevenueCat
@@ -120,6 +162,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   // RevenueCat state
   const [offering, setOffering] = useState<PurchasesOffering | null>(null);
   const [isRevenueCatReady, setIsRevenueCatReady] = useState(false);
+  const [revenueCatError, setRevenueCatError] = useState<string | null>(null);
 
   // Tracks whether RevenueCat has been configured in this process.
   // `Purchases.configure` must be called exactly once per app lifecycle;
@@ -137,7 +180,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('full_name, ai_credits, purchased_credits, is_pro, pro_expires_at, credits_reset_at, has_insights')
+        .select('full_name, first_name, ai_credits, purchased_credits, is_pro, pro_expires_at, credits_reset_at, has_insights')
         .eq('id', user.id)
         .single();
       if (error) {
@@ -150,7 +193,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
           (data.is_pro ?? false) &&
           (data.pro_expires_at == null || new Date(data.pro_expires_at) > new Date());
 
-        setProfileName(data.full_name ?? '');
+        setProfileName(data.full_name || data.first_name || '');
 
         // Server-side monthly credit reset — atomic and tamper-proof.
         // The RPC checks if a reset is needed and performs it in one transaction.
@@ -218,7 +261,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     // Named listener reference — hoisted so cleanup can remove it
     const customerInfoListener = (info: CustomerInfo) => {
       if (cancelled) return;
-      const entitlement = info.entitlements.active[ENTITLEMENT_ID];
+      const entitlement = getRecallPlusEntitlement(info.entitlements.active);
       const active = !!entitlement;
       setIsPro(active);
       setProExpiresAt(entitlement?.expirationDate ?? null);
@@ -233,13 +276,19 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
       // Skip RevenueCat in Expo Go — native store not available
       if (isExpoGo()) {
+        if (!cancelled) setIsRevenueCatReady(true);
         return;
       }
 
-      const apiKey = Platform.OS === 'ios' ? IOS_KEY : ANDROID_KEY;
+      const apiKey = getRevenueCatApiKey(Platform.OS);
       if (!apiKey) {
+        if (!cancelled) {
+          setRevenueCatError('RevenueCat API key is missing for this platform.');
+          setIsRevenueCatReady(true);
+        }
         return;
       }
+      if (!cancelled) setRevenueCatError(null);
 
       // RevenueCat identity management:
       //   - First time this process: call Purchases.configure exactly once.
@@ -288,6 +337,10 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         if (__DEV__) console.warn('[Subscription] RevenueCat identity setup failed:', err);
         Sentry.captureException(err);
+        if (!cancelled) {
+          setRevenueCatError('RevenueCat could not initialize purchases.');
+          setIsRevenueCatReady(true);
+        }
       }
 
       if (!configureOk) return;
@@ -302,6 +355,14 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         try {
           offerings = await Purchases.getOfferings();
         } catch (firstErr) {
+          Sentry.addBreadcrumb({
+            category: 'revenuecat',
+            message: 'getOfferings first attempt failed',
+            data: {
+              error: firstErr instanceof Error ? firstErr.message : String(firstErr),
+            },
+            level: 'warning',
+          });
           if (__DEV__)
             console.warn('[Subscription] getOfferings() first attempt failed, retrying in 3s:', firstErr);
           // Retry once after 3s
@@ -311,9 +372,13 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
           } catch (retryErr) {
             Sentry.captureException(retryErr);
             if (__DEV__) console.warn('[Subscription] getOfferings retry failed:', retryErr);
+            if (!cancelled) setRevenueCatError(describeRevenueCatError(retryErr));
             Sentry.addBreadcrumb({
               category: 'revenuecat',
               message: 'getOfferings failed after retry',
+              data: {
+                error: retryErr instanceof Error ? retryErr.message : String(retryErr),
+              },
               level: 'warning',
             });
           }
@@ -321,16 +386,12 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
         // Process offerings result and log to Sentry
         if (offerings && !cancelled) {
-          if (offerings.current) {
+          if (offerings.current && offerings.current.availablePackages.length > 0) {
             setOffering(offerings.current);
+            setRevenueCatError(null);
 
             // Diagnostic breadcrumb — visible in Sentry for debugging purchase issues
-            const pkgSummary = offerings.current.availablePackages.map((p) => ({
-              id: p.identifier,
-              productId: p.product.identifier,
-              type: p.packageType,
-              // priceString omitted from Sentry to avoid PII/region fingerprinting
-            }));
+            const pkgSummary = summarizeOfferingPackages(offerings.current);
             if (__DEV__) console.log('[Subscription] Offerings loaded:', JSON.stringify(pkgSummary));
             Sentry.addBreadcrumb({
               category: 'revenuecat',
@@ -338,8 +399,21 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
               data: { offeringId: offerings.current.identifier, packages: pkgSummary },
               level: 'info',
             });
+          } else if (offerings.current) {
+            setOffering(null);
+            const message = emptyOfferingError(offerings.current.identifier);
+            if (__DEV__) console.warn('[Subscription]', message);
+            if (!cancelled) setRevenueCatError(message);
+            Sentry.captureMessage(message, {
+              level: 'error',
+              extra: {
+                offeringId: offerings.current.identifier,
+                allOfferings: Object.keys(offerings.all),
+              },
+            });
           } else {
             if (__DEV__) console.warn('[Subscription] getOfferings() returned no current offering');
+            if (!cancelled) setRevenueCatError('Pricing could not load: no current offering was returned.');
             Sentry.addBreadcrumb({
               category: 'revenuecat',
               message: `No current offering. All offerings: ${Object.keys(offerings.all).join(', ')}`,
@@ -352,7 +426,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         try {
           const info = await Purchases.getCustomerInfo();
           if (!cancelled) {
-            const entitlement = info.entitlements.active[ENTITLEMENT_ID];
+            const entitlement = getRecallPlusEntitlement(info.entitlements.active);
             setIsPro(!!entitlement);
             setProExpiresAt(entitlement?.expirationDate ?? null);
             setWillRenew(entitlement?.willRenew ?? true);
@@ -367,6 +441,10 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         if (__DEV__) console.warn('[Subscription] RevenueCat init failed:', err);
         Sentry.captureException(err);
+        if (!cancelled) {
+          setRevenueCatError('RevenueCat could not load purchases.');
+          setIsRevenueCatReady(true);
+        }
       }
     })();
 
@@ -386,12 +464,29 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     if (isExpoGo()) return;
     try {
       const offerings = await Purchases.getOfferings();
-      if (offerings.current) {
+      if (offerings.current && offerings.current.availablePackages.length > 0) {
         setOffering(offerings.current);
+        setRevenueCatError(null);
+      } else if (offerings.current) {
+        setOffering(null);
+        const message = emptyOfferingError(offerings.current.identifier);
+        setRevenueCatError(message);
+        Sentry.captureMessage(message, {
+          level: 'error',
+          extra: {
+            action: 'refreshOfferings',
+            offeringId: offerings.current.identifier,
+            allOfferings: Object.keys(offerings.all),
+          },
+        });
+      } else {
+        setOffering(null);
+        setRevenueCatError('Pricing could not load: no current offering was returned.');
       }
     } catch (err) {
       if (__DEV__) console.warn('[Subscription] refreshOfferings failed:', err);
       Sentry.captureException(err);
+      setRevenueCatError(describeRevenueCatError(err));
     }
   }, []);
 
@@ -403,7 +498,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         const { customerInfo } = await Purchases.purchasePackage(pkg);
         // Pro status synced via webhook — no client-side write needed
 
-        const entitlement = customerInfo.entitlements.active[ENTITLEMENT_ID];
+        const entitlement = getRecallPlusEntitlement(customerInfo.entitlements.active);
         setIsPro(!!entitlement);
         setProExpiresAt(entitlement?.expirationDate ?? null);
         setWillRenew(entitlement?.willRenew ?? true);
@@ -434,11 +529,8 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       // Find the credit pack in the current offering
       if (!offering) throw new Error('No offerings available');
 
-      const productId = pack === '50' ? 'recall_50_credits' : 'recall_100_credits';
-      const packageLookupKey = pack === '50' ? '$rc_custom_credits_50' : '$rc_custom_credits_100';
-
       if (__DEV__) {
-        console.log('[purchaseCredits] Looking for product:', productId, 'or package:', packageLookupKey);
+        console.log('[purchaseCredits] Looking for credit pack:', pack);
         console.log('[purchaseCredits] Available packages:', offering.availablePackages.map((p) => ({
           id: p.identifier,
           productId: p.product.identifier,
@@ -446,18 +538,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         })));
       }
 
-      // Search by product identifier first (exact, then prefix),
-      // then fall back to package identifier (lookup key).
-      const pkg =
-        offering.availablePackages.find(
-          (p) => p.product.identifier === productId,
-        ) ??
-        offering.availablePackages.find(
-          (p) => p.product.identifier.startsWith(productId),
-        ) ??
-        offering.availablePackages.find(
-          (p) => p.identifier === packageLookupKey,
-        );
+      const pkg = findCreditPackage(offering, pack);
 
       if (!pkg) {
         const available = offering.availablePackages.map((p) => ({
@@ -465,11 +546,11 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
           productId: p.product.identifier,
           type: p.packageType,
         }));
-        Sentry.captureMessage(`Package ${productId} not found in offering`, {
+        Sentry.captureMessage(`Credit package ${pack} not found in offering`, {
           level: 'error',
-          extra: { availablePackages: available, packageLookupKey },
+          extra: { availablePackages: available },
         });
-        throw new Error(`Package ${productId} not found in offering`);
+        throw new Error(`Credit package ${pack} not found in offering`);
       }
 
       try {
@@ -509,16 +590,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       if (isExpoGo()) throw new Error('Purchases unavailable in Expo Go');
       if (!offering) throw new Error('No offerings available');
 
-      // Try by package type first, then fall back to product identifier prefix.
-      // On Google Play, product.identifier may be "recall_plus_monthly:monthly"
-      // (product ID + base plan ID), so we check with startsWith.
-      const pkg =
-        offering.availablePackages.find(
-          (p) => p.packageType === PACKAGE_TYPE.MONTHLY,
-        ) ??
-        offering.availablePackages.find(
-          (p) => p.product.identifier.startsWith('recall_plus_monthly'),
-        );
+      const pkg = findSubscriptionPackage(offering, plan);
 
       if (!pkg) {
         const available = offering.availablePackages.map((p) => ({
@@ -526,18 +598,18 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
           productId: p.product.identifier,
           type: p.packageType,
         }));
-        Sentry.captureMessage('Monthly package not found in offering', {
+        Sentry.captureMessage(`${plan} package not found in offering`, {
           level: 'error',
-          extra: { availablePackages: available },
+          extra: { plan, availablePackages: available },
         });
-        throw new Error('Monthly package not found in offering');
+        throw new Error(`${plan} package not found in offering`);
       }
 
       try {
         const { customerInfo } = await Purchases.purchasePackage(pkg);
         // Pro status synced via webhook — no client-side write needed
 
-        const entitlement = customerInfo.entitlements.active[ENTITLEMENT_ID];
+        const entitlement = getRecallPlusEntitlement(customerInfo.entitlements.active);
         setIsPro(!!entitlement);
         setProExpiresAt(entitlement?.expirationDate ?? null);
         setWillRenew(entitlement?.willRenew ?? true);
@@ -565,7 +637,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       const info = await Purchases.restorePurchases();
       // Pro status synced via webhook — no client-side write needed
 
-      const entitlement = info.entitlements.active[ENTITLEMENT_ID];
+      const entitlement = getRecallPlusEntitlement(info.entitlements.active);
       setIsPro(!!entitlement);
       setProExpiresAt(entitlement?.expirationDate ?? null);
       setWillRenew(entitlement?.willRenew ?? true);
@@ -590,7 +662,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       const { PAYWALL_RESULT } = require('react-native-purchases-ui');
 
       const result = await RevenueCatUI.presentPaywallIfNeeded({
-        requiredEntitlementIdentifier: ENTITLEMENT_ID,
+        requiredEntitlementIdentifier: REVENUECAT_ENTITLEMENT_ID,
       });
 
       switch (result) {
@@ -599,7 +671,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
           // Refresh state after successful purchase/restore
           const info = await Purchases.getCustomerInfo();
           // Pro status synced via webhook — no client-side write needed
-          const entitlement = info.entitlements.active[ENTITLEMENT_ID];
+          const entitlement = getRecallPlusEntitlement(info.entitlements.active);
           setIsPro(!!entitlement);
           setProExpiresAt(entitlement?.expirationDate ?? null);
           setWillRenew(entitlement?.willRenew ?? true);
@@ -617,6 +689,10 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
   // ── Value ────────────────────────────────────────────────────────────
 
+  const weeklyPackage = useMemo(() => findWeeklyPackage(offering), [offering]);
+  const monthlyPackage = useMemo(() => findMonthlyPackage(offering), [offering]);
+  const prices = useMemo(() => getOfferingPrices(offering), [offering]);
+
   const value = useMemo(
     () => ({
       aiCredits,
@@ -632,6 +708,10 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       loading,
       offering,
       isRevenueCatReady,
+      revenueCatError,
+      prices,
+      weeklyPackage,
+      monthlyPackage,
       purchasePackage: purchasePackageAction,
       purchaseCredits: purchaseCreditsAction,
       subscribe: subscribeAction,
@@ -642,7 +722,8 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     }),
     [
       aiCredits, purchasedCredits, totalCredits, profileName, isPro, proExpiresAt, willRenew,
-      hasInsights, canGenerate, loading, offering, isRevenueCatReady,
+      hasInsights, canGenerate, loading, offering, isRevenueCatReady, revenueCatError,
+      prices, weeklyPackage, monthlyPackage,
       purchasePackageAction, purchaseCreditsAction, subscribeAction,
       restorePurchasesAction, refreshCredits, refreshOfferings, presentPaywallAction,
     ],

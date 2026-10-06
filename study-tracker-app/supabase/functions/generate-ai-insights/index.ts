@@ -128,8 +128,8 @@ DESCRIPTION rules — EXACTLY 2 sentences each (no bullets, no Markdown):
 1) WHY (evidence sentence): cite ≥1 concrete number FROM THE PAYLOAD but express it LIKE A STUDENT WOULD SAY IT — e.g. "You only get cards right ~33% on Equilibria" not "(pct_correct 33)"; "Immunity pile is untouched" instead of pct_correct unknown; "~1 of your 6 Bio cards hasn't been studied" instead of unseen_count.
 2) WHAT (instruction sentence): prefixed literally with "Do this:" then comma-separated steps that MATCH action_key routes (tap targets in Recall: subject, Flashcards weak pile / Learn chapter / Today's plan / Timer / Past papers).
 
-HIGHLIGHT rules:
-- REQUIRED. value MUST echo a NUMBER from sentence 1 (same unit).
+HIGHLIGHT rules (optional — include when sentence 1 has a crisp stat to surface):
+- When present: value MUST echo a NUMBER from sentence 1 (same unit). Omit entirely if no clean stat.
 
 ACTION rules:
 - Every insight SHOULD have action non-null unless an insight is unsupported by data — then SKIP that insight entirely rather than emitting calendar fluff + view_todays_plan.
@@ -172,7 +172,7 @@ paper_recurring_themes rules (≤8 rows):
 - "action_key": one of view_past_papers | deep_practice | open_subject | generate_cards — must mirror what they'd tap next after reading evidence.
 - "primary_subject_id": uuid for main CTA (must belong to subject_ids; non-null whenever action routes to a subject screen).
 
-insights array unchanged format:
+insights array unchanged format (highlight may be null or omitted when no crisp stat; action should usually be non-null):
 {"insights":[{"id":"<uuid>","category":"<category>","title":"<≤60 chars imperative>","description":"<sentence1 evidence><space><sentence2 Do this: ...>","priority":1,"highlight":{"value":"62%","label":"weak"},"action":{"action_key":"<key>","subject_id":"<uuid or null>"},"subject_ids":["..."]}]}
 
 
@@ -268,7 +268,7 @@ function validateInsights(parsed: unknown): AIInsight[] | null {
         )
       : [];
 
-    // Parse highlight (required coach card — aligns list row preview with evidence)
+    // Parse highlight (optional — UI uses title/description; cache rows may have null)
     let highlight: AIInsight["highlight"] = null;
     if (insight.highlight && typeof insight.highlight === "object") {
       const h = insight.highlight as Record<string, unknown>;
@@ -276,7 +276,6 @@ function validateInsights(parsed: unknown): AIInsight[] | null {
         highlight = { value: h.value, label: h.label };
       }
     }
-    if (!highlight) continue;
 
     // Parse visual
     let visual: AIInsight["visual"] = null;

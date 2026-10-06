@@ -2,7 +2,7 @@
   "expo": {
     "name": "Recall",
     "slug": "recall",
-    "version": "1.1.3",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "studytrackerapp",
@@ -15,7 +15,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.study-tracker-app",
+      "bundleIdentifier": "com.muazah.studytrackerapp",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -23,12 +23,16 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#0B0E14"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "pan",
       "package": "com.muazah.studytrackerapp",
+      "versionCode": 56,
+      "permissions": [
+        "com.android.vending.BILLING"
+      ],
       "intentFilters": [
         {
           "action": "VIEW",

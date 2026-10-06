@@ -2,8 +2,8 @@
   "productName": "Recall",
   "audience": "GCSE and A-level students",
   "oneLinePromise": "Know exactly what to revise today.",
-  "positioning": "A revision app that turns subjects, chapters, past papers, flashcards, spaced repetition, and AI insights into focused daily study actions.",
-  "tone": ["student", "honest", "casual", "slightly stressed", "relieved"],
+  "positioning": "A revision tracker for students who are tired of guessing what to study next. Recall turns chapters, flashcards, past papers, and spaced reviews into a clear daily revision plan.",
+  "tone": ["student", "honest", "casual", "slightly stressed", "relieved", "group-chat"],
   "proofPoints": [
     "subject and chapter tracking",
     "today's revision plan",
@@ -14,12 +14,15 @@
   "ctas": [
     "Try Recall",
     "Download Recall today",
-    "Search Recall on the App Store"
+    "Search Recall",
+    "Link in bio"
   ],
   "bannedClaims": [
     "guaranteed grades",
     "guaranteed exam success",
     "medical or mental health claims",
-    "claims that Recall replaces studying"
+    "claims that Recall replaces studying",
+    "leading with AI as the main reason to care",
+    "corporate productivity language"
   ]
 }

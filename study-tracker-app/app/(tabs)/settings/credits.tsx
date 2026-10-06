@@ -2,6 +2,7 @@ import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
+  Pressable,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
@@ -10,6 +11,7 @@ import {
   Platform,
   RefreshControl,
 } from 'react-native';
+import type { SubscriptionPlan } from '@/src/lib/revenueCatConfig';
 // SVG removed — credits use card layout now
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -62,6 +64,8 @@ export default function CreditsScreen() {
     restorePurchases,
     offering,
     isRevenueCatReady,
+    revenueCatError,
+    prices,
     refreshOfferings,
   } = useSubscription();
 
@@ -102,7 +106,7 @@ export default function CreditsScreen() {
   ));
 
   const handleSubscribe = useDebouncePress(useCallback(
-    async (plan: 'monthly') => {
+    async (plan: SubscriptionPlan) => {
       setPurchasing(plan);
       try {
         await subscribe(plan);
@@ -118,6 +122,8 @@ export default function CreditsScreen() {
     },
     [subscribe, alert],
   ));
+
+  const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan>('monthly');
 
   const handleRestore = useDebouncePress(useCallback(async () => {
     setRestoring(true);
@@ -221,27 +227,60 @@ export default function CreditsScreen() {
             </View>
           ) : (
             <View style={styles.subscribeSection}>
-              <Text style={styles.priceText}>
-                <Text style={styles.priceBold}>$1.99</Text>/month
-              </Text>
+              <View style={styles.planRow}>
+                {(['weekly', 'monthly'] as const).map((plan) => {
+                  const isSelected = selectedPlan === plan;
+                  const priceString = plan === 'weekly' ? prices.weekly : prices.monthly;
+                  const periodLabel = plan === 'weekly' ? '/week' : '/month';
+                  const label = plan === 'weekly' ? 'Weekly' : 'Monthly';
+                  return (
+                    <Pressable
+                      key={plan}
+                      onPress={() => setSelectedPlan(plan)}
+                      style={[styles.planOption, isSelected && styles.planOptionSelected]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: isSelected }}
+                      accessibilityLabel={`${label} plan${priceString ? `, ${priceString}` : ''}`}
+                      testID={`credits.plan.${plan}`}
+                    >
+                      <View style={styles.planOptionTopRow}>
+                        <Text style={styles.planLabel}>{label}</Text>
+                        {plan === 'monthly' && (
+                          <View style={styles.bestValuePill}>
+                            <Text style={styles.bestValueText}>Best value</Text>
+                          </View>
+                        )}
+                      </View>
+                      <View style={styles.planPriceRow}>
+                        <Text style={styles.planPrice}>{priceString ?? '—'}</Text>
+                        <Text style={styles.planPeriod}>{periodLabel}</Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
               <TouchableOpacity
                 style={[styles.subscribeButton, (purchasing !== null || !offering) && { opacity: 0.4 }]}
-                onPress={() => handleSubscribe('monthly')}
+                onPress={() => handleSubscribe(selectedPlan)}
                 disabled={purchasing !== null || !offering}
                 activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityLabel="Subscribe to Recall Plus"
                 testID="credits.button.subscribe"
               >
-                {purchasing === 'monthly' ? (
+                {purchasing === selectedPlan ? (
                   <ActivityIndicator size="small" color={colors.primaryText} />
                 ) : (
-                  <Text style={styles.subscribeButtonText}>{offering ? 'Subscribe Monthly' : 'Loading...'}</Text>
+                  <Text style={styles.subscribeButtonText}>
+                    {offering
+                      ? `Subscribe ${selectedPlan === 'weekly' ? 'Weekly' : 'Monthly'}`
+                      : 'Loading...'}
+                  </Text>
                 )}
               </TouchableOpacity>
               {!offering && isRevenueCatReady && (
                 <Text style={styles.offeringsError}>
-                  Couldn't load pricing. Pull down to refresh.
+                  {revenueCatError ?? 'Pricing could not load. Pull down to retry.'}
                 </Text>
               )}
             </View>
@@ -274,6 +313,11 @@ export default function CreditsScreen() {
 
         {/* ── Buy Credits ── */}
         <Text style={styles.sectionLabel}>BUY MORE CREDITS</Text>
+        {!offering && isRevenueCatReady && (
+          <Text style={styles.offeringsError}>
+            {revenueCatError ?? 'Pricing could not load. Pull down to retry.'}
+          </Text>
+        )}
         <View style={styles.packRow}>
           <TouchableOpacity
             style={[styles.packCard, (purchasing !== null || !offering) && { opacity: 0.4 }]}
@@ -285,7 +329,7 @@ export default function CreditsScreen() {
             testID="credits.button.buy-50"
           >
             <Coins size={ms(18)} color={colors.secondaryText} />
-            <Text style={styles.packText}>50 Credits — <Text style={styles.packPriceHighlight}>$1.99</Text></Text>
+            <Text style={styles.packText}>50 Credits — <Text style={styles.packPriceHighlight}>{prices.credits50 ?? '...'}</Text></Text>
             {purchasing === '50' && <ActivityIndicator size="small" color={colors.purple} />}
           </TouchableOpacity>
 
@@ -299,7 +343,7 @@ export default function CreditsScreen() {
             testID="credits.button.buy-100"
           >
             <Coins size={ms(18)} color={colors.secondaryText} />
-            <Text style={styles.packText}>100 Credits — <Text style={styles.packPriceHighlight}>$2.99</Text></Text>
+            <Text style={styles.packText}>100 Credits — <Text style={styles.packPriceHighlight}>{prices.credits100 ?? '...'}</Text></Text>
             {purchasing === '100' && <ActivityIndicator size="small" color={colors.purple} />}
           </TouchableOpacity>
         </View>
@@ -410,14 +454,60 @@ const createStyles = (colors: ThemeColors) =>
       borderTopColor: colors.border,
       gap: sh(12),
     },
-    priceText: {
-      ...Typography.h3,
-      color: colors.secondaryText,
-      textAlign: 'center',
+    planRow: {
+      flexDirection: 'row',
+      gap: Spacing.smd,
     },
-    priceBold: {
+    planOption: {
+      flex: 1,
+      backgroundColor: colors.card2,
+      borderRadius: BorderRadius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: Spacing.smd,
+      paddingHorizontal: Spacing.smd,
+    },
+    planOptionSelected: {
+      borderColor: colors.purple,
+      borderWidth: 2,
+    },
+    planOptionTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: Spacing.xs,
+    },
+    planLabel: {
+      ...Typography.caption,
+      color: colors.secondaryText,
+      fontFamily: FontFamily.bold,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    bestValuePill: {
+      backgroundColor: colors.purple,
+      borderRadius: BorderRadius.full,
+      paddingHorizontal: Spacing.sm,
+      paddingVertical: 2,
+    },
+    bestValueText: {
+      ...Typography.captionSmall,
+      color: '#FFFFFF',
+      fontFamily: FontFamily.bold,
+      fontSize: 10,
+    },
+    planPriceRow: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+    },
+    planPrice: {
+      ...Typography.h3,
       color: colors.primaryText,
-      fontFamily: FontFamily.extraBold,
+    },
+    planPeriod: {
+      ...Typography.captionSmall,
+      color: colors.secondaryText,
+      marginLeft: Spacing.xs,
     },
     subscribeButton: {
       backgroundColor: colors.purple,

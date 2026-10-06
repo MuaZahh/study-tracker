@@ -46,12 +46,14 @@ export function SubjectsProvider({ children }: { children: ReactNode }) {
     }
 
     let cancelled = false;
+    /** Once the network fetch has applied authoritative data, late cache hydration must not clobber it. */
+    let networkSubjectsApplied = false;
     setLoading(true);
 
     // Fast path: hydrate from disk so boot + tabs see the last-known list while
     // the network refresh runs — avoids indefinite home skeleton when fetch hangs.
     SecureStorage.getItem(STORAGE_KEY).then((raw) => {
-      if (cancelled || raw == null) return;
+      if (cancelled || raw == null || networkSubjectsApplied) return;
       try {
         const parsed = JSON.parse(raw) as Subject[];
         if (!Array.isArray(parsed) || parsed.length === 0) return;
@@ -65,6 +67,7 @@ export function SubjectsProvider({ children }: { children: ReactNode }) {
     perf.start('subjects:network');
     db.fetchSubjects().then((data) => {
       if (cancelled) return;
+      networkSubjectsApplied = true;
       perf.end('subjects:network');
       setSubjects(data);
       persistSubjects(data);

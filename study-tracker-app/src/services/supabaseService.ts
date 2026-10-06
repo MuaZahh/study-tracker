@@ -326,10 +326,15 @@ export async function updateProfile(fullName: string) {
   if (!user) throw new Error('Not authenticated');
 
   const sanitizedName = trimAndLimit(fullName, LIMITS.fullName, 'Full name');
+  const firstName = sanitizedName.split(/\s+/)[0]?.slice(0, 30) ?? sanitizedName;
 
   const { error } = await supabase
     .from('profiles')
-    .update({ full_name: sanitizedName, updated_at: new Date().toISOString() })
+    .update({
+      full_name: sanitizedName,
+      first_name: firstName.length >= 2 ? firstName : null,
+      updated_at: new Date().toISOString(),
+    })
     .eq('id', user.id);
   if (error) throw error;
 
@@ -460,6 +465,7 @@ export async function completeOnboarding(
       profileUpdate.weekly_goal_hours = safeGoal;
     }
   }
+  let onboardingNameForAuth: string | null = null;
   if (personalData) {
     const ALLOWED_FEELINGS = new Set(['confident', 'good', 'okay', 'worried', 'stressed']);
     const ALLOWED_STRUGGLES = new Set(['procrastinate', 'forget_material', 'dont_know_where_to_start', 'cant_stay_focused']);
@@ -494,13 +500,20 @@ export async function completeOnboarding(
       : null;
     // First name: trim + 2-30 chars. Anything shorter/empty writes null.
     const trimmedFirstName = personalData.firstName?.trim().slice(0, 30) ?? '';
-    profileUpdate.first_name = trimmedFirstName.length >= 2 ? trimmedFirstName : null;
+    const safeFirstName = trimmedFirstName.length >= 2 ? trimmedFirstName : null;
+    profileUpdate.first_name = safeFirstName;
+    profileUpdate.full_name = safeFirstName ?? '';
+    onboardingNameForAuth = safeFirstName;
   }
   const { error: profileErr } = await supabase
     .from('profiles')
     .update(profileUpdate)
     .eq('id', user.id);
   if (profileErr) throw new Error(`Profile update failed: ${profileErr.message}`);
+
+  if (onboardingNameForAuth) {
+    await supabase.auth.updateUser({ data: { full_name: onboardingNameForAuth } });
+  }
 }
 
 /**
@@ -1598,4 +1611,3 @@ export async function createTimerSession(
     created_at: data.created_at,
   };
 }
-

@@ -30,12 +30,14 @@ interface WebhookPayload {
 
 const ENTITLEMENT_ID = "recall_plus";
 
+type SupabaseServiceClient = ReturnType<typeof createClient<any>>;
+
 const CREDIT_PACK_AMOUNTS: Record<string, number> = {
   // Live product IDs (confirmed in RevenueCat dashboard 2026-04-20).
   recall_50_credits: 50,
   recall_100_credits: 100,
-  // Legacy IDs kept for in-flight webhook retries; safe to remove after a
-  // few months with zero occurrences in production logs.
+  // Legacy IDs kept temporarily for in-flight webhook retries. Remove after
+  // production RevenueCat logs show zero occurrences for a few months.
   recall_credits_50: 50,
   recall_credits_100: 100,
   ai_credits_50: 50,
@@ -99,7 +101,7 @@ function isUniqueViolationClaimError(error: unknown): boolean {
  * Releases the idempotency claim so RevenueCat retries can re-run after a transient failure.
  */
 async function releaseWebhookClaim(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseServiceClient,
   eventId: string,
 ): Promise<void> {
   await supabase.from("webhook_events").delete().eq("event_id", eventId);
@@ -198,7 +200,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
       if (!creditAmount) {
         console.warn(
-          `[revenuecat-webhook] Unknown credit product: ${event.product_id} (base: ${baseProductId})`,
+          `[revenuecat-webhook] Unknown credit product "${event.product_id}" (base "${baseProductId}"). Expected one of: ${
+            Object.keys(CREDIT_PACK_AMOUNTS).join(", ")
+          }`,
         );
         return jsonResponse({ ok: true, handled: false });
       }
@@ -215,7 +219,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (SUBSCRIPTION_ACTIVATE_EVENTS.has(eventType)) {
       if (!isProSubscriptionEvent(event)) {
         console.log(
-          `[revenuecat-webhook] Event ${eventType} does not include ${ENTITLEMENT_ID} entitlement — skipping`,
+          `[revenuecat-webhook] Event ${eventType} for product "${event.product_id}" does not include entitlement "${ENTITLEMENT_ID}". Received entitlements: ${
+            event.entitlement_ids?.join(", ") || "(none)"
+          }`,
         );
         return jsonResponse({ ok: true, handled: false });
       }
@@ -321,7 +327,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
  * Throws on failure so the webhook returns 500 and RevenueCat retries.
  */
 async function incrementCredits(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseServiceClient,
   userId: string,
   creditAmount: number,
 ): Promise<void> {

@@ -56,7 +56,7 @@ export default function HelpFeedbackScreen() {
       // TODO: Replace with actual App Store link
       const storeUrl = Platform.select({
         ios: 'https://apps.apple.com/app/id000000000',
-        default: 'https://play.google.com/store/apps/details?id=com.studytracker',
+        default: 'https://play.google.com/store/apps/details?id=com.muazah.studytrackerapp',
       });
       await Linking.openURL(storeUrl!);
     } catch {

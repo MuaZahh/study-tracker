@@ -83,9 +83,9 @@ function TermsContent({ styles }: { styles: ReturnType<typeof createStyles> }) {
 
       <Text style={styles.sectionTitle}>3. Subscription & Credits</Text>
       <Text style={styles.body}>
-        Recall+ is a monthly auto-renewing subscription at $1.99/month. AI credit packs are one-time consumable purchases and are non-refundable once used.{'\n\n'}
-        Free tier includes 3 AI flashcard generations per month and 1 AI insight per week. Recall+ includes 40 AI flashcard generations per month and 4 AI insights per week.{'\n\n'}
-        Subscriptions are managed through Google Play or the App Store. You can cancel anytime through your store's subscription settings.
+        Recall+ is an auto-renewing subscription offered on a weekly or monthly billing period. Each subscription renews automatically at the end of its billing period unless cancelled at least 24 hours before renewal. Prices are shown in your local currency at the point of purchase in Google Play or the App Store. AI credit packs are one-time consumable purchases and are non-refundable once used.{'\n\n'}
+        Free tier includes 5 credits per month. Flashcard generation costs 1 credit; AI insight generation costs 2 credits. Recall+ includes 40 AI flashcard generations per month, 4 AI insights per week, and access to premium themes.{'\n\n'}
+        Subscriptions are managed through Google Play or the App Store. You can cancel anytime through your store's subscription settings. Cancellation stops auto-renewal but retains access until the end of the current billing period.
       </Text>
 
       <Text style={styles.sectionTitle}>4. AI Features</Text>

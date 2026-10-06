@@ -39,44 +39,54 @@ import { HomeSkeleton } from '@/src/components/common/Skeleton';
 
 const GREETINGS = {
   earlyMorning: [
-    'It\'s 3am. Bro.',
-    'Past midnight still?',
-    'Sun\'s not up yet.',
-    'Middle of the night.',
-    'Dead hours. Still here.',
-    'Stars are out. Why?',
+    'Early start today',
+    'You\'re up early',
+    'Quiet morning',
+    'Starting before the sun',
+    'Small head start',
+    'Getting ahead early',
+    'Morning focus',
+    'A quiet start',
   ],
   morning: [
-    'Morning already?',
-    'Sun\'s barely up.',
-    'Early bird mode.',
-    'Fresh morning ahead.',
-    'Dawn\'s just breaking.',
-    'Morning. Brain loading.',
+    'Good morning',
+    'Fresh start',
+    'Today\'s looking doable',
+    'Let\'s start simple',
+    'One thing at a time',
+    'Plenty of day left',
+    'Start where you are',
+    'Morning check-in',
   ],
   afternoon: [
-    'Sun\'s at its peak.',
-    'Midday grind. Go.',
-    'Afternoon already? Yikes.',
-    'Post-lunch sun hits.',
-    'High noon. Focus.',
-    'Afternoon slump incoming.',
+    'Good afternoon',
+    'Still time today',
+    'Back to it',
+    'Afternoon reset',
+    'Keep it simple',
+    'One topic at a time',
+    'A little progress counts',
+    'Midday check-in',
   ],
   evening: [
-    'Sun\'s going down.',
-    'Golden hour. Study.',
-    'Sunset but no rest.',
-    'Dusk already? Yikes.',
-    'Evening\'s creeping in.',
-    'Sky\'s orange. Keep going.',
+    'Good evening',
+    'Evening check-in',
+    'One more review',
+    'Still time for a little',
+    'Finish with something small',
+    'A calm review',
+    'End the day lighter',
+    'Just a quick pass',
   ],
   night: [
-    'Almost midnight. Yikes.',
-    'Still up at night?',
-    'Night owl hours.',
-    'Midnight approaches fast.',
-    'Late night grind.',
-    'Night\'s almost over.',
+    'Late check-in',
+    'Keep it light',
+    'Almost done for today',
+    'One last review',
+    'A quick pass, then rest',
+    'Small steps still count',
+    'Don\'t overdo it',
+    'Wrap it up gently',
   ],
 } as const;
 
@@ -508,7 +518,7 @@ export default function HomeScreen() {
     router.push('/(tabs)/settings/credits');
   }, [router]);
 
-  const handleSubscribe = useCallback((_plan: string) => {
+  const handleSubscribe = useCallback((_plan: 'weekly' | 'monthly') => {
     upsell.dismissMilestoneModal();
     router.push('/(tabs)/settings/credits');
   }, [upsell.dismissMilestoneModal, router]);
