@@ -89,4 +89,4 @@ See `CONTRIBUTING.md` before opening a pull request.
 
 ## License
 
-No open-source license has been selected yet. Until a license is added, the repository remains available for review but does not grant permission to reuse, modify, or redistribute the code.
+This project is licensed under the MIT License. See `LICENSE` for the full text.
