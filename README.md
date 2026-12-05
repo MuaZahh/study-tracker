@@ -2,6 +2,10 @@
 
 A mobile app for students to track study progress, manage subjects, review past papers, and build flashcard decks with spaced repetition.
 
+This repository contains the active mobile app and a clearly separated legacy web client. The mobile app is the primary product.
+
+The project is under active development. Integrations require accounts and secrets that are intentionally not included here. Do not commit credentials, local agent configuration, generated build output, or user data.
+
 ## Stack
 
 - **Framework:** Expo 54 / React Native 0.81
@@ -29,6 +33,16 @@ npm run start          # Expo dev server
 | `npm run web` | Start web version |
 | `npx tsc --noEmit` | Type-check without emitting |
 <!-- /AUTO-GENERATED: scripts -->
+
+### Backend configuration
+
+The app expects Supabase credentials at runtime. Create `study-tracker-app/.env.local` from the variables used by the app and configure Supabase Edge Function secrets separately with the Supabase CLI. Keep all secret values out of Git. Firebase configuration in the legacy web/MCP packages must be replaced with your own project configuration before deployment.
+
+### Legacy web client
+
+`study-tracker-web/` is retained for reference and maintenance only. See its README for local setup. It is not the primary app.
+
+Each package has its own `package.json`; install dependencies and run its scripts from that package directory.
 
 ## Project Structure
 
@@ -64,3 +78,15 @@ study-tracker-app/
 - Study timer (stopwatch + countdown)
 - Cross-subject AI insights with rotation
 - Dark theme throughout
+
+## Security
+
+Please report suspected vulnerabilities privately rather than opening a public issue. See `SECURITY.md` for the reporting process.
+
+## Contributing
+
+See `CONTRIBUTING.md` before opening a pull request.
+
+## License
+
+No open-source license has been selected yet. Until a license is added, the repository remains available for review but does not grant permission to reuse, modify, or redistribute the code.

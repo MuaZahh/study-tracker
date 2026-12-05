@@ -11,6 +11,37 @@ node_modules
 dist
 dist-ssr
 *.local
+*.local.*
+
+# Environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.p8
+*.jks
+*.mobileprovision
+credentials.json
+service-account*.json
+
+# Generated app/build output
+.expo/
+.expo-shared/
+web-build/
+coverage/
+build/
+out/
+*.tsbuildinfo
+
+# Local agent, MCP, and browser tooling
+.agents/
+.claude/
+.codex/
+.mcp.json
+.playwright-mcp/
+.superpowers/
 
 # Editor directories and files
 .vscode/*
