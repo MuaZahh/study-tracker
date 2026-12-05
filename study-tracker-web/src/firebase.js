@@ -12,12 +12,8 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-if (Object.values(firebaseConfig).some((value) => !value)) {
-  throw new Error('Missing Firebase environment variables. See .env.example.');
-}
+const hasFirebaseConfig = Object.values(firebaseConfig).every(Boolean);
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-
-// Initialize Firestore
-export const db = getFirestore(app);
+export const db = hasFirebaseConfig
+  ? getFirestore(initializeApp(firebaseConfig))
+  : null;
