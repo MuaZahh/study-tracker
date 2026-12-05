@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Plus, BookOpen, CheckCircle, Circle, Edit2, Trash2, Award, Calendar, FileText, AlertCircle, Check, X, GripVertical, Database } from 'lucide-react';
 import {
   DndContext,
@@ -23,6 +23,7 @@ import { createBackup } from './services/backupService';
 import BackupRestore from './components/BackupRestore';
 
 const StudyTracker = () => {
+  const [activeLevel, setActiveLevel] = useState(() => localStorage.getItem('studyTrackerActiveLevel') || 'AS');
   const [subjects, setSubjects] = useState([]);
   const [currentView, setCurrentView] = useState('subjects');
   const [selectedSubject, setSelectedSubject] = useState(null);
@@ -30,6 +31,7 @@ const StudyTracker = () => {
   const [showAddChapter, setShowAddChapter] = useState(false);
   const [showAddPaper, setShowAddPaper] = useState(false);
   const [newSubjectName, setNewSubjectName] = useState('');
+  const [newSubjectLevel, setNewSubjectLevel] = useState(() => localStorage.getItem('studyTrackerActiveLevel') || 'AS');
   const [newChapterName, setNewChapterName] = useState('');
   const [newPaper, setNewPaper] = useState({
     session: 'MJ',
@@ -48,6 +50,17 @@ const StudyTracker = () => {
   const [selectedDayData, setSelectedDayData] = useState(null);
   const [showBackupRestore, setShowBackupRestore] = useState(false);
   const [selectedHardChapters, setSelectedHardChapters] = useState({});
+
+  const getSubjectLevel = (subject) => {
+    if (subject.level === 'A2' || subject.level === 'AS') return subject.level;
+    return /A2|P4|Statistics\s*1/i.test(subject.name) ? 'A2' : 'AS';
+  };
+
+  const setQualificationLevel = (level) => {
+    setActiveLevel(level);
+    setNewSubjectLevel(level);
+    localStorage.setItem('studyTrackerActiveLevel', level);
+  };
 
   // Load data from Firebase on component mount
   useEffect(() => {
@@ -527,6 +540,7 @@ const StudyTracker = () => {
       const newSubject = {
         id: Date.now(),
         name: newSubjectName.trim(),
+        level: newSubjectLevel,
         chapters: [],
         pastPapers: [],
         studySessions: [] // Add this for calendar functionality
@@ -739,7 +753,7 @@ const StudyTracker = () => {
 
   const buildHardChaptersArray = () => {
     return Object.entries(selectedHardChapters)
-      .filter(([_, data]) => data.selected)
+      .filter(([, data]) => data.selected)
       .map(([chapterId, data]) => ({
         chapterId: parseInt(chapterId),
         chapterName: data.chapterName,
@@ -924,12 +938,25 @@ const StudyTracker = () => {
   };
 
   if (currentView === 'subjects') {
+    const visibleSubjects = subjects.filter(subject => getSubjectLevel(subject) === activeLevel);
     return (
       <div className="min-h-screen bg-gray-50">
         <div className="container mx-auto px-4 py-8">
           <div className="text-center mb-8">
             <h1 className="text-4xl font-bold text-blue-600 mb-2">Study Tracker</h1>
             <p className="text-gray-600">Track your progress across all subjects</p>
+            <div className="qualification-switch mt-5" aria-label="Qualification level">
+              {['AS', 'A2'].map(level => (
+                <button
+                  key={level}
+                  type="button"
+                  onClick={() => setQualificationLevel(level)}
+                  className={activeLevel === level ? 'qualification-option active' : 'qualification-option'}
+                >
+                  {level}
+                </button>
+              ))}
+            </div>
             <div className="mt-4">
               <button
                 onClick={() => setShowBackupRestore(true)}
@@ -942,7 +969,7 @@ const StudyTracker = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-            {subjects.map(subject => {
+            {visibleSubjects.map(subject => {
               const revisionStatus = getSubjectRevisionStatus(subject);
               
               return (
@@ -952,6 +979,7 @@ const StudyTracker = () => {
                   <div className="flex justify-between items-start mb-4">
                     <div className="flex items-center gap-2">
                       <h3 className="text-xl font-semibold text-gray-800">{subject.name}</h3>
+                      <span className="subject-level">{getSubjectLevel(subject)}</span>
                       {revisionStatus.hasDueRevisions && (
                         <div className="flex items-center bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full text-xs font-medium">
                           <Calendar size={12} className="mr-1" />
@@ -1036,6 +1064,18 @@ const StudyTracker = () => {
                   className="w-full border border-gray-300 rounded-lg px-4 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   onKeyPress={(e) => e.key === 'Enter' && addSubject()}
                 />
+                <div className="new-subject-level mb-4" aria-label="New subject qualification level">
+                  {['AS', 'A2'].map(level => (
+                    <button
+                      key={level}
+                      type="button"
+                      onClick={() => setNewSubjectLevel(level)}
+                      className={newSubjectLevel === level ? 'qualification-option active' : 'qualification-option'}
+                    >
+                      {level}
+                    </button>
+                  ))}
+                </div>
                 <div className="flex gap-3">
                   <button
                     onClick={addSubject}
@@ -1047,6 +1087,7 @@ const StudyTracker = () => {
                     onClick={() => {
                       setShowAddSubject(false);
                       setNewSubjectName('');
+                    setNewSubjectLevel(activeLevel);
                     }}
                     className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-400 transition-colors"
                   >

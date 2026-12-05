@@ -18,6 +18,16 @@ const COLLECTIONS = {
   USER_DATA: 'userData',
   BACKUPS: 'backups'
 };
+const LOCAL_BACKUPS_KEY = 'studyTrackerBackups';
+
+const readLocalBackups = () => {
+  const savedBackups = localStorage.getItem(LOCAL_BACKUPS_KEY);
+  return savedBackups ? JSON.parse(savedBackups) : [];
+};
+
+const writeLocalBackups = (backups) => {
+  localStorage.setItem(LOCAL_BACKUPS_KEY, JSON.stringify(backups));
+};
 
 // Get user document reference
 const getUserDocRef = () => doc(db, COLLECTIONS.USER_DATA, USER_ID);
@@ -62,6 +72,12 @@ export const createBackup = async (userData, context = {}) => {
       },
       createdAt: serverTimestamp()
     };
+
+    if (!db) {
+      const localBackup = { ...backupData, createdAt: timestamp };
+      writeLocalBackups([localBackup, ...readLocalBackups()].slice(0, 50));
+      return backupId;
+    }
 
     const backupDocRef = doc(getBackupsCollectionRef(), backupId);
     await setDoc(backupDocRef, backupData);
@@ -234,6 +250,10 @@ const generateBackupName = (context, timestamp) => {
  * @returns {Promise<Array>} Array of backup objects
  */
 export const getBackupHistory = async (limitCount = 50) => {
+  if (!db) {
+    return readLocalBackups().slice(0, limitCount);
+  }
+
   try {
     const backupsRef = getBackupsCollectionRef();
     const q = query(backupsRef, orderBy('timestamp', 'desc'), limit(limitCount));
@@ -260,6 +280,10 @@ export const getBackupHistory = async (limitCount = 50) => {
  * @returns {Promise<Object|null>} Backup data or null if not found
  */
 export const getBackup = async (backupId) => {
+  if (!db) {
+    return readLocalBackups().find((backup) => backup.id === backupId) || null;
+  }
+
   try {
     const backupDocRef = doc(getBackupsCollectionRef(), backupId);
     const docSnap = await getDoc(backupDocRef);
@@ -327,6 +351,11 @@ export const restoreFromBackup = async (backupId, saveSubjectsCallback, saveDism
  * @returns {Promise<void>}
  */
 export const deleteBackup = async (backupId) => {
+  if (!db) {
+    writeLocalBackups(readLocalBackups().filter((backup) => backup.id !== backupId));
+    return;
+  }
+
   try {
     const backupDocRef = doc(getBackupsCollectionRef(), backupId);
     await deleteDoc(backupDocRef);
@@ -371,6 +400,18 @@ export const cleanupOldBackups = async (keepCount = 10) => {
  * @returns {Promise<Object>} Current user data
  */
 const getCurrentUserData = async () => {
+  if (!db) {
+    const savedSubjects = localStorage.getItem('studyTrackerSubjects');
+    const savedDismissedRevisions = localStorage.getItem('studyTrackerDismissedRevisions');
+
+    return {
+      subjects: savedSubjects ? JSON.parse(savedSubjects) : [],
+      dismissedRevisions: new Set(
+        savedDismissedRevisions ? JSON.parse(savedDismissedRevisions) : []
+      )
+    };
+  }
+
   try {
     const userDocRef = getUserDocRef();
     const docSnap = await getDoc(userDocRef);
